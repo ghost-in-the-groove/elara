@@ -105,3 +105,40 @@ TEST_CASE("Open: the extensions it reads", "[io]") {
         CHECK(std::ranges::find(extensions, extension) != extensions.end());
     }
 }
+
+TEST_CASE("Open: no importer gives a beat room", "[io][room]") {
+    // Room is the writer's adjustment (ADR-0152): imported music has none.
+    const auto extensions = elara::io::openExtensions();
+    std::size_t files = 0;
+    std::size_t beats = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(kCorpus)) {
+        const std::string extension = entry.path().extension().string();
+        if (!entry.is_regular_file() ||
+            std::ranges::find(extensions, extension) == extensions.end()) {
+            continue;
+        }
+        INFO(entry.path().filename().string());
+        const auto opened = elara::io::openFile(entry.path());
+        REQUIRE(opened.has_value());
+        ++files;
+        std::size_t roomy = 0;
+        const elara::core::Song& song = opened->song;
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            for (std::size_t s = 0; s < song.track(t).staffCount(); ++s) {
+                for (std::size_t m = 0; m < song.measureCount(); ++m) {
+                    for (const elara::core::Voice& voice :
+                         song.track(t).staff(s).measure(m).voices) {
+                        beats += voice.beats.size();
+                        roomy += static_cast<std::size_t>(
+                            std::ranges::count_if(voice.beats, [](const elara::core::Beat& beat) {
+                                return beat.room != 0;
+                            }));
+                    }
+                }
+            }
+        }
+        CHECK(roomy == 0);
+    }
+    CHECK(files >= 20); // every format of the corpus
+    CHECK(beats > 0);
+}

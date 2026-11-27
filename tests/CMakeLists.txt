@@ -47,6 +47,7 @@ elara_add_unit_tests(core
     core/test_measure_layout.cpp
     core/test_layout_settings.cpp
     core/test_room.cpp
+    core/test_room_survives.cpp
   LIBRARIES elara::core)
 target_compile_definitions(elara_core_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
 
