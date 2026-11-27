@@ -671,7 +671,8 @@ void SetMeasureLayouts::swapWith(Song& song) {
 }
 
 std::unique_ptr<Command> changeBreaks(const Song& song, LayoutScope scope,
-                                      std::span<const std::pair<std::size_t, Break>> breaks) {
+                                      std::span<const std::pair<std::size_t, Break>> breaks,
+                                      std::string_view name) {
     const MeasureLayouts& held = song.measureLayouts(scope); // throws first
     std::vector<MeasureLayout> next =
         held ? *held : std::vector<MeasureLayout>(song.measureCount());
@@ -693,7 +694,25 @@ std::unique_ptr<Command> changeBreaks(const Song& song, LayoutScope scope,
     if (!std::ranges::all_of(next, &MeasureLayout::isDefault)) {
         layouts = MeasureLayouts(std::move(next));
     }
-    return std::make_unique<SetMeasureLayouts>(scope, std::move(layouts));
+    return std::make_unique<SetMeasureLayouts>(scope, std::move(layouts), name);
+}
+
+std::unique_ptr<Command> unlockBreaks(const Song& song, LayoutScope scope, std::size_t first,
+                                      std::size_t last) {
+    const MeasureLayouts& held = song.measureLayouts(scope); // throws first
+    if (first > last || last > song.measureCount()) {
+        throw std::out_of_range("Song: no such measure");
+    }
+    std::vector<std::pair<std::size_t, Break>> breaks;
+    if (held) {
+        for (std::size_t m = first; m < last; ++m) {
+            const Break kind = (*held)[m].breakBefore;
+            if (kind == Break::System || kind == Break::Keep) {
+                breaks.emplace_back(m, Break::Auto);
+            }
+        }
+    }
+    return changeBreaks(song, scope, breaks, "Unlock system breaks");
 }
 
 void SetLayoutSettings::swapWith(Song& song) {

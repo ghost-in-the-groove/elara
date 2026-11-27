@@ -163,6 +163,7 @@ int runEdit(bool json, const EditOptions& options) {
         return fail(sources.error());
     }
     state.sources = std::move(*sources);
+    state.fontMetadata = defaultFontMetadata();
     for (std::size_t i = 0; i < steps.size(); ++i) {
         try {
             runStep(doc, steps[i], state);

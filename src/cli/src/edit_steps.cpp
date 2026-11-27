@@ -16,6 +16,8 @@
 #include <elara/core/transpose.hpp>
 #include <elara/core/validation.hpp>
 #include <elara/notation/page_layout.hpp>
+#include <elara/notation/smufl.hpp>
+#include <elara/notation/staff_layout.hpp>
 
 #include <algorithm>
 #include <array>
@@ -24,6 +26,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <limits>
@@ -68,6 +71,8 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "barline <m> <double|single>",
     "section <m> [name]",
     "break <m> <system|page|keep|auto> [track <t>]",
+    "lock-breaks [<first> <last>] [track <t>]",
+    "unlock-breaks [<first> <last>] [track <t>]",
     "layout-settings <key> <value>",
     "title <text>",
     "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
@@ -352,6 +357,64 @@ Kind kindOf(std::string_view verb, std::string_view word,
         throw StepSyntaxError(std::format("{}: {}, not {}", verb, all, word));
     }
     return *kind;
+}
+
+// lock-breaks and unlock-breaks [<first> <last>] [track <n>] (ADR-0152): the
+// command that locks or unlocks the system breaks of measures first to last
+// (every measure without them) in the song's measure layouts or the track's.
+// Locking lays the scope out on the song's layout settings first: the track
+// as notation and tablature, or every track. Null when nothing changes.
+std::unique_ptr<core::Command> lockStep(const Song& song, const Step& step, bool lock,
+                                        const std::filesystem::path& fontMetadata) {
+    std::size_t first = 0;
+    std::size_t last = song.measureCount() == 0 ? 0 : song.measureCount() - 1;
+    std::size_t at = 1;
+    if (step.has(1) && step.word(1) != "track") {
+        first = step.index(1);
+        last = step.index(2);
+        at = 3;
+    }
+    core::LayoutScope scope = core::LayoutScope::song();
+    if (step.has(at)) {
+        if (step.word(at) != "track") {
+            throw StepSyntaxError(
+                std::format("{}: expected track: {}", step.verb(), step.word(at)));
+        }
+        scope = core::LayoutScope::ofTrack(step.index(at + 1));
+    }
+    if (first > last || last >= song.measureCount()) {
+        throw std::out_of_range(std::format("{}: no measures {} to {}", step.verb(), first, last));
+    }
+    if (!lock) {
+        return core::unlockBreaks(song, scope, first, last + 1);
+    }
+    std::vector<std::size_t> tracks;
+    if (scope.track) {
+        tracks.push_back(*scope.track);
+    } else {
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            tracks.push_back(t);
+        }
+    }
+    if (tracks.empty()) {
+        throw std::invalid_argument("lock-breaks: the song has no tracks to lay out");
+    }
+    if (fontMetadata.empty()) {
+        throw std::invalid_argument("lock-breaks: no music font to lay the song out with");
+    }
+    const auto font = notation::EngravingFont::fromMetadataFile(fontMetadata);
+    if (!font) {
+        throw std::runtime_error(std::format("lock-breaks: {}", font.error().message));
+    }
+    const std::vector<notation::StaffSelection> staves =
+        notation::selectTracks(song, tracks, notation::TrackView::Both);
+    const std::vector<notation::DisplayList> pages =
+        notation::layoutPages(song, staves, *font, notation::pageOptions(song.layoutSettings()));
+    const core::MeasureLayouts& current = song.measureLayouts(scope);
+    const auto breaks = notation::lockedBreaks(pages, first, last + 1,
+                                               current ? std::span(*current)
+                                                       : std::span<const core::MeasureLayout>{});
+    return core::changeBreaks(song, scope, breaks, "Lock system breaks");
 }
 
 // The song's layout settings with the one a layout-settings step names set
@@ -822,9 +885,11 @@ std::unique_ptr<core::Command> markStep(const Song& song, const Step& step) {
 }
 
 // `clipboard` holds what the last copy step copied, from the song edited or
-// one of `sources`.
+// one of `sources`; `fontMetadata` is the music font the steps that lay the
+// song out use.
 void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard,
-                   core::EditSession& session, std::span<const core::Song> sources) {
+                   core::EditSession& session, std::span<const core::Song> sources,
+                   const std::filesystem::path& fontMetadata) {
     using namespace core;
     const Song& song = doc.song();
     const std::string_view verb = step.verb();
@@ -994,6 +1059,10 @@ void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard
         if (auto change = core::changeBreaks(song, scope, std::span(&one, 1))) {
             doc.execute(std::move(change));
         }
+    } else if (verb == "lock-breaks" || verb == "unlock-breaks") { // (ADR-0152)
+        if (auto change = lockStep(song, step, verb == "lock-breaks", fontMetadata)) {
+            doc.execute(std::move(change));
+        }
     } else if (verb == "layout-settings") { // layout-settings <key> <value> (ADR-0153)
         if (auto change = core::changeLayoutSettings(song, layoutSettingsStep(song, step))) {
             doc.execute(std::move(change));
@@ -1147,7 +1216,8 @@ std::span<const std::string_view> stepForms() noexcept {
 }
 
 void runStep(core::Document& doc, std::string_view text, StepState& state) {
-    runParsedStep(doc, Step(text), state.clipboard, state.session, state.sources);
+    runParsedStep(doc, Step(text), state.clipboard, state.session, state.sources,
+                  state.fontMetadata);
     // Undo, removals and other edits can take the caret's beat away.
     state.session.songChanged(doc.song());
 }

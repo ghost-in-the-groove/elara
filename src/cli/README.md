@@ -179,7 +179,13 @@ or `sign <m> none`, `jump <m> <da-capo|dal-segno|dal-segno-segno|none>
 `section <m> [name]`, `break <m> system|page|keep|auto [track <t>]` (a system
 or page break before the measure, or keeping it beside the one before, in the
 measure layouts of the track when it is shown alone or of the song when several
-tracks are, ADR-0152), `layout-settings <key> <value>` (the song's layout
+tracks are, ADR-0152), `lock-breaks [<first> <last>] [track <t>]` (lays the
+song out on its layout settings, the track as notation and tablature or every
+track, and keeps each system of measures first to last, every measure without
+them, where it is: a system break at its first measure and a keep at the
+others, a page break staying, as one undo step "Lock system breaks"),
+`unlock-breaks [<first> <last>] [track <t>]` (system breaks and keeps of the
+range back to auto, page breaks staying), `layout-settings <key> <value>` (the song's layout
 settings, ADR-0153: `paper a4|letter|<width>x<height>` in mm, `staff-space`
 and `margin` in mm, `density` 70 to 150 %, `staff-distance`, `staff-gap`,
 `system-distance` and `system-gap` in staff spaces, `last-system-fill` 0 to

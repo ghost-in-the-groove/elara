@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace elara::notation {
@@ -62,6 +63,16 @@ inline constexpr Paper kLetter{.width = 215.9, .height = 279.4};
 /// Whose measure layouts the staves shown read (ADR-0152): the track's when
 /// every staff is of one track, the song's otherwise.
 [[nodiscard]] core::LayoutScope layoutScope(std::span<const StaffSelection> staves);
+
+/// The breaks that keep the systems of laid-out `pages` as they are, for the
+/// measures of [first, last) the pages show (ADR-0152): a system break at the
+/// first measure of each system and a keep at every other measure, for
+/// core::changeBreaks(). Measure 0 is left out, and so is a measure `current`
+/// (the measure layouts the pages were laid out with, by measure) breaks a
+/// page before, so that locking keeps it. Reads the system boxes only.
+[[nodiscard]] std::vector<std::pair<std::size_t, core::Break>>
+lockedBreaks(std::span<const DisplayList> pages, std::size_t first, std::size_t last,
+             std::span<const core::MeasureLayout> current = {});
 
 /// Lays out the selected staves on pages: the measures are broken into systems
 /// as wide as the page between its margins and stacked from the top margin to

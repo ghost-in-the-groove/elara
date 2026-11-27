@@ -395,13 +395,22 @@ private:
                                                      bool doubleBar);
 
 /// Sets the break before each measure of `breaks`, {measure, break}, in the
-/// measure layouts of `scope` (ADR-0152), as one undo step, "Change breaks";
-/// a later entry for the same measure wins. Null when every measure has its
+/// measure layouts of `scope` (ADR-0152), as one undo step named `name` (a
+/// string literal: the command keeps a view of it); a later entry for the same
+/// measure wins. Null when every measure has its
 /// break already. Throws std::out_of_range for a missing track or measure and
 /// std::invalid_argument for a break that is no enumerator.
 [[nodiscard]] std::unique_ptr<Command>
 changeBreaks(const Song& song, LayoutScope scope,
-             std::span<const std::pair<std::size_t, Break>> breaks);
+             std::span<const std::pair<std::size_t, Break>> breaks,
+             std::string_view name = "Change breaks");
+
+/// Sets the system breaks and keeps of measures [first, last) of `scope` back
+/// to Break::Auto, page breaks staying (ADR-0152), as one undo step, "Unlock
+/// system breaks"; null when none has one. Throws std::out_of_range for a
+/// missing track or a range past the song.
+[[nodiscard]] std::unique_ptr<Command> unlockBreaks(const Song& song, LayoutScope scope,
+                                                    std::size_t first, std::size_t last);
 
 /// Gives the song the layout settings `settings` as one undo step, "Change
 /// layout settings"; null when it has them already. Throws
