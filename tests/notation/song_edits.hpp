@@ -83,7 +83,7 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
     const std::size_t s = pick(random, track.staffCount());
     Staff& staff = track.staff(s);
     MeasureHeader& header = song.measureHeader(m);
-    const std::size_t which = pick(random, 19);
+    const std::size_t which = pick(random, 20);
     // What the edit did, at measure m of track t, staff s (from 0).
     const auto did = [&](std::string_view what) {
         return std::format("{} at measure {} of track {}, staff {}", what, m, t, s);
@@ -241,6 +241,18 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
         const std::size_t b = pick(random, beats.size());
         beats[b].room = static_cast<std::int8_t>(static_cast<int>(pick(random, 49)) - 8);
         return did(std::format("room {} before beat {}", static_cast<int>(beats[b].room), b));
+    }
+    case 18: { // a stored break or keep, in the song's or the track's layouts (ADR-0152)
+        const LayoutScope scope =
+            pick(random, 2) == 0 ? LayoutScope::song() : LayoutScope::ofTrack(t);
+        const MeasureLayouts& stored = song.measureLayouts(scope);
+        std::vector<MeasureLayout> layouts =
+            stored ? *stored : std::vector<MeasureLayout>(song.measureCount());
+        const auto kind = static_cast<Break>(pick(random, 4));
+        layouts[m].breakBefore = kind;
+        song.setMeasureLayouts(scope, MeasureLayouts(std::move(layouts)));
+        return did(std::format("a {} break in the {} layouts", nameOf(kind),
+                               scope.track ? "track's" : "song's"));
     }
     default:
         header.keySignature = KeySignature(static_cast<int>(pick(random, 15)) - 7, KeyMode::Major);

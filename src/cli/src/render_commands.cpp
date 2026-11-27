@@ -143,13 +143,16 @@ CursorReport timeReport(const core::Song& song, std::span<const notation::Displa
 }
 
 /// What the layout of `pages` could not keep (ADR-0150): overlaps, and on pages
-/// laid out with `page` the measures wider than the page, as a JSON array and
-/// a line each.
+/// laid out with `page` the measures wider than the page and the systems that
+/// start at a measure `layouts` keeps with the one before (ADR-0152), as a JSON
+/// array and a line each.
 CursorReport issuesReport(std::span<const notation::DisplayList> pages,
                           const notation::EngravingFont& font,
-                          const std::optional<notation::PageLayoutOptions>& page) {
+                          const std::optional<notation::PageLayoutOptions>& page,
+                          std::span<const core::MeasureLayout> layouts) {
     const std::vector<notation::LayoutIssue> issues =
-        page ? notation::layoutIssues(pages, font, *page) : notation::overlaps(pages, font);
+        page ? notation::layoutIssues(pages, font, *page, layouts)
+             : notation::overlaps(pages, font);
     CursorReport report{.json = "[", .text = {}};
     for (std::size_t i = 0; i < issues.size(); ++i) {
         const notation::LayoutIssue& issue = issues[i];
@@ -162,12 +165,24 @@ CursorReport issuesReport(std::span<const notation::DisplayList> pages,
             i == 0 ? "" : ",", notation::issueKindName(issue.kind), issue.page, issue.measure,
             roles, jsonNumber(issue.box.x), jsonNumber(issue.box.y), jsonNumber(issue.box.width),
             jsonNumber(issue.box.height));
-        report.text +=
-            overlap ? std::format("issue: {} overlaps {} in measure {} on page {} at x {}, y {}\n",
-                                  roleName(issue.first), roleName(issue.second), issue.measure + 1,
-                                  issue.page + 1, jsonNumber(issue.box.x), jsonNumber(issue.box.y))
-                    : std::format("issue: measure {} on page {} is {} staff spaces too wide\n",
-                                  issue.measure + 1, issue.page + 1, jsonNumber(issue.box.width));
+        switch (issue.kind) {
+        case notation::LayoutIssueKind::Overlap:
+            report.text +=
+                std::format("issue: {} overlaps {} in measure {} on page {} at x {}, y {}\n",
+                            roleName(issue.first), roleName(issue.second), issue.measure + 1,
+                            issue.page + 1, jsonNumber(issue.box.x), jsonNumber(issue.box.y));
+            break;
+        case notation::LayoutIssueKind::MeasureTooWide:
+            report.text +=
+                std::format("issue: measure {} on page {} is {} staff spaces too wide\n",
+                            issue.measure + 1, issue.page + 1, jsonNumber(issue.box.width));
+            break;
+        case notation::LayoutIssueKind::KeepBroken:
+            report.text += std::format(
+                "issue: measure {} on page {} starts a system, though kept with the one before\n",
+                issue.measure + 1, issue.page + 1);
+            break;
+        }
     }
     report.json += ']';
     if (issues.empty()) {
@@ -518,6 +533,10 @@ int runRender(bool json, RenderOptions options) {
     if (selection->empty()) {
         return usageError("no staves to render");
     }
+    // The measure layouts the pages read (ADR-0152), for the issues.
+    const core::MeasureLayouts& stored = song->measureLayouts(notation::layoutScope(*selection));
+    const std::span<const core::MeasureLayout> layouts =
+        stored ? std::span(*stored) : std::span<const core::MeasureLayout>{};
     if (options.first >= song->measureCount()) {
         return usageError(
             std::format("no measure {}: the song has {}", options.first, song->measureCount()));
@@ -670,7 +689,7 @@ int runRender(bool json, RenderOptions options) {
             out.key("symbolAt").raw(symbolReport(pages, *font, options.symbolAt).json);
         }
         if (options.issues) {
-            out.key("issues").raw(issuesReport(pages, *font, laidOut).json);
+            out.key("issues").raw(issuesReport(pages, *font, laidOut, layouts).json);
         }
         if (paged) {
             out.key("pages").beginArray();
@@ -736,7 +755,7 @@ int runRender(bool json, RenderOptions options) {
         std::cout << symbolReport(pages, *font, options.symbolAt).text;
     }
     if (options.issues) {
-        std::cout << issuesReport(pages, *font, laidOut).text;
+        std::cout << issuesReport(pages, *font, laidOut, layouts).text;
     }
     return kExitOk;
 }

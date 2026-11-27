@@ -30,6 +30,9 @@ using detail::MeasureWidth;
 constexpr double kLinePenalty = 0.02; // per system, so that fewer win when spacing is alike
 constexpr double kShrinkCost = 6.25; // tightening by kMaxShrink costs as much as stretching by half
 constexpr double kOverfull = 1e6;    // a measure wider than the page
+// A system starting at a measure kept with the one before (ADR-0152): more
+// than any spacing costs, less than an overfull system.
+constexpr double kKeepBroken = 1e5;
 constexpr int kBisections = 60;
 constexpr double kMaxSpread = 8.0; // added at most between systems to fill a page
 constexpr std::size_t kParallelMeasures = 48;
@@ -75,10 +78,12 @@ struct Candidate {
 class LineBreaker {
 public:
     // `indent` is taken from the width of the first system, `braces` from
-    // the width of every system.
+    // the width of every system. `layouts` are the measure layouts of the
+    // measures, one each, or none (ADR-0152).
     LineBreaker(std::span<const MeasureWidth> widths, double width, double indent, double braces,
-                double lastFill)
-        : widths_(widths), width_(width - braces), indent_(indent), lastFill_(lastFill) {
+                double lastFill, std::span<const core::MeasureLayout> layouts)
+        : widths_(widths), layouts_(layouts), width_(width - braces), indent_(indent),
+          lastFill_(lastFill) {
         natural_.reserve(widths.size());
         tightest_.reserve(widths.size());
         ideal_.reserve(widths.size());
@@ -90,7 +95,10 @@ public:
     }
 
     // The breaks that make the systems' spacing most even: the least sum of
-    // squared stretches, tightening costing more than stretching.
+    // squared stretches, tightening costing more than stretching. Stored
+    // system and page breaks start a system, so no candidate runs over one
+    // and the problem splits there; a system starting at a kept measure costs
+    // kKeepBroken (ADR-0152).
     [[nodiscard]] std::vector<Line> best() const {
         const std::size_t count = widths_.size();
         std::vector<double> cost(count + 1, std::numeric_limits<double>::infinity());
@@ -98,17 +106,19 @@ public:
         cost[0] = 0.0;
         for (std::size_t first = 0; first < count; ++first) {
             Candidate line = start(first);
+            const double keep =
+                first > 0 && breakAt(first) == core::Break::Keep ? kKeepBroken : 0.0;
             for (std::size_t last = first + 1; last <= count; ++last) {
                 add(line, first, last - 1);
                 if (last > first + 1 && line.tightest > line.room) {
                     break;
                 }
-                const double total = cost[first] + lineCost(line, last == count);
+                const double total = cost[first] + keep + lineCost(line, endsAtBreak(last));
                 if (total < cost[last]) {
                     cost[last] = total;
                     from[last] = first;
                 }
-                if (line.tightest > line.room) {
+                if (line.tightest > line.room || forced(last)) {
                     break;
                 }
             }
@@ -136,6 +146,22 @@ public:
     }
 
 private:
+    [[nodiscard]] core::Break breakAt(std::size_t m) const {
+        return m < layouts_.size() ? layouts_[m].breakBefore : core::Break::Auto;
+    }
+
+    // Whether a stored break starts a system at measure `m`.
+    [[nodiscard]] bool forced(std::size_t m) const {
+        const core::Break kind = breakAt(m);
+        return kind == core::Break::System || kind == core::Break::Page;
+    }
+
+    // Whether a system ending before measure `last` ends where one must: at
+    // the end, or at a stored break. It is then justified as the last system.
+    [[nodiscard]] bool endsAtBreak(std::size_t last) const {
+        return last == widths_.size() || forced(last);
+    }
+
     [[nodiscard]] Candidate start(std::size_t first) const {
         const double fixed =
             widths_[first].before(true) + detail::kFirstNoteGap - detail::kBarlineGap;
@@ -184,9 +210,8 @@ private:
             return sums.natural <= sums.room ? 0.0 : -kMaxShrink;
         }
         if (sums.natural <= sums.room) {
-            return ragged(sums, line.last == widths_.size())
-                       ? 0.0
-                       : (sums.room - sums.natural) / sums.ideal;
+            return ragged(sums, endsAtBreak(line.last)) ? 0.0
+                                                        : (sums.room - sums.natural) / sums.ideal;
         }
         // Tightening is not linear (springs stop at their ink): bisect.
         double low = -kMaxShrink;
@@ -203,6 +228,7 @@ private:
     }
 
     std::span<const MeasureWidth> widths_;
+    std::span<const core::MeasureLayout> layouts_;
     double width_;
     double indent_;
     double lastFill_;
@@ -270,6 +296,16 @@ DisplayList blankPage(const PageLayoutOptions& options) {
 
 } // namespace
 
+core::LayoutScope layoutScope(std::span<const StaffSelection> staves) {
+    const auto oneTrack = [&](const StaffSelection& staff) {
+        return staff.track == staves.front().track;
+    };
+    if (!staves.empty() && std::ranges::all_of(staves, oneTrack)) {
+        return core::LayoutScope::ofTrack(staves.front().track);
+    }
+    return core::LayoutScope::song();
+}
+
 PageLayoutOptions pageOptions(const Paper& paper, double staffSpace, double margin) {
     PageLayoutOptions options;
     options.width = paper.width / staffSpace;
@@ -326,11 +362,23 @@ unsigned threadsFor(const PageLayoutOptions& options, const Span& span) {
                             span.last - span.first);
 }
 
+// The measure layouts of the span's measures in the scope the staves read
+// (ADR-0152), or none.
+std::span<const core::MeasureLayout>
+layoutsOf(const core::Song& song, std::span<const StaffSelection> staves, const Span& span) {
+    const core::MeasureLayouts& layouts = song.measureLayouts(layoutScope(staves));
+    if (!layouts) {
+        return {};
+    }
+    return std::span(*layouts).subspan(span.first, span.last - span.first);
+}
+
 std::vector<Line> breakLines(const core::Song& song, std::span<const StaffSelection> staves,
                              std::span<const MeasureWidth> widths, const Span& span,
                              const PageLayoutOptions& options) {
     const LineBreaker breaker(widths, span.width, detail::nameIndent(song, staves),
-                              detail::braceRoom(staves), options.lastSystemFill);
+                              detail::braceRoom(staves), options.lastSystemFill,
+                              layoutsOf(song, staves, span));
     return options.measuresPerSystem > 0 ? breaker.every(options.measuresPerSystem)
                                          : breaker.best();
 }
@@ -351,8 +399,12 @@ DisplayList layOutLine(const core::Song& song, std::span<const StaffSelection> s
 
 // The systems stacked into pages, with the credits and page numbers. The
 // systems are copied, so they can be kept; the pages are filled on `threads`.
+// A stored page break (in `layouts`, from measure `first` on) starts a page,
+// not spread to the bottom margin, unless the page is as long as the music
+// (ADR-0152).
 std::vector<DisplayList> stackPages(const core::Song& song,
                                     std::span<const DisplayList* const> systems, std::size_t first,
+                                    std::span<const core::MeasureLayout> layouts,
                                     const PageLayoutOptions& options, unsigned threads) {
     // Systems stacked from the top margin down; a full page spreads them to its
     // bottom margin, each gap growing at most kMaxSpread.
@@ -389,8 +441,11 @@ std::vector<DisplayList> stackPages(const core::Song& song,
         if (!placed.empty()) {
             y = std::max(previousY + previousHeight + options.systemDistance,
                          previousBottom + options.systemInkGap - box.top);
-            if (y + box.bottom > bottom) {
-                flush(true);
+            const std::size_t at = box.firstMeasure - first;
+            const bool pageBreak = options.height > 0.0 && at < layouts.size() &&
+                                   layouts[at].breakBefore == core::Break::Page;
+            if (pageBreak || y + box.bottom > bottom) {
+                flush(!pageBreak);
                 top = options.margin;
                 y = top - box.top;
             }
@@ -474,7 +529,7 @@ std::vector<DisplayList> layoutPages(const core::Song& song, std::span<const Sta
     for (const DisplayList& system : systems) {
         lists.push_back(&system);
     }
-    return stackPages(song, lists, span.first, options, threads);
+    return stackPages(song, lists, span.first, layoutsOf(song, staves, span), options, threads);
 }
 
 // ---- PageLayoutCache (ADR-0052) -------------------------------------------------------
@@ -799,7 +854,8 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
     for (const State::System& system : state->systems) {
         lists.push_back(&system.list);
     }
-    std::vector<DisplayList> pages = stackPages(now, lists, span.first, options, threads);
+    std::vector<DisplayList> pages =
+        stackPages(now, lists, span.first, layoutsOf(now, staves, span), options, threads);
 
     state->song = std::move(song);
     state->staves.assign(staves.begin(), staves.end());

@@ -231,6 +231,8 @@ std::string_view issueKindName(LayoutIssueKind kind) noexcept {
         return "overlap";
     case LayoutIssueKind::MeasureTooWide:
         return "measureTooWide";
+    case LayoutIssueKind::KeepBroken:
+        return "keepBroken";
     }
     return "overlap";
 }
@@ -249,13 +251,24 @@ std::vector<LayoutIssue> overlaps(std::span<const DisplayList> pages, const Engr
 }
 
 std::vector<LayoutIssue> layoutIssues(std::span<const DisplayList> pages, const EngravingFont& font,
-                                      const PageLayoutOptions& options) {
+                                      const PageLayoutOptions& options,
+                                      std::span<const core::MeasureLayout> layouts) {
     std::vector<LayoutIssue> issues;
     OverlapFinder finder(font);
     const double limit = options.width - options.margin;
     for (std::size_t p = 0; p < pages.size(); ++p) {
         const DisplayList& page = pages[p];
         for (const SystemBox& system : page.systems) {
+            const std::size_t first = system.firstMeasure;
+            if (first > 0 && first < layouts.size() &&
+                layouts[first].breakBefore == core::Break::Keep) {
+                // Kept with the measure before, yet a system starts there.
+                issues.push_back(LayoutIssue{
+                    .kind = LayoutIssueKind::KeepBroken,
+                    .page = p,
+                    .measure = first,
+                    .box = {.x = system.x, .y = system.y, .width = 0.0, .height = system.height}});
+            }
             const double right = system.x + system.width;
             if (right <= limit + kEpsilon) {
                 continue;
