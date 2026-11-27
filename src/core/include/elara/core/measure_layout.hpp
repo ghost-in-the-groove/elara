@@ -65,4 +65,29 @@ struct LayoutScope {
     friend bool operator==(const LayoutScope&, const LayoutScope&) = default;
 };
 
+/// Kinds of layout adjustment, which a range is cleared of or counted for:
+/// room before the beats, the spacing of the measures, their breaks and keeps.
+struct LayoutParts {
+    bool room = false;
+    bool spacing = false;
+    bool breaks = false;
+
+    [[nodiscard]] static constexpr LayoutParts all() noexcept {
+        return {.room = true, .spacing = true, .breaks = true};
+    }
+
+    friend bool operator==(const LayoutParts&, const LayoutParts&) = default;
+};
+
+/// How many layout adjustments a range holds, of each kind.
+struct LayoutAdjustmentCount {
+    std::size_t room = 0;    ///< beats with room before them
+    std::size_t spacing = 0; ///< measures spaced otherwise than the others
+    std::size_t breaks = 0;  ///< measures with a system or page break, or kept
+
+    [[nodiscard]] std::size_t total() const noexcept { return room + spacing + breaks; }
+
+    friend bool operator==(const LayoutAdjustmentCount&, const LayoutAdjustmentCount&) = default;
+};
+
 } // namespace elara::core

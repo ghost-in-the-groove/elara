@@ -181,7 +181,10 @@ or page break before the measure, or keeping it beside the one before, in the
 measure layouts of the track when it is shown alone or of the song when several
 tracks are, ADR-0152), `measure-spacing <m> <percent|none> [track <t>]` (the
 measure's ideal spaces at 50 to 200 percent in the same measure layouts, none
-for 100; the song report lists them as `spacing`), `lock-breaks [<first> <last>] [track <t>]` (lays the
+for 100; the song report lists them as `spacing`), `reset-layout <first> <last>
+room|spacing|breaks|all [track <t>]` (clears those adjustments of measures
+first to last in the same measure layouts, room before the beats of the
+track or of every track; the output's `cleared` counts what it cleared), `lock-breaks [<first> <last>] [track <t>]` (lays the
 song out on its layout settings, the track as notation and tablature or every
 track, and keeps each system of measures first to last, every measure without
 them, where it is: a system break at its first measure and a keep at the
