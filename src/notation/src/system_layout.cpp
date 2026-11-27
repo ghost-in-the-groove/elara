@@ -2,10 +2,12 @@
 // A system: staves laid out together, their columns spaced as one (ADR-0012),
 // at their natural spacing or stretched to a width (ADR-0014).
 #include <elara/core/fraction.hpp>
+#include <elara/core/measure_layout.hpp>
 #include <elara/core/parallel.hpp>
 #include <elara/core/signature.hpp>
 #include <elara/core/song.hpp>
 #include <elara/core/tempo.hpp>
+#include <elara/notation/page_layout.hpp>
 #include <elara/notation/staff_layout.hpp>
 
 #include "layout_common.hpp"
@@ -219,6 +221,13 @@ void addRoom(const std::vector<ColumnInk>& columns, MeasureWidth& width) {
     for (std::size_t i = 1; i < columns.size(); ++i) {
         width.springs[i - 1].room = kQuarter * columns[i].room;
     }
+}
+
+// The density of measure `m`: the layout's, times the measure's own spacing in
+// `layouts`, those of the staves' scope (ADR-0152).
+double densityOf(const core::MeasureLayouts& layouts, std::size_t m, double density) {
+    return layouts ? density * (*layouts)[m].spacing / core::MeasureLayout::kDefaultSpacing
+                   : density;
 }
 
 // The springs of a measure `length` long with these columns: each column gets
@@ -1064,6 +1073,7 @@ void measureRange(const core::Song& song, std::span<const StaffSelection> staves
                   const EngravingFont& font, std::size_t first, std::size_t last, double density,
                   std::span<MeasureWidth> widths) {
     const std::vector<std::unique_ptr<StaffWriter>> writers = makeWriters(song, staves, font);
+    const core::MeasureLayouts& layouts = song.measureLayouts(layoutScope(staves));
     std::vector<std::vector<ColumnInk>> columns(writers.size());
     std::vector<ColumnInk> all;
     std::vector<ColumnInk> merged;
@@ -1092,8 +1102,8 @@ void measureRange(const core::Song& song, std::span<const StaffSelection> staves
             width.openingInline = m > 0 ? opening - overlap(song, m, font) : width.opening;
         }
         merge(columns, all, merged);
-        springsOf(merged, song.measureHeader(m).timeSignature.measureLength(), emptyWidth, density,
-                  width);
+        springsOf(merged, song.measureHeader(m).timeSignature.measureLength(), emptyWidth,
+                  densityOf(layouts, m, density), width);
     }
 }
 
@@ -1168,6 +1178,7 @@ DisplayList layoutLine(const core::Song& song, std::span<const StaffSelection> s
                        const LineOptions& options) {
     const double stretch = options.stretch;
     const std::vector<std::unique_ptr<StaffWriter>> writers = makeWriters(song, staves, font);
+    const core::MeasureLayouts& layouts = song.measureLayouts(layoutScope(staves));
     std::vector<MeasureBox> measures;
     measures.reserve(last - first);
     std::vector<ColumnBox> columnBoxes;
@@ -1209,7 +1220,7 @@ DisplayList layoutLine(const core::Song& song, std::span<const StaffSelection> s
         }
         merge(columns, all, merged);
         springsOf(merged, song.measureHeader(m).timeSignature.measureLength(), emptyWidth,
-                  options.density, width);
+                  densityOf(layouts, m, options.density), width);
         const double start = x;
         const double barline = space(merged, width, start, m == first ? kFirstNoteGap : kBarlineGap,
                                      stretch, positions);

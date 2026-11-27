@@ -2103,6 +2103,39 @@ add_test(NAME cli.edit_rejects_break_measure
   COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "break 2 system")
 set_tests_properties(cli.edit_rejects_break_measure PROPERTIES
   PASS_REGULAR_EXPRESSION "break: no measure 2")
+# A measure's spacing (ADR-0152): the song's on its measures, a track's own on
+# the track, and "none" back to 100 percent; the file keeps them.
+set(ELARA_CLI_SPACING "${CMAKE_CURRENT_BINARY_DIR}/cli-spacing.elara")
+add_test(NAME cli.edit_measure_spacing
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_SPACING}" "add-track electric-guitar"
+    "append-measures 4" "measure-spacing 1 150" "measure-spacing 2 60 track 0"
+    "measure-spacing 3 200" "measure-spacing 3 none")
+set_tests_properties(cli.edit_measure_spacing PROPERTIES
+  FIXTURES_SETUP cli_spacing
+  PASS_REGULAR_EXPRESSION "\"notes\":0,\"spacing\":\\[{\"measure\":2,\"spacing\":60}\\]}\\],.*\"measures\":\\[{[^}]*},{[^}]*\"spacing\":150},{[^}]*},{[^}]*}\\],.*\"undo\":{\"count\":6,\"next\":\"Change measure spacing\"}"
+  FAIL_REGULAR_EXPRESSION "\"spacing\":200")
+add_test(NAME cli.dump_measure_spacing COMMAND elara-cli --json dump "${ELARA_CLI_SPACING}")
+set_tests_properties(cli.dump_measure_spacing PROPERTIES
+  FIXTURES_REQUIRED cli_spacing
+  PASS_REGULAR_EXPRESSION "\"layout\":\\[{\"measure\":1,\"spacing\":150}\\],\"tracks\":\\[.*\"layout\":\\[{\"measure\":2,\"spacing\":60}\\]")
+add_test(NAME cli.edit_rejects_measure_spacing
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "measure-spacing 1 300")
+set_tests_properties(cli.edit_rejects_measure_spacing PROPERTIES
+  PASS_REGULAR_EXPRESSION "measure-spacing: 50 to 200 percent, not 300")
+# Looser measures take fewer to a system: of 16 empty measures the first
+# system holds 11, and 10 once the first four are at 200 percent in the
+# track's layouts, which a track shown alone reads.
+set(ELARA_CLI_LOOSE "${CMAKE_CURRENT_BINARY_DIR}/cli-loose.elara")
+add_test(NAME cli.edit_loose_measures
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_LOOSE}" "add-track electric-guitar"
+    "append-measures 16" "measure-spacing 0 200 track 0" "measure-spacing 1 200 track 0"
+    "measure-spacing 2 200 track 0" "measure-spacing 3 200 track 0")
+set_tests_properties(cli.edit_loose_measures PROPERTIES FIXTURES_SETUP cli_loose)
+add_test(NAME cli.render_measure_spacing
+  COMMAND elara-cli --json render "${ELARA_CLI_LOOSE}" --track 0 --layout page)
+set_tests_properties(cli.render_measure_spacing PROPERTIES
+  FIXTURES_REQUIRED cli_loose
+  PASS_REGULAR_EXPRESSION "\"systems\":\\[{\"firstMeasure\":0,\"measureCount\":10,")
 # The page layout keeps them: the second track alone reads its own, a page
 # break at measure 5 and measure 4 kept with the one before.
 add_test(NAME cli.render_breaks

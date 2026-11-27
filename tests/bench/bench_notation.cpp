@@ -19,6 +19,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -319,6 +320,27 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
     };
     after = std::make_shared<const elara::core::Song>(tenths);
     relayout(both, "lay out one track on A4 pages again after a change of breaks");
+
+    // A measure's spacing (ADR-0152) in the first track's measure layouts:
+    // every measure spaced otherwise laid out whole, then again after the
+    // spacing of one measure (measure 250) changes, as after an edit.
+    elara::core::Song spaced = song;
+    std::vector<elara::core::MeasureLayout> spacings(song.measureCount());
+    for (std::size_t m = 0; m < spacings.size(); ++m) {
+        spacings[m].spacing = m % 2 == 0 ? 120 : 90;
+    }
+    spaced.setMeasureLayouts(elara::core::LayoutScope::ofTrack(0),
+                             elara::core::MeasureLayouts(std::move(spacings)));
+    BENCHMARK("lay out one track on A4 pages, every measure spaced otherwise") {
+        return layoutPages(spaced, both, font, pages);
+    };
+    elara::core::Song respaced = song;
+    const std::pair<std::size_t, std::uint8_t> looserOne{250, 150};
+    elara::core::changeMeasureSpacing(song, elara::core::LayoutScope::ofTrack(0),
+                                      std::span(&looserOne, 1))
+        ->apply(respaced);
+    after = std::make_shared<const elara::core::Song>(std::move(respaced));
+    relayout(both, "lay out one track on A4 pages again after a change of spacing");
 
     // Locking the breaks of every system reads the system boxes of pages
     // already laid out and makes one command; it lays nothing out itself.

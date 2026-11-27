@@ -242,17 +242,27 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
         beats[b].room = static_cast<std::int8_t>(static_cast<int>(pick(random, 49)) - 8);
         return did(std::format("room {} before beat {}", static_cast<int>(beats[b].room), b));
     }
-    case 18: { // a stored break or keep, in the song's or the track's layouts (ADR-0152)
+    case 18: { // a stored break or keep, or a measure's spacing, in the song's or the
+               // track's layouts (ADR-0152)
         const LayoutScope scope =
             pick(random, 2) == 0 ? LayoutScope::song() : LayoutScope::ofTrack(t);
+        const std::string_view whose = scope.track ? "track's" : "song's";
         const MeasureLayouts& stored = song.measureLayouts(scope);
         std::vector<MeasureLayout> layouts =
             stored ? *stored : std::vector<MeasureLayout>(song.measureCount());
-        const auto kind = static_cast<Break>(pick(random, 4));
-        layouts[m].breakBefore = kind;
+        std::string what;
+        if (pick(random, 2) == 0) {
+            const auto kind = static_cast<Break>(pick(random, 4));
+            layouts[m].breakBefore = kind;
+            what = std::format("a {} break in the {} layouts", nameOf(kind), whose);
+        } else {
+            constexpr std::array<std::uint8_t, 5> kSpacings{50, 80, 100, 150, 200};
+            layouts[m].spacing = kSpacings[pick(random, kSpacings.size())];
+            what = std::format("spacing {} in the {} layouts", static_cast<int>(layouts[m].spacing),
+                               whose);
+        }
         song.setMeasureLayouts(scope, MeasureLayouts(std::move(layouts)));
-        return did(std::format("a {} break in the {} layouts", nameOf(kind),
-                               scope.track ? "track's" : "song's"));
+        return did(what);
     }
     default:
         header.keySignature = KeySignature(static_cast<int>(pick(random, 15)) - 7, KeyMode::Major);

@@ -73,6 +73,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "break <m> <system|page|keep|auto> [track <t>]",
     "lock-breaks [<first> <last>] [track <t>]",
     "unlock-breaks [<first> <last>] [track <t>]",
+    "measure-spacing <m> <percent 50..200|none> [track <t>]",
     "layout-settings <key> <value>",
     "title <text>",
     "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
@@ -359,6 +360,18 @@ Kind kindOf(std::string_view verb, std::string_view word,
     return *kind;
 }
 
+// The measure layouts a step names from word `at` on (ADR-0152): the track's
+// after `track <n>`, the song's when the step ends there.
+core::LayoutScope scopeAt(const Step& step, std::size_t at) {
+    if (!step.has(at)) {
+        return core::LayoutScope::song();
+    }
+    if (step.word(at) != "track") {
+        throw StepSyntaxError(std::format("{}: expected track: {}", step.verb(), step.word(at)));
+    }
+    return core::LayoutScope::ofTrack(step.index(at + 1));
+}
+
 // lock-breaks and unlock-breaks [<first> <last>] [track <n>] (ADR-0152): the
 // command that locks or unlocks the system breaks of measures first to last
 // (every measure without them) in the song's measure layouts or the track's.
@@ -374,14 +387,7 @@ std::unique_ptr<core::Command> lockStep(const Song& song, const Step& step, bool
         last = step.index(2);
         at = 3;
     }
-    core::LayoutScope scope = core::LayoutScope::song();
-    if (step.has(at)) {
-        if (step.word(at) != "track") {
-            throw StepSyntaxError(
-                std::format("{}: expected track: {}", step.verb(), step.word(at)));
-        }
-        scope = core::LayoutScope::ofTrack(step.index(at + 1));
-    }
+    const core::LayoutScope scope = scopeAt(step, at);
     if (first > last || last >= song.measureCount()) {
         throw std::out_of_range(std::format("{}: no measures {} to {}", step.verb(), first, last));
     }
@@ -1045,18 +1051,30 @@ void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard
         if (!kind) {
             throw StepSyntaxError(std::format("break: {}, not {}", choiceOf<core::Break>(), name));
         }
-        core::LayoutScope scope = core::LayoutScope::song();
-        if (step.has(3)) {
-            if (step.word(3) != "track") {
-                throw StepSyntaxError(std::format("break: expected track: {}", step.word(3)));
-            }
-            scope = core::LayoutScope::ofTrack(step.index(4));
-        }
+        const core::LayoutScope scope = scopeAt(step, 3);
         if (measure >= song.measureCount()) {
             throw std::out_of_range(std::format("break: no measure {}", measure));
         }
         const std::pair<std::size_t, core::Break> one{measure, *kind};
         if (auto change = core::changeBreaks(song, scope, std::span(&one, 1))) {
+            doc.execute(std::move(change));
+        }
+    } else if (verb == "measure-spacing") { // measure-spacing <m> <percent|none> [track <t>]
+        const std::size_t measure = step.index(1);
+        const unsigned percent = step.word(2) == "none" ? core::MeasureLayout::kDefaultSpacing
+                                                        : step.number<unsigned>(2);
+        if (percent < core::MeasureLayout::kMinSpacing ||
+            percent > core::MeasureLayout::kMaxSpacing) {
+            throw std::invalid_argument(std::format("measure-spacing: {} to {} percent, not {}",
+                                                    core::MeasureLayout::kMinSpacing,
+                                                    core::MeasureLayout::kMaxSpacing, percent));
+        }
+        const core::LayoutScope scope = scopeAt(step, 3);
+        if (measure >= song.measureCount()) {
+            throw std::out_of_range(std::format("measure-spacing: no measure {}", measure));
+        }
+        const std::pair<std::size_t, std::uint8_t> one{measure, static_cast<std::uint8_t>(percent)};
+        if (auto change = core::changeMeasureSpacing(song, scope, std::span(&one, 1))) {
             doc.execute(std::move(change));
         }
     } else if (verb == "lock-breaks" || verb == "unlock-breaks") { // (ADR-0152)
