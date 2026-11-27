@@ -99,7 +99,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return name_; }
     [[nodiscard]] std::size_t heldBytes() const noexcept override;
     /// Sound unchanged when the measures differ only in what does not sound:
-    /// chord symbols, beat texts and lyrics.
+    /// chord symbols, beat texts, lyrics and room.
     [[nodiscard]] Changes changes() const noexcept override { return changes_; }
 
 private:

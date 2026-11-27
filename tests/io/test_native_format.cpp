@@ -148,6 +148,9 @@ core::Song richSong() {
         SharedOptional(ChordSymbol{.name = "N.C.", .diagram = {}});
     // Beat text (ADR-0081).
     lead.measure(0).voices[2].beats[0].text = SharedOptional<std::string>("let ring");
+    // Room before beats (ADR-0152): more, and less.
+    lead.measure(0).voices[2].beats[0].room = 6;
+    lead.measure(0).voices[2].beats[1].room = -3;
     // Lyrics (ADR-0084): a syllable joined to the next, a verse that sings
     // nothing there, a third verse held over the notes after it.
     first[1].lyrics = SharedOptional(std::vector<Syllable>{
@@ -298,8 +301,9 @@ TEST_CASE("song.json uses text forms and omits defaults", "[io][native]") {
         json.find(
             R"({"duration":"8","chord":{"name":"E7","diagram":{"firstFret":1,"frets":[0,3,1,0,2,0]}},)") !=
         std::string::npos);
-    CHECK(json.find(R"({"duration":"2","chord":{"name":"N.C."}})") != std::string::npos);
-    CHECK(json.find(R"({"duration":"2","text":"let ring"})") != std::string::npos);
+    CHECK(json.find(R"({"duration":"2","room":-0.75,"chord":{"name":"N.C."}})") !=
+          std::string::npos);
+    CHECK(json.find(R"({"duration":"2","room":1.5,"text":"let ring"})") != std::string::npos);
     CHECK(json.find(R"("lyrics":["be-","","low_"])") != std::string::npos);
     CHECK(json.find(R"("onBeat":false)") == std::string::npos);
     CHECK(json.find(R"("repeatStart":true)") != std::string::npos);
@@ -515,6 +519,30 @@ TEST_CASE("Layout settings are checked as they are read", "[io][native]") {
     // A margin over a third of A4's width: wrong only against the paper.
     CHECK(error(R"({"margin":90})").starts_with("layoutSettings: layout settings: the margin"));
     CHECK(error("[]").starts_with("layoutSettings:"));
+}
+
+TEST_CASE("Room is written in staff spaces and checked as it is read", "[io][native]") {
+    // A11.
+    const auto json = songToJson(richSong());
+    const auto loaded = songFromJson(json);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->track(0).staff(0).measure(0).voices[2].beats[0].room == 6);
+    CHECK(loaded->track(0).staff(0).measure(0).voices[2].beats[1].room == -3);
+
+    const auto error = [](std::string_view room) {
+        const auto result = songFromJson(std::format(
+            R"({{"format":"elara","formatVersion":1,"measures":[{{}}],"tracks":[{{"name":"x",
+            "instrument":{{"kind":"pitched"}},"staves":[{{"clef":"treble",
+            "measures":[[[{{"duration":"1","room":{}}}]]]}}]}}]}})",
+            room));
+        REQUIRE_FALSE(result.has_value());
+        return result.error().message;
+    };
+    const std::string path = "tracks[0].staves[0].measures[0][0][0].room:";
+    CHECK(error("1.3").starts_with(path));
+    CHECK(error("10.25").starts_with(path));
+    CHECK(error("-2.25").starts_with(path));
+    CHECK(error(R"("wide")").starts_with(path));
 }
 
 TEST_CASE("Unknown keys are ignored for forward compatibility", "[io][native]") {

@@ -102,6 +102,7 @@ void merge(const std::vector<std::vector<ColumnInk>>& staves, std::vector<Column
             continue;
         }
         ColumnInk& into = merged.back();
+        into.room = roomOf(into.room, column.room);
         into.left = std::min(into.left, column.left);
         into.right = std::max(into.right, column.right);
         into.longest = std::max(into.longest, column.longest);
@@ -208,9 +209,21 @@ void spacePedals(const std::vector<ColumnInk>& columns, MeasureWidth& width) {
     }
 }
 
+// The room before each column (ADR-0152), in the spring before it or, for the
+// first column, in the lead, which is all ink: only positive room adds to it.
+void addRoom(const std::vector<ColumnInk>& columns, MeasureWidth& width) {
+    constexpr double kQuarter = 0.25;
+    if (columns.front().room > 0) {
+        width.lead += kQuarter * columns.front().room;
+    }
+    for (std::size_t i = 1; i < columns.size(); ++i) {
+        width.springs[i - 1].room = kQuarter * columns[i].room;
+    }
+}
+
 // The springs of a measure `length` long with these columns: each column gets
 // its ideal space, times `density` (ADR-0153), unless the ink of its neighbour
-// needs more.
+// needs more, and the room before it (ADR-0152).
 void springsOf(const std::vector<ColumnInk>& columns, const Fraction& length, double emptyWidth,
                double density, MeasureWidth& width) {
     width.springs.clear();
@@ -235,6 +248,7 @@ void springsOf(const std::vector<ColumnInk>& columns, const Fraction& length, do
     spaceChords(columns, width);
     spaceLyrics(columns, width);
     spacePedals(columns, width);
+    addRoom(columns, width);
 }
 
 // Positions of the columns of a measure starting at `start` at `stretch`;

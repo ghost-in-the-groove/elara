@@ -324,7 +324,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [ ] Lock the breaks of a range, and unlock them
   - [x] Layout settings of a song: staff size, margins, spacing, in the CLI (ADR-0153)
   - [ ] The app and PDF export read the layout settings; a dialog sets them
-  - [ ] Room before a beat
+  - [x] Room before a beat (ADR-0152)
   - [ ] Room survives edits, copy and paste
   - [ ] A measure looser or tighter
   - [ ] Clear the layout adjustments of a range

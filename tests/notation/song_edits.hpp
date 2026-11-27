@@ -83,7 +83,7 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
     const std::size_t s = pick(random, track.staffCount());
     Staff& staff = track.staff(s);
     MeasureHeader& header = song.measureHeader(m);
-    const std::size_t which = pick(random, 18);
+    const std::size_t which = pick(random, 19);
     // What the edit did, at measure m of track t, staff s (from 0).
     const auto did = [&](std::string_view what) {
         return std::format("{} at measure {} of track {}, staff {}", what, m, t, s);
@@ -232,6 +232,15 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
         }
         measure.voices[1] = std::move(second);
         return did("a second voice");
+    }
+    case 17: { // room before a beat, or none (ADR-0152)
+        std::vector<Beat>& beats = staff.measure(m).voices[0].beats;
+        if (beats.empty()) {
+            return did("no beat to give room");
+        }
+        const std::size_t b = pick(random, beats.size());
+        beats[b].room = static_cast<std::int8_t>(static_cast<int>(pick(random, 49)) - 8);
+        return did(std::format("room {} before beat {}", static_cast<int>(beats[b].room), b));
     }
     default:
         header.keySignature = KeySignature(static_cast<int>(pick(random, 15)) - 7, KeyMode::Major);

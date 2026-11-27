@@ -230,6 +230,9 @@ public:
         for (TabColumn& column : columns_) {
             const double centre = centreOf(column);
             ColumnInk item{.start = column.start, .longest = column.longest};
+            for (const core::Beat* beat : column.beats) {
+                item.room = roomOf(item.room, beat->room); // ADR-0152
+            }
             const auto beat = std::ranges::find(rhythm_, column.start, &RhythmItem::start);
             if (beat != rhythm_.end() && !beat->rest && beat->duration.dots() > 0) {
                 item.right = centre + kRhythmDotGap + dotsWidth(beat->duration.dots());

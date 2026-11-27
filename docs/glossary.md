@@ -17,7 +17,8 @@ base speaks one vocabulary. American terms follow MusicXML.
 | salto de sistema | system break | `Break::System` | A system that starts at a measure because the writer said so, stored in the measure's layout (ADR-0152); the line breaker chooses the others |
 | salto de página | page break | `Break::Page` | A page, and so a system, that starts at a measure because the writer said so (ADR-0152) |
 | mantener con el anterior | keep with previous | `Break::Keep` | No system starts at the measure while it fits beside the one before (ADR-0152) |
-| ajuste de maquetación | layout adjustment | `MeasureLayout` | What a writer asks of the layout where its rules are not enough, stored on what it adjusts: a measure's break and spacing (ADR-0152) |
+| ajuste de maquetación | layout adjustment | `MeasureLayout`, `Beat::room` | What a writer asks of the layout where its rules are not enough, stored on what it adjusts: a measure's break and spacing, a beat's room (ADR-0152) |
+| aire (antes de un tiempo) | room | `Beat::room` | Space added before a beat's column, or taken from it down to the ink, in quarter staff spaces (ADR-0152) |
 | ajustes de la partitura | layout settings | `LayoutSettings` | The song's paper, staff size, margins, spacing density and least distances between staves and systems (ADR-0153); defaults are what the layout used before |
 | ámbito de maquetación | layout scope | `LayoutScope` | Whose measure layouts a view reads: a track's own when it is shown alone, the song's when staves of several tracks are (ADR-0152) |
 | justificar | justify | stretch | Stretch or tighten a system's spacing so that it fills the width (ADR-0014) |

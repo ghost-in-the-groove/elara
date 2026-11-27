@@ -311,7 +311,9 @@ otherwise, and `grace none` removes the beat's grace notes (ADR-0079).
 `chord <name>` names the caret's beat with a chord symbol, its diagram from the
 beat's frets on a fretted staff when two or more notes have one, and `chord
 none` takes it away (ADR-0080). `text <words>` writes words above the caret's
-beat and `text none` takes them away (ADR-0081).
+beat and `text none` takes them away (ADR-0081). `room <spaces>` gives the
+caret's beat room before its column, a multiple of 0.25 staff spaces from -2 to
+10 (less room stops at the ink), and `room none` takes it away (ADR-0152).
 `clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>` changes the clef of the
 caret's staff from the caret's measure on; the staff keeps its octave, so `clef
 bass` on a guitar is the octave bass clef, and the clef of the measure before

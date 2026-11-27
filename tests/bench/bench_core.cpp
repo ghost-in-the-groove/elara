@@ -123,6 +123,14 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
         });
     };
 
+    // Room before every beat (ADR-0152): in the beats, so a copy shares the
+    // measures as it does without it.
+    const elara::core::Song roomy = elara::bench::withRoomEverywhere(song);
+    BENCHMARK("copy the large song, room before every beat") {
+        elara::core::Song copy = roomy;
+        return copy.trackCount();
+    };
+
     BENCHMARK("seconds at the end of the large song (tempo map walk)") {
         return song.durationSeconds();
     };

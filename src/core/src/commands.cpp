@@ -121,7 +121,7 @@ void RemoveTrack::revert(Song& song) {
 namespace {
 
 // Whether beats `a` and `b` play the same: they differ at most in what does
-// not sound, chord symbols, beat texts and lyrics (measure.hpp).
+// not sound, chord symbols, beat texts, lyrics and room (measure.hpp).
 bool soundTheSame(const Beat& a, const Beat& b) {
     if (a == b) {
         return true;
@@ -129,6 +129,7 @@ bool soundTheSame(const Beat& a, const Beat& b) {
     Beat x = a;
     Beat y = b;
     for (Beat* beat : {&x, &y}) {
+        beat->room = 0;
         beat->chord.reset();
         beat->text.reset();
         beat->lyrics.reset();

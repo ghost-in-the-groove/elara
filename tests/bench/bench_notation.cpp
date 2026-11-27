@@ -273,6 +273,22 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
     };
     resettle(both, "lay out one track on A4 pages again after a change of layout settings");
     resettle(score, "lay out all 20 staves on A4 pages again after a change of layout settings");
+
+    // Room (ADR-0152): the song with room before every beat laid out whole,
+    // then again after the room of one beat (measure 250 of the first track)
+    // changes, as after an edit.
+    const elara::core::Song roomy = elara::bench::withRoomEverywhere(song);
+    BENCHMARK("lay out notation and tablature of one track on A4 pages, room before every beat") {
+        return layoutPages(roomy, both, font, pages);
+    };
+    BENCHMARK("lay out all 20 staves on A4 pages, room before every beat") {
+        return layoutPages(roomy, score, font, pages);
+    };
+    elara::core::Song moved = song;
+    moved.track(0).staff(0).measure(250).voices[0].beats[3].room = 6;
+    after = std::make_shared<const elara::core::Song>(std::move(moved));
+    relayout(both, "lay out one track on A4 pages again after a change of room");
+    relayout(score, "lay out all 20 staves on A4 pages again after a change of room");
 }
 
 // PDF (ADR-0074): the font's outlines read once, then the A4 pages of one
