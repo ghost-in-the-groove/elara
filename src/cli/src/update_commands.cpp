@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Update subcommand: what a check for a newer Elara finds in GitHub's answers
-// (ADR-0190). The CLI does not go online: it reads the answers from files, so
+// (ADR-0192). The CLI does not go online: it reads the answers from files, so
 // scripts and tests see what the app would say to them.
 #include <elara/update/check.hpp>
 

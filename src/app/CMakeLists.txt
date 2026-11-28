@@ -13,11 +13,13 @@ add_library(elara_app_view STATIC
   src/recovery_store.cpp
   src/score_painter.cpp
   src/track_list.cpp
+  src/updates.cpp
   src/window_state.cpp)
 target_include_directories(elara_app_view PUBLIC src)
-target_link_libraries(elara_app_view PUBLIC Qt6::Gui elara::notation PRIVATE elara::io)
+# Qt Network asks GitHub whether a newer Elara is out (ADR-0192).
+target_link_libraries(elara_app_view PUBLIC Qt6::Gui elara::notation elara::update PRIVATE elara::io Qt6::Network)
 elara_source_warnings(src/command_search.cpp src/included_sound.cpp src/recent_scores.cpp src/recovery_store.cpp
-  src/score_painter.cpp src/track_list.cpp src/window_state.cpp)
+  src/score_painter.cpp src/track_list.cpp src/updates.cpp src/window_state.cpp)
 
 # The app icon (ADR-0064), drawn from icons/elara.svg at build time by a tool of
 # its own: PNG images for the window, an .ico file for the Windows executable
@@ -104,6 +106,7 @@ qt_add_qml_module(elara
     qml/Logo.qml
     qml/MusicSymbol.qml
     qml/TunerPane.qml
+    qml/UpdatesDialog.qml
     qml/SongPane.qml
     qml/TuningFields.qml
     qml/PracticeControls.qml
@@ -182,6 +185,7 @@ target_link_libraries(elara PRIVATE
   Qt6::Quick
   Qt6::QuickControls2
   Qt6::Concurrent
+  Qt6::Network
   elara_app_view
   elara::io
   elara::notation
@@ -209,9 +213,11 @@ if(WIN32)
   # Left out (ADR-0145): the shader compilers, as Qt Quick draws through
   # Direct3D 11 with Windows' own d3dcompiler_47.dll (Windows 10 and later)
   # and only Direct3D 12 needs DXC; and plugins for what the app never does:
-  # QML debugging, TLS, network information and TUIO touch over the network.
+  # QML debugging, network information and TUIO touch over the network. Of the
+  # TLS plugins only Windows' own Schannel comes, for the update check's HTTPS
+  # (ADR-0192): OpenSSL's would need OpenSSL's libraries beside it.
   set(_elara_deploy_options INCLUDE_PLUGINS qoffscreen NO_COMPILER_RUNTIME
-    DEPLOY_TOOL_OPTIONS "--translations;en,es;--no-system-d3d-compiler;--no-system-dxc-compiler;--skip-plugin-types;qmltooling,tls,networkinformation,generic")
+    DEPLOY_TOOL_OPTIONS "--translations;en,es;--no-system-d3d-compiler;--no-system-dxc-compiler;--skip-plugin-types;qmltooling,networkinformation,generic;--exclude-plugins;qopensslbackend,qcertonlybackend")
 elseif(NOT APPLE AND TARGET Qt6::QOffscreenIntegrationPlugin)
   # Qt's Linux deployment brings only the default platform plugin (xcb).
   install(FILES $<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin> DESTINATION plugins/platforms)

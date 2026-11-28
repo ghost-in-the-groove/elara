@@ -85,5 +85,5 @@ if(ELARA_BUILD_TESTS)
 endif()
 
 if(ELARA_BUILD_APP)
-  find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Quick QuickControls2 Svg LinguistTools)
+  find_package(Qt6 6.12 REQUIRED COMPONENTS Concurrent Network Quick QuickControls2 Svg LinguistTools)
 endif()

@@ -1,4 +1,4 @@
-# elara_update: whether a newer Elara is out (ADR-0190). It says what to ask
+# elara_update: whether a newer Elara is out (ADR-0192). It says what to ask
 # GitHub and reads its answers; the app does the fetching. No Qt, no JUCE
 # (see README.md).
 find_package(yyjson CONFIG REQUIRED)

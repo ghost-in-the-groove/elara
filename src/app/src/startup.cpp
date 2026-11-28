@@ -6,12 +6,14 @@
 #include <elara/core/instrument.hpp>
 #include <elara/io/native_format.hpp>
 #include <elara/notation/display_list.hpp>
+#include <elara/update/check.hpp>
 
 #include "audio_controller.hpp"
 #include "quit_as_crash.hpp"
 #include "recent_scores.hpp"
 #include "score_page.hpp"
 #include "tuner_controller.hpp"
+#include "updates.hpp"
 #include "window_state.hpp"
 #include <QColor>
 #include <QCoreApplication>
@@ -27,6 +29,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QSize>
+#include <QSslSocket>
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QVariantList>
@@ -221,6 +224,10 @@ void Startup::queueSteps() {
         }
         if (options_.smokeTest && options_.follow) {
             queueFollow();
+            return;
+        }
+        if (options_.smokeTest && !options_.updatesFrom.isEmpty()) {
+            queueUpdates();
             return;
         }
         // Without a file the smoke test edits a new song.
@@ -565,6 +572,91 @@ void Startup::queueRecover() {
 // in the second, shown by "Next song"; the second, changed, closes after the
 // unsaved changes are discarded, and the first shows again. Prints
 // "songs: ..." at each stage.
+// The check for a newer Elara (ADR-0192) against GitHub's answers saved in a
+// folder: nothing released, main a change ahead of this build. A notice tells
+// it once, its button opens the dialog with main's newest change, and a second
+// check tells nothing new. A build that does not know its commit cannot
+// compare itself with main, and says so instead.
+void Startup::queueUpdates() {
+    const auto updates = [this] {
+        return window_->findChild<Updates*>();
+    };
+    const bool knowsCommit = !update::thisBuild().commit.empty();
+    steps_.emplace_back([this, updates] {
+        if (updates() == nullptr) {
+            failure_ = QStringLiteral("the window has no update check");
+            return false;
+        }
+        updates()->setApi(QUrl::fromLocalFile(options_.updatesFrom).toString());
+        updates()->check();
+        return false;
+    });
+    steps_.emplace_back([this, updates, knowsCommit] {
+        if (updates()->status() == QLatin1StringView("checking")) {
+            again_ = true;
+            return false;
+        }
+        const QString expected =
+            knowsCommit ? QStringLiteral("new-on-main") : QStringLiteral("unknown-build");
+        std::printf("updates: %s, %d change(s)\n", qPrintable(updates()->status()),
+                    updates()->changes());
+        if (updates()->status() != expected) {
+            failure_ = QStringLiteral("the update check found %1, not %2 %3")
+                           .arg(updates()->status(), expected, updates()->error());
+            return false;
+        }
+        auto* toast = window_->findChild<QObject*>(QStringLiteral("toast"));
+        auto* button = window_->findChild<QObject*>(QStringLiteral("toastButton"));
+        const bool told = toast != nullptr && toast->property("shown").toBool();
+        if (told != knowsCommit || button == nullptr) {
+            failure_ = QStringLiteral("the update notice is %1").arg(told ? "shown" : "not shown");
+            return false;
+        }
+        if (told) {
+            std::printf("notice: %s [%s]\n", qPrintable(toast->property("message").toString()),
+                        qPrintable(button->property("text").toString()));
+            QMetaObject::invokeMethod(button, "clicked");
+        }
+        return false;
+    });
+    if (!knowsCommit) {
+        return;
+    }
+    steps_.emplace_back([this, updates] {
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("updatesDialog"));
+        auto* text = window_->findChild<QObject*>(QStringLiteral("updatesText"));
+        auto* summary = window_->findChild<QObject*>(QStringLiteral("updatesSummary"));
+        if (dialog == nullptr || text == nullptr || summary == nullptr ||
+            !dialog->property("visible").toBool()) {
+            failure_ = QStringLiteral("the notice's button did not open the update dialog");
+            return false;
+        }
+        std::printf("dialog: %s %s\n", qPrintable(text->property("text").toString()),
+                    qPrintable(summary->property("text").toString()));
+        if (!summary->property("text").toString().contains(
+                QStringLiteral("Keep the caret where it was")) ||
+            !summary->property("visible").toBool()) {
+            failure_ = QStringLiteral("the update dialog does not show main's newest change");
+            return false;
+        }
+        QMetaObject::invokeMethod(dialog, "close");
+        // Asked again: the same news, told already.
+        updates()->check();
+        return false;
+    });
+    steps_.emplace_back([this, updates] {
+        if (updates()->status() == QLatin1StringView("checking")) {
+            again_ = true;
+            return false;
+        }
+        auto* toast = window_->findChild<QObject*>(QStringLiteral("toast"));
+        if (toast == nullptr || toast->property("shown").toBool()) {
+            failure_ = QStringLiteral("the same news was told twice");
+        }
+        return false;
+    });
+}
+
 void Startup::queueSongs() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
@@ -2497,6 +2589,16 @@ void Startup::finish(bool ok, const QString& detail) {
     if (ok && !popupProblem_.isEmpty()) {
         ok = false;
         outcome = popupProblem_;
+    }
+    // The update check reaches GitHub over HTTPS (ADR-0192): a TLS backend
+    // comes with the app, which packages are smoke-tested from.
+    if (ok && options_.smokeTest) {
+        std::printf("tls: %s\n", qPrintable(QSslSocket::activeBackend()));
+        if (!QSslSocket::supportsSsl()) {
+            ok = false;
+            outcome = QStringLiteral("no TLS backend for HTTPS (found: %1)")
+                          .arg(QSslSocket::availableBackends().join(QStringLiteral(", ")));
+        }
     }
     // The window carries the app icon up to the largest size a taskbar asks
     // for (ADR-0064).

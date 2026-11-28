@@ -22,7 +22,7 @@ namespace {
 
 int runVersion(bool json) {
     if (json) {
-        // The commit the sources were at, empty outside a git checkout (ADR-0190).
+        // The commit the sources were at, empty outside a git checkout (ADR-0192).
         const elara::update::Build build = elara::update::thisBuild();
         elara::cli::JsonWriter out;
         out.beginObject()

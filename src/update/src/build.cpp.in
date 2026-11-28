@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Written at build time from src/update/src/build.cpp.in by
-// cmake/ElaraBuildCommit.cmake: the commit the sources were at (ADR-0190).
+// cmake/ElaraBuildCommit.cmake: the commit the sources were at (ADR-0192).
 #include <elara/core/version.hpp>
 #include <elara/update/check.hpp>
 

@@ -63,6 +63,9 @@ struct StartupOptions {
     /// The smoke test moves playback through a new song several pages long
     /// as it would play and checks that the view follows it (`--follow`).
     bool follow = false;
+    /// The smoke test checks for updates against GitHub's answers saved in
+    /// this folder, and checks the notice and the dialog (`--updates-from`).
+    QString updatesFrom;
 };
 
 /// Prints the outcome of `--smoke-test` ("smoke-test: ok" or "FAILED").
@@ -113,6 +116,7 @@ private:
     void queueRecover();
     void queueWindowState();
     void queueSongs();
+    void queueUpdates();
     [[nodiscard]] QString overlappingBars() const;
     [[nodiscard]] bool checking() const;
 

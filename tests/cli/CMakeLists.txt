@@ -9,7 +9,7 @@ set_tests_properties(cli.version_json PROPERTIES
   PASS_REGULAR_EXPRESSION "\"version\":\"${PROJECT_VERSION}\",\"commit\":\"([0-9a-f]+)?\",\"commitTime\":[0-9]+}")
 
 # Whether a newer Elara is out, from GitHub's answers saved in files
-# (ADR-0190): the highest release newer than the build, nothing when the build
+# (ADR-0192): the highest release newer than the build, nothing when the build
 # is as new, and while nothing is released, main's commits since the build.
 set(_update "${CMAKE_CURRENT_SOURCE_DIR}/update")
 add_test(NAME cli.update_check_release

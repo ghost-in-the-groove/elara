@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Whether a newer Elara is out (ADR-0190): what to ask GitHub, and what its
+// Whether a newer Elara is out (ADR-0192): what to ask GitHub, and what its
 // answers say about this build. Nothing here touches the network: the app
 // fetches what a check asks for, the CLI reads it from files.
 #pragma once

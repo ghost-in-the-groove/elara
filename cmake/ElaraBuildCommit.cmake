@@ -1,5 +1,5 @@
 # Writes OUTPUT from TEMPLATE with the commit the sources at SOURCE_DIR are at
-# (ADR-0190): ELARA_COMMIT, its 40 hexadecimal digits, and ELARA_COMMIT_TIME,
+# (ADR-0192): ELARA_COMMIT, its 40 hexadecimal digits, and ELARA_COMMIT_TIME,
 # its time in seconds since 1970. Outside a git checkout, or without GIT, the
 # commit is empty and its time 0. Run at every build (cmake -P); the file is
 # only written when it changes, so an unchanged commit rebuilds nothing.
