@@ -1,6 +1,6 @@
 # 0130. Symbols are edited where they are drawn
 
-- Status: Accepted
+- Status: Accepted; the double click superseded by 0178
 - Date: 2026-11-27
 
 ## Context

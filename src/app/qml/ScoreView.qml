@@ -813,7 +813,7 @@ Item {
                 id: sheet
 
                 required property int index
-                /// The symbol under the pointer on this page that a double click
+                /// The symbol under the pointer on this page that a click
                 /// edits (ScoreDocument::symbolAt()); empty while there is none.
                 property var symbol: ({})
 
@@ -954,7 +954,7 @@ Item {
                                 }
                             }
 
-                            // The symbol under the pointer that a double click edits
+                            // The symbol under the pointer that a click edits
                             // (ADR-0130): lit over the page, which is not painted again.
                             Rectangle {
                                 readonly property real scale: root.unit * root.shownZoom
@@ -1072,9 +1072,11 @@ Item {
                                 }
                             }
 
-                            // A click puts the caret on the beat and string under it and
-                            // moves playback to that note; a drag still scrolls. One
-                            // handler for both, so neither takes the click from the other.
+                            // A click on a symbol edits it where it is (ADR-0178); a
+                            // click anywhere else puts the caret on the beat and string
+                            // under it and moves playback to that note. A drag still
+                            // scrolls. One handler for both, so neither takes the click
+                            // from the other.
                             TapHandler {
                                 acceptedButtons: Qt.LeftButton
                                 gesturePolicy: TapHandler.ReleaseWithinBounds
@@ -1082,8 +1084,13 @@ Item {
                                     const scale = root.unit * root.shownZoom;
                                     const x = eventPoint.position.x / scale;
                                     const y = eventPoint.position.y / scale;
-                                    const seconds = root.document.secondsAt(sheet.index, x, y);
                                     root.forceActiveFocus();
+                                    const symbol = root.document.symbolAt(sheet.index, x, y);
+                                    if (symbol.kind !== undefined) {
+                                        root.editSymbol(sheet.index, symbol);
+                                        return;
+                                    }
+                                    const seconds = root.document.secondsAt(sheet.index, x, y);
                                     const placed = root.document.placeCaret(sheet.index, x, y);
                                     if (seconds < 0)
                                         return;
@@ -1092,13 +1099,6 @@ Item {
                                         root.parkAt(seconds);
                                     else
                                         root.seekRequested(seconds);
-                                }
-                                // A second click on a symbol edits it where it is.
-                                onDoubleTapped: eventPoint => {
-                                    const scale = root.unit * root.shownZoom;
-                                    root.editSymbol(sheet.index, root.document.symbolAt(
-                                                        sheet.index, eventPoint.position.x / scale,
-                                                        eventPoint.position.y / scale));
                                 }
                             }
                         }
