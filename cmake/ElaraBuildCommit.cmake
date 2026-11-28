@@ -1,0 +1,20 @@
+# Writes OUTPUT from TEMPLATE with the commit the sources at SOURCE_DIR are at
+# (ADR-0190): ELARA_COMMIT, its 40 hexadecimal digits, and ELARA_COMMIT_TIME,
+# its time in seconds since 1970. Outside a git checkout, or without GIT, the
+# commit is empty and its time 0. Run at every build (cmake -P); the file is
+# only written when it changes, so an unchanged commit rebuilds nothing.
+set(ELARA_COMMIT "")
+set(ELARA_COMMIT_TIME 0)
+if(GIT)
+  execute_process(
+    COMMAND "${GIT}" -C "${SOURCE_DIR}" log -1 "--format=%H %ct"
+    OUTPUT_VARIABLE _elara_commit
+    RESULT_VARIABLE _elara_git_result
+    ERROR_QUIET
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(_elara_git_result EQUAL 0 AND _elara_commit MATCHES "^([0-9a-f]+) ([0-9]+)$")
+    set(ELARA_COMMIT "${CMAKE_MATCH_1}")
+    set(ELARA_COMMIT_TIME "${CMAKE_MATCH_2}")
+  endif()
+endif()
+configure_file("${TEMPLATE}" "${OUTPUT}" @ONLY)

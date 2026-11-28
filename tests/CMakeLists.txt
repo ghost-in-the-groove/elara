@@ -109,6 +109,10 @@ target_compile_definitions(elara_notation_tests PRIVATE ELARA_FONT_DIR="${ELARA_
 elara_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp
   LIBRARIES elara_cli_steps elara_cli_json)
 
+# Whether a newer Elara is out, from GitHub's answers (ADR-0190).
+elara_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES elara::update)
+target_compile_definitions(elara_update_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
+
 add_subdirectory(cli)
 
 # Benchmarks: built on demand (`python scripts/elara.py bench`, release preset),

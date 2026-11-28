@@ -4,6 +4,7 @@
 // Subcommands live in *_commands.cpp; each registers itself with a callback that
 // stores its exit code in the shared Context.
 #include <elara/core/version.hpp>
+#include <elara/update/check.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -21,10 +22,14 @@ namespace {
 
 int runVersion(bool json) {
     if (json) {
+        // The commit the sources were at, empty outside a git checkout (ADR-0190).
+        const elara::update::Build build = elara::update::thisBuild();
         elara::cli::JsonWriter out;
         out.beginObject()
             .field("name", "elara")
             .field("version", elara::core::version())
+            .field("commit", build.commit)
+            .field("commitTime", build.commitTime)
             .endObject();
         std::cout << out.text() << '\n';
     } else {
@@ -58,6 +63,7 @@ int main(int argc, char** argv) {
     addFileCommands(app, context);
     addFontCommands(app, context);
     addRenderCommands(app, context);
+    addUpdateCommands(app, context);
 
     try {
         app.parse(argc, argv);

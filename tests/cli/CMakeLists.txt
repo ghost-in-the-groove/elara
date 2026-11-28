@@ -6,7 +6,40 @@ set_tests_properties(cli.version PROPERTIES
 
 add_test(NAME cli.version_json COMMAND elara-cli --json version)
 set_tests_properties(cli.version_json PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"version\":\"${PROJECT_VERSION}\"")
+  PASS_REGULAR_EXPRESSION "\"version\":\"${PROJECT_VERSION}\",\"commit\":\"([0-9a-f]+)?\",\"commitTime\":[0-9]+}")
+
+# Whether a newer Elara is out, from GitHub's answers saved in files
+# (ADR-0190): the highest release newer than the build, nothing when the build
+# is as new, and while nothing is released, main's commits since the build.
+set(_update "${CMAKE_CURRENT_SOURCE_DIR}/update")
+add_test(NAME cli.update_check_release
+  COMMAND elara-cli --json update-check --releases "${_update}/releases.json" --build-version 0.2.0)
+set_tests_properties(cli.update_check_release PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"asked\":\\[\"https://api\\.github\\.com/repos/ghost-in-the-groove/elara/releases\\?per_page=30\"\\],\"status\":\"new-release\",\"version\":\"0\\.3\\.0\",\"head\":\"\",\"changes\":0,\"summary\":\"\",\"date\":\"2026-12-01\",\"page\":\"https://github\\.com/ghost-in-the-groove/elara/releases/tag/v0\\.3\\.0\"")
+add_test(NAME cli.update_check_release_text
+  COMMAND elara-cli update-check --releases "${_update}/releases.json" --build-version 0.2.0)
+set_tests_properties(cli.update_check_release_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "^Elara 0\\.3\\.0 is out \\(2026-12-01\\): https://github\\.com/")
+add_test(NAME cli.update_check_up_to_date
+  COMMAND elara-cli --json update-check --releases "${_update}/releases.json" --build-version 0.3.0)
+set_tests_properties(cli.update_check_up_to_date PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"status\":\"up-to-date\",\"version\":\"\",")
+add_test(NAME cli.update_check_main
+  COMMAND elara-cli --json update-check --releases "${_update}/no-releases.json"
+    --main "${_update}/main.json"
+    --main-link "<https://api.github.com/repositories/1/commits?sha=main&per_page=1&page=12>; rel=\"last\""
+    --build-version 0.1.0 --build-commit 1111111111111111111111111111111111111111 --build-time 1795166130)
+set_tests_properties(cli.update_check_main PROPERTIES
+  PASS_REGULAR_EXPRESSION "/elara/commits\\?sha=main&per_page=1&since=2026-11-20T09:15:31Z\"\\],\"status\":\"new-on-main\",\"version\":\"\",\"head\":\"2+\",\"changes\":12,\"summary\":\"Draw the staves' lines dimmer on the dark page\",\"date\":\"2026-11-28\",\"page\":\"https://github\\.com/ghost-in-the-groove/elara/compare/1+\\.\\.\\.2+\",\"download\":\"https://github\\.com/ghost-in-the-groove/elara/actions/workflows/package\\.yml\\?query=branch%3Amain\"}")
+add_test(NAME cli.update_check_needs_main
+  COMMAND elara-cli update-check --releases "${_update}/no-releases.json"
+    --build-commit 1111111111111111111111111111111111111111 --build-time 1795166130)
+set_tests_properties(cli.update_check_needs_main PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: the check needs main's commits since this build \\(--main\\)")
+add_test(NAME cli.update_check_rate_limited
+  COMMAND elara-cli update-check --releases "${_update}/rate-limited.json")
+set_tests_properties(cli.update_check_rate_limited PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: GitHub answered: API rate limit exceeded")
 
 set(_tone_wav "${CMAKE_CURRENT_BINARY_DIR}/tone.wav")
 add_test(NAME cli.render_tone
