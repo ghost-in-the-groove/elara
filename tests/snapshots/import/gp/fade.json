@@ -1,0 +1,140 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [],
+ "song": {
+  "format": "elara",
+  "formatVersion": 1,
+  "generator": "Elara",
+  "info": {
+   "title": "Corpus Fade",
+   "subtitle": "Guitar Pro 5.00",
+   "artist": "Ghost in the Groove",
+   "copyright": "CC0 1.0",
+   "transcriber": "Elara contributors"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {
+    "tempoChanges": [
+     {
+      "bpm": 90,
+      "offset": "1/4"
+     }
+    ]
+   },
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitar",
+    "instrument": {
+     "name": "Acoustic Guitar (steel)",
+     "kind": "fretted",
+     "midiProgram": 25,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.8125
+    },
+    "mixChanges": [
+     {
+      "measure": 0,
+      "offset": "1/4",
+      "volume": 0.25
+     },
+     {
+      "measure": 0,
+      "offset": "1/4",
+      "pan": 0.5
+     }
+    ],
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A3",
+            "string": 3,
+            "fret": 2,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B3",
+            "string": 3,
+            "fret": 4,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 2,
+            "fret": 3,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 2,
+            "fret": 5,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "1",
+          "notes": [
+           {
+            "pitch": "G4",
+            "string": 1,
+            "fret": 3,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 5.1667,
+ "issues": []
+}

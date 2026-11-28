@@ -270,6 +270,39 @@ TEST_CASE("Guitar Pro 5: directions become signs and jumps", "[io][guitarpro]") 
     CHECK(song.measureHeader(0) == song.measureHeader(5));
 }
 
+TEST_CASE("Guitar Pro 5.00: a mix table is read to its end, wah included", "[io][guitarpro]") {
+    // Version 5.00 writes a mix table's wah as 5.10 does, without the two
+    // names after it; reading one byte short took every later beat apart.
+    const ImportResult result = load("fade.gp5");
+    const core::Song& song = result.song;
+    CHECK(result.warnings.empty());
+    CHECK(core::validate(song).empty());
+    CHECK(song.info().subtitle == "Guitar Pro 5.00");
+    // The second beat turns the guitar down to 4 of 16, pans it to 12 (half
+    // right) and slows down to 90 (ADR-0191).
+    CHECK(song.track(0).mixChanges() ==
+          std::vector<core::MixChange>{{.measure = 0,
+                                        .offset = core::Fraction(1, 4),
+                                        .parameter = core::MixParameter::Volume,
+                                        .value = 0.25},
+                                       {.measure = 0,
+                                        .offset = core::Fraction(1, 4),
+                                        .parameter = core::MixParameter::Pan,
+                                        .value = 0.5}});
+    REQUIRE(song.measureHeader(0).tempoChanges.size() == 1);
+    CHECK(song.measureHeader(0).tempoChanges[0].offset == core::Fraction(1, 4));
+    CHECK(song.measureHeader(0).tempoChanges[0].tempo == core::Tempo(90));
+    // The beats after the table read as written.
+    const core::Staff& staff = song.track(0).staff(0);
+    const auto& bar1 = staff.measure(0).voices[0].beats;
+    REQUIRE(bar1.size() == 4);
+    CHECK(bar1[2].notes[0].position == core::FretPosition{.string = 2, .fret = 3});
+    CHECK(bar1[3].notes[0].position == core::FretPosition{.string = 2, .fret = 5});
+    const auto& bar2 = staff.measure(1).voices[0].beats;
+    REQUIRE(bar2.size() == 1);
+    CHECK(bar2[0].notes[0].position == core::FretPosition{.string = 1, .fret = 3});
+}
+
 TEST_CASE("Guitar Pro 4: a band keeps its instruments, drums and tempo changes",
           "[io][guitarpro]") {
     const ImportResult result = load("quartet.gp4");
