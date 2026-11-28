@@ -283,13 +283,18 @@ Item {
 
     // Keyboard entry: the caret follows the keys and stays in view.
     property bool revealPending: false
+    /// Another track or view was asked for: once its pages come, the view
+    /// goes to the caret on them at once. A scroll would start from where the
+    /// pages before stood, which says nothing about the new ones.
+    property bool jumpPending: false
 
     function reveal() {
         revealPending = true;
         revealCaret();
         touched();
     }
-    function revealCaret() {
+    /// Scrolls the caret into view, or puts it there at once when `jump`.
+    function revealCaret(jump = false) {
         const page = document.caretPage;
         if (page < 0 || pageHeight <= 0)
             return;
@@ -310,8 +315,14 @@ Item {
             x = Math.max(list.originX, left - margin);
         else if (right + margin > x + list.width)
             x = right + margin - list.width;
-        if (y !== list.contentY || x !== list.contentX)
+        if (jump) {
+            scrollY.stop();
+            scrollX.stop();
+            list.contentY = y;
+            list.contentX = x;
+        } else if (y !== list.contentY || x !== list.contentX) {
             scrollTo(y, x);
+        }
     }
     /// Where the caret's bottom left is in the view.
     function caretPoint(): point {
@@ -555,9 +566,11 @@ Item {
         // and the playback cursor's system while it plays.
         function onTrackChanged() {
             root.revealPending = !root.playing;
+            root.jumpPending = root.revealPending;
         }
         function onViewChanged() {
             root.revealPending = !root.playing;
+            root.jumpPending = root.revealPending;
         }
         // An edit's layout moved the caret's staff: scroll as far, so that it
         // stays where it was on screen, when it was in view.
@@ -578,7 +591,13 @@ Item {
             list.contentY = Math.max(highest, Math.min(Math.max(highest, lowest), y + shift));
         }
         function onCaretChanged() {
-            if (root.revealPending) {
+            // The caret of another track or view waits for its pages: those
+            // shown meanwhile are the ones it leaves.
+            if (root.jumpPending && !root.document.busy) {
+                root.revealCaret(true);
+                root.jumpPending = false;
+                root.revealPending = false;
+            } else if (root.revealPending && !root.jumpPending) {
                 root.revealCaret();
                 root.revealPending = root.document.busy;
             }
