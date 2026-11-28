@@ -122,14 +122,17 @@ void ScorePage::schedule() {
 
 void ScorePage::repaint() {
     settle_.stop();
-    if (document_ == nullptr || width() <= 0.0 || height() <= 0.0) {
+    // A page out of any window shows nothing: when the page count changes the
+    // old pages leave the scene before they are deleted, and they still hear
+    // the relayout. One that comes into a window paints then (itemChange()).
+    if (document_ == nullptr || window() == nullptr || width() <= 0.0 || height() <= 0.0) {
         return;
     }
     auto page = document_->page(index_);
     if (!page || page->width <= 0.0) {
         return;
     }
-    const double ratio = window() != nullptr ? window()->effectiveDevicePixelRatio() : 1.0;
+    const double ratio = window()->effectiveDevicePixelRatio();
     double scale = width() / page->width;
     const double side = std::max(page->width, page->bottom - page->top) * scale * ratio;
     const double pixels = page->width * (page->bottom - page->top) * scale * scale * ratio * ratio;
