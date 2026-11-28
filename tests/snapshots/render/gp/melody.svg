@@ -146,7 +146,8 @@
 <text class="t fretNumber" x="50.623" y="70.53" style="font-size:1.8px" text-anchor="middle" stroke="none">0</text>
 <rect class="knockout" x="49.352" y="67.474" width="1.075" height="1.144" fill="white" stroke="none"/>
 <text class="t technique" x="49.889" y="68.514" style="font-size:1.3px" text-anchor="middle" stroke="none">P</text>
-<text class="t bend" x="46.389" y="59.439" style="font-size:1.35px" text-anchor="start" stroke="none">w/bar -1/2</text>
+<text class="t bend" x="46.389" y="59.439" style="font-size:1.35px" text-anchor="start" stroke="none">w/bar</text>
+<text class="t bend" x="50.09" y="59.439" style="font-size:1.35px" text-anchor="start" stroke="none">-1/2</text>
 <text class="t technique" x="42.415" y="56.789" style="font-size:1.55px;font-style:italic" text-anchor="start" stroke="none">let ring</text>
 <text class="t technique" x="28.3" y="55.089" style="font-size:1.55px" text-anchor="middle" stroke="none">T</text>
 <text class="t tempo" x="19.468" y="24.204" style="font-size:2px;font-weight:bold" text-anchor="start" stroke="none">= 75</text>
