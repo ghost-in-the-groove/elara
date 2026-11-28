@@ -15,6 +15,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <functional>
 #include <limits>
@@ -178,6 +179,11 @@ Timing chooseTiming(const Song& song, const PlayedMeasures& played,
     }
     if (!played.straight) {
         std::ranges::for_each(played.start, add);
+    }
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        for (const core::MixChange& change : song.track(t).mixChanges()) {
+            add(played.written[change.measure] + change.offset);
+        }
     }
     for (const SoundingNote& note : notes) {
         // Whole ticks for the start and the length mean whole ticks for the end.
@@ -686,6 +692,61 @@ void addPedal(MidiTrack& track, int channelNumber, const Song& song, std::size_t
     }
 }
 
+// A volume or pan as the value of its controller: volume from 0 to 127, pan
+// with 64 the centre, 1 hard left and 127 hard right (ADR-0020).
+int controllerOf(core::MixParameter parameter, double value) {
+    const double raw =
+        parameter == core::MixParameter::Volume ? value * 127.0 : 64.0 + (value * 63.0);
+    return std::clamp(static_cast<int>(std::lround(raw)), 0, 127);
+}
+
+// The mix changes of track t as channel volume (7) and pan (10), every time
+// their measure is played (ADR-0191). A gradual change steps the controller
+// on by one value at a time, evenly, until the next change of the same
+// parameter sets the value it moves to.
+void addMixChanges(MidiTrack& track, int channelNumber, const Song& song, std::size_t t,
+                   const PlayedMeasures& played, const Timing& timing) {
+    const std::vector<core::MixChange>& changes = song.track(t).mixChanges();
+    struct Point {
+        Fraction at;
+        double value = 0.0;
+        bool gradual = false;
+    };
+    for (const core::MixParameter parameter :
+         {core::MixParameter::Volume, core::MixParameter::Pan}) {
+        const int number = parameter == core::MixParameter::Volume ? 7 : 10;
+        std::vector<Point> points;
+        for (std::size_t k = 0; k < played.order.size(); ++k) {
+            const auto [first, last] =
+                std::ranges::equal_range(changes, played.order[k], {}, &core::MixChange::measure);
+            for (auto change = first; change != last; ++change) {
+                if (change->parameter == parameter) {
+                    points.push_back({.at = played.start[k] + change->offset,
+                                      .value = change->value,
+                                      .gradual = change->gradual});
+                }
+            }
+        }
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            const Point& point = points[i];
+            const int from = controllerOf(parameter, point.value);
+            track.events.push_back(
+                channel(timing.ticks(point.at), detail::kController, channelNumber, number, from));
+            if (!point.gradual || i + 1 == points.size()) {
+                continue;
+            }
+            const Point& next = points[i + 1];
+            const int steps = std::abs(controllerOf(parameter, next.value) - from);
+            const int direction = controllerOf(parameter, next.value) > from ? 1 : -1;
+            for (int step = 1; step < steps; ++step) {
+                const Fraction at = point.at + ((next.at - point.at) * Fraction(step, steps));
+                track.events.push_back(channel(timing.ticks(at), detail::kController, channelNumber,
+                                               number, from + (direction * step)));
+            }
+        }
+    }
+}
+
 } // namespace
 
 ExportResult exportMidi(const Song& song, const MidiOptions& options) {
@@ -747,12 +808,11 @@ ExportResult exportMidi(const Song& song, const MidiOptions& options) {
         const core::TrackMix& mix = track.mix();
         if (mix.volume != core::TrackMix::kDefaultVolume) {
             out.events.push_back(channel(0, detail::kController, channelNumber, 7,
-                                         static_cast<int>(std::lround(mix.volume * 127.0))));
+                                         controllerOf(core::MixParameter::Volume, mix.volume)));
         }
         if (mix.pan != 0.0) {
-            out.events.push_back(channel(
-                0, detail::kController, channelNumber, 10,
-                std::clamp(static_cast<int>(std::lround(64.0 + (mix.pan * 63.0))), 0, 127)));
+            out.events.push_back(channel(0, detail::kController, channelNumber, 10,
+                                         controllerOf(core::MixParameter::Pan, mix.pan)));
         }
         if (mix.mute || mix.solo) {
             trackWarnings[t].add(track.name(), "mute and solo dropped");
@@ -779,6 +839,12 @@ ExportResult exportMidi(const Song& song, const MidiOptions& options) {
         const auto pedalFrom = static_cast<std::ptrdiff_t>(out.events.size());
         addPedal(out, channelNumber, song, t, played, timing);
         std::inplace_merge(out.events.begin() + header, out.events.begin() + pedalFrom,
+                           out.events.end(), byTick);
+        // The mix changes after the notes struck with them.
+        const auto mixFrom = static_cast<std::ptrdiff_t>(out.events.size());
+        addMixChanges(out, channelNumber, song, t, played, timing);
+        std::stable_sort(out.events.begin() + mixFrom, out.events.end(), byTick);
+        std::inplace_merge(out.events.begin() + header, out.events.begin() + mixFrom,
                            out.events.end(), byTick);
         reportDropped(track, trackWarnings[t]);
         out.end = end;
