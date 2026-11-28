@@ -2601,13 +2601,10 @@ void Startup::finish(bool ok, const QString& detail) {
     }
     // The update check reaches GitHub over HTTPS (ADR-0192): a TLS backend
     // comes with the app, which packages are smoke-tested from.
-    if (ok && options_.smokeTest) {
-        std::printf("tls: %s\n", qPrintable(QSslSocket::activeBackend()));
-        if (!QSslSocket::supportsSsl()) {
-            ok = false;
-            outcome = QStringLiteral("no TLS backend for HTTPS (found: %1)")
-                          .arg(QSslSocket::availableBackends().join(QStringLiteral(", ")));
-        }
+    if (ok && options_.smokeTest && !QSslSocket::supportsSsl()) {
+        ok = false;
+        outcome = QStringLiteral("no TLS backend for HTTPS (found: %1)")
+                      .arg(QSslSocket::availableBackends().join(QStringLiteral(", ")));
     }
     // The window carries the app icon up to the largest size a taskbar asks
     // for (ADR-0064).
@@ -2628,6 +2625,10 @@ void Startup::finish(bool ok, const QString& detail) {
     // the count of layouts they expect is off on one platform, this says where.
     if (!layoutSteps_.isEmpty()) {
         std::printf("layouts after steps:%s\n", qPrintable(layoutSteps_));
+    }
+    // Which TLS backend a package carries, for its smoke test's log.
+    if (options_.smokeTest) {
+        std::printf("tls: %s\n", qPrintable(QSslSocket::activeBackend()));
     }
     QCoreApplication::exit(ok ? EXIT_SUCCESS : EXIT_FAILURE);
 }
