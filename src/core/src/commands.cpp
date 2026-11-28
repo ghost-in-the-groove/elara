@@ -42,6 +42,10 @@ void RemoveMeasures::apply(Song& song) {
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         layouts_.push_back(song.measureLayouts(LayoutScope::ofTrack(t)));
     }
+    mixChanges_.reserve(song.trackCount());
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        mixChanges_.push_back(song.track(t).mixChanges());
+    }
 
     for (std::size_t m = at_; m < at_ + count_; ++m) {
         headers_.push_back(std::move(song.measureHeader(m)));
@@ -78,9 +82,13 @@ void RemoveMeasures::revert(Song& song) {
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         song.setMeasureLayouts(LayoutScope::ofTrack(t), std::move(layouts_[t + 1]));
     }
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        song.setMixChanges(t, std::move(mixChanges_[t]));
+    }
     headers_.clear();
     measures_.clear();
     layouts_.clear();
+    mixChanges_.clear();
 }
 
 // ---- Tracks ------------------------------------------------------------------
@@ -229,6 +237,12 @@ void SetTrackMix::swapWith(Song& song) {
     mix_ = previous;
 }
 
+void SetMixChanges::swapWith(Song& song) {
+    std::vector<MixChange> previous = song.track(track_).mixChanges();
+    song.setMixChanges(track_, std::move(changes_)); // sorts them, or throws untouched
+    changes_ = std::move(previous);
+}
+
 void SetTrackName::swapWith(Song& song) {
     Track& track = song.track(track_);
     std::string previous = track.name();
@@ -266,7 +280,14 @@ std::size_t RemoveMeasures::heldBytes() const noexcept {
     for (const MeasureLayouts& layouts : layouts_) {
         bytes += detail::sharedBytes(layouts);
     }
+    for (const std::vector<MixChange>& changes : mixChanges_) {
+        bytes += detail::heapBytes(changes);
+    }
     return bytes;
+}
+
+std::size_t SetMixChanges::heldBytes() const noexcept {
+    return detail::heapBytes(changes_);
 }
 
 std::size_t SetMeasureLayouts::heldBytes() const noexcept {

@@ -76,6 +76,7 @@ void writeTracks(JsonWriter& json, const core::Song& song) {
             .field("mute", mix.mute)
             .field("solo", mix.solo)
             .endObject()
+            .field("mixChanges", track.mixChanges().size()) // ADR-0191
             .key("tuning");
         if (first.tuning()) {
             json.string(first.tuning()->toString());
@@ -202,6 +203,9 @@ void printSongText(const core::Song& song) {
             std::cout << std::format(", volume {}, pan {}{}{}", jsonNumber(mix.volume),
                                      jsonNumber(mix.pan), mix.mute ? ", muted" : "",
                                      mix.solo ? ", solo" : "");
+        }
+        if (const std::size_t changes = track.mixChanges().size(); changes > 0) {
+            std::cout << std::format(", {} mix {}", changes, changes == 1 ? "change" : "changes");
         }
         std::cout << '\n';
     }

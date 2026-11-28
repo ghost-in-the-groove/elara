@@ -59,6 +59,12 @@ core::Song richSong() {
     song.appendMeasures(5);
     song.track(0).setMix(TrackMix{.volume = 0.65, .pan = -0.5, .mute = false, .solo = true});
     song.track(3).setMix(TrackMix{.volume = 1.0, .pan = 0.0, .mute = true, .solo = false});
+    song.setMixChanges(0, {{.measure = 1,
+                            .offset = Fraction(3, 8),
+                            .parameter = core::MixParameter::Volume,
+                            .value = 0.25,
+                            .gradual = true},
+                           {.measure = 3, .parameter = core::MixParameter::Pan, .value = -0.75}});
 
     song.measureHeader(1).timeSignature = TimeSignature(6, 8);
     song.measureHeader(1).keySignature = KeySignature(-3, KeyMode::Minor);
@@ -594,4 +600,38 @@ TEST_CASE("Native files are saved atomically and loaded back", "[io][native]") {
     CHECK_FALSE(loadNative(tempFile("elara-test-missing.elara")).has_value());
     CHECK_THROWS_AS(saveNative(other, tempFile("elara-no-such-dir") / "x" / "song.elara"),
                     std::runtime_error);
+}
+
+TEST_CASE("Mix changes are written by measure, offset and the key of what they set",
+          "[io][native]") {
+    core::Song song;
+    song.addTrack(preset("piano"));
+    song.appendMeasures(3);
+    song.setMixChanges(
+        0, {{.measure = 0, .offset = core::Fraction(1, 2), .value = 0.5, .gradual = true},
+            {.measure = 2, .parameter = core::MixParameter::Pan, .value = 1.0}});
+    const std::string json = songToJson(song);
+    CHECK(json.find(R"("mixChanges":[{"measure":0,"offset":"1/2","volume":0.5,"gradual":true},)"
+                    R"({"measure":2,"pan":1}])") != std::string::npos);
+    const auto loaded = songFromJson(json);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->track(0).mixChanges() == song.track(0).mixChanges());
+
+    const auto error = [](std::string_view changes) {
+        const std::string text =
+            std::string(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[)") +
+            R"({"name":"P","instrument":{"kind":"pitched"},"mixChanges":)" + std::string(changes) +
+            R"(,"staves":[{"clef":"treble"}]}]})";
+        const auto result = songFromJson(text);
+        REQUIRE_FALSE(result.has_value());
+        return result.error().message;
+    };
+    CHECK(error(R"([{"measure":1,"volume":0.5}])").starts_with("tracks[0].mixChanges[0].measure:"));
+    CHECK(error(R"([{"measure":0}])").find("either") != std::string::npos);
+    CHECK(error(R"([{"measure":0,"volume":0.5,"pan":0}])").find("either") != std::string::npos);
+    CHECK(error(R"([{"measure":0,"pan":-2}])").starts_with("tracks[0].mixChanges[0].pan:"));
+    CHECK(
+        error(R"([{"measure":0,"offset":"1","volume":0.5}])").starts_with("tracks[0].mixChanges:"));
+    CHECK(error(R"([{"measure":0,"volume":0.5},{"measure":0,"volume":1}])")
+              .find("two volume changes") != std::string::npos);
 }

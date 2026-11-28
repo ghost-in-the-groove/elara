@@ -2,7 +2,7 @@
  "format": "guitarpro",
  "out": null,
  "warnings": [
-  "Drums: instrument and volume changes dropped (measure 2)",
+  "Drums: gradual volume and pan changes written as sudden ones (measure 2)",
   "Melody: lyrics after the last note dropped"
  ],
  "song": {
@@ -223,6 +223,16 @@
     "mix": {
      "volume": 1
     },
+    "mixChanges": [
+     {
+      "measure": 1,
+      "volume": 0.625
+     },
+     {
+      "measure": 1,
+      "pan": 0.5
+     }
+    ],
     "staves": [
      {
       "clef": "percussion",

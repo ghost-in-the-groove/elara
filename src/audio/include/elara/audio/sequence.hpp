@@ -4,6 +4,7 @@
 
 #include <elara/audio/synth.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -12,7 +13,8 @@
 
 namespace elara::core {
 class Song;
-}
+enum class MixParameter : std::uint8_t;
+} // namespace elara::core
 
 namespace elara::audio {
 
@@ -69,6 +71,21 @@ struct NoteEvent {
     int velocity = 80;
     friend bool operator==(const NoteEvent&, const NoteEvent&) = default;
 };
+
+/// A track's volume or pan as it is played (ADR-0191): from `time` seconds
+/// on, `value` (TrackMix's range). A gradual point moves in a straight line
+/// to the next point's value, reached at that point's time.
+struct MixPoint {
+    double time = 0.0;
+    double value = 0.0;
+    bool gradual = false;
+    friend bool operator==(const MixPoint&, const MixPoint&) = default;
+};
+
+/// The value at `seconds` of a volume or pan that changes at `points`
+/// (ordered by time) and is `start` before the first of them.
+[[nodiscard]] double mixValueAt(std::span<const MixPoint> points, double seconds,
+                                double start) noexcept;
 
 /// The playback speed's range: a quarter of the written tempo to twice it.
 inline constexpr double kMinSpeed = 0.25;
@@ -132,6 +149,12 @@ public:
     /// Seconds from the start to the end of the last played measure.
     [[nodiscard]] double duration() const noexcept { return duration_; }
 
+    /// How `parameter` of `track` changes as the song is played (ADR-0191):
+    /// each of the track's mix changes every time its measure is played,
+    /// ordered by time; none for a track without any.
+    [[nodiscard]] std::span<const MixPoint> mixPoints(std::size_t track,
+                                                      core::MixParameter parameter) const noexcept;
+
     /// A count-in for playback from `seconds`: the beats of one measure of the
     /// measure played there (its time signature's pulse), at the tempo there.
     /// Before the start, the first measure's; after the end, the last one's.
@@ -170,6 +193,8 @@ private:
     std::vector<PlayedMeasure> measures_;
     std::vector<PlayedNote> notes_;
     std::vector<std::vector<NoteEvent>> trackEvents_; // by track, the metronome's last
+    // By track, then volume and pan; empty when no track has mix changes.
+    std::vector<std::array<std::vector<MixPoint>, 2>> mixPoints_;
     std::size_t eventCount_ = 0;
     double duration_ = 0.0;
     double speed_ = 1.0;

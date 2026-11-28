@@ -16,6 +16,22 @@ namespace elara::audio {
 namespace {
 
 constexpr std::size_t kParallelFrames = 8192; // frames x tracks worth starting threads for
+// Frames over which a changing level moves in a straight line (ADR-0191),
+// counted from the start of the song.
+constexpr std::int64_t kMixFrames = 256;
+
+// Adds `track` to `left` and `right` at a level moving from `from` to `to`
+// over the block of kMixFrames that starts `into` frames before `track`:
+// each frame's level depends on its place in the block alone.
+void rampInto(std::span<const float> track, detail::TrackLevel from, detail::TrackLevel to,
+              std::int64_t into, std::span<float> left, std::span<float> right) noexcept {
+    for (std::size_t i = 0; i < track.size(); ++i) {
+        const float t = static_cast<float>(into + static_cast<std::int64_t>(i) + 1) /
+                        static_cast<float>(kMixFrames);
+        left[i] += track[i] * (from.left + ((to.left - from.left) * t));
+        right[i] += track[i] * (from.right + ((to.right - from.right) * t));
+    }
+}
 
 } // namespace
 
@@ -25,6 +41,15 @@ struct OfflineRenderer::TrackPlayer {
     std::size_t next = 0;
     std::vector<float> buffer{};
     std::vector<LoggedEvent> dispatched{};
+    // How the track's volume and pan change (ADR-0191), from its mix.
+    detail::MixCurve curve{};
+    core::TrackMix mix{};
+    bool audible = true;
+    float headroom = 1.0f;
+
+    [[nodiscard]] detail::TrackLevel levelAt(std::int64_t frame, double rate) const noexcept {
+        return curve.levelAt(static_cast<double>(frame) / rate, mix, audible, headroom);
+    }
 
     void render(std::int64_t from, std::size_t count, std::size_t track, bool log) {
         buffer.assign(count, 0.0f);
@@ -65,8 +90,12 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
         const core::Instrument& instrument = song.track(t).instrument();
         timbres_.push_back(timbreFor(instrument));
         sounds_.push_back(bank->soundName(instrument));
-        players_.push_back(
-            TrackPlayer{.sound = bank->sound(instrument, rate), .events = std::move(events[t])});
+        players_.push_back(TrackPlayer{.sound = bank->sound(instrument, rate),
+                                       .events = std::move(events[t]),
+                                       .curve = detail::MixCurve::of(sequence, t),
+                                       .mix = song.track(t).mix(),
+                                       .audible = song.audible(t),
+                                       .headroom = headroom});
     }
     // The metronome plays after the tracks, so its index is its track's.
     if (!events[tracks].empty()) {
@@ -83,6 +112,7 @@ OfflineRenderer::OfflineRenderer(OfflineRenderer&&) noexcept = default;
 OfflineRenderer& OfflineRenderer::operator=(OfflineRenderer&&) noexcept = default;
 
 std::size_t OfflineRenderer::render(std::span<float> out) {
+    const double rate = options_.sampleRate;
     const auto count = static_cast<std::size_t>(
         std::min(static_cast<std::int64_t>(out.size() / 2), frames_ - position_));
     if (count == 0) {
@@ -99,8 +129,32 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
     const std::span<float> left(mix_.data(), count);
     const std::span<float> right(mix_.data() + count, count);
     for (std::size_t t = 0; t < players_.size(); ++t) {
-        const detail::TrackLevel level{.left = levels_[2 * t], .right = levels_[(2 * t) + 1]};
-        detail::mixInto(players_[t].buffer, level, level, left, right);
+        const TrackPlayer& player = players_[t];
+        if (player.curve.empty()) {
+            const detail::TrackLevel level{.left = levels_[2 * t], .right = levels_[(2 * t) + 1]};
+            detail::mixInto(player.buffer, level, level, left, right);
+            continue;
+        }
+        // Along its mix changes, in straight lines between the levels at the
+        // edges of blocks counted from the start: the same however the
+        // frames are split into calls.
+        for (std::size_t done = 0; done < count;) {
+            const std::int64_t frame = position_ + static_cast<std::int64_t>(done);
+            const std::int64_t start = frame - (frame % kMixFrames);
+            const auto piece = static_cast<std::size_t>(std::min<std::int64_t>(
+                static_cast<std::int64_t>(count - done), start + kMixFrames - frame));
+            const detail::TrackLevel from = player.levelAt(start, rate);
+            const detail::TrackLevel to = player.levelAt(start + kMixFrames, rate);
+            const std::span<const float> part = std::span(player.buffer).subspan(done, piece);
+            if (from == to) {
+                detail::mixInto(part, from, to, left.subspan(done, piece),
+                                right.subspan(done, piece));
+            } else {
+                rampInto(part, from, to, frame - start, left.subspan(done, piece),
+                         right.subspan(done, piece));
+            }
+            done += piece;
+        }
     }
     for (std::size_t i = 0; i < count; ++i) {
         out[2 * i] = detail::limit(left[i]);

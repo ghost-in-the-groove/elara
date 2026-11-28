@@ -602,3 +602,29 @@ TEST_CASE("Player: a song prepared for another sample rate is not published", "[
     CHECK_FALSE(player.publish(other.preparer()(played, sequence)));
     CHECK(player.duration() == 0.0);
 }
+
+// ADR-0191: the player follows a track's mix changes from its fader, and a
+// fader moved while it plays still sets the level before the first change.
+TEST_CASE("Player: a track's mix changes move its level as it plays", "[audio][player][mix]") {
+    using elara::core::MixParameter;
+    Song s = song(3, 60);
+    s.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Volume, .value = 0.0}});
+    s.setMixChanges(1, {{.measure = 1, .parameter = MixParameter::Volume, .value = 0.0}});
+    Player player(kRate, 256);
+    player.load(s, Sequence(s));
+    player.play();
+    const std::vector<float> played = play(player, 4.0);
+    CHECK(peakLevel(between(played, 0.0, 1.9)) > 0.0f);
+    CHECK(peakLevel(between(played, 2.02, 4.0)) == 0.0f); // silent a block after the change
+
+    // A seek back before the change plays at the fader again.
+    player.seek(0.5);
+    CHECK(peakLevel(play(player, 0.5)) > 0.0f);
+    // Muting the tracks silences them before the change too.
+    Song muted = s;
+    muted.track(0).setMix(TrackMix{.mute = true});
+    muted.track(1).setMix(TrackMix{.mute = true});
+    player.updateMix(muted);
+    (void)play(player, 480 * kFrame);
+    CHECK(peakLevel(play(player, 0.3)) == 0.0f);
+}

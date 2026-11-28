@@ -2,7 +2,6 @@
  "format": "guitarpro",
  "out": null,
  "warnings": [
-  "Clarinet: volume and pan changes dropped",
   "Clarinet: short voices filled with rests (measure 2)"
  ],
  "song": {
@@ -452,6 +451,13 @@
      "volume": 0.6,
      "pan": 0.5
     },
+    "mixChanges": [
+     {
+      "measure": 1,
+      "offset": "1/2",
+      "volume": 0.8
+     }
+    ],
     "staves": [
      {
       "clef": "treble",

@@ -233,18 +233,25 @@ TEST_CASE("Guitar Pro: a band keeps its instruments, staves, voices and drums", 
     const ImportResult result = load("band.gp");
     const core::Song& song = result.song;
     CHECK(result.warnings ==
-          std::vector<std::string>{"Clarinet: volume and pan changes dropped",
-                                   "Clarinet: short voices filled with rests (measure 2)"});
+          std::vector<std::string>{"Clarinet: short voices filled with rests (measure 2)"});
     CHECK(core::validate(song).empty());
     CHECK(song.info().words == "Ghost in the Groove");
 
     // The mixer: the channel strip's volume and pan, or the automation that
-    // sets them at the start; the clarinet's later change is dropped.
+    // sets them at the start; the clarinet's later one is a mix change
+    // halfway through measure 2 (ADR-0191).
     REQUIRE(song.trackCount() == 4);
     CHECK(song.track(0).mix() == core::TrackMix{.volume = 0.7, .pan = -0.4});
     CHECK(song.track(1).mix() == core::TrackMix{.volume = 0.795, .pan = 0.0});
     CHECK(song.track(2).mix() == core::TrackMix{.volume = 0.9, .pan = 0.0});
     CHECK(song.track(3).mix() == core::TrackMix{.volume = 0.6, .pan = 0.5});
+    CHECK(song.track(3).mixChanges() ==
+          std::vector<core::MixChange>{
+              {.measure = 1,
+               .offset = song.measureHeader(1).timeSignature.measureLength() * core::Fraction(1, 2),
+               .parameter = core::MixParameter::Volume,
+               .value = 0.8}});
+    CHECK(song.track(0).mixChanges().empty());
     CHECK(song.info().music == "Ghost in the Groove");
     REQUIRE(song.measureHeader(1).tempoChanges.size() == 1);
     CHECK(song.measureHeader(1).tempoChanges[0].tempo ==
@@ -791,4 +798,71 @@ TEST_CASE("Guitar Pro: the result does not depend on the number of threads", "[i
         REQUIRE_FALSE(imported.has_value());
         CHECK(imported.error().message == "Guitar Pro: measure 1 refers to missing voice 9");
     }
+}
+
+// ADR-0191: a channel strip's later volume and pan automations are the
+// track's mix changes; a linear one is gradual, one the strip bypasses is
+// left out, and of two at one place the last one counts.
+TEST_CASE("Guitar Pro: volume and pan automations are the track's mix changes",
+          "[io][guitarpro][mix]") {
+    const auto open = [](const std::string& automations, const std::string& bypassed) {
+        std::string score = trackScore(27);
+        const auto put = [&score](const std::string& after, const std::string& text) {
+            const auto at = score.find(after);
+            REQUIRE(at != std::string::npos);
+            score.insert(at + after.size(), text);
+        };
+        put("<Name><![CDATA[T]]></Name>",
+            "<RSE><ChannelStrip><Parameters>0 0 0 0 0 0 0 0 0 0 0 0.25 0.7</Parameters>"
+            "<Automations>" +
+                automations + "</Automations><ByPassedAutomations>" + bypassed +
+                "</ByPassedAutomations></ChannelStrip></RSE>");
+        put("<Bars>0</Bars></MasterBar>", "<MasterBar><Time>3/4</Time><Bars>1</Bars></MasterBar>");
+        put("<Voices>0 -1 -1 -1</Voices></Bar>",
+            R"(<Bar id="1"><Clef>G2</Clef><Voices>-1 -1 -1 -1</Voices></Bar>)");
+        const auto imported = importGuitarPro(zipOf({{"Content/score.gpif", score}}));
+        REQUIRE(imported.has_value());
+        for (const std::string& warning : imported->warnings) {
+            CHECK(warning.find("volume") == std::string::npos);
+        }
+        return imported->song;
+    };
+    const auto automation = [](int parameter, int bar, double position, double value,
+                               bool linear = false) {
+        return "<Automation><Type>DSPParam_" + std::to_string(parameter) + "</Type><Linear>" +
+               (linear ? "true" : "false") + "</Linear><Bar>" + std::to_string(bar) +
+               "</Bar><Position>" + std::to_string(position) + "</Position><Value>" +
+               std::to_string(value) + "</Value></Automation>";
+    };
+    using core::MixParameter;
+    const std::string automations =
+        automation(12, 0, 0.0, 0.5, true) + // the fader, and a swell from there
+        automation(12, 1, 0.5, 0.25) +      // halfway through the 3/4 measure
+        automation(11, 1, 0.0, 1.0) + automation(11, 1, 0.0, 0.0) + // the last one counts
+        automation(13, 1, 0.0, 0.9);                                // not the volume or pan
+
+    const core::Song song = open(automations, "");
+    CHECK(song.track(0).mix() == core::TrackMix{.volume = 0.5, .pan = -0.5});
+    CHECK(song.track(0).mixChanges() ==
+          std::vector<core::MixChange>{
+              {.measure = 0, .parameter = MixParameter::Volume, .value = 0.5, .gradual = true},
+              {.measure = 1, .parameter = MixParameter::Pan, .value = -1.0},
+              {.measure = 1,
+               .offset = core::Fraction(3, 8),
+               .parameter = MixParameter::Volume,
+               .value = 0.25}});
+
+    // A bypassed volume plays as the strip's fader, without its changes.
+    const core::Song bypassed = open(automations, "DSPParam_12");
+    CHECK(bypassed.track(0).mix() == core::TrackMix{.volume = 0.7, .pan = -0.5});
+    CHECK(bypassed.track(0).mixChanges() ==
+          std::vector<core::MixChange>{
+              {.measure = 1, .parameter = MixParameter::Pan, .value = -1.0}});
+
+    // One at the very end of a measure is at the start of the next; at the end
+    // of the song, it changes nothing.
+    const core::Song ends = open(automation(12, 0, 1.0, 0.25) + automation(11, 1, 1.0, 1.0), "");
+    CHECK(ends.track(0).mixChanges() ==
+          std::vector<core::MixChange>{
+              {.measure = 1, .parameter = MixParameter::Volume, .value = 0.25}});
 }

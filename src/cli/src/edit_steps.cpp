@@ -50,6 +50,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "time <m> <N/D>",
     "key <m> <key>",
     "mix <track> <volume 0..1> <pan -1..1> [mute] [solo]",
+    "mix-change <track> <m> <volume|pan> <value|none> [at <n/d>] [gradual]",
     "tempo <bpm>",
     "tempo-from <m> <bpm|none>",
     "tempo-gradual <m> <on|off>",
@@ -282,6 +283,27 @@ std::optional<core::NoteValue> tremoloSpeed(std::string_view word) {
         throw StepSyntaxError(std::format("tremolo: 8, 16, 32 or none, not {}", word));
     }
     return found->second;
+}
+
+// A place in a measure in whole notes, "3/8" or "1" (ADR-0191): from 0 on.
+core::Fraction wholeNotes(std::string_view word) {
+    const auto part = [word](std::string_view text) {
+        std::int64_t value = 0;
+        const auto* end = text.data() + text.size();
+        const auto [ptr, error] = std::from_chars(text.data(), end, value);
+        if (text.empty() || error != std::errc{} || ptr != end) {
+            throw StepSyntaxError(std::format("not whole notes such as 3/8: {}", word));
+        }
+        return value;
+    };
+    const auto slash = word.find('/');
+    const std::int64_t numerator = part(word.substr(0, slash));
+    const std::int64_t denominator =
+        slash == std::string_view::npos ? 1 : part(word.substr(slash + 1));
+    if (numerator < 0 || denominator <= 0) {
+        throw StepSyntaxError(std::format("not whole notes such as 3/8: {}", word));
+    }
+    return core::Fraction(numerator, denominator);
 }
 
 // A direction `strum` and `pick` take (ADR-0056): down, up or none.
@@ -795,6 +817,47 @@ void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard
             }
         }
         doc.execute(std::make_unique<core::SetTrackMix>(step.index(1), mix));
+    } else if (verb == "mix-change") {
+        // mix-change <track> <m> <volume|pan> <value|none> [at <n/d>] [gradual]
+        // (ADR-0191): sets or removes the change of a parameter at a place.
+        const std::size_t track = step.index(1);
+        const std::size_t measure = step.index(2);
+        const std::optional<core::MixParameter> parameter =
+            parseName<core::MixParameter>(step.word(3));
+        if (!parameter) {
+            throw StepSyntaxError(std::format("mix-change: not volume or pan: {}", step.word(3)));
+        }
+        const bool none = step.word(4) == "none";
+        const double value = none ? 0.0 : step.decimal(4);
+        Fraction offset;
+        bool gradual = false;
+        for (std::size_t i = 5; step.has(i); ++i) {
+            if (step.word(i) == "gradual" && !none) {
+                gradual = true;
+            } else if (step.word(i) == "at" && step.has(i + 1)) {
+                offset = wholeNotes(step.word(++i));
+            } else {
+                throw StepSyntaxError(
+                    std::format("mix-change: not at <n/d> or gradual: {}", step.word(i)));
+            }
+        }
+        const std::vector<core::MixChange>& before = song.track(track).mixChanges();
+        std::vector<core::MixChange> changes = before;
+        std::erase_if(changes, [&](const core::MixChange& change) {
+            return change.measure == measure && change.offset == offset &&
+                   change.parameter == *parameter;
+        });
+        if (!none) {
+            changes.push_back({.measure = measure,
+                               .offset = offset,
+                               .parameter = *parameter,
+                               .value = value,
+                               .gradual = gradual});
+        }
+        std::ranges::sort(changes, core::mixChangeBefore);
+        if (changes != before) {
+            doc.execute(std::make_unique<core::SetMixChanges>(track, std::move(changes)));
+        }
     } else if (verb == "tempo") { // the song's own tempo, in the beat it counts in
         doc.execute(std::make_unique<SetStartTempo>(
             Tempo(step.number<int>(1), song.startTempo().beatUnit())));

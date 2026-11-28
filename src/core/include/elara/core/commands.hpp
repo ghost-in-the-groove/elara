@@ -48,6 +48,8 @@ private:
     std::vector<SharedValue<Measure>> measures_;
     // The song's measure layouts, then each track's, as they were (ADR-0152).
     std::vector<MeasureLayouts> layouts_;
+    // Each track's mix changes as they were (ADR-0191).
+    std::vector<std::vector<MixChange>> mixChanges_;
 };
 
 /// Inserts a track before track `at` (see Song::insertTrack).
@@ -179,6 +181,28 @@ private:
 
     std::size_t track_;
     TrackMix mix_;
+};
+
+/// Replaces how a track's volume and pan change during the song (ADR-0191;
+/// see Song::setMixChanges).
+class SetMixChanges final : public Command {
+public:
+    SetMixChanges(std::size_t track, std::vector<MixChange> changes)
+        : track_(track), changes_(std::move(changes)) {}
+    void apply(Song& song) override { swapWith(song); }
+    void revert(Song& song) override { swapWith(song); }
+    [[nodiscard]] std::string_view name() const noexcept override { return "Change mix changes"; }
+    /// Not drawn, but part of the sequence playback plays.
+    [[nodiscard]] Changes changes() const noexcept override {
+        return {.notation = false, .sound = true};
+    }
+    [[nodiscard]] std::size_t heldBytes() const noexcept override;
+
+private:
+    void swapWith(Song& song);
+
+    std::size_t track_;
+    std::vector<MixChange> changes_;
 };
 
 /// Gives a track another name, as it is written left of its staves and in

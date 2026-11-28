@@ -72,8 +72,8 @@ straight line over that block, so a fader never clicks.
   instrument that has them.
 
 Changes later in the song (automations, controllers after the first note) are
-not modelled yet and are dropped with a warning ("volume and pan changes
-dropped").
+dropped with a warning ("volume and pan changes dropped"). Since ADR-0191 the
+track keeps them as its mix changes, and Guitar Pro files bring theirs.
 
 **Exports.** MIDI writes the volume and pan controllers at the start of each
 channel and MusicXML the volume and pan of each MIDI instrument, both only
@@ -93,7 +93,8 @@ it for every track, and the `edit` step `mix <track> <volume> <pan> [mute]
   be undone. That matches Guitar Pro, which saves both with the song; a mixer
   panel should merge one fader drag into one undo step.
 - Mix automation (volume and pan changing during the song) needs its own model
-  later; until then imports keep only the starting values and say so.
+  later; until then imports keep only the starting values and say so. ADR-0191
+  is that model.
 - Volumes from the formats are not exact fractions of the fader (sixteenths,
   127ths, percentages), so a song that goes through MIDI or Guitar Pro and back
   may come back with a slightly different volume. MusicXML writes up to four
