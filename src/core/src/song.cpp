@@ -181,7 +181,18 @@ std::size_t approximateBytes(const Track& track) noexcept {
                      approximateBytes(staff.measure(m));
         }
     }
-    return bytes + detail::sharedBytes(track.measureLayouts());
+    return bytes + detail::heapBytes(track.mixChanges()) +
+           detail::sharedBytes(track.measureLayouts());
+}
+
+bool mixChangeBefore(const MixChange& a, const MixChange& b) noexcept {
+    if (a.measure != b.measure) {
+        return a.measure < b.measure;
+    }
+    if (a.offset != b.offset) {
+        return a.offset < b.offset;
+    }
+    return a.parameter < b.parameter;
 }
 
 Track::Track(std::string name, Instrument instrument, std::vector<Staff> staves)
@@ -236,6 +247,9 @@ std::size_t Song::insertTrack(std::size_t at, Track track) {
     if (track.layouts_ && track.layouts_->size() != headers_.size()) {
         throw std::invalid_argument("Song: track has a different number of measure layouts");
     }
+    if (!track.mixChanges_.empty() && track.mixChanges_.back().measure >= headers_.size()) {
+        throw std::invalid_argument("Song: track has mix changes past the last measure");
+    }
     tracks_.insert(tracks_.begin() + static_cast<std::ptrdiff_t>(at), std::move(track));
     return at;
 }
@@ -262,6 +276,38 @@ bool Song::audible(std::size_t index) const {
         std::ranges::any_of(tracks_, [](const Track& other) { return other.mix().solo; }));
 }
 
+void Song::setMixChanges(std::size_t index, std::vector<MixChange> changes) {
+    Track& target = track(index);
+    std::ranges::sort(changes, mixChangeBefore);
+    for (std::size_t i = 0; i < changes.size(); ++i) {
+        const MixChange& change = changes[i];
+        if (change.measure >= headers_.size()) {
+            throw std::invalid_argument(
+                std::format("Song: no measure {} for a mix change", change.measure + 1));
+        }
+        if (change.offset < Fraction(0) ||
+            change.offset >= headers_[change.measure].timeSignature.measureLength()) {
+            throw std::invalid_argument(
+                std::format("Song: a mix change outside measure {}", change.measure + 1));
+        }
+        // Written so that NaN fails too.
+        const bool inRange = change.parameter == MixParameter::Volume
+                                 ? change.value >= 0.0 && change.value <= 1.0
+                                 : change.value >= -1.0 && change.value <= 1.0;
+        if (!inRange) {
+            throw std::invalid_argument(change.parameter == MixParameter::Volume
+                                            ? "Song: volume must be from 0 to 1"
+                                            : "Song: pan must be from -1 to 1");
+        }
+        if (i > 0 && !mixChangeBefore(changes[i - 1], change)) {
+            throw std::invalid_argument(
+                std::format("Song: two {} changes at one place in measure {}",
+                            nameOf(change.parameter), change.measure + 1));
+        }
+    }
+    target.mixChanges_ = std::move(changes);
+}
+
 Track& Song::track(std::size_t index) {
     return checkedAt(tracks_, index, "Song: no such track");
 }
@@ -285,6 +331,12 @@ void Song::insertMeasures(std::size_t at, std::size_t count) {
             staff.measures_.insert(staff.measures_.begin() + offset, count, empty);
         }
         track.layouts_ = withInserted(track.layouts_, at, count);
+        // Mix changes move with their measures (ADR-0191).
+        for (MixChange& change : track.mixChanges_) {
+            if (change.measure >= at) {
+                change.measure += count;
+            }
+        }
     }
     layouts_ = withInserted(layouts_, at, count);
 }
@@ -301,6 +353,15 @@ void Song::removeMeasures(std::size_t at, std::size_t count) {
             staff.measures_.erase(staff.measures_.begin() + first, staff.measures_.begin() + last);
         }
         track.layouts_ = withRemoved(track.layouts_, at, count);
+        // Those in the measures removed go with them (ADR-0191).
+        std::erase_if(track.mixChanges_, [&](const MixChange& change) {
+            return change.measure >= at && change.measure < at + count;
+        });
+        for (MixChange& change : track.mixChanges_) {
+            if (change.measure >= at + count) {
+                change.measure -= count;
+            }
+        }
     }
     layouts_ = withRemoved(layouts_, at, count);
 }

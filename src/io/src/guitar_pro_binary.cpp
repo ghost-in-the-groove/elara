@@ -305,6 +305,7 @@ struct TrackData {
     std::vector<int> strings; // open strings as MIDI numbers, string 1 (highest) first
     int capo = 0;
     int program = 0;
+    std::vector<core::MixChange> mixChanges; // from its mix tables (ADR-0191)
     std::vector<Measure> measures;
     std::array<std::array<StringState, kStrings>, 2> voices{};
     long long pitchSum = 0;
@@ -751,7 +752,7 @@ private:
             readBeatEffects(beat.effects, defaults, track.name, m);
         }
         if ((flags & 0x10U) != 0) {
-            readMixTable(offset, track.name, m);
+            readMixTable(track, offset, m);
         }
         // The beat before, in this measure or at the end of the previous one.
         const Beat* previous = nullptr;
@@ -952,7 +953,12 @@ private:
         }
     }
 
-    void readMixTable(const Fraction& offset, const std::string& who, std::size_t m) {
+    // A beat's mix table: the instrument, volume, balance, effects and tempo
+    // from there on, each -1 when it does not change, and how many beats each
+    // change takes. Volume and balance count sixteenths, as the channel
+    // table's do; they are the track's mix changes (ADR-0191).
+    void readMixTable(TrackData& track, const Fraction& offset, std::size_t m) {
+        const std::string& who = track.name;
         const int instrument = in_.i8();
         if (version_ >= 500) {
             in_.skip(16); // RSE instrument
@@ -965,9 +971,10 @@ private:
             (void)in_.intByteString(); // tempo name
         }
         const std::int32_t bpm = in_.i32();
-        for (const int value : values) {
-            if (value >= 0) {
-                in_.skip(1); // transition length
+        std::array<int, 6> transitions{}; // in beats
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            if (values[i] >= 0) {
+                transitions[i] = in_.i8();
             }
         }
         int transition = 0;
@@ -985,8 +992,32 @@ private:
             (void)in_.intByteString();
             (void)in_.intByteString();
         }
-        if (instrument >= 0 || std::ranges::any_of(values, [](int value) { return value >= 0; })) {
-            warnings_.add(who, "instrument and volume changes dropped", m);
+        if (instrument >= 0) {
+            warnings_.add(who, "instrument changes dropped", m);
+        }
+        const auto change = [&](core::MixParameter parameter, double value) {
+            const core::MixChange made{
+                .measure = m, .offset = offset, .parameter = parameter, .value = value};
+            // One change of a parameter at a place: the last voice's.
+            const auto same = std::ranges::find_if(track.mixChanges, [&](const core::MixChange& c) {
+                return c.measure == m && c.offset == offset && c.parameter == parameter;
+            });
+            if (same != track.mixChanges.end()) {
+                *same = made;
+            } else {
+                track.mixChanges.push_back(made);
+            }
+        };
+        if (values[0] >= 0) {
+            change(core::MixParameter::Volume,
+                   static_cast<double>(std::clamp(values[0], 0, 16)) / 16.0);
+        }
+        if (values[1] >= 0) {
+            change(core::MixParameter::Pan,
+                   static_cast<double>(std::clamp(values[1], 0, 16) - 8) / 8.0);
+        }
+        if ((values[0] >= 0 && transitions[0] > 0) || (values[1] >= 0 && transitions[1] > 0)) {
+            warnings_.add(who, "gradual volume and pan changes written as sudden ones", m);
         }
         if (bpm < 0) {
             return;
@@ -1357,6 +1388,13 @@ private:
         for (std::size_t t = 0; t < tracks_.size(); ++t) {
             TrackData& track = tracks_[t];
             core::Track& written = song.track(t);
+            // A mix table past the end of an overfull measure has no place.
+            std::erase_if(track.mixChanges, [&](const core::MixChange& change) {
+                return change.measure >= song.measureCount() ||
+                       change.offset >=
+                           song.measureHeader(change.measure).timeSignature.measureLength();
+            });
+            song.setMixChanges(t, std::move(track.mixChanges));
             if (!written.staff(0).tuning().has_value()) {
                 for (Measure& measure : track.measures) {
                     for (Voice& voice : measure.voices) {

@@ -1226,3 +1226,51 @@ TEST_CASE("Sequence: tremolo picking strikes a note again and again at its speed
         CHECK(Sequence(drums).notes().size() == 8);
     }
 }
+
+// ADR-0191: a track's mix changes are played every time their measure is.
+TEST_CASE("Sequence: mix changes become points in time, every time their measure plays",
+          "[audio][sequence][mix]") {
+    using elara::audio::MixPoint;
+    using elara::audio::mixValueAt;
+    using elara::core::MixParameter;
+    Song s;
+    s.addTrack(Track("Organ", Instrument{.kind = InstrumentKind::Keyboard}, {Staff{}}));
+    s.addTrack(Track("Bass", Instrument{.kind = InstrumentKind::Fretted}, {Staff{}}));
+    s.appendMeasures(4); // 4/4 at quarter = 120: two seconds each
+    s.measureHeader(1).repeatStart = true;
+    s.measureHeader(2).repeatTimes = 2; // played 0 1 2 1 2 3
+    s.setMixChanges(1, {{.measure = 1, .parameter = MixParameter::Pan, .value = -1.0},
+                        {.measure = 2,
+                         .offset = Fraction(1, 2),
+                         .parameter = MixParameter::Volume,
+                         .value = 0.2,
+                         .gradual = true},
+                        {.measure = 3, .parameter = MixParameter::Volume, .value = 1.0}});
+    const Sequence sequence(s);
+    CHECK(sequence.mixPoints(0, MixParameter::Volume).empty());
+    CHECK(sequence.mixPoints(2, MixParameter::Volume).empty()); // no such track
+    const auto volume = sequence.mixPoints(1, MixParameter::Volume);
+    const auto pan = sequence.mixPoints(1, MixParameter::Pan);
+    CHECK(std::vector<MixPoint>(volume.begin(), volume.end()) ==
+          std::vector<MixPoint>{{.time = 5.0, .value = 0.2, .gradual = true},
+                                {.time = 9.0, .value = 0.2, .gradual = true},
+                                {.time = 10.0, .value = 1.0}});
+    CHECK(std::vector<MixPoint>(pan.begin(), pan.end()) ==
+          std::vector<MixPoint>{{.time = 2.0, .value = -1.0}, {.time = 6.0, .value = -1.0}});
+
+    // The fader until the first change, then each change, a gradual one
+    // moving in a straight line to the next.
+    CHECK(mixValueAt(volume, 4.99, 0.8) == 0.8);
+    CHECK(mixValueAt(volume, 5.0, 0.8) == 0.2);
+    CHECK(mixValueAt(volume, 7.0, 0.8) == 0.2);
+    CHECK_THAT(mixValueAt(volume, 9.5, 0.8), WithinAbs(0.6, 1e-12));
+    CHECK(mixValueAt(volume, 12.0, 0.8) == 1.0);
+    CHECK(mixValueAt({}, 3.0, 0.5) == 0.5);
+    const std::vector<MixPoint> last{{.time = 1.0, .value = 0.3, .gradual = true}};
+    CHECK(mixValueAt(last, 5.0, 0.8) == 0.3); // nothing after a gradual one: it holds
+
+    // Mix changes play: a sequence with them differs from one without.
+    Song flat = s;
+    flat.setMixChanges(1, {});
+    CHECK(Sequence(flat) != sequence);
+}

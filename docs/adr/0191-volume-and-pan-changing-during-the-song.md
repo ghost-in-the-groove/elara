@@ -1,0 +1,91 @@
+# 0191. Volume and pan changing during the song
+
+- Status: Accepted
+- Date: 2026-11-28
+
+## Context
+
+A track's mix (ADR-0020) is one volume and one pan for the whole song. Guitar
+Pro songs move them while they play: Guitar Pro 6 to 8 keep automations of
+the channel strip's volume and pan at a bar and a position in it, and Guitar
+Pro 3 to 5 a mix table on a beat that sets the volume and balance, each
+reached at once or over some beats. A string section that fades in, a lead
+that swells for its solo, a guitar panned from side to side: the importers
+kept only the values at the start and warned "volume and pan changes dropped".
+A Guitar Pro 6 song of 16 tracks lost 108 of them, so it played back flat.
+
+## Decision
+
+**In the model.** Each `core::Track` keeps, beside its `TrackMix`, a list of
+`core::MixChange`s, in order:
+
+| Field | Meaning |
+|---|---|
+| `measure`, `offset` | Where it happens: whole notes into the measure, inside it |
+| `parameter` | `MixParameter::Volume` or `MixParameter::Pan` |
+| `value` | The new value, in `TrackMix`'s range (volume 0 to 1, pan -1 to 1) |
+| `gradual` | The value moves from here, in a straight line in time, to the next change of the same parameter |
+
+- `TrackMix` is the fader: it holds from the start of the song until a
+  parameter's first change. Mute and solo do not change during the song.
+- A gradual change moves as a gradual tempo does (ADR-0082): from its own
+  value to the next change's value, reached at that change. With no change
+  after it, it holds.
+- `Song::setMixChanges()` sorts the list and rejects a change outside the
+  song's measures, a value outside the range, or two changes of one parameter
+  at one place. The changes move with their measures when measures are inserted
+  or removed, and come back when removing them is undone.
+- They are part of the song: saved in the native format under `"mixChanges"`
+  (only when there are some, so the format stays version 1 and older files are
+  unchanged), counted for `Song` equality, and edited through the undoable
+  `core::SetMixChanges` ("Change mix changes"), which changes the sound and not
+  the notation.
+
+**Playback.** The sequence turns each change into a point in seconds every time
+its measure is played, repeats unrolled (`Sequence::mixPoints()`), and
+`mixValueAt()` gives a parameter's value at any time. The offline renderer and
+the player take the level of each track from them:
+
+- The offline renderer works on a grid of 256 frames (about 5 ms) counted from
+  the start of the song, and moves the level frame by frame across each block of
+  it, so its output does not depend on how the song is split into blocks.
+- The player copies the points when it loads a song, so the audio thread reads
+  them without allocating, and takes the level at the start of each block; it
+  already moved to a new level in a straight line over the block (ADR-0020), so
+  a change never clicks. Moving a fader while the song plays changes the
+  values before the first change, as the fader does in the formats.
+
+**Imports.**
+
+- Guitar Pro 6 to 8: the channel strip's automations of parameters 12 (volume)
+  and 11 (pan) after the very start, at their bar and position (a share of the
+  bar, rounded to 960ths of it). One at the very end of a bar is at the start
+  of the next; one the strip bypasses (`ByPassedAutomations`) is left out with
+  its fader value; a `Linear` one is gradual. At one place, the last one in
+  the file counts.
+- Guitar Pro 3 to 5: a mix table's volume and balance (in sixteenths, as the
+  track's own, ADR-0020) at its beat. A table that reaches them over some beats
+  is written as a sudden change, with the warning "gradual volume and pan
+  changes written as sudden ones"; a table's instrument change is dropped with
+  "instrument changes dropped".
+- MIDI and MusicXML still keep only the values at the start, with the warning
+  "volume and pan changes dropped".
+
+**Headless.** `elara-cli import` and `dump` show the changes in `song.json`
+and how many each track has in the report; `elara-cli sequence --json` lists
+them as `"mixPoints"` (track, parameter, time, value, gradual); and the `edit`
+step `mix-change <track> <m> <volume|pan> <value|none> [at <n/d>] [gradual]`
+sets or removes one (ADR-0003).
+
+## Consequences
+
+- An imported Guitar Pro song plays its fades, swells and pans as written, in
+  the app and in `render-audio`.
+- A level that changes inside a block of 256 frames is reached by the end of
+  that block: up to about 5 ms early, which no one hears, and the price of
+  output that does not depend on the block size.
+- The app has no editor for them yet: the song panel's faders set the values
+  at the start. A track's changes come through the formats, `edit` and the
+  native format until the mixer shows them.
+- Guitar Pro 3 to 5 transitions and MIDI and MusicXML changes are the next
+  steps; each can write gradual or later changes into the same list.

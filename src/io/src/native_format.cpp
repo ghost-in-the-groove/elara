@@ -290,6 +290,27 @@ private:
 
     // The measures of a scope whose layout is not the default (ADR-0152), as
     // "layout"; nothing for a scope that holds none.
+    // How the track's volume and pan change during the song (ADR-0191): each
+    // change names its parameter by the key that holds its value.
+    void mixChanges(const std::vector<MixChange>& changes) {
+        if (changes.empty()) {
+            return;
+        }
+        out_.key("mixChanges");
+        out_.beginArray();
+        for (const MixChange& change : changes) {
+            out_.beginObject();
+            integer("measure", static_cast<std::int64_t>(change.measure));
+            if (!change.offset.isZero()) {
+                text("offset", change.offset.toString());
+            }
+            number(nameOf(change.parameter), change.value);
+            flag("gradual", change.gradual);
+            out_.endObject();
+        }
+        out_.endArray();
+    }
+
     void layouts(const MeasureLayouts& value) {
         if (!value) {
             return;
@@ -399,6 +420,7 @@ private:
             flag("solo", mix.solo);
             out_.endObject();
         }
+        mixChanges(value.mixChanges());
         layouts(value.measureLayouts());
 
         out_.key("staves");
@@ -1082,6 +1104,7 @@ private:
 
         Track& track = song.track(index);
         track.setMix(mix);
+        readMixChanges(object, song, index);
         readLayouts(object, song, LayoutScope::ofTrack(index));
         Scope stavesScope(*this, "staves");
         forEach(stavesJson, [&](std::size_t s, yyjson_val* staffJson) {
@@ -1089,6 +1112,36 @@ private:
             readClefs(staffJson, track.staff(s), song.measureCount());
             readRepeats(staffJson, track.staff(s), song.measureCount());
         });
+    }
+
+    // How track `t`'s volume and pan change (ADR-0191): either "volume" or
+    // "pan" holds each change's value.
+    void readMixChanges(yyjson_val* object, Song& song, std::size_t t) {
+        yyjson_val* entries = optionalArray(object, "mixChanges");
+        if (entries == nullptr) {
+            return;
+        }
+        Scope where(*this, "mixChanges");
+        const auto last = static_cast<std::int64_t>(song.measureCount()) - 1;
+        std::vector<MixChange> changes;
+        forEach(entries, [&](std::size_t, yyjson_val* entry) {
+            if (!yyjson_is_obj(entry)) {
+                fail("expected an object");
+            }
+            const auto m = static_cast<std::size_t>(integer(entry, "measure", 0, last));
+            const std::optional<double> volume = optionalNumberIn(entry, "volume", 0.0, 1.0);
+            const std::optional<double> pan = optionalNumberIn(entry, "pan", -1.0, 1.0);
+            if (volume.has_value() == pan.has_value()) {
+                fail("a mix change sets either \"volume\" or \"pan\"");
+            }
+            changes.push_back(
+                MixChange{.measure = m,
+                          .offset = offset(entry),
+                          .parameter = volume ? MixParameter::Volume : MixParameter::Pan,
+                          .value = volume ? *volume : *pan,
+                          .gradual = flag(entry, "gradual")});
+        });
+        guarded([&] { song.setMixChanges(t, std::move(changes)); });
     }
 
     // The measure layouts of a scope (ADR-0152): the measures that differ.

@@ -275,8 +275,9 @@ TEST_CASE("Guitar Pro 4: a band keeps its instruments, drums and tempo changes",
     const ImportResult result = load("quartet.gp4");
     const core::Song& song = result.song;
     CHECK(result.warnings ==
-          std::vector<std::string>{"Drums: instrument and volume changes dropped (measure 2)",
-                                   "Melody: lyrics after the last note dropped"});
+          std::vector<std::string>{
+              "Drums: gradual volume and pan changes written as sudden ones (measure 2)",
+              "Melody: lyrics after the last note dropped"});
     CHECK(core::validate(song).empty());
     // Guitar Pro 4's triplet feel is the whole song's (ADR-0104).
     for (std::size_t m = 0; m < song.measureCount(); ++m) {
@@ -290,6 +291,14 @@ TEST_CASE("Guitar Pro 4: a band keeps its instruments, drums and tempo changes",
     CHECK(song.track(1).mix() == core::TrackMix{.volume = 0.8125, .pan = 0.0});
     CHECK(song.track(2).mix() == core::TrackMix{.volume = 1.0, .pan = 0.0});
     CHECK(song.track(3).mix() == core::TrackMix{.volume = 0.8125, .pan = 0.0});
+    // The drums' mix table in measure 2 turns them down to 10 of 16 and moves
+    // them to balance 12 (half right) over four beats, written at once
+    // (ADR-0191).
+    CHECK(song.track(2).mixChanges() ==
+          std::vector<core::MixChange>{
+              {.measure = 1, .parameter = core::MixParameter::Volume, .value = 0.625},
+              {.measure = 1, .parameter = core::MixParameter::Pan, .value = 0.5}});
+    CHECK(song.track(0).mixChanges().empty());
     // |:1. 1 :|2. 2 |: one more time, and the second ending takes the times the
     // first one leaves.
     CHECK(song.measureHeader(0).repeatStart);

@@ -345,3 +345,58 @@ TEST_CASE("OfflineRenderer: the metronome clicks on a track of its own, the song
     CHECK(std::vector<float>(between.begin(), between.end()) ==
           std::vector<float>(alone.begin(), alone.end()));
 }
+
+// ADR-0191: from a mix change on, the track plays at its level; before it,
+// at its fader's.
+TEST_CASE("OfflineRenderer: a track's mix changes move its level as it plays",
+          "[audio][render][mix]") {
+    using elara::core::Fraction;
+    using elara::core::MixParameter;
+    Song s = song({track("Organ", InstrumentKind::Keyboard, 16)}, 3);
+    for (std::size_t m = 0; m < 3; ++m) {
+        beats(s, 0, m) = {beat(NoteValue::Whole, {60}, Dynamic::P)};
+    }
+    const std::vector<float> flat = render(s);
+    const auto seconds = [](const std::vector<float>& stereo, double from, double to) {
+        const auto first = static_cast<std::size_t>(std::lround(from * kRate)) * 2;
+        const auto last = static_cast<std::size_t>(std::lround(to * kRate)) * 2;
+        return std::vector<float>(stereo.begin() + static_cast<std::ptrdiff_t>(first),
+                                  stereo.begin() + static_cast<std::ptrdiff_t>(last));
+    };
+
+    // Silent from measure 2 (at 2 s), hard left from measure 3 (at 4 s).
+    s.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Volume, .value = 0.0},
+                        {.measure = 2, .parameter = MixParameter::Volume, .value = 0.8},
+                        {.measure = 2, .parameter = MixParameter::Pan, .value = -1.0}});
+    const std::vector<float> changed = render(s);
+    REQUIRE(changed.size() == flat.size());
+    CHECK(seconds(changed, 0.0, 1.99) == seconds(flat, 0.0, 1.99)); // the fader's level until then
+    // A level moves over the block of 256 frames (5 ms) before its change.
+    CHECK(peakLevel(seconds(changed, 2.0, 3.99)) == 0.0f);
+    const auto [left, right] = channels(seconds(changed, 4.01, 6.0));
+    CHECK(peakLevel(left) > 0.0f);
+    CHECK(peakLevel(right) == 0.0f);
+
+    // A gradual change grows from silence to the fader over the first measure.
+    s.setMixChanges(
+        0, {{.measure = 0, .parameter = MixParameter::Volume, .value = 0.0, .gradual = true},
+            {.measure = 1, .parameter = MixParameter::Volume, .value = 0.8}});
+    const std::vector<float> swell = render(s);
+    const float early = peakLevel(seconds(swell, 0.2, 0.5));
+    const float late = peakLevel(seconds(swell, 1.5, 1.8));
+    CHECK(early < late * 0.5f);
+    CHECK(seconds(swell, 2.01, 6.0) == seconds(flat, 2.01, 6.0));
+
+    // However the frames are split into calls, the output is the same.
+    const Sequence sequence(s);
+    OfflineRenderer whole(s, sequence, {.sampleRate = kRate, .tail = 0.5});
+    OfflineRenderer pieces(s, sequence, {.sampleRate = kRate, .tail = 0.5});
+    const std::vector<float> all = whole.renderRest();
+    std::vector<float> split;
+    std::vector<float> buffer(2 * 1000);
+    while (const std::size_t n = pieces.render(buffer)) {
+        split.insert(split.end(), buffer.begin(),
+                     buffer.begin() + static_cast<std::ptrdiff_t>(2 * n));
+    }
+    CHECK(split == all);
+}

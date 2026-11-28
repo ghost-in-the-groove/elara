@@ -14,6 +14,8 @@
 #include <elara/audio/tuner.hpp>
 #include <elara/audio/wav_reader.hpp>
 #include <elara/audio/wav_writer.hpp>
+#include <elara/core/names.hpp>
+#include <elara/core/song.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -307,6 +309,30 @@ std::string sequenceJson(const audio::Sequence& sequence, const SequenceOptions&
             writeEvent(json, event);
             json.endObject();
         }
+        json.endArray();
+    }
+    // How the tracks' volume and pan change as they play (ADR-0191), when any does.
+    bool changes = false;
+    for (std::size_t t = 0; t < sequence.metronomeTrack(); ++t) {
+        for (const core::MixParameter parameter : core::enumValues<core::MixParameter>()) {
+            for (const audio::MixPoint& point : sequence.mixPoints(t, parameter)) {
+                if (!changes) {
+                    json.key("mixPoints").beginArray();
+                    changes = true;
+                }
+                json.beginObject()
+                    .field("track", t)
+                    .field("parameter", core::nameOf(parameter))
+                    .field("time", point.time)
+                    .field("value", point.value);
+                if (point.gradual) {
+                    json.field("gradual", true);
+                }
+                json.endObject();
+            }
+        }
+    }
+    if (changes) {
         json.endArray();
     }
     json.endObject();

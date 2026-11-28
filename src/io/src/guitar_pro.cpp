@@ -315,19 +315,46 @@ std::optional<std::vector<int>> tuningOf(pugi::xml_node staff) {
     return pitches;
 }
 
-// The mixer at the start of the song: the channel strip's pan (parameter 11)
-// and volume (parameter 12), both from 0 to 1, unless an automation sets them
-// at the very start; later automations are dropped. The playback state says
+// A track's channel strip: under RSE in Guitar Pro 6, on its own in 7 and 8.
+pugi::xml_node channelStrip(pugi::xml_node track) {
+    const pugi::xml_node strip = track.child("RSE").child("ChannelStrip");
+    return strip ? strip : track.child("ChannelStrip");
+}
+
+// What a channel strip's automation sets: the pan (parameter 11) or the
+// volume (parameter 12); nothing for another one, or one the strip bypasses.
+std::optional<core::MixParameter> mixParameterOf(pugi::xml_node automation,
+                                                 std::string_view bypassed) {
+    const std::string type = trimmed(textOf(automation.child("Type")));
+    if ((type != "DSPParam_11" && type != "DSPParam_12") ||
+        bypassed.find(type) != std::string_view::npos) {
+        return std::nullopt;
+    }
+    return type == "DSPParam_11" ? core::MixParameter::Pan : core::MixParameter::Volume;
+}
+
+// A channel strip's value, from 0 to 1, as TrackMix holds it.
+double mixValueOf(core::MixParameter parameter, double value) {
+    return parameter == core::MixParameter::Volume ? std::clamp(value, 0.0, 1.0)
+                                                   : std::clamp((value * 2.0) - 1.0, -1.0, 1.0);
+}
+
+// Whether an automation stands at the very start of the song.
+bool atStart(pugi::xml_node automation) {
+    return intOf(automation.child("Bar"), 0) == 0 &&
+           automation.child("Position").text().as_double(0.0) == 0.0;
+}
+
+// The mixer at the start of the song: the channel strip's pan and volume, both
+// from 0 to 1, unless an automation sets them at the very start; later ones
+// are its mix changes (GpifReader::readMixChanges()). The playback state says
 // whether the track is muted or soloed.
-core::TrackMix mixOf(pugi::xml_node track, const std::string& name, Warnings& warnings) {
+core::TrackMix mixOf(pugi::xml_node track) {
     core::TrackMix mix;
     const std::string_view state = textOf(track.child("PlaybackState"));
     mix.mute = state == std::string_view("Mute");
     mix.solo = state == std::string_view("Solo");
-    pugi::xml_node strip = track.child("RSE").child("ChannelStrip");
-    if (!strip) {
-        strip = track.child("ChannelStrip");
-    }
+    const pugi::xml_node strip = channelStrip(track);
     if (!strip) {
         return mix;
     }
@@ -337,28 +364,18 @@ core::TrackMix mixOf(pugi::xml_node track, const std::string& name, Warnings& wa
     double pan = parameters.size() > kVolume ? parameters[kPan] : 0.5;
     double volume = parameters.size() > kVolume ? parameters[kVolume] : mix.volume;
     const std::string_view bypassed = textOf(strip.child("ByPassedAutomations"));
-    bool changes = false;
     for (const pugi::xml_node automation : strip.child("Automations").children("Automation")) {
-        const std::string type = trimmed(textOf(automation.child("Type")));
-        if (type != "DSPParam_11" && type != "DSPParam_12") {
-            continue;
-        }
-        if (intOf(automation.child("Bar"), 0) != 0 ||
-            automation.child("Position").text().as_double(0.0) != 0.0) {
-            changes = true;
-        } else if (bypassed.find(type) == std::string_view::npos) {
-            (type == "DSPParam_11" ? pan : volume) =
+        const std::optional<core::MixParameter> parameter = mixParameterOf(automation, bypassed);
+        if (parameter && atStart(automation)) {
+            (*parameter == core::MixParameter::Pan ? pan : volume) =
                 automation.child("Value").text().as_double(std::nan(""));
         }
     }
-    if (changes) {
-        warnings.add(name, "volume and pan changes dropped");
-    }
     if (std::isfinite(volume)) {
-        mix.volume = std::clamp(volume, 0.0, 1.0);
+        mix.volume = mixValueOf(core::MixParameter::Volume, volume);
     }
     if (std::isfinite(pan)) {
-        mix.pan = std::clamp((pan * 2.0) - 1.0, -1.0, 1.0);
+        mix.pan = mixValueOf(core::MixParameter::Pan, pan);
     }
     return mix;
 }
@@ -482,7 +499,7 @@ TrackLayout readTrack(pugi::xml_node track, std::size_t index,
         .midiProgram = layout.percussion ? 0 : program,
         .writtenOffset = layout.percussion ? 0 : -(chromatic + 12 * octave),
     };
-    layout.mix = mixOf(track, layout.name, warnings);
+    layout.mix = mixOf(track);
     return layout;
 }
 
@@ -1215,6 +1232,7 @@ public:
         song.appendMeasures(masterBars_.size());
         readHeaders(song);
         readTempos(song);
+        readMixChanges(song);
         readStaves(song, threads);
         placeVerses(song);
         return song;
@@ -1469,10 +1487,7 @@ private:
                 continue;
             }
             core::MeasureHeader& header = song.measureHeader(static_cast<std::size_t>(bar));
-            constexpr std::int64_t kSteps = 960;
-            const Fraction offset =
-                header.timeSignature.measureLength() *
-                Fraction(static_cast<std::int64_t>(std::llround(position * kSteps)), kSteps);
+            const Fraction offset = offsetInBar(header, position);
             if (offset >= header.timeSignature.measureLength()) {
                 continue;
             }
@@ -1488,6 +1503,68 @@ private:
                 changes.insert(
                     at, core::TempoChange{.offset = offset, .tempo = tempo, .gradual = gradual});
             }
+        }
+    }
+
+    /// Where an automation's position, a share of its bar, falls in the bar:
+    /// rounded to 960ths of it.
+    static Fraction offsetInBar(const core::MeasureHeader& header, double position) {
+        constexpr std::int64_t kSteps = 960;
+        return header.timeSignature.measureLength() *
+               Fraction(static_cast<std::int64_t>(std::llround(position * kSteps)), kSteps);
+    }
+
+    /// Each track's volume and pan automations after the start (ADR-0191), at
+    /// a bar and a position inside it as tempo automations are; a linear one
+    /// moves to the next one's value, as a linear tempo does (ADR-0082). One
+    /// at the very start sets the fader (mixOf()), and is a gradual change
+    /// there as well when it is linear.
+    void readMixChanges(Song& song) {
+        std::size_t index = 0;
+        for (const pugi::xml_node track : root_.child("Tracks").children("Track")) {
+            const pugi::xml_node strip = channelStrip(track);
+            const std::string_view bypassed = textOf(strip.child("ByPassedAutomations"));
+            std::vector<core::MixChange> changes;
+            for (const pugi::xml_node automation :
+                 strip.child("Automations").children("Automation")) {
+                const std::optional<core::MixParameter> parameter =
+                    mixParameterOf(automation, bypassed);
+                const double value = automation.child("Value").text().as_double(std::nan(""));
+                const bool gradual = automation.child("Linear").text().as_bool(false);
+                const int bar = intOf(automation.child("Bar"), 0);
+                if (!parameter || !std::isfinite(value) || (atStart(automation) && !gradual) ||
+                    bar < 0 || static_cast<std::size_t>(bar) >= song.measureCount()) {
+                    continue;
+                }
+                auto m = static_cast<std::size_t>(bar);
+                const core::MeasureHeader& header = song.measureHeader(m);
+                Fraction offset = offsetInBar(
+                    header,
+                    std::clamp(automation.child("Position").text().as_double(0.0), 0.0, 1.0));
+                if (offset >= header.timeSignature.measureLength()) {
+                    // The very end of a measure is the start of the next one.
+                    if (++m == song.measureCount()) {
+                        continue;
+                    }
+                    offset = Fraction();
+                }
+                const core::MixChange change{.measure = m,
+                                             .offset = offset,
+                                             .parameter = *parameter,
+                                             .value = mixValueOf(*parameter, value),
+                                             .gradual = gradual};
+                // One change of a parameter at a place: the last one written.
+                const auto same = std::ranges::find_if(changes, [&](const core::MixChange& other) {
+                    return other.measure == m && other.offset == offset &&
+                           other.parameter == *parameter;
+                });
+                if (same != changes.end()) {
+                    *same = change;
+                } else {
+                    changes.push_back(change);
+                }
+            }
+            song.setMixChanges(index++, std::move(changes));
         }
     }
 

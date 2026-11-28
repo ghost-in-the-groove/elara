@@ -229,6 +229,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         included guitar" and `--included-guitar-sfz` (ADR-0072)
 - [x] Articulation rendering (bends, slides, legato, palm mute, harmonics, strums, tremolo picking; ADR-0022, ADR-0023, ADR-0025)
 - [x] Mixer (volume, pan, mute, solo): playback (ADR-0020) and the app, in the song panel (ADR-0039)
+  - [x] Volume and pan changing during the song: in the model, playback and the
+        native format, read from Guitar Pro 3-8, `edit` step `mix-change`
+        (ADR-0191)
+  - [ ] Guitar Pro 3-5 transitions as gradual changes; MIDI and MusicXML
+        changes read and written; the changes shown in the app
 - [x] `elara-cli render-audio` offline render + event-log tests, with a built-in synthesizer (ADR-0018)
 - [x] Real-time playback through the built-in synthesizer, `elara-cli play` (ADR-0019)
   - [x] A device that restarts at another sample rate gets a player made at that

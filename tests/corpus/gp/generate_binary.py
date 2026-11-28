@@ -185,9 +185,11 @@ def write_mix(w: Writer, mix: dict) -> None:
     if w.version >= 500:
         w.int_byte_string("")
     w.i32(tempo)
-    for value in values:
+    transitions = mix.get("transitions", {})  # beats a change takes, by name
+    for name, value in zip(("volume", "balance", "chorus", "reverb", "phaser", "tremolo"),
+                           values):
         if value >= 0:
-            w.i8(0)
+            w.i8(transitions.get(name, 0))
     if tempo >= 0:
         w.i8(mix.get("transition", 0))
         if w.version >= 510:
@@ -598,7 +600,8 @@ def quartet_gp4() -> dict:
         "content": [
             [[beat(0, [note(5, 36), note(1, 42)]), beat(0, [note(3, 38), note(1, 42)]),
               beat(0, [note(5, 36), note(1, 42)]), beat(0, [note(3, 38), note(1, 42)])]],
-            [[beat(-2, [note(1, 49)], mix={"tempo": 120, "volume": 10})]],
+            [[beat(-2, [note(1, 49)], mix={"tempo": 120, "volume": 10, "balance": 12,
+                                           "transitions": {"balance": 4}})]],
         ],
     }
     melody = {

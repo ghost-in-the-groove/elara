@@ -99,6 +99,34 @@ inline constexpr TrackLevel kMetronomeLevel{.left = 1.25f, .right = 1.25f};
     return levelOf(song.track(t).mix(), song.audible(t), headroom);
 }
 
+/// Where a track's volume and pan change as it is played (ADR-0191), copied
+/// from the sequence so the audio thread reads them without it.
+struct MixCurve {
+    std::vector<MixPoint> volume{};
+    std::vector<MixPoint> pan{};
+
+    /// The curve of track `t` of `sequence`.
+    [[nodiscard]] static MixCurve of(const Sequence& sequence, std::size_t t) {
+        const auto copy = [&](core::MixParameter parameter) {
+            const std::span<const MixPoint> points = sequence.mixPoints(t, parameter);
+            return std::vector<MixPoint>(points.begin(), points.end());
+        };
+        return {.volume = copy(core::MixParameter::Volume), .pan = copy(core::MixParameter::Pan)};
+    }
+
+    [[nodiscard]] bool empty() const noexcept { return volume.empty() && pan.empty(); }
+
+    /// The level at `seconds` of a track whose fader stands at `mix`: the
+    /// fader's volume and pan until the curve's first change of each.
+    [[nodiscard]] TrackLevel levelAt(double seconds, const core::TrackMix& mix, bool audible,
+                                     float headroom) const noexcept {
+        core::TrackMix now = mix;
+        now.volume = mixValueAt(volume, seconds, mix.volume);
+        now.pan = mixValueAt(pan, seconds, mix.pan);
+        return levelOf(now, audible, headroom);
+    }
+};
+
 /// Adds `track` at its level to `left` and `right`. The level moves in a
 /// straight line from `from` to `to` over the block, so a change never clicks.
 inline void mixInto(std::span<const float> track, TrackLevel from, TrackLevel to,

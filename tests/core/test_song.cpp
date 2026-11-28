@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 using elara::core::Beat;
 using elara::core::Clef;
@@ -327,4 +328,76 @@ TEST_CASE("A measure repeat holds the pedal of the measure it repeats", "[core][
     left.measure(1).repeat = MeasureRepeat::One;
     REQUIRE(song.pedalSpans(0, 0).size() == 1);
     CHECK(song.pedalSpans(0, 1) == song.pedalSpans(0, 0));
+}
+
+TEST_CASE("A track's mix changes are kept in order inside the song", "[core][song]") {
+    using elara::core::Fraction;
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    Song song;
+    song.addTrack(presetTrack("electric-guitar"));
+    song.appendMeasures(4);
+    CHECK(song.track(0).mixChanges().empty());
+
+    song.setMixChanges(0, {
+                              {.measure = 2, .parameter = MixParameter::Pan, .value = -0.5},
+                              {.measure = 1,
+                               .offset = Fraction(1, 2),
+                               .parameter = MixParameter::Volume,
+                               .value = 0.25,
+                               .gradual = true},
+                              {.measure = 2, .parameter = MixParameter::Volume, .value = 1.0},
+                          });
+    const std::vector<MixChange>& changes = song.track(0).mixChanges();
+    REQUIRE(changes.size() == 3);
+    CHECK(changes[0].measure == 1); // sorted by measure, offset, then volume before pan
+    CHECK(changes[0].gradual);
+    CHECK(changes[1].parameter == MixParameter::Volume);
+    CHECK(changes[2].parameter == MixParameter::Pan);
+
+    const std::vector<MixChange> before = changes;
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS(song.setMixChanges(0, {{.measure = 4}}), std::invalid_argument);
+    CHECK_THROWS_AS(song.setMixChanges(0, {{.measure = 0, .offset = Fraction(1)}}),
+                    std::invalid_argument); // 4/4: the measure ends there
+    CHECK_THROWS_AS(song.setMixChanges(0, {{.measure = 0, .offset = Fraction(-1, 4)}}),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(song.setMixChanges(0, {{.parameter = MixParameter::Volume, .value = -0.1}}),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(song.setMixChanges(0, {{.parameter = MixParameter::Pan, .value = 1.5}}),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(song.setMixChanges(0, {{.value = nan}}), std::invalid_argument);
+    CHECK_THROWS_AS(
+        song.setMixChanges(0, {{.measure = 3, .value = 0.5}, {.measure = 3, .value = 1}}),
+        std::invalid_argument);
+    CHECK_THROWS_AS(song.setMixChanges(1, {}), std::out_of_range);
+    CHECK(song.track(0).mixChanges() == before); // unchanged by refused changes
+}
+
+TEST_CASE("Mix changes move with their measures", "[core][song]") {
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    Song song;
+    song.addTrack(presetTrack("electric-guitar"));
+    song.appendMeasures(5);
+    song.setMixChanges(0, {{.measure = 1, .value = 0.1},
+                           {.measure = 2, .value = 0.2},
+                           {.measure = 4, .parameter = MixParameter::Pan, .value = 0.4}});
+
+    song.insertMeasures(1, 2); // before measure 1: everything from there moves on two
+    std::vector<std::size_t> at;
+    for (const MixChange& change : song.track(0).mixChanges()) {
+        at.push_back(change.measure);
+    }
+    CHECK(at == std::vector<std::size_t>{3, 4, 6});
+
+    song.removeMeasures(2, 3); // measures 2 to 4: the changes in 3 and 4 go with them
+    REQUIRE(song.track(0).mixChanges().size() == 1);
+    CHECK(song.track(0).mixChanges()[0].measure == 3);
+    CHECK(song.track(0).mixChanges()[0].value == 0.4);
+
+    // A track taken out and put back keeps its changes.
+    const std::vector<MixChange> kept = song.track(0).mixChanges();
+    song.insertTrack(0, song.takeTrack(0));
+    CHECK(song.track(0).mixChanges() == kept);
 }
