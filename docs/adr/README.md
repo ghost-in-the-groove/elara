@@ -66,7 +66,7 @@ one that replaces them.
 | [0058](0058-kinds-of-note-effects.md) | Kinds of note effects at the caret | Accepted |
 | [0059](0059-song-credits.md) | Song credits | Accepted |
 | [0060](0060-whammy-bar-and-bass-techniques.md) | Whammy bar and bass techniques at the caret | Accepted |
-| [0061](0061-whammy-bar-and-bass-marks.md) | Whammy bar and bass techniques in the score | Accepted |
+| [0061](0061-whammy-bar-and-bass-marks.md) | Whammy bar and bass techniques in the score | Accepted; the labels' places superseded by 0190 |
 | [0062](0062-sections.md) | Sections of a song | Accepted |
 | [0063](0063-section-marks.md) | Section marks in the score | Accepted |
 | [0064](0064-app-icon.md) | The app icon | Accepted |
@@ -106,7 +106,7 @@ one that replaces them.
 | [0098](0098-slides-on-the-standard-staff.md) | Slides on the standard staff | Accepted |
 | [0099](0099-ghost-notes-in-parentheses.md) | Ghost notes in parentheses | Accepted |
 | [0100](0100-natural-harmonics-as-diamonds.md) | Natural harmonics as diamonds | Accepted |
-| [0101](0101-tremolo-picking-on-the-stem.md) | Tremolo picking on the stem | Accepted |
+| [0101](0101-tremolo-picking-on-the-stem.md) | Tremolo picking on the stem | Accepted; the tablature lane's slashes drawn on a stem by 0190 |
 | [0102](0102-measure-repeats.md) | Measure repeats | Accepted |
 | [0103](0103-double-barlines.md) | Double barlines | Accepted |
 | [0104](0104-triplet-feel.md) | Triplet feel | Accepted |
@@ -156,6 +156,7 @@ one that replaces them.
 | [0177](0177-guitar-pro-6-drums-by-kit-element.md) | Guitar Pro 6 drums by kit element | Accepted |
 | [0180](0180-edits-at-the-caret-say-why-they-are-refused.md) | Edits at the caret say why they are refused | Accepted |
 | [0181](0181-the-smoke-test-checks-the-window.md) | The smoke test checks the window | Accepted |
+| [0190](0190-palm-mute-tremolo-and-whammy-marks-read-at-a-glance.md) | Palm mute, tremolo and whammy-bar marks read at a glance | Accepted |
 
 ## Template
 

@@ -40,6 +40,7 @@ using elara::core::Staff;
 using elara::core::TimeSignature;
 using elara::core::Track;
 using elara::core::Tuning;
+using elara::notation::BoundingBox;
 using elara::notation::capHeight;
 using elara::notation::CurveItem;
 using elara::notation::DisplayList;
@@ -54,6 +55,7 @@ using elara::notation::StaffSelection;
 using elara::notation::StaffView;
 using elara::notation::TextFace;
 using elara::notation::TextItem;
+using elara::notation::textWidth;
 
 namespace {
 
@@ -466,13 +468,14 @@ TEST_CASE("Tablature layout: palm mute and let ring run over their notes", "[not
     const auto frets = texts(list, Role::FretNumber);
     REQUIRE(frets.size() == 5);
     std::vector<LineItem> dashed;
+    std::vector<LineItem> hooks;
     for (const LineItem& line : byRole(list.lines, Role::Technique)) {
-        if (line.dash > 0.0) {
-            dashed.push_back(line);
-        }
+        (line.dash > 0.0 ? dashed : hooks).push_back(line);
     }
     std::ranges::stable_sort(dashed, {}, [](const LineItem& item) { return item.from.x; });
+    std::ranges::stable_sort(hooks, {}, [](const LineItem& item) { return item.from.x; });
     REQUIRE(dashed.size() == 2);
+    REQUIRE(hooks.size() == 2);
     // P.M. ends before the fourth note; let ring carries over the barline.
     CHECK(dashed[0].to.x > frets[2].origin.x);
     CHECK(dashed[0].to.x < frets[3].origin.x);
@@ -480,6 +483,49 @@ TEST_CASE("Tablature layout: palm mute and let ring run over their notes", "[not
     CHECK(list.measures.size() == 2);
     // The two marks have lanes of their own.
     CHECK(marks[0].origin.y != marks[1].origin.y);
+    // Dashed as an octave line is, through the middle of the capitals, and
+    // hooked at the end down to the text's baseline (ADR-0190).
+    for (std::size_t i = 0; i < 2; ++i) {
+        CHECK_THAT(dashed[i].dash, WithinAbs(0.4, kEpsilon));
+        CHECK_THAT(dashed[i].thickness, WithinAbs(bravura().defaults().octaveLineThickness, 1e-6));
+        CHECK_THAT(dashed[i].from.y,
+                   WithinAbs(marks[i].origin.y - capHeight(marks[i].size) / 2, kEpsilon));
+        CHECK_THAT(hooks[i].from.x, WithinAbs(dashed[i].to.x, kEpsilon));
+        CHECK_THAT(hooks[i].to.x, WithinAbs(dashed[i].to.x, kEpsilon));
+        CHECK_THAT(hooks[i].from.y, WithinAbs(dashed[i].from.y, kEpsilon));
+        CHECK_THAT(hooks[i].to.y, WithinAbs(marks[i].origin.y, kEpsilon));
+    }
+}
+
+TEST_CASE("Tablature layout: a palm mute the next line goes on with has no hook",
+          "[notation][tab]") {
+    // Palm-muted quarters through the first measure and into the second.
+    std::vector<Beat> first;
+    for (int i = 0; i < 4; ++i) {
+        Note note = fretted(6, 0);
+        note.effects.palmMute = true;
+        first.push_back(beatOf({note}));
+    }
+    std::vector<Beat> second = first;
+    second[2].notes[0].effects.palmMute = false;
+    second[3].notes[0].effects.palmMute = false;
+    const Song song = guitar({first, second});
+    const StaffSelection selection{.view = StaffView::Tablature};
+    const auto lines = [&](std::size_t from, std::size_t count) {
+        const DisplayList list = layoutSystem(song, std::span(&selection, 1), bravura(),
+                                              {.firstMeasure = from, .measureCount = count});
+        std::array<int, 2> found{}; // dashed, hooks
+        for (const LineItem& line : byRole(list.lines, Role::Technique)) {
+            ++found[line.dash > 0.0 ? 0U : 1U];
+        }
+        return found;
+    };
+    // Cut by the end of the line after the first measure: dashes, no hook...
+    CHECK(lines(0, 1) == std::array{1, 0});
+    // ...and the next line starts it again and ends it.
+    CHECK(lines(1, 1) == std::array{1, 1});
+    // On one line it ends once, in the second measure.
+    CHECK(lines(0, 2) == std::array{1, 1});
 }
 
 TEST_CASE("Tablature layout: vibrato and pick strokes above the staff", "[notation][tab]") {
@@ -530,13 +576,38 @@ TEST_CASE("Tablature layout: strums and tremolo picking above the staff", "[nota
     // Tremolo picking: one slash per beam of the repeated notes' value.
     CHECK(marks[3].glyph == Glyph::Tremolo2);
     CHECK(marks[4].glyph == Glyph::Tremolo3);
-    // In one lane: the slashes' ink starts at the same height.
+    // In one lane: the slashes' ink is centred at the same height.
     const auto inkBottom = [](const GlyphItem& mark) {
         return mark.origin.y - bravura().metrics(mark.glyph).box.southWest.y * mark.scale;
     };
-    CHECK_THAT(inkBottom(marks[3]), WithinAbs(inkBottom(marks[4]), 1e-9));
+    const auto inkTop = [](const GlyphItem& mark) {
+        return mark.origin.y - bravura().metrics(mark.glyph).box.northEast.y * mark.scale;
+    };
+    CHECK_THAT(inkBottom(marks[3]) + inkTop(marks[3]),
+               WithinAbs(inkBottom(marks[4]) + inkTop(marks[4]), 1e-9));
     for (const GlyphItem& mark : marks) {
         CHECK(mark.origin.y < 0.0); // above the staff
+    }
+    // The slashes cross a short upright stem centred on them, as on a note's
+    // stem, so that they do not read as dashes (ADR-0190).
+    const auto stems = byRole(list.lines, Role::Technique);
+    REQUIRE(stems.size() == 2);
+    for (std::size_t i = 0; i < 2; ++i) {
+        const GlyphItem& slashes = marks[3 + i];
+        const BoundingBox& box = bravura().metrics(slashes.glyph).box;
+        const double middle =
+            slashes.origin.x + (box.southWest.x + box.northEast.x) * slashes.scale / 2;
+        const LineItem& stem = stems[i];
+        CHECK_THAT(stem.from.x, WithinAbs(middle, 1e-9));
+        CHECK_THAT(stem.to.x, WithinAbs(middle, 1e-9));
+        CHECK(stem.from.y > inkBottom(slashes));
+        CHECK(stem.to.y < inkTop(slashes));
+        CHECK(stem.from.y - stem.to.y >= 2.5 - 1e-9); // long enough to read as a stem
+        CHECK(slashes.scale > 0.8);                   // large enough to read as slashes
+        // Clear of the marks in the lanes under it.
+        for (std::size_t other = 0; other < 3; ++other) {
+            CHECK(inkTop(marks[other]) > stem.from.y);
+        }
     }
 }
 
@@ -887,15 +958,21 @@ TEST_CASE("Tablature layout: whammy bar and bass techniques above the staff", "[
     const Song song = guitar({{dip, dive, slap, pull}});
     const DisplayList list = tab(song);
 
-    // "w/bar" starts each run of whammy-bar beats; every beat says how far
-    // the bar goes, in steps from the written pitch.
+    // "w/bar" starts each run of whammy-bar beats from its first curve; every
+    // beat says how far the bar goes, in steps from the written pitch.
     const auto labels = texts(list, Role::Bend);
-    CHECK(contents(labels) == std::vector<std::string>{"w/bar -1 1/2", "-1", "w/bar +1/2"});
+    CHECK(contents(labels) == std::vector<std::string>{"w/bar", "-1 1/2", "-1", "w/bar", "+1/2"});
     const auto frets = texts(list, Role::FretNumber);
     REQUIRE(frets.size() == 4);
-    for (const TextItem& label : labels) {
-        CHECK(label.origin.y < 0.0); // above the staff
-        CHECK_THAT(label.origin.y, WithinAbs(labels.front().origin.y, kEpsilon));
+    REQUIRE(labels.size() == 5);
+    // Five labels over four quarters: they move back to end with the line.
+    CHECK(labels[0].origin.x <= frets[0].origin.x + kEpsilon);
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+        CHECK(labels[i].origin.y < 0.0); // above the staff
+        CHECK_THAT(labels[i].origin.y, WithinAbs(labels.front().origin.y, kEpsilon));
+        if (i > 0) { // clear of the label before
+            CHECK(labels[i].origin.x >= labels[i - 1].origin.x + textWidth(labels[i - 1]));
+        }
     }
 
     // The curve, drawn after its beat's number: the dip goes down and comes
@@ -923,4 +1000,74 @@ TEST_CASE("Tablature layout: whammy bar and bass techniques above the staff", "[
     REQUIRE(contents(techniques) == std::vector<std::string>{"S", "P"});
     CHECK_THAT(techniques[0].origin.x, WithinAbs(frets[2].origin.x, kEpsilon));
     CHECK(techniques[0].origin.y < 0.0);
+}
+
+TEST_CASE("Tablature layout: whammy-bar depths stand over the curve, clear of each other",
+          "[notation][tab]") {
+    using elara::core::BendForm;
+    using elara::core::whammyCurve;
+    constexpr double kLabelGap = 0.4;
+    const auto sortedLabels = [](const DisplayList& list) {
+        auto labels = texts(list, Role::Bend);
+        std::ranges::stable_sort(labels, {}, [](const TextItem& item) { return item.origin.x; });
+        for (std::size_t i = 1; i < labels.size(); ++i) {
+            CHECK(labels[i].origin.x >=
+                  labels[i - 1].origin.x + textWidth(labels[i - 1]) + kLabelGap - kEpsilon);
+        }
+        return labels;
+    };
+
+    // With room, a dip's depth is centred over its lowest point.
+    Beat dive = play(3, 7, NoteValue::Whole);
+    dive.effects.whammyBar = whammyCurve(BendForm::Bend, -200);
+    Beat dip = play(3, 7, NoteValue::Whole);
+    dip.effects.whammyBar = whammyCurve(BendForm::BendRelease, -100);
+    const DisplayList roomy = tab(guitar({{dive}, {dip}}));
+    const auto labels = sortedLabels(roomy);
+    REQUIRE(contents(labels) == std::vector<std::string>{"w/bar", "-1", "-1/2"});
+    const auto frets = texts(roomy, Role::FretNumber);
+    REQUIRE(frets.size() == 2);
+    auto lines = byRole(roomy.lines, Role::Bend);
+    std::ranges::stable_sort(lines, {}, [](const LineItem& line) { return line.from.x; });
+    const auto descent = std::ranges::find_if(lines, [&](const LineItem& line) {
+        return line.from.x > frets[1].origin.x - kEpsilon && line.to.y > line.from.y;
+    });
+    REQUIRE(descent != lines.end());
+    CHECK_THAT(labels[2].origin.x + textWidth(labels[2]) / 2, WithinAbs(descent->to.x, kEpsilon));
+
+    // Crowded sixteenths: a depth that only repeats the one before is left
+    // out where it has no room; a new depth is always written.
+    std::vector<Beat> quick;
+    for (int i = 0; i < 8; ++i) {
+        Beat beat = play(2, 5, NoteValue::Sixteenth);
+        beat.effects.whammyBar = whammyCurve(BendForm::BendRelease, i == 5 ? -200 : -50);
+        quick.push_back(beat);
+    }
+    quick.push_back(rest(NoteValue::Half));
+    const auto crowded = contents(sortedLabels(tab(guitar({quick}))));
+    CHECK(std::ranges::count(crowded, std::string("w/bar")) == 1);
+    CHECK(std::ranges::count(crowded, std::string("-1")) == 1);
+    CHECK(std::ranges::count(crowded, std::string("-1/4")) >= 1);
+    CHECK(crowded.size() < 9);
+
+    // On the last beat of a line, the labels and "P.M." end with the line
+    // (ADR-0176).
+    Beat last = play(2, 5, NoteValue::Sixteenth);
+    last.effects.whammyBar = whammyCurve(BendForm::BendRelease, -300);
+    last.notes[0].effects.palmMute = true;
+    const DisplayList atEnd =
+        tab(guitar({{rest(NoteValue::Half), rest(NoteValue::Quarter), rest(NoteValue::Eighth),
+                     rest(NoteValue::Sixteenth), last}}));
+    double lineEnd = 0.0; // the outer edge of the final barline
+    for (const LineItem& barline : byRole(atEnd.lines, Role::Barline)) {
+        lineEnd = std::max(lineEnd, barline.from.x + barline.thickness / 2);
+    }
+    REQUIRE(lineEnd > 0.0);
+    const auto ending = sortedLabels(atEnd);
+    REQUIRE(contents(ending) == std::vector<std::string>{"w/bar", "-1 1/2"});
+    auto words = ending;
+    words.push_back(texts(atEnd, Role::Technique).at(0));
+    for (const TextItem& word : words) {
+        CHECK(word.origin.x + textWidth(word) <= lineEnd + kEpsilon);
+    }
 }

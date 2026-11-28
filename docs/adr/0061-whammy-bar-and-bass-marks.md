@@ -1,6 +1,6 @@
 # 0061. Whammy bar and bass techniques in the score
 
-- Status: Accepted
+- Status: Accepted; the labels' places superseded by 0190
 - Date: 2026-11-24
 
 ## Context

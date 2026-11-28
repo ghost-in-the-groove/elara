@@ -1,6 +1,6 @@
 # 0101. Tremolo picking on the stem
 
-- Status: Accepted
+- Status: Accepted; the tablature lane's slashes drawn on a stem by 0190
 - Date: 2026-11-25
 
 ## Context

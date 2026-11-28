@@ -659,7 +659,10 @@ private:
 
     void close(double width) override {
         if (!lanes_.empty()) {
-            lanes_.place(list_, inkTop());
+            const std::size_t next = measureIndex_ + 1;
+            lanes_.place(list_, inkTop(), width,
+                         next < song_.measureCount() ? openingTechniques(staff_.measure(next))
+                                                     : ColumnTechniques{});
             const double tip = lanes_.bottom(Lane::Bend);
             for (const PendingBend& bend : pendingBends_) {
                 measure_ = bend.measure;

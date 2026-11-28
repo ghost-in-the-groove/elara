@@ -228,6 +228,10 @@ struct ColumnTechniques {
 /// Adds the marks of the notes of `beat` to `marks`.
 void addTechniques(ColumnTechniques& marks, const core::Beat& beat);
 
+/// The marks of the beats that start `measure`, in every voice: what a run
+/// reaching the end of a line goes on with on the next (ADR-0190).
+[[nodiscard]] ColumnTechniques openingTechniques(const core::Measure& measure);
+
 /// The slashes of tremolo picking at `speed`: one per beam of the repeated
 /// notes, three at most.
 [[nodiscard]] int tremoloStrokes(core::NoteValue speed) noexcept;
@@ -259,8 +263,12 @@ public:
     }
 
     /// Ends open runs, places the used lanes above `top` (the highest ink of
-    /// the staff, negative above it) and moves their marks into `list`.
-    void place(DisplayList& list, double top);
+    /// the staff, negative above it) and moves their marks into `list`. A
+    /// "P.M." or "let ring" that `next`, the marks the next line starts with,
+    /// goes on with is cut at the end of the line, without its closing hook;
+    /// its words and the whammy bar's labels end by `end`, the line's end
+    /// (ADR-0176, ADR-0190).
+    void place(DisplayList& list, double top, double end, const ColumnTechniques& next = {});
 
     /// The bottom of `lane` once placed.
     [[nodiscard]] double bottom(Lane lane) const { return bottom_[static_cast<std::size_t>(lane)]; }
@@ -278,9 +286,15 @@ private:
     void mark(Lane lane, Glyph glyph, double centre, std::size_t measure, double scale = 1.0);
     void extend(Lane lane, bool active, double centre, double end, std::size_t measure,
                 core::Vibrato vibrato = core::Vibrato::None);
-    void close(Lane lane);
-    // The whammy bar of the column from `centre` to `end` (ADR-0061).
+    // Draws the run of `lane`, with a closing hook unless it is `cut`, its
+    // words ending by `end`.
+    void close(Lane lane, bool cut = false, double end = 1e9);
+    // Tremolo picking: `strokes` slashes across a short stem (ADR-0190).
+    void tremolo(int strokes, double centre, std::size_t measure);
+    // The whammy bar of the column from `centre` to `end` (ADR-0061, ADR-0190).
     void whammy(const core::BendCurve& curve, double centre, double end, std::size_t measure);
+    // A whammy-bar label on the label row from `left`.
+    void whammyText(std::string text, double left, std::size_t measure);
     DisplayList& items(Lane lane) { return items_[static_cast<std::size_t>(lane)]; }
 
     const EngravingFont& font_;
@@ -288,7 +302,9 @@ private:
     std::array<Run, kLaneCount> runs_{};
     std::array<bool, kLaneCount> used_{};
     std::array<double, kLaneCount> bottom_{};
-    bool whammyRun_ = false; // the last column had a whammy bar
+    bool whammyRun_ = false;    // the last column had a whammy bar
+    double whammyRight_ = -1e9; // where the last whammy-bar label ends
+    std::string whammyLast_;    // the last depth written in the run
 };
 
 /// "full", "1/2", "1 1/2": a bend of `cents` in tones, to the nearest quarter.
