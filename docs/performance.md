@@ -568,3 +568,40 @@ What the numbers point at next:
 - The app holds about 120 MiB more with the large song open than on its
   welcome pane; part of it is the laid-out pages' geometry, held twice (the
   2026-11-26 row in Results).
+
+## Switching tracks
+
+How long the app takes, after another track or "All tracks" is chosen, to show
+the new pages: from the track change in QML to the textures of the first two
+pages, measured with the QML profiler (`qmlprofiler`) and timers in the
+`release` app, on a Guitar Pro 6 song of 16 tracks (not in the corpus) whose "All
+tracks" view is 72 pages, in a 2293 x 912 window on the reference machine.
+
+**2026-11-28.** Switching from one track to "All tracks":
+
+| | Before | After |
+|---|---|---|
+| first page's texture | 72 ms | 32 ms |
+| second page's texture | 110 ms | 49 ms |
+| then a scroll to the caret | 150 ms, animated | none: the view starts there |
+| layout issues of the 72 pages | 3.6 to 6 ms | 1.3 ms |
+
+Where the time went, and what changed:
+
+- The indeterminate progress bar shown while a layout runs animates on the
+  render thread, and its frames held the synchronisation of the frame that
+  brought the new pages for two vsyncs (32 ms). Most layouts end in a few
+  tens of milliseconds, so the bar now shows only once the work has gone on
+  for 300 ms.
+- The pages that leave the view when the page count changes leave the window
+  before they are deleted, and still painted themselves again for the new
+  layout. A page out of any window no longer paints.
+- The view scrolled to the caret from where the pages of the track before
+  stood. It now goes to the caret at once when the new track's pages come.
+- The layout issues (ADR-0150) of a view shown for the first time are checked
+  page by page on every core instead of on the layout worker alone.
+
+Memory is as before: nothing new is kept. In the `dev` (debug) build the
+first switch to "All tracks" of that song takes about 3.5 s, 3.1 s of it the
+layout itself, and switching back to a view already laid out (ADR-0175) about
+0.1 s; the `release` build is the one to judge speed by.
