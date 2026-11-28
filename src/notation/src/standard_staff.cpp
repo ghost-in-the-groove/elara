@@ -495,7 +495,10 @@ private:
         slursOut(width - defaults_.thinBarlineThickness - kSlurLineGap);
         octaveLinesOut(width);
         if (techniques_ && !lanes_.empty()) {
-            lanes_.place(list_, inkTop());
+            const std::size_t next = measureIndex_ + 1;
+            lanes_.place(list_, inkTop(), width,
+                         next < song_.measureCount() ? openingTechniques(staff_.measure(next))
+                                                     : ColumnTechniques{});
         }
         if (!aboveRow_.empty()) {
             aboveRow_.place(list_, inkTop(), width);

@@ -91,10 +91,10 @@
 <line class="slide" x1="92.09" y1="64.335" x2="98.943" y2="63.735" stroke-width="0.12"/>
 <line class="barline" x1="110.449" y1="59.535" x2="110.449" y2="67.035" stroke-width="0.16"/>
 <line class="barline" x1="111.179" y1="59.535" x2="111.179" y2="67.035" stroke-width="0.5"/>
-<line class="technique" x1="26.016" y1="54.575" x2="28.647" y2="54.575" stroke-width="0.12" stroke-dasharray="0.3"/>
-<line class="technique" x1="28.647" y1="54.575" x2="28.647" y2="54.975" stroke-width="0.12"/>
-<line class="technique" x1="55.077" y1="52.875" x2="56.746" y2="52.875" stroke-width="0.12" stroke-dasharray="0.3"/>
-<line class="technique" x1="56.746" y1="52.875" x2="56.746" y2="53.275" stroke-width="0.12"/>
+<line class="technique" x1="26.016" y1="54.575" x2="28.647" y2="54.575" stroke-width="0.16" stroke-dasharray="0.4"/>
+<line class="technique" x1="28.647" y1="54.575" x2="28.647" y2="55.133" stroke-width="0.16"/>
+<line class="technique" x1="55.077" y1="52.875" x2="56.746" y2="52.875" stroke-width="0.16" stroke-dasharray="0.4"/>
+<line class="technique" x1="56.746" y1="52.875" x2="56.746" y2="53.433" stroke-width="0.16"/>
 <line class="volta" x1="57.406" y1="22.876" x2="83.325" y2="22.876" stroke-width="0.16"/>
 <line class="volta" x1="57.406" y1="22.876" x2="57.406" y2="24.876" stroke-width="0.16"/>
 <line class="volta" x1="83.325" y1="22.876" x2="83.325" y2="24.876" stroke-width="0.16"/>

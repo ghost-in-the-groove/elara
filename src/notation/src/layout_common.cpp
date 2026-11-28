@@ -26,20 +26,24 @@ namespace {
 constexpr double kLaneGap = 0.6;        // between the staff's ink and the first lane
 constexpr double kLaneTextSize = 1.55;  // "P.M.", "let ring", harmonic labels
 constexpr double kLaneBaseline = 0.2;   // text baseline above the bottom of its lane
-constexpr double kLaneGlyphScale = 0.7; // strum arrows and tremolo slashes in their lanes
-constexpr double kRunDash = 0.3;        // dashes of the line after "P.M."
-constexpr double kTrillFretGap = 0.15;  // between a trill's "tr" and its fret
-constexpr double kRunHook = 0.4;        // the line's closing hook
-constexpr double kRunLineGap = 0.25;    // between the text and its line
-constexpr double kVibratoLift = 0.25;   // vibrato strokes above the bottom of their lane
+constexpr double kLaneGlyphScale = 0.7; // strum arrows and ornaments in their lanes
+// The line after "P.M." and "let ring" is dashed as an octave line is (ADR-0089, ADR-0190).
+constexpr double kRunDash = 0.4;       // its dashes and gaps
+constexpr double kTrillFretGap = 0.15; // between a trill's "tr" and its fret
+constexpr double kRunLineGap = 0.25;   // between the text and its line
+constexpr double kVibratoLift = 0.25;  // vibrato strokes above the bottom of their lane
+// Tremolo picking: slashes across a short stem, as on a note's stem (ADR-0190).
+constexpr double kTremoloScale = 0.85; // of the slashes
+constexpr double kTremoloStem = 2.5;   // the stem, long enough to read as one under one slash
 // One per lane, in the order of `Lane`.
 constexpr std::array kLaneHeight{1.7, 2.75, 1.2, 1.7, 1.7, 1.7, 1.6, 1.6, 2.3, 1.9, 1.9};
 static_assert(kLaneHeight.size() == kLaneCount);
-// The whammy-bar lane (ADR-0061): its label on top, the curve under it.
+// The whammy-bar lane (ADR-0061, ADR-0190): its labels on top, the curve under them.
 constexpr double kWhammyLow = 0.25;      // the lowest pitch of the curve above the lane's bottom
 constexpr double kWhammyHigh = 1.25;     // its highest
-constexpr double kWhammyBaseline = 1.5;  // the label's baseline
-constexpr double kWhammyTextSize = 1.35; // "w/bar -1 1/2"
+constexpr double kWhammyBaseline = 1.5;  // the labels' baseline
+constexpr double kWhammyTextSize = 1.35; // "w/bar", "-1 1/2"
+constexpr double kWhammyLabelGap = 0.4;  // at least between neighbouring labels
 constexpr double kWhammyMinWidth = 1.0;  // a curve is at least this wide
 constexpr double kWhammyEndGap = 0.3;    // between a curve and the next column
 
@@ -694,6 +698,16 @@ void addTechniques(ColumnTechniques& marks, const core::Beat& beat) {
     }
 }
 
+ColumnTechniques openingTechniques(const core::Measure& measure) {
+    ColumnTechniques marks;
+    for (const core::Voice& voice : measure.voices) {
+        if (!voice.beats.empty()) {
+            addTechniques(marks, voice.beats.front());
+        }
+    }
+    return marks;
+}
+
 // ---- TechniqueLanes ---------------------------------------------------------------------
 
 TechniqueLanes::TechniqueLanes(const EngravingFont& font) : font_(font) {}
@@ -736,7 +750,7 @@ void TechniqueLanes::column(const ColumnTechniques& marks, double centre, double
              measure, kLaneGlyphScale);
     }
     if (marks.tremoloStrokes > 0) {
-        mark(Lane::Tremolo, tremoloGlyph(marks.tremoloStrokes), centre, measure, kLaneGlyphScale);
+        tremolo(marks.tremoloStrokes, centre, measure);
     }
     if (marks.whammy.isEmpty()) {
         whammyRun_ = false;
@@ -784,9 +798,35 @@ void TechniqueLanes::column(const ColumnTechniques& marks, double centre, double
     }
 }
 
+// Tremolo picking: the slashes across a short stem, the picture a note's stem
+// gives them (ADR-0101), so that they do not read as dashes (ADR-0190).
+void TechniqueLanes::tremolo(int strokes, double centre, std::size_t measure) {
+    const Glyph slashes = tremoloGlyph(strokes);
+    const BoundingBox& box = font_.metrics(slashes).box;
+    const double middle = -kLaneBaseline - kTremoloStem / 2; // of the stem and the slashes
+    DisplayList& out = items(Lane::Tremolo);
+    out.glyphs.push_back(
+        GlyphItem{.glyph = slashes,
+                  .origin = {centre - (box.southWest.x + box.northEast.x) * kTremoloScale / 2,
+                             middle + (box.southWest.y + box.northEast.y) * kTremoloScale / 2},
+                  .role = Role::Technique,
+                  .measure = measure,
+                  .scale = kTremoloScale});
+    LineItem stem;
+    stem.from = {centre, -kLaneBaseline};
+    stem.to = {centre, -kLaneBaseline - kTremoloStem};
+    stem.thickness = font_.defaults().stemThickness;
+    stem.role = Role::Technique;
+    stem.measure = measure;
+    out.lines.push_back(stem);
+    use(Lane::Tremolo);
+}
+
 // A whammy bar: its curve from the column's centre towards the next column,
-// as high as the lane allows whatever its depth, and over it how far it goes;
-// the first of a run of whammy-bar columns says "w/bar".
+// as high as the lane allows whatever its depth. The first of a run of
+// whammy-bar columns says "w/bar" from the curve's start; over the point
+// where the bar goes farthest, how far it goes, moved right off the label
+// before it, and left out when it would only repeat that label (ADR-0190).
 void TechniqueLanes::whammy(const core::BendCurve& curve, double centre, double end,
                             std::size_t measure) {
     const std::vector<core::BendPoint>& points = curve.points();
@@ -827,22 +867,35 @@ void TechniqueLanes::whammy(const core::BendCurve& curve, double centre, double 
     if (points.size() == 1) {
         segment({x(0), y(points.front().cents)}, {x(100), y(points.front().cents)});
     }
-    std::string label = whammyLabel(core::whammyCents(curve));
     if (!whammyRun_) {
-        label = label.empty() ? "w/bar" : "w/bar " + label;
+        whammyText("w/bar", std::max(centre, whammyRight_ + kWhammyLabelGap), measure);
+        whammyLast_.clear();
     }
     whammyRun_ = true;
+    const int depth = core::whammyCents(curve);
+    std::string label = whammyLabel(depth);
     if (!label.empty()) {
-        TextItem item;
-        item.text = std::move(label);
-        item.origin = {centre, -kWhammyBaseline};
-        item.size = kWhammyTextSize;
-        item.align = TextAlign::Left;
-        item.role = Role::Bend;
-        item.measure = measure;
-        out.texts.push_back(std::move(item));
+        const auto farthest = std::ranges::find(points, depth, &core::BendPoint::cents);
+        const double wanted = x(farthest->position) - textWidth(label, kWhammyTextSize) / 2;
+        const double left = std::max(wanted, whammyRight_ + kWhammyLabelGap);
+        if (left <= wanted + kEpsilon || label != whammyLast_) {
+            whammyLast_ = label;
+            whammyText(std::move(label), left, measure);
+        }
     }
     use(Lane::Whammy);
+}
+
+void TechniqueLanes::whammyText(std::string text, double left, std::size_t measure) {
+    TextItem item;
+    item.text = std::move(text);
+    item.origin = {left, -kWhammyBaseline};
+    item.size = kWhammyTextSize;
+    item.align = TextAlign::Left;
+    item.role = Role::Bend;
+    item.measure = measure;
+    whammyRight_ = left + textWidth(item.text, kWhammyTextSize);
+    items(Lane::Whammy).texts.push_back(std::move(item));
 }
 
 void TechniqueLanes::mark(Lane lane, Glyph glyph, double centre, std::size_t measure,
@@ -875,7 +928,7 @@ void TechniqueLanes::extend(Lane lane, bool active, double centre, double end, s
     run.to = std::max(run.to, end);
 }
 
-void TechniqueLanes::close(Lane lane) {
+void TechniqueLanes::close(Lane lane, bool cut, double end) {
     Run& run = runs_[static_cast<std::size_t>(lane)];
     if (!run.open) {
         return;
@@ -898,22 +951,26 @@ void TechniqueLanes::close(Lane lane) {
         return;
     }
     const std::string label = lane == Lane::PalmMute ? "P.M." : "let ring";
-    const double left = run.from - 0.3;
+    const TextFace face = lane == Lane::LetRing ? TextFace::Italic : TextFace::Regular;
+    const double width = textWidth(label, kLaneTextSize, face);
+    const double left = std::min(run.from - 0.3, end - width); // ending with the line (ADR-0176)
     TextItem item;
     item.text = label;
     item.origin = {left, -kLaneBaseline};
     item.size = kLaneTextSize;
     item.align = TextAlign::Left;
-    item.face = lane == Lane::LetRing ? TextFace::Italic : TextFace::Regular;
+    item.face = face;
     item.role = Role::Technique;
     item.measure = run.measure;
     out.texts.push_back(std::move(item));
-    const double lineFrom = left + textWidth(label, kLaneTextSize) + kRunLineGap;
+    const double lineFrom = left + width + kRunLineGap;
     if (run.to - lineFrom < 2 * kRunDash) {
         return;
     }
+    // Through the middle of the capitals, as heavy as an octave line, and a
+    // hook down to the text's baseline, towards the staff (ADR-0190).
     const double y = -kLaneBaseline - capHeight(kLaneTextSize) / 2;
-    const double thickness = font_.defaults().repeatEndingLineThickness * 0.75;
+    const double thickness = font_.defaults().octaveLineThickness;
     LineItem dashes;
     dashes.from = {lineFrom, y};
     dashes.to = {run.to, y};
@@ -922,18 +979,34 @@ void TechniqueLanes::close(Lane lane) {
     dashes.measure = run.measure;
     dashes.dash = kRunDash;
     out.lines.push_back(dashes);
+    if (cut) {
+        return; // the next line goes on with it
+    }
     LineItem hook;
     hook.from = {run.to, y};
-    hook.to = {run.to, y + kRunHook};
+    hook.to = {run.to, -kLaneBaseline};
     hook.thickness = thickness;
     hook.role = Role::Technique;
     hook.measure = run.measure;
     out.lines.push_back(hook);
 }
 
-void TechniqueLanes::place(DisplayList& list, double top) {
+void TechniqueLanes::place(DisplayList& list, double top, double end,
+                           const ColumnTechniques& next) {
     for (std::size_t lane = 0; lane < kLaneCount; ++lane) {
-        close(static_cast<Lane>(lane));
+        const auto which = static_cast<Lane>(lane);
+        close(which,
+              (which == Lane::PalmMute && next.palmMute) ||
+                  (which == Lane::LetRing && next.letRing),
+              end);
+    }
+    // The whammy bar's labels end with the line, those before them moving
+    // back to stay clear (ADR-0176).
+    double limit = end;
+    std::vector<TextItem>& labels = items(Lane::Whammy).texts;
+    for (auto label = labels.rbegin(); label != labels.rend(); ++label) {
+        label->origin.x = std::min(label->origin.x, limit - textWidth(*label));
+        limit = label->origin.x - kWhammyLabelGap;
     }
     double base = std::min(top, 0.0) - kLaneGap;
     for (std::size_t lane = 0; lane < kLaneCount; ++lane) {
