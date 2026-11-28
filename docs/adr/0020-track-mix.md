@@ -73,7 +73,8 @@ straight line over that block, so a fader never clicks.
 
 Changes later in the song (automations, controllers after the first note) are
 dropped with a warning ("volume and pan changes dropped"). Since ADR-0191 the
-track keeps them as its mix changes, and Guitar Pro files bring theirs.
+track keeps them as its mix changes, and Guitar Pro and MIDI files bring
+theirs.
 
 **Exports.** MIDI writes the volume and pan controllers at the start of each
 channel and MusicXML the volume and pan of each MIDI instrument, both only

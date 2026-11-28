@@ -68,8 +68,20 @@ the player take the level of each track from them:
   is written as a sudden change, with the warning "gradual volume and pan
   changes written as sudden ones"; a table's instrument change is dropped with
   "instrument changes dropped".
-- MIDI and MusicXML still keep only the values at the start, with the warning
-  "volume and pan changes dropped".
+- MIDI: channel volume (controller 7) and pan (10) sent after the channel's
+  first note, at their tick in the measures, valued as at the start (ADR-0020).
+  Of several at one place the last counts, one that leaves the value as it was
+  is no change, and one at or past the song's end changes nothing. A fade
+  written as many small steps comes in as many sudden changes, which play the
+  same.
+- MusicXML keeps only the values at the start: a later `<sound>` with a MIDI
+  instrument's volume or pan is not read yet.
+
+**Exports.** MIDI writes each change as its controller where it is played,
+every time its measure is played. A gradual change steps the controller one
+value at a time, evenly in the score's time, until the next change sets the
+value it reaches; read back, those steps are sudden changes. MusicXML does not
+write them yet.
 
 **Headless.** `elara-cli import` and `dump` show the changes in `song.json`
 and how many each track has in the report; `elara-cli sequence --json` lists
@@ -87,5 +99,8 @@ sets or removes one (ADR-0003).
 - The app has no editor for them yet: the song panel's faders set the values
   at the start. A track's changes come through the formats, `edit` and the
   native format until the mixer shows them.
-- Guitar Pro 3 to 5 transitions and MIDI and MusicXML changes are the next
-  steps; each can write gradual or later changes into the same list.
+- Guitar Pro 3 to 5 transitions and MusicXML changes are the next steps; each
+  can write gradual or later changes into the same list.
+- A gradual change moves linearly in time when played and linearly in the
+  score's time when exported to MIDI; they part only where the tempo changes
+  during the ramp.
