@@ -975,8 +975,8 @@ void Startup::queueTrackRow() {
     });
 }
 
-// A symbol edited where it is drawn (ADR-0130): what a double click on the
-// time signature of the first page calls opens its card for the measure the
+// A symbol edited where it is drawn (ADR-0130): what a click on the time
+// signature of the first page calls opens its card for the measure the
 // signature starts at. Nothing is changed. What the document finds where is
 // checked in tests/app/test_symbols.cpp (ADR-0181).
 void Startup::queueSymbols() {
@@ -1027,10 +1027,9 @@ void Startup::queueSymbols() {
     });
 }
 
-// A symbol edited with the pointer, as a hand does it (ADR-0130): over the
-// first page's time signature the page lights it, and a double click there
-// opens its card. The clicks also put the caret and playback on that measure,
-// as any click on the page does; what follows moves both again.
+// A symbol edited with the pointer, as a hand does it (ADR-0130, ADR-0178):
+// over the first page's time signature the page lights it, and one click
+// there opens its card.
 void Startup::queueSymbolClick() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
@@ -1100,10 +1099,8 @@ void Startup::queueSymbolClick() {
             check(QRectF(light->position(), light->size()).contains(found->onPaper),
                   "what is lit is not round the pointer");
         }
-        for (const QEvent::Type type : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease,
-                                        QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
-            send(type, *found->at);
-        }
+        send(QEvent::MouseButtonPress, *found->at);
+        send(QEvent::MouseButtonRelease, *found->at);
         return false;
     });
     steps_.emplace_back([this, found, send, check] {
@@ -1113,7 +1110,7 @@ void Startup::queueSymbolClick() {
         auto* card = window_->findChild<QObject*>(QStringLiteral("symbolCard"));
         check(card != nullptr && card->property("visible").toBool() &&
                   card->property("kind").toString() == QStringLiteral("time"),
-              "a double click on the time signature did not open its card");
+              "a click on the time signature did not open its card");
         if (card != nullptr) {
             const QVariantMap written = score_->signatureAt(card->property("measure").toInt());
             check(!written.isEmpty() && card->property("signature").toMap() == written,
@@ -1132,7 +1129,7 @@ void Startup::queueSymbolClick() {
         const QQuickItem* light = symbolHighlight(view, 0);
         check(light == nullptr || !light->isVisible(),
               "the time signature stays lit with the pointer away");
-        check(score_->modified() == found->modified, "a double click on a symbol changed the song");
+        check(score_->modified() == found->modified, "a click on a symbol changed the song");
         return false;
     });
 }

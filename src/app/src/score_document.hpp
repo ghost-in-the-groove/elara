@@ -606,7 +606,7 @@ public:
     // ---- Symbols edited where they are drawn (ADR-0130) -----------------------
 
     /// The symbol drawn at (x, y) on page `index`, in staff spaces from the
-    /// page's top-left corner, among those a double click edits; an empty map
+    /// page's top-left corner, among those a click edits; an empty map
     /// where there is none. "kind" is "clef", "key", "time", "tempo",
     /// "section", "chord" or "text"; "rect" is the box round it on the page;
     /// "shown" is the measure it is drawn in and "measure" the one its value
