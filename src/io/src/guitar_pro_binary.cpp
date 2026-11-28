@@ -987,10 +987,12 @@ private:
         if (version_ >= 400) {
             in_.skip(1); // which tracks the changes apply to
         }
-        if (version_ >= 510) {
+        if (version_ >= 500) {
             in_.skip(1); // wah
-            (void)in_.intByteString();
-            (void)in_.intByteString();
+        }
+        if (version_ >= 510) {
+            (void)in_.intByteString(); // RSE effect
+            (void)in_.intByteString(); // and its category
         }
         if (instrument >= 0) {
             warnings_.add(who, "instrument changes dropped", m);

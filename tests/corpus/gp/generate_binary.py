@@ -17,7 +17,7 @@ import struct
 
 HERE = pathlib.Path(__file__).resolve().parent
 VERSIONS = {300: "FICHIER GUITAR PRO v3.00", 406: "FICHIER GUITAR PRO v4.06",
-            510: "FICHIER GUITAR PRO v5.10"}
+            500: "FICHIER GUITAR PRO v5.00", 510: "FICHIER GUITAR PRO v5.10"}
 STANDARD = [64, 59, 55, 50, 45, 40]  # string 1 (highest) first
 
 
@@ -196,10 +196,11 @@ def write_mix(w: Writer, mix: dict) -> None:
             w.u8(0)
     if w.version >= 400:
         w.i8(0)  # applies to this track only
+    if w.version >= 500:
+        w.i8(-1)  # wah
     if w.version >= 510:
-        w.i8(-1)
-        w.int_byte_string("")
-        w.int_byte_string("")
+        w.int_byte_string("")  # RSE effect
+        w.int_byte_string("")  # and its category
 
 
 def write_note_effects(w: Writer, fx: dict) -> None:
@@ -688,6 +689,29 @@ def dal_segno_gp5() -> dict:
     }
 
 
+def fade_gp5() -> dict:
+    # Guitar Pro 5.00: a mix table on the second beat turns the guitar down,
+    # pans it right and slows down; the beats after it read as written.
+    guitar = {
+        "name": "Guitar", "channel": 1, "program": 25, "strings": STANDARD,
+        "content": [
+            [[beat(0, [note(3, 2)]),
+              beat(0, [note(3, 4)], mix={"volume": 4, "balance": 12, "tempo": 90}),
+              beat(0, [note(2, 3)]), beat(0, [note(2, 5)])], [EMPTY]],
+            [[beat(-2, [note(1, 3)])], [EMPTY]],
+        ],
+    }
+    return {
+        "version": 500,
+        "info": {"title": "Corpus Fade", "subtitle": "Guitar Pro 5.00",
+                 "artist": "Ghost in the Groove", "copyright": "CC0 1.0",
+                 "tab": "Elara contributors"},
+        "tempo": 120, "key": 0,
+        "measures": [{"time": (4, 4)}, {}],
+        "tracks": [guitar],
+    }
+
+
 def piano_gp5() -> dict:
     # Guitar Pro 3-5 keep a piano on one staff, its notes on guitar strings.
     piano = {
@@ -733,6 +757,7 @@ FILES = {
     "techniques.gp5": techniques_gp5,
     "piano.gp5": piano_gp5,
     "dal-segno.gp5": dal_segno_gp5,
+    "fade.gp5": fade_gp5,
     "quartet.gp4": quartet_gp4,
     "melody.gp3": melody_gp3,
 }
