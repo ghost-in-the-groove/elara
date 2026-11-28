@@ -19,12 +19,7 @@
 
 #include <deque>
 #include <functional>
-#include <memory>
 #include <optional>
-
-namespace elara::audio {
-class Sequence;
-} // namespace elara::audio
 
 namespace elara::app {
 
@@ -88,43 +83,31 @@ public:
 private:
     void tick();
     void queueSteps();
-    void queueEdits();
-    void queueMeasures();
-    void queueSelection();
-    void queueMix();
-    void queueNavigation();
-    void queueRepeats();
-    void queueTuning();
-    void queueTempo();
-    void queueSection();
+    void queueMeasurePopup();
+    void queueTuningFields();
+    void queueLyricsPopup();
+    void queueEffectsPalette();
+    void queueTrackRow();
     void queueSymbols();
     void queueSymbolClick();
-    void queueMeasureRepeat();
-    void queueEffects();
     void queueCommands();
     /// Presses and lets go of `key` as the system would, shortcuts included.
     void pressKey(int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier,
                   const QString& text = {});
     /// Types `text` a key at a time.
     void typeText(const QString& text);
-    void queueContinuous();
     void queueLayoutIssues();
     void queueTunerFollowsTrack();
     void finish(bool ok, const QString& detail);
     void clickCursor();
     [[nodiscard]] bool uncoverScore();
-    void queueKeepPosition();
+    void queueCursorAfterEdit();
     void queueHoldStill();
     void queueFollow();
     void queueLoopOnScore();
     void queueParking();
-    void queuePdf();
-    void queueExport();
-    void queuePractice();
-    void queueLoop();
     void queueSoundFont();
     void queueSfz();
-    void queueRecoveryCopy();
     void queueSave();
     void queueCrashAfterRecoveryCopy();
     void queueRecover();
@@ -155,12 +138,8 @@ private:
     QString layoutSteps_; ///< the steps after which each layout came, for the report
     qint64 settledAt_ = -1;
     bool queued_ = false;
-    bool played_ = false;         ///< `--play` started playback
-    bool held_ = false;           ///< `--hold` has held the window open
-    qsizetype tracksBefore_ = 0;  ///< tracks when the smoke test's edits start
-    double durationBefore_ = 0.0; ///< the song's length in seconds before the edits
-    /// What playback played before the mix changed.
-    std::shared_ptr<const audio::Sequence> sequenceBefore_;
+    bool played_ = false;                  ///< `--play` started playback
+    bool held_ = false;                    ///< `--hold` has held the window open
     QPointer<QObject> effectsPanel_;       ///< the note effects palette, watched for `--effects`
     bool effectsOpened_ = false;           ///< whether it has opened
     bool menuOpened_ = false;              ///< whether the menu `--menu` names has opened
@@ -173,9 +152,10 @@ private:
     QPointer<QObject> trackRow_;           ///< a row of the song panel, which a mix change keeps
     QString trackName_;                    ///< the first track's name before it was renamed
     QVariantMap tuningBefore_;             ///< the first track's tuning before it changed
-    QVariantMap repeatsBefore_;            ///< the first measure's repeats before queueRepeats()
-    QVariantMap tempoBefore_;              ///< the second measure's tempo before it changed
-    QString sectionBefore_;                ///< the first measure's section before it changed
+    bool singing_ = false;                 ///< whether the lyrics popup steps run
+    std::optional<QStringList> litBefore_; ///< the palette's tiles lit before its steps
+    bool measuring_ = false;               ///< whether the measure popup steps run
+    std::optional<int> capoBefore_;        ///< the capo the tuning fields showed first
     double heldY_ = 0.0;                   ///< the caret's height on screen before an edit
     double heldTop_ = 0.0;                 ///< its staff's, in staff spaces down the pages
     double heldScroll_ = 0.0;              ///< the view's scroll position before an edit
@@ -189,19 +169,9 @@ private:
     int insertions_ = 0;                   ///< measures inserted to take the caret on
     QString editProblem_;                  ///< the first edit check that failed
     QString failure_;                      ///< set by a step that went wrong
-    int measuresBefore_ = 0;               ///< measures when the measure edits start
-    int firstNumerator_ = 0;               ///< the first time signature then
-    double positionBefore_ = 0.0;          ///< playback's position before an edit
-    bool selecting_ = false;               ///< whether the selection steps run
-    int lengthBefore_ = 0;                 ///< the song's length before pasting
-    int pasteAt_ = 0;                      ///< the measure pasted at
-    bool effecting_ = false;               ///< whether the note effect steps run
-    int effectsBefore_ = 0;                ///< the caret's effects before they were toggled
-    int pagesBefore_ = 0;                  ///< pages before the continuous view was shown
     bool recoveryWritten_ = false;         ///< ScoreDocument::recoveryWritten() came
-    std::optional<QTemporaryDir> scratch_; ///< where checks save and export, made once
+    std::optional<QTemporaryDir> scratch_; ///< where checks save, made once
     std::optional<bool> saved_;            ///< what ScoreDocument::saveFinished() last said
-    std::optional<bool> exported_;         ///< what ScoreDocument::exportFinished() last said
 };
 
 } // namespace elara::app

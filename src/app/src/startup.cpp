@@ -4,8 +4,6 @@
 #include <elara/audio/sequence.hpp>
 #include <elara/core/entry.hpp>
 #include <elara/core/instrument.hpp>
-#include <elara/io/midi.hpp>
-#include <elara/io/musicxml.hpp>
 #include <elara/io/native_format.hpp>
 #include <elara/notation/display_list.hpp>
 
@@ -15,15 +13,14 @@
 #include "score_page.hpp"
 #include "tuner_controller.hpp"
 #include "window_state.hpp"
-#include <QByteArray>
 #include <QColor>
 #include <QCoreApplication>
-#include <QFile>
-#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImage>
+#include <QJSValue>
 #include <QList>
+#include <QMetaType>
 #include <QMouseEvent>
 #include <QPointF>
 #include <QQuickItem>
@@ -63,6 +60,28 @@ constexpr qint64 kSettleMilliseconds = 900;
 constexpr int kTickMilliseconds = 30;
 // The title of the song app.smoke_recovery_crash leaves a copy of.
 constexpr char kCrashedTitle[] = "Left by a crash";
+
+// The tips of the tiles lit among the items `item` shows, as the note effects
+// palette lights what the caret has.
+void litTips(const QQuickItem* item, QStringList& tips) {
+    if (item == nullptr || !item->isVisible()) {
+        return;
+    }
+    if (const QVariant tip = item->property("tip");
+        tip.isValid() && item->property("active").toBool()) {
+        tips.append(tip.toString());
+    }
+    for (const QQuickItem* child : item->childItems()) {
+        litTips(child, tips);
+    }
+}
+
+// A map a QML item holds in a `var` property, as the document gave it.
+QVariantMap mapOf(const QVariant& value) {
+    return value.metaType() == QMetaType::fromType<QJSValue>()
+               ? value.value<QJSValue>().toVariant().toMap()
+               : value.toMap();
+}
 
 // Pages brought up to date so far: painted, or kept because a relayout left
 // them as they were.
@@ -163,8 +182,6 @@ void Startup::start() {
         connect(score_, &ScoreDocument::recoveryWritten, this, [this] { recoveryWritten_ = true; });
         connect(score_, &ScoreDocument::saveFinished, this,
                 [this](const QUrl& /*file*/, bool saved) { saved_ = saved; });
-        connect(score_, &ScoreDocument::exportFinished, this,
-                [this](const QUrl& /*file*/, bool written) { exported_ = written; });
     }
     if (options_.effects && window_ != nullptr) {
         effectsPanel_ = window_->findChild<QObject*>(QStringLiteral("effectsPanel"));
@@ -212,22 +229,12 @@ void Startup::queueSteps() {
                 score_->newSong(QStringLiteral("electric-guitar"));
                 return true;
             });
-            queueEdits();
-            queueRecoveryCopy();
             queueSave();
-            queueMeasures();
-            queueSelection();
-            queueMix();
-            queueNavigation();
-            queueRepeats();
-            queueTuning();
-            queueTempo();
-            queueSection();
+            queueTrackRow();
             queueSymbols();
-            queueMeasureRepeat();
-            queueEffects();
+            queueLyricsPopup();
+            queueEffectsPalette();
             queueCommands();
-            queueContinuous();
             queueLayoutIssues();
         }
         return;
@@ -315,19 +322,12 @@ void Startup::queueSteps() {
             score_->setTrack(0);
             return true;
         });
-        queueContinuous();
-        queueEdits();
-        queueMeasures();
-        queueSelection();
-        queueMix();
-        queueNavigation();
-        queueRepeats();
-        queueTuning();
-        queueTempo();
-        queueSection();
+        queueMeasurePopup();
+        queueTrackRow();
+        queueTuningFields();
         queueSymbols();
-        queueMeasureRepeat();
-        queueEffects();
+        queueLyricsPopup();
+        queueEffectsPalette();
     }
     // Moving the transport shows the cursor; it needs no relayout. The device
     // stays closed while paused.
@@ -348,17 +348,13 @@ void Startup::queueSteps() {
             return false;
         });
         queueParking();
-        queuePdf();
-        queueExport();
-        queuePractice();
-        queueLoop();
         if (!options_.soundFont.isEmpty()) {
             queueSoundFont();
         }
         if (!options_.guitarSfz.isEmpty() || !options_.bassSfz.isEmpty()) {
             queueSfz();
         }
-        queueKeepPosition();
+        queueCursorAfterEdit();
     }
     if (options_.track) {
         steps_.emplace_back([this, track = *options_.track] {
@@ -452,165 +448,12 @@ void Startup::queueLayoutIssues() {
     });
 }
 
-// The continuous view (ADR-0057): the pages give way to strips of one endless
-// page, no higher than a page, stacked without gaps, then come back as they
-// were.
-void Startup::queueContinuous() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ =
-                QStringLiteral("continuous view check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this, check] {
-        pagesBefore_ = score_->pageCount();
-        check(!score_->continuous() && !score_->showsStrips(), "the score starts in strips");
-        score_->setContinuous(true);
-        check(score_->continuous(), "the continuous view was not asked for");
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(score_->showsStrips(), "the score is not shown in strips");
-        const QList<qreal> tops = score_->pageTops();
-        check(tops.size() == score_->pageCount() + 1 && tops.front() == 0.0,
-              "the strips' tops do not match them");
-        const double height = score_->pageSize().height();
-        for (qsizetype s = 1; s < tops.size(); ++s) {
-            check(tops[s] > tops[s - 1] && tops[s] - tops[s - 1] <= height + 1e-6,
-                  "a strip is empty or higher than a page");
-        }
-        score_->setContinuous(false);
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(!score_->showsStrips() && score_->pageCount() == pagesBefore_,
-              "the pages did not come back");
-        const QList<qreal> tops = score_->pageTops();
-        const double height = score_->pageSize().height();
-        check(tops.size() == pagesBefore_ + 1 &&
-                  std::abs(tops.back() - height * pagesBefore_) < 1e-6,
-              "the pages are not a page high each");
-        return false;
-    });
-}
-
-// Edits, undone and redone: a track added and shown, the time signature
-// changed, both undone, the track redone and undone again. Each step is laid
-// out and painted; the song must end as it started.
-void Startup::queueEdits() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("edit check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    // A line of the credits (ADR-0059) is one edit, and undo takes it back.
-    steps_.emplace_back([this, check] {
-        const std::uint64_t sequences = score_->sequenceWork().asked;
-        score_->setCredit(static_cast<int>(core::Credit::Subtitle),
-                          QStringLiteral("Smoke credits"));
-        // Drawn, but not heard (ADR-0111).
-        check(score_->sequenceWork().asked == sequences, "a credit was sequenced");
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        const QStringList credits = score_->credits();
-        check(credits.size() == static_cast<int>(core::Credit::Notes) + 1 &&
-                  credits.at(static_cast<int>(core::Credit::Subtitle)) ==
-                      QStringLiteral("Smoke credits"),
-              "the subtitle did not change");
-        check(score_->undoName() == ScoreDocument::tr("Edit song info"),
-              "the credit is not one edit");
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this] {
-        tracksBefore_ = score_->trackNames().size();
-        score_->addTrack(QStringLiteral("electric-bass"));
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(score_->trackNames().size() == tracksBefore_ + 1, "the track was not added");
-        check(score_->track() == tracksBefore_, "the new track is not shown");
-        durationBefore_ = score_->duration();
-        score_->setTimeSignature(5, 8);
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(score_->timeNumerator() == 5 && score_->timeDenominator() == 8,
-              "the time signature did not change");
-        check(score_->duration() != durationBefore_, "playback did not follow the edit");
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this] {
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(score_->trackNames().size() == tracksBefore_, "undo left the track");
-        check(score_->timeNumerator() != 5 && !score_->canUndo() && score_->canRedo(),
-              "undo did not restore the song");
-        score_->redo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(score_->trackNames().size() == tracksBefore_ + 1, "redo did not add the track");
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(score_->trackNames().size() == tracksBefore_ && !score_->modified(),
-              "the song did not end as it started");
-        if (score_->track() == 0) {
-            return false;
-        }
-        score_->setTrack(0);
-        return true;
-    });
-}
-
-// The song's recovery copy (ADR-0106): written once the song has unsaved
-// changes, holding the song as it is then, and gone once they are undone.
-void Startup::queueRecoveryCopy() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("recovery check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this] {
-        recoveryWritten_ = false;
-        score_->setSongTitle(QStringLiteral("Recovery copy"));
-        score_->writeRecovery();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        const RecoveryStore* store = score_->recovery();
-        if (store == nullptr) {
-            check(false, "no recovery folder");
-            return false;
-        }
-        if (!recoveryWritten_ || !store->hasCopy()) {
-            again_ = true;
-            return false;
-        }
-        const auto copy = io::loadNative(std::filesystem::path(store->copyFile().toStdU16String()));
-        check(copy && copy->info().title == "Recovery copy", "the copy does not hold the song");
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(!score_->modified() && !score_->recovery()->hasCopy(),
-              "the copy outlived the changes");
-        return false;
-    });
-}
-
-// Saving on a worker (ADR-0107): the file holds the song as it was when the
-// save started, and an edit made while it is written stays unsaved; undoing
-// that edit returns to the state saved. A new song asked for in the window
-// while a save is written waits for it, and a save that ends after another
-// song replaced the one it wrote marks nothing. The steps after these edit a
-// new song.
+// A new song asked for in the window while a save is written (ADR-0107,
+// ADR-0160) opens beside the song saved at once, which is not asked to be
+// saved, and the save goes on; the new song, unchanged, closes without asking
+// and the saved one shows again. The steps after these edit a new song. What
+// a save writes and marks is checked in tests/app/test_score_saving.cpp
+// (ADR-0181).
 void Startup::queueSave() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
@@ -618,42 +461,13 @@ void Startup::queueSave() {
         }
     };
     steps_.emplace_back([this] {
-        score_->setSongTitle(QStringLiteral("Saved"));
+        score_->setSongTitle(QStringLiteral("Waiting"));
         return true;
     });
     steps_.emplace_back([this] {
         if (!scratch_) {
             scratch_.emplace();
         }
-        saved_.reset();
-        score_->save(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("saved"))));
-        // Before the save can be done: its result comes through the event loop.
-        score_->setSongTitle(QStringLiteral("Edited while saving"));
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (!saved_) {
-            again_ = true;
-            return false;
-        }
-        const QString file = scratch_->filePath(QStringLiteral("saved.elara"));
-        check(*saved_ && !score_->saving(), "the save failed");
-        check(score_->source() == QUrl::fromLocalFile(file), "the song is not the file saved");
-        check(score_->modified(), "the edit made while saving was marked saved");
-        const auto song = io::loadNative(std::filesystem::path(file.toStdU16String()));
-        check(song && song->info().title == "Saved", "the file does not hold the song saved");
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(score_->songTitle() == QStringLiteral("Saved") && !score_->modified(),
-              "undoing the edit made while saving did not return to the state saved");
-        score_->setSongTitle(QStringLiteral("Waiting"));
-        return true;
-    });
-    steps_.emplace_back([this] {
-        // A new song asked for while a save is written opens beside the song
-        // saved at once (ADR-0160), and the save goes on (ADR-0107).
         saved_.reset();
         score_->save(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("waiting"))));
         QMetaObject::invokeMethod(window_, "newSong");
@@ -671,30 +485,16 @@ void Startup::queueSave() {
         check(songs_->count() == 2 && songs_->current() != score_ &&
                   songs_->current()->song() != nullptr && !songs_->current()->modified(),
               "the new song asked for while saving did not open beside it");
-        check(score_->songTitle() == QStringLiteral("Waiting") && !score_->modified(),
+        check(*saved_ && score_->songTitle() == QStringLiteral("Waiting") && !score_->modified(),
               "the song saved while a new one opened is not saved");
-        // The new song, unchanged, closes without asking; the saved one shows.
         QMetaObject::invokeMethod(window_, "closeSong");
         return false;
     });
     steps_.emplace_back([this, check] {
         check(songs_->count() == 1 && songs_->current() == score_,
               "closing the new song did not show the song before it");
-        // A song that replaces the one being saved is not marked saved by it.
-        score_->setSongTitle(QStringLiteral("Replaced"));
-        saved_.reset();
-        score_->save(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("replaced"))));
         score_->newSong(QStringLiteral("electric-guitar"));
         return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (!saved_) {
-            again_ = true;
-            return false;
-        }
-        check(*saved_ && score_->source().isEmpty() && !score_->modified(),
-              "a save marked the song that replaced the one it wrote");
-        return false;
     });
 }
 
@@ -890,180 +690,158 @@ void Startup::queueWindowState() {
     });
 }
 
-// Measures at the caret: one inserted after it, given its own time and key
-// signatures, deleted again; then everything is undone.
-void Startup::queueMeasures() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("measure check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this] {
-        if (score_->caretPage() < 0) {
-            return false;
-        }
-        measuresBefore_ = score_->measureCount();
-        firstNumerator_ = score_->timeNumerator();
-        score_->insertMeasure(true);
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (measuresBefore_ == 0) {
-            return false;
-        }
-        check(score_->measureCount() == measuresBefore_ + 1, "the measure was not inserted");
-        check(score_->caretMeasure() == 1, "the caret is not on the new measure");
-        score_->setTimeSignatureFrom(score_->caretMeasure(), 3, 4);
-        score_->setKeySignatureFrom(score_->caretMeasure(), 2, false);
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (measuresBefore_ == 0) {
-            return false;
-        }
-        check(score_->caretTimeNumerator() == 3 && score_->caretTimeDenominator() == 4,
-              "the time signature did not change at the caret");
-        check(score_->caretKeyFifths() == 2, "the key signature did not change at the caret");
-        check(score_->timeNumerator() == firstNumerator_, "the first measure changed");
-        score_->removeMeasure();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (measuresBefore_ == 0) {
-            return false;
-        }
-        check(score_->measureCount() == measuresBefore_, "the measure was not deleted");
-        for (int i = 0; i < 8 && score_->modified() && score_->canUndo(); ++i) {
-            score_->undo();
-        }
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (measuresBefore_ == 0) {
-            return false;
-        }
-        check(!score_->modified() && score_->measureCount() == measuresBefore_,
-              "undoing the measure edits did not restore the song");
-        return false;
-    });
-}
-
-// Selected measures (ADR-0036): two measures selected and tinted on the page,
-// copied, let go, pasted into new measures before the caret's, which end up
-// selected, and transposed. Then everything is undone and the song must end as it started.
-void Startup::queueSelection() {
+// The measure popup open at the caret (`--measure`, ADR-0033) shows the
+// caret's measure as the song changes under it: a measure inserted after the
+// caret takes the popup with it, its measure repeat comes and goes, and the
+// signatures, signs, repeats, section and tempo set on it show in the popup
+// until they are undone. The edits themselves are the document's, checked in
+// tests/app/test_score_editing.cpp (ADR-0181).
+void Startup::queueMeasurePopup() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
             editProblem_ =
-                QStringLiteral("selection check failed: %1").arg(QLatin1StringView(what));
+                QStringLiteral("measure popup check failed: %1").arg(QLatin1StringView(what));
         }
     };
-    steps_.emplace_back([this, check] {
-        selecting_ = score_->caretPage() >= 0 && score_->measureCount() > 1;
-        if (!selecting_) {
+    const auto popup = [this]() -> const QObject* {
+        const auto* found = window_->findChild<QObject*>(QStringLiteral("measurePopup"));
+        return found != nullptr && found->property("opened").toBool() ? found : nullptr;
+    };
+    // Whether the popup shows what the document says of the caret's measure.
+    const auto showsCaret = [this](const QObject* open) {
+        return open != nullptr && mapOf(open->property("marks")) == score_->caretNavigation() &&
+               mapOf(open->property("repeats")) == score_->caretRepeats() &&
+               mapOf(open->property("tempo")) == score_->caretTempo();
+    };
+    steps_.emplace_back([this, popup] {
+        measuring_ = popup() != nullptr;
+        if (!measuring_) {
             return false;
         }
-        lengthBefore_ = score_->measureCount();
-        const bool last = score_->caretMeasure() + 1 >= lengthBefore_;
-        score_->extendSelection(last ? -1 : 1);
-        check(score_->hasSelection() && score_->selectionLast() == score_->selectionFirst() + 1,
-              "Shift+Right did not select two measures");
-        check(score_->selectionBoxes(score_->caretPage()).size() == 2,
-              "the page does not show the two measures selected");
-        check(editor_->caretStatus().startsWith(CaretEditor::tr("Measures %1-%2 selected")
-                                                    .arg(score_->selectionFirst() + 1)
-                                                    .arg(score_->selectionLast() + 1)),
-              "the status does not say what is selected");
-        score_->copy();
-        check(score_->canPaste(), "nothing was copied");
-        score_->clearSelection();
-        pasteAt_ = score_->caretMeasure();
-        score_->paste(true);
+        score_->insertMeasure(true);
+        editor_->setMeasureRepeat(1);
         return true;
     });
-    steps_.emplace_back([this, check] {
-        if (!selecting_) {
+    steps_.emplace_back([this, popup, showsCaret, check] {
+        if (!measuring_) {
             return false;
         }
-        check(score_->measureCount() == lengthBefore_ + 2, "pasting did not insert two measures");
-        check(score_->hasSelection() && score_->selectionFirst() == pasteAt_ &&
-                  score_->selectionLast() == pasteAt_ + 1,
-              "the pasted measures are not selected");
-        score_->transposeSelection(2);
+        check(popup() != nullptr && score_->caretMeasure() == 1 && editor_->caretRepeat() == 1,
+              "it did not stay open on the measure inserted after the caret");
+        editor_->setMeasureRepeat(0);
+        const int measure = score_->caretMeasure();
+        score_->setTimeSignatureFrom(measure, 3, 4);
+        score_->setKeySignatureFrom(measure, 2, false);
+        score_->setNavigation(measure, {{QStringLiteral("segno"), true}});
+        score_->setRepeats(measure, {{QStringLiteral("start"), true},
+                                     {QStringLiteral("times"), 3},
+                                     {QStringLiteral("doubleBar"), true}});
+        score_->setSection(measure, QStringLiteral("Chorus"));
+        score_->setTempoFrom(measure, 90);
+        score_->setTempoGradual(measure, true);
+        score_->setTripletFeelFrom(measure, 1);
+        check(showsCaret(popup()), "it does not show the measure's edits");
         return true;
     });
-    steps_.emplace_back([this, check] {
-        if (!selecting_) {
+    steps_.emplace_back([this, popup, showsCaret, check] {
+        if (!measuring_) {
             return false;
         }
-        check(score_->undoName() == ScoreDocument::tr("Transpose"),
-              "the transposition is not undoable");
-        score_->clearSelection();
-        check(!score_->hasSelection() && score_->selectionBoxes(score_->caretPage()).isEmpty(),
-              "Escape did not let go of the selection");
-        for (int i = 0; i < 2 && score_->canUndo(); ++i) {
+        const QObject* open = popup();
+        check(showsCaret(open) &&
+                  mapOf(open->property("marks")).value(QStringLiteral("segno")).toBool() &&
+                  mapOf(open->property("repeats")).value(QStringLiteral("times")).toInt() == 3 &&
+                  mapOf(open->property("tempo")).value(QStringLiteral("bpm")).toInt() == 90,
+              "it does not show the segno, the repeat and the tempo set on its measure");
+        for (int i = 0; i < 16 && score_->modified() && score_->canUndo(); ++i) {
             score_->undo();
         }
         return true;
     });
-    steps_.emplace_back([this, check] {
-        if (!selecting_) {
+    steps_.emplace_back([this, popup, showsCaret, check] {
+        if (!measuring_) {
             return false;
         }
-        check(!score_->modified() && score_->measureCount() == lengthBefore_,
-              "undoing the paste did not restore the song");
+        check(!score_->modified() && showsCaret(popup()),
+              "it does not show the caret's measure once the edits are undone");
         return false;
     });
 }
 
-// The mixer (ADR-0039): a fader previewed without changing the song, then the
-// first track's mix set, soloed, as one undo step that keeps what playback
-// plays and silences the other tracks. Undone, the song must end as it started.
-void Startup::queueMix() {
+// The song panel open on a track's tuning (`--tuning`, ADR-0046) shows it as
+// it changes: a capo a fret higher shows in its fields, and goes on undo. The
+// tunings themselves are the document's, checked in
+// tests/app/test_score_editing.cpp (ADR-0181).
+void Startup::queueTuningFields() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("mix check failed: %1").arg(QLatin1StringView(what));
+            editProblem_ =
+                QStringLiteral("tuning fields check failed: %1").arg(QLatin1StringView(what));
+        }
+    };
+    const auto fields = [this]() -> const QQuickItem* {
+        QList<QQuickItem*> found;
+        shownItems(window_->contentItem(), QLatin1StringView("tuningFields"), found);
+        return found.isEmpty() ? nullptr : found.front();
+    };
+    const auto capo = [fields] {
+        const QQuickItem* shown = fields();
+        return shown != nullptr ? shown->property("capo").toInt() : -1;
+    };
+    steps_.emplace_back([this, fields, capo] {
+        const QQuickItem* shown = fields();
+        capoBefore_.reset();
+        if (shown == nullptr) {
+            return false;
+        }
+        capoBefore_ = capo();
+        const int track = shown->property("track").toInt();
+        const QVariantMap tuning = score_->trackTuning(track);
+        score_->setTrackTuning(track, tuning.value(QStringLiteral("notes")).toString(),
+                               tuning.value(QStringLiteral("capo")).toInt() + 1, true);
+        return true;
+    });
+    steps_.emplace_back([this, capo, check] {
+        if (!capoBefore_) {
+            return false;
+        }
+        check(capo() == *capoBefore_ + 1, "they do not show the capo a fret higher");
+        score_->undo();
+        return true;
+    });
+    steps_.emplace_back([this, capo, check] {
+        if (!capoBefore_) {
+            return false;
+        }
+        check(capo() == *capoBefore_ && !score_->modified(),
+              "they do not show the capo back where it was");
+        return false;
+    });
+}
+
+// A row of the song panel (ADR-0039): a mix change, and its undo, change the
+// rows but must not make them again; a name typed in a row, as a double click
+// on it starts, goes to its track. The mix itself is checked in
+// tests/app/test_score_editing.cpp (ADR-0181).
+void Startup::queueTrackRow() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ =
+                QStringLiteral("track row check failed: %1").arg(QLatin1StringView(what));
         }
     };
     steps_.emplace_back([this, check] {
-        sequenceBefore_ = score_->sequence();
-        // A row of the song panel: the mix changes below change rows, but
-        // must not make them again.
         trackRow_ = findItem(window_->contentItem(), QStringLiteral("trackRow"));
         check(trackRow_ != nullptr, "the song panel lists no track");
-        const auto tracks = static_cast<std::size_t>(score_->tracks().size());
-        score_->previewTrackMix(0, 0.25, 0.5);
-        check(score_->previewMixes().size() == tracks &&
-                  score_->previewMixes().front().volume == 0.25 && !score_->modified(),
-              "the fader preview changed the song");
-        const std::uint64_t layouts = score_->layoutWork().asked;
-        const std::uint64_t sequences = score_->sequenceWork().asked;
         score_->setTrackMix(0, 0.25, -0.5, false, true);
-        // Neither drawn nor part of the sequence (ADR-0111).
-        check(score_->layoutWork().asked == layouts && score_->sequenceWork().asked == sequences,
-              "a mix change was laid out or sequenced");
-        const QVariantMap first = score_->tracks().front().toMap();
-        check(first.value(QStringLiteral("volume")).toDouble() == 0.25 &&
-                  first.value(QStringLiteral("pan")).toDouble() == -0.5 &&
-                  first.value(QStringLiteral("solo")).toBool(),
-              "the mix was not set");
-        check(score_->undoName() == ScoreDocument::tr("Change mix"), "the mix is not undoable");
-        check(score_->sequence() == sequenceBefore_, "a mix change stops playback");
         return true;
     });
-    steps_.emplace_back([this, check] {
-        const QVariantList tracks = score_->tracks();
-        check(tracks.size() < 2 || !tracks.at(1).toMap().value(QStringLiteral("audible")).toBool(),
-              "the solo did not silence the other tracks");
+    steps_.emplace_back([this] {
         score_->undo();
         return true;
     });
     steps_.emplace_back([this, check] {
-        check(!score_->modified() &&
-                  !score_->tracks().front().toMap().value(QStringLiteral("solo")).toBool(),
-              "undoing the mix did not restore the song");
         check(trackRow_ != nullptr, "a mix change made the song panel's rows again");
-        sequenceBefore_.reset();
         if (trackRow_ == nullptr) {
             return false;
         }
@@ -1096,105 +874,10 @@ void Startup::queueMix() {
     });
 }
 
-// Signs and jumps from the measure popup (ADR-0049): a segno on the first
-// measure, then a D.S. al Coda on it, each one undo step named for them; both
-// undone, the song must end as it started.
-void Startup::queueNavigation() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ =
-                QStringLiteral("navigation check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this, check] {
-        score_->setNavigation(0, {{QStringLiteral("segno"), true}});
-        check(score_->navigationAt(0).value(QStringLiteral("segno")).toBool(),
-              "the segno was not set");
-        check(score_->undoName() == ScoreDocument::tr("Change navigation marks"),
-              "the marks are not one undo step");
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        score_->setNavigation(0, {{QStringLiteral("jump"), 2}, {QStringLiteral("jumpThen"), 2}});
-        const QVariantMap marks = score_->navigationAt(0);
-        check(marks.value(QStringLiteral("jump")).toInt() == 2 &&
-                  marks.value(QStringLiteral("jumpThen")).toInt() == 2 &&
-                  marks.value(QStringLiteral("segno")).toBool(),
-              "the jump was not set beside the segno");
-        score_->undo();
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        const QVariantMap marks = score_->navigationAt(0);
-        check(!score_->modified() && !marks.value(QStringLiteral("segno")).toBool() &&
-                  marks.value(QStringLiteral("jump")).toInt() == 0,
-              "undoing the marks did not restore the song");
-        return false;
-    });
-}
-
-// Repeats from the measure popup (ADR-0016): the first measure's start
-// barline toggled with its end repeat played a different number of times,
-// then other endings and its double barline (ADR-0103), each one undo step;
-// all undone, the song must end as it started.
-void Startup::queueRepeats() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("repeats check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this, check] {
-        repeatsBefore_ = score_->repeatsAt(0);
-        const bool start = !repeatsBefore_.value(QStringLiteral("start")).toBool();
-        const int times = repeatsBefore_.value(QStringLiteral("times")).toInt() == 3 ? 4 : 3;
-        score_->setRepeats(0, {{QStringLiteral("start"), start}, {QStringLiteral("times"), times}});
-        const QVariantMap repeats = score_->repeatsAt(0);
-        check(repeats.value(QStringLiteral("start")).toBool() == start &&
-                  repeats.value(QStringLiteral("times")).toInt() == times,
-              "the repeat was not set");
-        check(score_->undoName() == ScoreDocument::tr("Change repeats"),
-              "the repeat is not one undo step");
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        const QVariantList first{1, 2};
-        const QVariantList endings =
-            repeatsBefore_.value(QStringLiteral("endings")).toList() == first ? QVariantList{2, 3}
-                                                                              : first;
-        const int times = score_->repeatsAt(0).value(QStringLiteral("times")).toInt();
-        score_->setRepeats(0, {{QStringLiteral("endings"), endings}});
-        const QVariantMap repeats = score_->repeatsAt(0);
-        check(repeats.value(QStringLiteral("endings")).toList() == endings &&
-                  repeats.value(QStringLiteral("times")).toInt() == times,
-              "the endings were not set beside the repeat");
-        // The double barline (ADR-0103) toggles on its own.
-        const bool doubleBar = !repeats.value(QStringLiteral("doubleBar")).toBool();
-        score_->setRepeats(0, {{QStringLiteral("doubleBar"), doubleBar}});
-        check(score_->repeatsAt(0).value(QStringLiteral("doubleBar")).toBool() == doubleBar &&
-                  score_->repeatsAt(0).value(QStringLiteral("endings")).toList() == endings,
-              "the double barline was not set beside the endings");
-        check(score_->undoName() == ScoreDocument::tr("Change barline"),
-              "the double barline is not one undo step");
-        score_->undo();
-        score_->undo();
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(!score_->modified() && score_->repeatsAt(0) == repeatsBefore_,
-              "undoing the repeats did not restore the song");
-        return false;
-    });
-}
-
-// A section named from the measure popup (ADR-0062): the first measure's name
-// set, trimmed, as one undo step that the score draws; undone, the song must
-// end as it started.
-// A symbol edited where it is drawn (ADR-0130): the time signature of the
-// first page is found under a point of its ink, nothing is found in the page's
-// corner, and what a double click on it calls opens its card for the measure
-// the signature starts at. Nothing is changed.
+// A symbol edited where it is drawn (ADR-0130): what a double click on the
+// time signature of the first page calls opens its card for the measure the
+// signature starts at. Nothing is changed. What the document finds where is
+// checked in tests/app/test_symbols.cpp (ADR-0181).
 void Startup::queueSymbols() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
@@ -1213,13 +896,6 @@ void Startup::queueSymbols() {
             return false; // a view that writes none on its first page
         }
         const QVariantMap symbol = score_->symbolAt(0, digit->origin.x + 0.5, digit->origin.y);
-        check(symbol.value(QStringLiteral("kind")).toString() == QStringLiteral("time"),
-              "the time signature is not found where it is drawn");
-        check(symbol.value(QStringLiteral("rect"))
-                  .toRectF()
-                  .contains(QPointF(digit->origin.x + 0.5, digit->origin.y)),
-              "the time signature's box is not round it");
-        check(score_->symbolAt(0, 0.2, 0.2).isEmpty(), "a symbol was found in the page's corner");
         check(QMetaObject::invokeMethod(view, "editSymbol", Q_ARG(int, 0),
                                         Q_ARG(QVariant, QVariant(symbol))),
               "the score view does not edit a symbol");
@@ -1360,142 +1036,6 @@ void Startup::queueSymbolClick() {
     });
 }
 
-void Startup::queueSection() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("section check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this, check] {
-        sectionBefore_ = score_->sectionAt(0);
-        const QString name = sectionBefore_ == QStringLiteral("Chorus") ? QStringLiteral("Verse")
-                                                                        : QStringLiteral("Chorus");
-        score_->setSection(0, QStringLiteral("  ") + name + QStringLiteral(" "));
-        check(score_->sectionAt(0) == name, "the section was not named, trimmed");
-        check(score_->undoName() == ScoreDocument::tr("Change section"),
-              "the section is not one undo step");
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        // The song string marks it where it first plays: at the start.
-        const QVariantList marks = score_->sectionMarks();
-        const QVariantMap first = marks.isEmpty() ? QVariantMap{} : marks.front().toMap();
-        check(first.value(QStringLiteral("name")).toString() == score_->sectionAt(0) &&
-                  first.value(QStringLiteral("seconds"), -1.0).toDouble() == 0.0,
-              "the song string does not mark where the section starts");
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(!score_->modified() && score_->sectionAt(0) == sectionBefore_,
-              "undoing the section did not restore the song");
-        return false;
-    });
-}
-
-// A measure repeat from the measure popup (ADR-0102): a measure inserted after
-// the caret's repeats it, one undo step; taking the sign away writes out what
-// it played; all undone, the song must end as it started.
-void Startup::queueMeasureRepeat() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ =
-                QStringLiteral("measure repeat check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this, check] {
-        score_->insertMeasure(true);
-        editor_->setMeasureRepeat(1);
-        check(editor_->caretRepeat() == 1 &&
-                  score_->undoName() == ScoreDocument::tr("Repeat measure"),
-              "the new measure does not repeat the one before");
-        editor_->setMeasureRepeat(0);
-        check(editor_->caretRepeat() == 0 &&
-                  score_->undoName() == ScoreDocument::tr("Write out measure repeat"),
-              "taking the sign away did not write out its music");
-        return true;
-    });
-    steps_.emplace_back([this] {
-        score_->undo();
-        score_->undo();
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check(!score_->modified(), "undoing the measure repeat did not restore the song");
-        return false;
-    });
-}
-
-// A tempo change from the measure popup (ADR-0042): 90 beats per minute from
-// the second measure, one undo step named for it that leaves the first
-// measure's tempo alone, then taken away again; both undone, the song must end
-// as it started.
-void Startup::queueTempo() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("tempo check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    steps_.emplace_back([this, check] {
-        if (score_->measureCount() < 2) {
-            return false;
-        }
-        tempoBefore_ = score_->tempoAt(1);
-        const QVariantMap first = score_->tempoAt(0);
-        score_->setTempoFrom(1, 90);
-        const QVariantMap tempo = score_->tempoAt(1);
-        check(tempo.value(QStringLiteral("bpm")).toInt() == 90 &&
-                  tempo.value(QStringLiteral("own")).toBool(),
-              "the second measure does not start at 90");
-        check(score_->undoName() == ScoreDocument::tr("Change tempo"),
-              "the tempo is not one undo step");
-        check(score_->tempoAt(0) == first, "the first measure's tempo changed");
-        // Gradual to the next change (ADR-0082), keeping its tempo.
-        score_->setTempoGradual(1, true);
-        const QVariantMap gradual = score_->tempoAt(1);
-        check(gradual.value(QStringLiteral("gradual")).toBool() &&
-                  gradual.value(QStringLiteral("bpm")).toInt() == 90,
-              "the tempo change did not become gradual");
-        check(score_->undoName() == ScoreDocument::tr("Change tempo"),
-              "making the tempo gradual is not one undo step");
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (score_->measureCount() < 2) {
-            return false;
-        }
-        score_->setTempoFrom(1, 0);
-        check(!score_->tempoAt(1).value(QStringLiteral("own")).toBool(),
-              "the tempo change was not taken away");
-        // The triplet feel (ADR-0104) from the second measure on, one undo
-        // step, leaving the first measure's.
-        const int feelBefore = score_->tripletFeelAt(0);
-        const int feel = score_->tripletFeelAt(1) == 1 ? 3 : 1;
-        score_->setTripletFeelFrom(1, feel);
-        check(score_->tripletFeelAt(1) == feel && score_->tripletFeelAt(0) == feelBefore,
-              "the second measure did not take the triplet feel");
-        check(score_->undoName() == ScoreDocument::tr("Change triplet feel"),
-              "the triplet feel is not one undo step");
-        score_->undo();
-        score_->undo();
-        score_->undo();
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (score_->measureCount() < 2) {
-            return false;
-        }
-        check(!score_->modified() && score_->tempoAt(1) == tempoBefore_,
-              "undoing the tempo did not restore the song");
-        return false;
-    });
-}
-
-// The first track's tuning from the song panel (ADR-0046): a capo a fret
-// higher keeping the frets, then the capo taken off keeping the sound, each
-// one undo step; both undone, the song must end as it started.
 // The tuner open over a track with strings tunes to them: by its preset,
 // or by an entry of the track's own for a tuning no preset has, and back
 // when the tuning comes back. Prints "tuner: <strings>" each time.
@@ -1542,89 +1082,23 @@ void Startup::queueTunerFollowsTrack() {
     });
 }
 
-void Startup::queueTuning() {
+// The lyrics popup (ADR-0084) shows a verse typed from the caret's measure
+// as typed. The verses themselves are checked in
+// tests/app/test_caret_editor.cpp (ADR-0181).
+void Startup::queueLyricsPopup() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("tuning check failed: %1").arg(QLatin1StringView(what));
+            editProblem_ =
+                QStringLiteral("lyrics popup check failed: %1").arg(QLatin1StringView(what));
         }
     };
-    steps_.emplace_back([this, check] {
-        tuningBefore_ = score_->trackTuning(0);
-        if (!tuningBefore_.value(QStringLiteral("fretted")).toBool()) {
+    // A note to sing.
+    steps_.emplace_back([this] {
+        singing_ = score_->caretPage() >= 0 && editor_->caretPitched() &&
+                   editor_->caretVerseCount() < ScoreDocument::maxVerses();
+        if (!singing_) {
             return false;
         }
-        const QString notes = tuningBefore_.value(QStringLiteral("notes")).toString();
-        const int capo = tuningBefore_.value(QStringLiteral("capo")).toInt() + 1;
-        score_->setTrackTuning(0, notes, capo, true);
-        const QVariantMap tuning = score_->trackTuning(0);
-        check(tuning.value(QStringLiteral("notes")).toString() == notes &&
-                  tuning.value(QStringLiteral("capo")).toInt() == capo,
-              "the capo was not moved");
-        const bool changed = score_->undoName() == ScoreDocument::tr("Change tuning");
-        check(changed, "the tuning is not one undo step");
-        return changed;
-    });
-    steps_.emplace_back([this, check] {
-        if (!tuningBefore_.value(QStringLiteral("fretted")).toBool()) {
-            return false;
-        }
-        // By its preset when it has one, else by its notes.
-        const QString notes = tuningBefore_.value(QStringLiteral("notes")).toString();
-        const QString preset = tuningBefore_.value(QStringLiteral("preset")).toString();
-        score_->setTrackTuning(0, preset.isEmpty() ? notes : preset, 0, false);
-        const QVariantMap tuning = score_->trackTuning(0);
-        const bool changed = tuning.value(QStringLiteral("notes")).toString() == notes &&
-                             tuning.value(QStringLiteral("capo")).toInt() == 0;
-        check(changed, "the capo was not taken off");
-        if (!changed) {
-            return false;
-        }
-        score_->undo();
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (!tuningBefore_.value(QStringLiteral("fretted")).toBool()) {
-            return false;
-        }
-        check(!score_->modified() && score_->trackTuning(0) == tuningBefore_,
-              "undoing the tunings did not restore the song");
-        return false;
-    });
-}
-
-// Note effects at the caret (ADR-0038): a note typed, then accent and
-// staccato toggled on it, which the status names, and the accent off again.
-// The keys map to the effects. Then everything is undone and the song must end
-// as it started.
-void Startup::queueEffects() {
-    const auto check = [this](bool ok, const char* what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("effect check failed: %1").arg(QLatin1StringView(what));
-        }
-    };
-    constexpr int kAccent = static_cast<int>(core::NoteEffect::Accent);
-    constexpr int kStaccato = static_cast<int>(core::NoteEffect::Staccato);
-    steps_.emplace_back([this, check] {
-        effecting_ = score_->caretPage() >= 0 && editor_->caretPitched();
-        if (!effecting_) {
-            return false;
-        }
-        check(editor_->effectForKey(QStringLiteral(">")) == kAccent &&
-                  editor_->effectForKey(QStringLiteral("'")) == kStaccato &&
-                  editor_->effectForKey(QStringLiteral("_")) ==
-                      static_cast<int>(core::NoteEffect::Tenuto) &&
-                  editor_->effectForKey(QStringLiteral("\"")) ==
-                      static_cast<int>(core::NoteEffect::Staccatissimo) &&
-                  editor_->effectForKey(QStringLiteral("p")) ==
-                      static_cast<int>(core::NoteEffect::PalmMute) &&
-                  editor_->effectForKey(QStringLiteral("a")) < 0,
-              "the keys do not map to the effects");
-        // The panel shows the techniques of strings on fretted staves only.
-        check(editor_->effectNeedsStrings(static_cast<int>(core::NoteEffect::PalmMute)) &&
-                  editor_->effectNeedsStrings(static_cast<int>(core::NoteEffect::Harmonic)) &&
-                  !editor_->effectNeedsStrings(kAccent) && !editor_->effectNeedsStrings(-1),
-              "the techniques of strings are not told apart");
         if (editor_->caretFretted()) {
             score_->typeDigit(5);
         } else {
@@ -1633,298 +1107,105 @@ void Startup::queueEffects() {
         return true;
     });
     steps_.emplace_back([this, check] {
-        if (!effecting_) {
+        if (!singing_) {
             return false;
         }
-        effectsBefore_ = editor_->caretEffects();
-        editor_->toggleEffect(kAccent);
-        check((editor_->caretEffects() ^ effectsBefore_) == 1 << kAccent,
-              "the accent did not toggle");
-        check(score_->undoName() == ScoreDocument::tr("Change effect"),
-              "the effect is not undoable");
-        editor_->toggleEffect(kStaccato);
-        check((editor_->caretEffects() ^ effectsBefore_) == ((1 << kAccent) | (1 << kStaccato)),
-              "staccato did not toggle");
-        const int on = editor_->caretEffects();
-        check(((on & (1 << kStaccato)) != 0) ==
-                  editor_->caretStatus().contains(editor_->effectName(kStaccato)),
-              "the status does not name the effects");
-        editor_->toggleEffect(kAccent);
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        if (!effecting_) {
-            return false;
+        const int verse = editor_->caretVerseCount();
+        check(editor_->setVerse(verse, score_->caretMeasure(), QStringLiteral("la_")) == 0,
+              "the verse did not go on whole");
+        auto* popup = window_->findChild<QObject*>(QStringLiteral("lyricsPopup"));
+        check(popup != nullptr, "there is none");
+        if (popup != nullptr) {
+            popup->setProperty("verse", verse);
+            QMetaObject::invokeMethod(popup, "open");
+            check(popup->property("text").toString() == QStringLiteral("la_"),
+                  "it does not show the verse");
+            QMetaObject::invokeMethod(popup, "close");
         }
-        check((editor_->caretEffects() ^ effectsBefore_) == 1 << kStaccato,
-              "the accent did not go off again");
-        // Bends of any form (ADR-0055).
-        constexpr int kRelease = static_cast<int>(core::BendForm::BendRelease);
-        constexpr int kPreBend = static_cast<int>(core::BendForm::PreBend);
-        editor_->setBend(kRelease, 100);
-        check(editor_->caretBendForm() == kRelease && editor_->caretBendCents() == 100,
-              "the bend and release did not go on");
-        check(score_->undoName() == ScoreDocument::tr("Change bend"), "the bend is not undoable");
-        check(editor_->caretStatus().contains(editor_->bendName(kRelease, 100)) &&
-                  editor_->bendName(kRelease, 100).endsWith(QStringLiteral("1/2")),
-              "the status does not name the bend");
-        editor_->setBend(kPreBend, 300);
-        check(editor_->caretBendForm() == kPreBend && editor_->caretBendCents() == 300 &&
-                  editor_->bendAmount(300) == QStringLiteral("1 1/2"),
-              "the pre-bend did not replace it");
-        editor_->setBend(0, 0);
-        check(editor_->caretBendForm() == 0 && editor_->caretBendCents() == 0,
-              "the bend did not go");
-        // The beat's own effects (ADR-0056).
-        editor_->setStrum(1);
-        check(editor_->caretStrum() == 1, "the strum did not go on");
-        check(score_->undoName() == ScoreDocument::tr("Change beat effects"),
-              "the beat effects are not undoable");
-        check(editor_->caretStatus().contains(CaretEditor::tr("Strum down")),
-              "the status does not name the strum");
-        editor_->setTremolo(16);
-        editor_->setPickStroke(2);
-        check(editor_->caretTremolo() == 16 && editor_->caretPickStroke() == 2 &&
-                  editor_->caretStrum() == 1,
-              "tremolo picking and the pick stroke did not join the strum");
-        editor_->setStrum(0);
-        check(editor_->caretStrum() == 0 && editor_->caretTremolo() == 16,
-              "the strum did not go on its own");
-        // Kinds of note effects (ADR-0058).
-        editor_->setVibrato(static_cast<int>(core::Vibrato::Wide));
-        editor_->setAccent(static_cast<int>(core::Accent::Marcato));
-        check(score_->undoName() == ScoreDocument::tr("Change accent"),
-              "the accent's kind is not undoable");
-        editor_->setSlideIn(static_cast<int>(core::SlideIn::FromBelow));
-        editor_->setSlideOut(static_cast<int>(core::SlideOut::Downwards));
-        check(editor_->caretVibrato() == static_cast<int>(core::Vibrato::Wide) &&
-                  editor_->caretAccent() == static_cast<int>(core::Accent::Marcato) &&
-                  editor_->caretSlideIn() == static_cast<int>(core::SlideIn::FromBelow) &&
-                  editor_->caretSlideOut() == static_cast<int>(core::SlideOut::Downwards),
-              "the kinds of effects did not go on");
-        check(score_->undoName() == ScoreDocument::tr("Change slide"),
-              "the slides are not undoable");
-        // A trill to the next step of the key, then off again (ADR-0090).
-        editor_->toggleTrill();
-        check(editor_->caretTrill() > 0 &&
-                  score_->undoName() == ScoreDocument::tr("Change trill") &&
-                  editor_->caretStatus().contains(CaretEditor::tr("Trill")),
-              "the trill did not go on");
-        editor_->toggleTrill();
-        check(editor_->caretTrill() == 0, "the trill did not come off");
-        // A turn, then none (ADR-0091).
-        editor_->setOrnament(static_cast<int>(core::Ornament::Turn));
-        check(editor_->caretOrnament() == static_cast<int>(core::Ornament::Turn) &&
-                  score_->undoName() == ScoreDocument::tr("Change ornament") &&
-                  editor_->caretStatus().contains(CaretEditor::tr("Turn")),
-              "the turn did not go on");
-        editor_->setOrnament(0);
-        check(editor_->caretOrnament() == 0, "the turn did not come off");
-        // A finger and a plucking finger, then none (ADR-0093).
-        editor_->setFingering(static_cast<int>(core::Finger::Ring));
-        check(
-            editor_->caretFingering() == static_cast<int>(core::Finger::Ring) &&
-                score_->undoName() == ScoreDocument::tr("Change fingering") &&
-                editor_->caretStatus().contains(
-                    CaretEditor::tr("Finger %1")
-                        .arg(editor_->caretFretted() ? QStringLiteral("3") : QStringLiteral("4"))),
-            "the fingering did not go on");
-        editor_->setFingering(0);
-        check(editor_->caretFingering() == 0, "the fingering did not come off");
-        if (editor_->caretFretted()) {
-            editor_->setPluck(static_cast<int>(core::Finger::Index));
-            check(editor_->caretPluck() == static_cast<int>(core::Finger::Index) &&
-                      score_->undoName() == ScoreDocument::tr("Change plucking finger") &&
-                      editor_->caretStatus().contains(
-                          CaretEditor::tr("Plucked with %1").arg(QStringLiteral("i"))),
-                  "the plucking finger did not go on");
-            editor_->setPluck(0);
-            check(editor_->caretPluck() == 0, "the plucking finger did not come off");
-        }
-        const QString status = editor_->caretStatus();
-        check(status.contains(CaretEditor::tr("Wide vibrato")) &&
-                  status.contains(CaretEditor::tr("Marcato")) &&
-                  status.contains(editor_->slideInName(1)) &&
-                  status.contains(editor_->slideOutName(3)),
-              "the status does not name the kinds of effects");
-        // The whammy bar and the bass techniques (ADR-0060).
-        constexpr int kDip = static_cast<int>(core::BendForm::BendRelease);
-        editor_->setWhammy(kDip, -300);
-        editor_->setBassTechnique(static_cast<int>(core::BassTechnique::Slap));
-        check(editor_->caretWhammyForm() == kDip && editor_->caretWhammyCents() == -300 &&
-                  editor_->whammyAmount(-300) == QStringLiteral("-1 1/2") &&
-                  editor_->caretBassTechnique() == static_cast<int>(core::BassTechnique::Slap) &&
-                  editor_->caretTremolo() == 16,
-              "the whammy bar and the slap did not join the beat's effects");
-        check(editor_->caretStatus().contains(editor_->whammyName(kDip, -300)) &&
-                  editor_->caretStatus().contains(CaretEditor::tr("Slap")),
-              "the status does not name the whammy bar and the slap");
-        editor_->setWhammy(0, 0);
-        check(editor_->caretWhammyForm() == 0 && editor_->caretBassTechnique() != 0,
-              "the whammy bar did not go on its own");
-        // Hairpins (ADR-0078).
-        editor_->setHairpin(static_cast<int>(core::Hairpin::Diminuendo));
-        check(editor_->caretHairpin() == static_cast<int>(core::Hairpin::Diminuendo) &&
-                  editor_->caretBassTechnique() != 0,
-              "the diminuendo did not join the beat's effects");
-        check(editor_->caretStatus().contains(CaretEditor::tr("Diminuendo")),
-              "the status does not name the diminuendo");
-        editor_->setHairpin(0);
-        check(editor_->caretHairpin() == 0, "the diminuendo did not go");
-        // Fermatas (ADR-0085).
-        editor_->setFermata(static_cast<int>(core::Fermata::Long));
-        check(editor_->caretFermata() == static_cast<int>(core::Fermata::Long) &&
-                  editor_->caretBassTechnique() != 0,
-              "the long fermata did not join the beat's effects");
-        check(editor_->caretStatus().contains(CaretEditor::tr("Long fermata")),
-              "the status does not name the long fermata");
-        editor_->setFermata(0);
-        check(editor_->caretFermata() == 0, "the fermata did not go");
-        // Octave lines (ADR-0089).
-        editor_->setOttava(static_cast<int>(core::Ottava::QuindicesimaAlta));
-        check(editor_->caretOttava() == static_cast<int>(core::Ottava::QuindicesimaAlta) &&
-                  editor_->caretBassTechnique() != 0,
-              "the octave line did not join the beat's effects");
-        check(editor_->caretStatus().contains(
-                  CaretEditor::tr("Octave line %1").arg(QStringLiteral("15ma"))),
-              "the status does not name the octave line");
-        editor_->setOttava(0);
-        check(editor_->caretOttava() == 0, "the octave line did not go");
-        // The sustain pedal (ADR-0092).
-        editor_->setPedal(static_cast<int>(core::Pedal::Change));
-        check(editor_->caretPedal() == static_cast<int>(core::Pedal::Change) &&
-                  editor_->caretBassTechnique() != 0,
-              "the pedal did not join the beat's effects");
-        check(editor_->caretStatus().contains(CaretEditor::tr("Pedal change")),
-              "the status does not name the pedal change");
-        editor_->setPedal(0);
-        check(editor_->caretPedal() == 0, "the pedal did not come up");
-        // A caesura after the beat, then none (ADR-0095).
-        editor_->setBreath(static_cast<int>(core::Breath::Caesura));
-        check(editor_->caretBreath() == static_cast<int>(core::Breath::Caesura) &&
-                  editor_->caretBassTechnique() != 0 &&
-                  editor_->caretStatus().contains(CaretEditor::tr("Caesura")),
-              "the caesura did not join the beat's effects");
-        editor_->setBreath(0);
-        check(editor_->caretBreath() == 0, "the caesura did not go");
-        // Slurs (ADR-0086).
-        editor_->setSlur(true);
-        check(editor_->caretSlur() && editor_->caretBassTechnique() != 0,
-              "the slur did not join the beat's effects");
-        check(editor_->caretStatus().contains(CaretEditor::tr("Slur")),
-              "the status does not name the slur");
-        editor_->setSlur(false);
-        check(!editor_->caretSlur(), "the slur did not go");
-        // Grace notes (ADR-0079): the beat may already lead in with some,
-        // which the toggle takes away first.
-        if (editor_->caretGraceNotes() > 0) {
-            editor_->toggleGraceNote();
-            check(editor_->caretGraceNotes() == 0 &&
-                      score_->undoName() == ScoreDocument::tr("Remove grace notes"),
-                  "the beat's grace notes did not go");
-        }
-        editor_->toggleGraceNote();
-        check(editor_->caretGraceNotes() == 1 &&
-                  score_->undoName() == ScoreDocument::tr("Add grace note") &&
-                  editor_->caretStatus().contains(CaretEditor::tr("Grace notes")),
-              "no grace note joined the caret's beat");
-        editor_->toggleGraceNote();
-        check(editor_->caretGraceNotes() == 0, "the grace note did not go");
-        // Chord symbols (ADR-0080): named, offered again, taken away.
-        const QString chordBefore = editor_->caretChord();
-        editor_->setChordSymbol(QStringLiteral("Am7"));
-        check(editor_->caretChord() == QStringLiteral("Am7"), "the caret's beat was not named Am7");
-        check(score_->undoName() == ScoreDocument::tr("Set chord symbol"),
-              "naming a chord was not one undo step");
-        check(editor_->caretStatus().contains(CaretEditor::tr("Chord %1").arg("Am7")),
-              "the status does not name the chord");
-        check(editor_->songChords().contains(QStringLiteral("Am7")),
-              "the popup does not offer the chord");
-        editor_->setChordSymbol(QString());
-        check(editor_->caretChord().isEmpty() &&
-                  score_->undoName() == ScoreDocument::tr("Remove chord symbol"),
-              "the chord symbol did not go");
-        if (!chordBefore.isEmpty()) {
-            editor_->setChordSymbol(chordBefore);
-        }
-        // Beat text (ADR-0081): written, offered again, taken away.
-        const QString textBefore = editor_->caretText();
-        editor_->setBeatText(QStringLiteral("let ring"));
-        check(editor_->caretText() == QStringLiteral("let ring"),
-              "the caret's beat did not get its text");
-        check(score_->undoName() == ScoreDocument::tr("Set beat text"),
-              "writing a text was not one undo step");
-        check(editor_->caretStatus().contains(QStringLiteral("let ring")),
-              "the status does not show the text");
-        check(editor_->songTexts().contains(QStringLiteral("let ring")),
-              "the popup does not offer the text");
-        editor_->setBeatText(QString());
-        check(editor_->caretText().isEmpty() &&
-                  score_->undoName() == ScoreDocument::tr("Remove beat text"),
-              "the text did not go");
-        if (!textBefore.isEmpty()) {
-            editor_->setBeatText(textBefore);
-        }
-        // Clef changes (ADR-0087): from the caret's measure on, then back.
-        if (const int clefBefore = editor_->caretClef(); clefBefore >= 0) {
-            const int other = clefBefore == 1 ? 0 : 1;
-            editor_->setClef(other);
-            check(editor_->caretClef() == other &&
-                      score_->undoName() == ScoreDocument::tr("Change clef"),
-                  "the clef did not change from the caret's measure");
-            editor_->setClef(clefBefore);
-            check(editor_->caretClef() == clefBefore, "the clef did not change back");
-        }
-        // Lyrics (ADR-0084): a new verse typed from the caret's measure, shown
-        // by the lyrics popup as typed, then taken away.
-        if (const int verse = editor_->caretVerseCount(); verse < ScoreDocument::maxVerses()) {
-            const int leftover =
-                editor_->setVerse(verse, score_->caretMeasure(), QStringLiteral("la_"));
-            const QVariantMap typed = editor_->caretVerse(verse);
-            check(leftover == 0 &&
-                      typed.value(QStringLiteral("text")).toString() == QStringLiteral("la_") &&
-                      typed.value(QStringLiteral("first")).toInt() >= score_->caretMeasure() &&
-                      editor_->caretVerseCount() == verse + 1 &&
-                      score_->undoName() == ScoreDocument::tr("Set lyrics"),
-                  "the verse did not go on as typed");
-            auto* popup = window_->findChild<QObject*>(QStringLiteral("lyricsPopup"));
-            check(popup != nullptr, "there is no lyrics popup");
-            if (popup != nullptr) {
-                popup->setProperty("verse", verse);
-                QMetaObject::invokeMethod(popup, "open");
-                check(popup->property("text").toString() == QStringLiteral("la_"),
-                      "the lyrics popup does not show the verse");
-                QMetaObject::invokeMethod(popup, "close");
-            }
-            editor_->setVerse(verse, 0, QString());
-            check(editor_->caretVerseCount() == verse &&
-                      score_->undoName() == ScoreDocument::tr("Remove lyrics"),
-                  "the verse did not go");
-        }
-        // A dynamic from the caret's notes on (ADR-0047).
-        constexpr int kLoud = static_cast<int>(core::Dynamic::FF);
-        const int dynamic = editor_->caretDynamic() == kLoud ? kLoud - 1 : kLoud;
-        editor_->setDynamic(dynamic);
-        check(editor_->caretDynamic() == dynamic &&
-                  score_->undoName() == ScoreDocument::tr("Change dynamic"),
-              "the dynamic did not go on as one undo step");
-        if (editor_->caretFretted()) {
-            constexpr int kArtificial = static_cast<int>(core::HarmonicKind::Artificial);
-            editor_->setHarmonic(kArtificial);
-            check(editor_->caretHarmonic() == kArtificial &&
-                      editor_->caretStatus().contains(editor_->harmonicName(kArtificial)),
-                  "the artificial harmonic did not go on");
-        }
-        for (int i = 0; i < 64 && score_->modified() && score_->canUndo(); ++i) {
+        for (int i = 0; i < 4 && score_->modified() && score_->canUndo(); ++i) {
             score_->undo();
         }
         return true;
     });
     steps_.emplace_back([this, check] {
-        if (!effecting_) {
+        if (!singing_) {
             return false;
         }
-        check(!score_->modified(), "undoing the effects did not restore the song");
+        check(!score_->modified(), "undoing the verse did not restore the song");
+        return false;
+    });
+}
+
+// The note effects palette open at the caret (`--effects`, ADR-0109) lights
+// the tiles of what the caret's note has: staccato, a wide vibrato, a
+// diminuendo and a strum set on a note typed there, out again once undone.
+// The effects themselves are checked in tests/app/test_caret_editor.cpp
+// (ADR-0181).
+void Startup::queueEffectsPalette() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ =
+                QStringLiteral("effects palette check failed: %1").arg(QLatin1StringView(what));
+        }
+    };
+    constexpr int kStaccato = static_cast<int>(core::NoteEffect::Staccato);
+    const auto lit = [this] {
+        QStringList tips;
+        litTips(qobject_cast<const QQuickItem*>(effectsPanel_.data()), tips);
+        tips.sort();
+        return tips;
+    };
+    const auto tip = [](const char* text) {
+        return QCoreApplication::translate("EffectsPalette", text);
+    };
+    steps_.emplace_back([this, lit] {
+        litBefore_.reset();
+        if (effectsPanel_ == nullptr || !effectsPanel_->property("opened").toBool() ||
+            score_->caretPage() < 0 || !editor_->caretPitched()) {
+            return false;
+        }
+        litBefore_ = lit();
+        if (editor_->caretFretted()) {
+            score_->typeDigit(5);
+        } else {
+            editor_->typeNoteName(0, false);
+        }
+        return true;
+    });
+    steps_.emplace_back([this] {
+        if (!litBefore_) {
+            return false;
+        }
+        editor_->toggleEffect(kStaccato);
+        editor_->setVibrato(static_cast<int>(core::Vibrato::Wide));
+        editor_->setHairpin(static_cast<int>(core::Hairpin::Diminuendo));
+        editor_->setStrum(1);
+        return true;
+    });
+    steps_.emplace_back([this, lit, tip, check] {
+        if (!litBefore_) {
+            return false;
+        }
+        const QStringList tips = lit();
+        const bool staccato = (editor_->caretEffects() & (1 << kStaccato)) != 0;
+        check(tips.contains(tip("%1 (%2)")
+                                .arg(editor_->effectName(kStaccato))
+                                .arg(editor_->effectKey(kStaccato))) == staccato,
+              "the staccato tile is not lit as the note is");
+        check(tips.contains(tip("Wide vibrato")) && tips.contains(tip("Diminuendo")) &&
+                  tips.contains(editor_->caretFretted() ? tip("Strum down") : tip("Roll upwards")),
+              "the tiles of the vibrato, the hairpin and the strum are not lit");
+        for (int i = 0; i < 8 && score_->modified() && score_->canUndo(); ++i) {
+            score_->undo();
+        }
+        return true;
+    });
+    steps_.emplace_back([this, lit, check] {
+        if (!litBefore_) {
+            return false;
+        }
+        check(!score_->modified() && lit() == *litBefore_,
+              "the tiles lit did not go out with the effects undone");
         return false;
     });
 }
@@ -2410,162 +1691,6 @@ void Startup::clickCursor() {
     }
 }
 
-// Practice (ADR-0024): half speed with the metronome, then back. Each builds
-// the sequence again without a relayout, and playback keeps its place in the
-// music: at half speed every time doubles.
-void Startup::queuePractice() {
-    const auto check = [this](bool ok, const QString& what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("practice check failed: %1").arg(what);
-        }
-    };
-    // Waits for a sequence other than sequenceBefore_; false while there is none.
-    const auto arrived = [this] {
-        if (score_->sequence() == sequenceBefore_ || score_->busy()) {
-            again_ = true;
-            return false;
-        }
-        return true;
-    };
-    steps_.emplace_back([this] {
-        auto* audio = window_->findChild<AudioController*>();
-        if (audio == nullptr || !score_->sequence()) {
-            return false;
-        }
-        sequenceBefore_ = score_->sequence();
-        positionBefore_ = audio->position();
-        score_->setSpeed(50);
-        score_->setMetronome(true);
-        return false;
-    });
-    steps_.emplace_back([this, check, arrived] {
-        if (!sequenceBefore_ || !arrived()) {
-            return false;
-        }
-        const auto sequence = score_->sequence();
-        const double position = window_->findChild<AudioController*>()->position();
-        check(score_->speed() == 50 && score_->metronome() && sequence->speed() == 0.5 &&
-                  sequence->metronome(),
-              QStringLiteral("half speed with the metronome was not played"));
-        check(std::abs(position - 2.0 * positionBefore_) < 1e-6,
-              QStringLiteral("half speed moved playback from %1 s to %2 s, not %3 s")
-                  .arg(positionBefore_)
-                  .arg(position)
-                  .arg(2.0 * positionBefore_));
-        sequenceBefore_ = sequence;
-        score_->setSpeed(100);
-        score_->setMetronome(false);
-        return false;
-    });
-    steps_.emplace_back([this, check, arrived] {
-        if (!sequenceBefore_ || !arrived()) {
-            return false;
-        }
-        const double position = window_->findChild<AudioController*>()->position();
-        check(*score_->sequence() == audio::Sequence(*score_->song()),
-              QStringLiteral("full speed did not play the song as written"));
-        check(std::abs(position - positionBefore_) < 1e-6,
-              QStringLiteral("full speed left playback at %1 s, not %2 s")
-                  .arg(position)
-                  .arg(positionBefore_));
-        sequenceBefore_.reset();
-        return false;
-    });
-}
-
-// The A-B loop is marked at playback's position, A then B; B before A marks A
-// again, and a third mark ends the loop. It keeps its place in the music when
-// the speed changes. The loop is left marked, for queueKeepPosition() to check
-// that an edit keeps it and a new song forgets it, and playback where it was.
-void Startup::queueLoop() {
-    const auto check = [this](bool ok, const QString& what) {
-        if (!ok && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("loop check failed: %1").arg(what);
-        }
-    };
-    const auto arrived = [this] {
-        if (score_->sequence() == sequenceBefore_ || score_->busy()) {
-            again_ = true;
-            return false;
-        }
-        return true;
-    };
-    const auto near = [](double a, double b) {
-        return std::abs(a - b) < 1e-6;
-    };
-    steps_.emplace_back([this, check, near] {
-        auto* audio = window_->findChild<AudioController*>();
-        if (audio == nullptr || !score_->sequence()) {
-            return false;
-        }
-        positionBefore_ = audio->position();
-        const double quarter = score_->duration() / 4.0;
-        audio->seek(quarter);
-        audio->markLoop();
-        check(audio->loopMarked() && !audio->looping() && near(audio->loopFrom(), quarter),
-              QStringLiteral("A was not marked at %1 s").arg(quarter));
-        audio->seek(2.0 * quarter);
-        audio->markLoop();
-        check(audio->looping() && near(audio->loopFrom(), quarter) &&
-                  near(audio->loopTo(), 2.0 * quarter),
-              QStringLiteral("A-B is %1 s to %2 s, not %3 s to %4 s")
-                  .arg(audio->loopFrom())
-                  .arg(audio->loopTo())
-                  .arg(quarter)
-                  .arg(2.0 * quarter));
-        sequenceBefore_ = score_->sequence();
-        score_->setSpeed(50);
-        return false;
-    });
-    steps_.emplace_back([this, check, arrived, near] {
-        if (!sequenceBefore_ || !arrived()) {
-            return false;
-        }
-        auto* audio = window_->findChild<AudioController*>();
-        const double quarter = score_->duration() / 8.0; // the song lasts twice as long
-        check(audio->looping() && near(audio->loopFrom(), 2.0 * quarter) &&
-                  near(audio->loopTo(), 4.0 * quarter),
-              QStringLiteral("at half speed A-B is %1 s to %2 s, not %3 s to %4 s")
-                  .arg(audio->loopFrom())
-                  .arg(audio->loopTo())
-                  .arg(2.0 * quarter)
-                  .arg(4.0 * quarter));
-        sequenceBefore_ = score_->sequence();
-        score_->setSpeed(100);
-        return false;
-    });
-    steps_.emplace_back([this, check, arrived, near] {
-        if (!sequenceBefore_ || !arrived()) {
-            return false;
-        }
-        sequenceBefore_.reset();
-        auto* audio = window_->findChild<AudioController*>();
-        const double quarter = score_->duration() / 4.0;
-        check(audio->looping() && near(audio->loopFrom(), quarter) &&
-                  near(audio->loopTo(), 2.0 * quarter),
-              QStringLiteral("back at full speed A-B is %1 s to %2 s")
-                  .arg(audio->loopFrom())
-                  .arg(audio->loopTo()));
-        audio->markLoop();
-        check(!audio->looping() && !audio->loopMarked(),
-              QStringLiteral("a third mark did not end the loop"));
-        audio->seek(2.0 * quarter);
-        audio->markLoop();
-        audio->seek(quarter);
-        audio->markLoop();
-        check(audio->loopMarked() && !audio->looping() && near(audio->loopFrom(), quarter),
-              QStringLiteral("B before A did not mark A again"));
-        audio->seek(2.0 * quarter);
-        audio->markLoop();
-        check(audio->looping(), QStringLiteral("A-B was not marked again"));
-        audio->setCountIn(true);
-        check(audio->countIn(), QStringLiteral("the count-in did not turn on"));
-        audio->setCountIn(false);
-        audio->seek(positionBefore_);
-        return false;
-    });
-}
-
 // The SoundFont given with `--soundfont` opens on a worker; once it has, the
 // window plays through it and prints its name. A file that is no SoundFont
 // then fails with a message and leaves it in place, and the built-in
@@ -2666,138 +1791,6 @@ void Startup::queueSfz() {
         check(audio->guitarSfz().isEmpty() && audio->bassSfz().isEmpty() &&
                   audio->soundFont().isEmpty(),
               QStringLiteral("the built-in synthesizer did not come back"));
-        return false;
-    });
-}
-
-// An edit keeps playback where it is: a track added, then undone, each give
-// playback a new sequence and leave it where the click on the cursor put it.
-// A new song then starts playback from its beginning. The A-B loop that
-// queueLoop() left stays through the edit and goes with the new song.
-// The score exported as PDF (ADR-0074) into a folder of its own: a whole
-// document with as many pages as the score shows.
-void Startup::queuePdf() {
-    steps_.emplace_back([this] {
-        if (!scratch_) {
-            scratch_.emplace();
-        }
-        exported_.reset();
-        // ".pdf" is added.
-        score_->exportPdf(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("score"))));
-        return false;
-    });
-    // Laid out and written on a worker (ADR-0107).
-    steps_.emplace_back([this] {
-        const auto problem = [this](const QString& what) {
-            if (editProblem_.isEmpty()) {
-                editProblem_ = QStringLiteral("PDF export: %1").arg(what);
-            }
-        };
-        if (!exported_) {
-            again_ = true;
-            return false;
-        }
-        if (!*exported_) {
-            problem(QStringLiteral("it failed"));
-            return false;
-        }
-        QFile written(scratch_->filePath(QStringLiteral("score.pdf")));
-        if (!written.open(QIODevice::ReadOnly)) {
-            problem(QStringLiteral("no file was written"));
-            return false;
-        }
-        // Export as PDF… suggests the song's file with ".pdf" for its extension.
-        if (score_->source().isLocalFile()) {
-            const QFileInfo source(score_->source().toLocalFile());
-            const QFileInfo suggested(score_->exportFile(QStringLiteral("pdf")).toLocalFile());
-            if (suggested.dir() != source.dir() ||
-                suggested.fileName() != source.completeBaseName() + QStringLiteral(".pdf")) {
-                problem(QStringLiteral("%1 suggested for %2")
-                            .arg(suggested.filePath(), source.filePath()));
-            }
-        } else if (!score_->exportFile(QStringLiteral("pdf"))
-                        .toLocalFile()
-                        .endsWith(QStringLiteral(".pdf"))) {
-            problem(QStringLiteral("no PDF file suggested for a song without a file"));
-        }
-        const QByteArray pdf = written.readAll();
-        const qsizetype pages = pdf.count("/Type /Page ");
-        if (!pdf.startsWith("%PDF-1.7\n") || !pdf.endsWith("%%EOF\n")) {
-            problem(QStringLiteral("the file is no whole PDF document"));
-        } else if (pages != score_->pageCount()) {
-            problem(
-                QStringLiteral("%1 pages for a score of %2").arg(pages).arg(score_->pageCount()));
-        }
-        std::printf("pdf: %lld %s, %lld bytes\n", static_cast<long long>(pages),
-                    pages == 1 ? "page" : "pages", static_cast<long long>(pdf.size()));
-        return false;
-    });
-}
-
-// The song exported as MusicXML and as MIDI, beside Export as PDF…: files that
-// read back, MusicXML with every track, each export reporting what its format
-// left out, and the song still unmodified. Prints "musicxml: <tracks> tracks,
-// <warnings> warnings" and "midi: <bytes> bytes, <warnings> warnings".
-void Startup::queueExport() {
-    steps_.emplace_back([this] {
-        const auto problem = [this](const QString& what) {
-            if (editProblem_.isEmpty()) {
-                editProblem_ = QStringLiteral("export: %1").arg(what);
-            }
-        };
-        const bool modified = score_->modified();
-        QStringList reported;
-        int reports = 0;
-        const auto connection = QObject::connect(
-            score_, &ScoreDocument::report,
-            [&reported, &reports](const QString& /*message*/, const QStringList& details) {
-                reported = details;
-                ++reports;
-            });
-        const QTemporaryDir folder;
-        // ".musicxml" and ".mid" are added.
-        const bool xmlWritten =
-            score_->exportMusicXml(QUrl::fromLocalFile(folder.filePath(QStringLiteral("xml"))));
-        const QStringList xmlWarnings = reported;
-        reported.clear();
-        const bool midiWritten =
-            score_->exportMidi(QUrl::fromLocalFile(folder.filePath(QStringLiteral("midi"))));
-        const QStringList midiWarnings = reported;
-        QObject::disconnect(connection);
-        if (!xmlWritten || !midiWritten || reports != 2) {
-            problem(QStringLiteral("an export failed or reported nothing"));
-            return false;
-        }
-        const auto xml = elara::io::importMusicXmlFile(
-            folder.filePath(QStringLiteral("xml.musicxml")).toStdString());
-        const auto midi =
-            elara::io::importMidiFile(folder.filePath(QStringLiteral("midi.mid")).toStdString());
-        if (!xml || !midi) {
-            problem(QStringLiteral("an exported file does not read back"));
-            return false;
-        }
-        if (xml->song.trackCount() != score_->song()->trackCount()) {
-            problem(QStringLiteral("MusicXML read back with %1 tracks for %2")
-                        .arg(xml->song.trackCount())
-                        .arg(score_->song()->trackCount()));
-        }
-        if (score_->modified() != modified) {
-            problem(QStringLiteral("exporting changed the song's modified state"));
-        }
-        // Each export suggests the song's file with its own extension.
-        for (const QString& extension : {QStringLiteral("musicxml"), QStringLiteral("mid")}) {
-            if (!score_->exportFile(extension).toLocalFile().endsWith(QLatin1Char('.') +
-                                                                      extension)) {
-                problem(QStringLiteral("no .%1 file suggested").arg(extension));
-            }
-        }
-        std::printf("musicxml: %lld tracks, %lld warnings\n",
-                    static_cast<long long>(xml->song.trackCount()),
-                    static_cast<long long>(xmlWarnings.size()));
-        std::printf(
-            "midi: %lld bytes, %lld warnings\n",
-            static_cast<long long>(QFileInfo(folder.filePath(QStringLiteral("midi.mid"))).size()),
-            static_cast<long long>(midiWarnings.size()));
         return false;
     });
 }
@@ -3381,70 +2374,41 @@ void Startup::queueParking() {
     });
 }
 
-void Startup::queueKeepPosition() {
-    const auto check = [this](const char* what) {
-        auto* audio = window_->findChild<AudioController*>();
-        if (audio != nullptr && audio->position() != positionBefore_ && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("%1 moved playback to %2 s, not %3 s")
-                               .arg(QLatin1StringView(what))
-                               .arg(audio->position())
-                               .arg(positionBefore_);
+// Playback moved by the transport, here by the A-B loop's marks, shows its
+// cursor; an edit made while playback is stopped hides it, since the caret
+// marks the place while the score is worked on (ADR-0173). What an edit does
+// to playback's place and to the loop is checked in
+// tests/app/test_audio_controller.cpp (ADR-0181).
+void Startup::queueCursorAfterEdit() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ =
+                QStringLiteral("playback cursor check failed: %1").arg(QLatin1StringView(what));
         }
     };
-    steps_.emplace_back([this] {
-        auto* audio = window_->findChild<AudioController*>();
-        if (audio == nullptr) {
-            return false;
-        }
-        positionBefore_ = audio->position();
-        // The loop's marks moved playback: its cursor shows until an edit.
+    const auto cursorShown = [this] {
         const auto* view = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
-        if (view != nullptr && !view->property("cursorShown").toBool() && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("the playback cursor does not show before an edit");
-        }
-        score_->addTrack(QStringLiteral("electric-bass"));
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check("an edit");
-        auto* audio = window_->findChild<AudioController*>();
-        if (audio != nullptr && !audio->looping() && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("an edit ended the loop");
-        }
-        // An edit made while playback is stopped hides the cursor: the caret
-        // marks the place while the score is worked on (ADR-0173).
-        const auto* view = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
-        if (view != nullptr && view->property("cursorShown").toBool() && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("the playback cursor shows after an edit with "
-                                          "playback stopped");
-        }
-        score_->undo();
-        return true;
-    });
-    steps_.emplace_back([this, check] {
-        check("an undo");
-        // Made while an edit's sequence is still being built, the new song
-        // must still be what playback plays once everything settles.
-        score_->addTrack(QStringLiteral("electric-bass"));
-        score_->newSong(QStringLiteral("electric-guitar"));
-        return true;
-    });
-    // Another song plays from its start, without the warnings of the file
-    // opened before it.
+        return view != nullptr && view->property("cursorShown").toBool();
+    };
     steps_.emplace_back([this] {
-        if (!score_->importWarnings().isEmpty() && editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("a new song kept the import warnings");
-        }
-        auto* audio = window_->findChild<AudioController*>();
-        if (audio != nullptr && audio->position() != 0.0 && editProblem_.isEmpty()) {
-            editProblem_ =
-                QStringLiteral("a new song left playback at %1 s").arg(audio->position());
-        }
-        if (audio != nullptr && (audio->looping() || audio->loopMarked()) &&
-            editProblem_.isEmpty()) {
-            editProblem_ = QStringLiteral("a new song kept the loop");
+        if (auto* audio = window_->findChild<AudioController*>()) {
+            const double quarter = score_->duration() / 4.0;
+            audio->seek(quarter);
+            audio->markLoop();
+            audio->seek(2.0 * quarter);
+            audio->markLoop();
         }
         return false;
+    });
+    steps_.emplace_back([this, check, cursorShown] {
+        check(cursorShown(), "it does not show before an edit");
+        score_->addTrack(QStringLiteral("electric-bass"));
+        return true;
+    });
+    steps_.emplace_back([this, check, cursorShown] {
+        check(!cursorShown(), "it shows after an edit with playback stopped");
+        score_->undo();
+        return true;
     });
 }
 
