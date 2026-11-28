@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A symbol of the score edited where it is drawn (ADR-0130): the card a double
-// click on it opens, with the one thing that symbol is. A time or a key
+// A symbol of the score edited where it is drawn (ADR-0130): the card a click
+// on it opens (ADR-0178), with the one thing that symbol is. A time or a key
 // signature, a clef, a tempo, or the name of a section; each changes the song
 // from the measure the symbol's value starts at until the next change.
 import QtQuick

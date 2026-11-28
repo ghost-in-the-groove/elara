@@ -128,7 +128,7 @@ one that replaces them.
 | [0127](0127-the-editing-session.md) | The editing session lives in core | Accepted |
 | [0128](0128-the-caret-editor.md) | What is at the caret has a class of its own | Accepted |
 | [0129](0129-the-model-keeps-its-value-types.md) | The model keeps its value types | Accepted |
-| [0130](0130-symbols-are-edited-where-they-are-drawn.md) | Symbols are edited where they are drawn | Accepted |
+| [0130](0130-symbols-are-edited-where-they-are-drawn.md) | Symbols are edited where they are drawn | Accepted; the double click superseded by 0178 |
 | [0131](0131-the-scores-texts-follow-one-scale.md) | The score's texts follow one scale | Accepted |
 | [0132](0132-the-caret-says-the-beat-and-the-string.md) | The caret says the beat and the string | Accepted |
 | [0133](0133-bold-marks-and-the-page-across-the-view.md) | Bold marks, and the page across the view | Accepted |
@@ -154,6 +154,7 @@ one that replaces them.
 | [0175](0175-a-view-shown-before-comes-back-as-it-was.md) | A view shown before comes back as it was | Accepted |
 | [0176](0176-nothing-runs-past-the-right-margin.md) | Nothing runs past the right margin | Accepted |
 | [0177](0177-guitar-pro-6-drums-by-kit-element.md) | Guitar Pro 6 drums by kit element | Accepted |
+| [0178](0178-a-click-edits-a-symbol.md) | A click edits a symbol | Accepted |
 | [0180](0180-edits-at-the-caret-say-why-they-are-refused.md) | Edits at the caret say why they are refused | Accepted |
 | [0181](0181-the-smoke-test-checks-the-window.md) | The smoke test checks the window | Accepted |
 | [0190](0190-palm-mute-tremolo-and-whammy-marks-read-at-a-glance.md) | Palm mute, tremolo and whammy-bar marks read at a glance | Accepted |
