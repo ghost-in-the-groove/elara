@@ -1025,23 +1025,87 @@ TEST_CASE("MIDI import splits a format 0 file by channel and names tracks by pro
 
 // Channel volume (controller 7) and pan (controller 10) before the first note
 // set the track's mix; the last value before the notes wins, as after a reset.
-TEST_CASE("MIDI import reads each channel's volume and pan into its track's mix", "[io][midi]") {
+// Later ones are the track's mix changes, where they happen (ADR-0191).
+TEST_CASE("MIDI import reads each channel's volume and pan into its track's mix and changes",
+          "[io][midi]") {
     const auto control = [](std::int64_t tick, int channel, int number, int value) {
         return Event{tick, bytes({0xB0 | channel, number, value})};
     };
     const std::vector<Event> events{
-        control(0, 0, 7, 100),  control(0, 0, 7, 127),  control(0, 0, 10, 0),
-        control(0, 1, 10, 127), control(0, 2, 7, 64), // a channel without notes: no track
-        on(0, 0, 60),           on(0, 1, 64),           off(1920, 0, 60),
-        off(1920, 1, 64),       control(1920, 1, 7, 90)}; // a change: dropped
+        control(0, 0, 7, 100),
+        control(0, 0, 7, 127),
+        control(0, 0, 10, 0),
+        control(0, 1, 10, 127),
+        control(0, 2, 7, 64), // a channel without notes: no track
+        on(0, 0, 60),
+        on(0, 1, 64),
+        control(960, 1, 7, 0),     // halfway: silent
+        control(1200, 1, 7, 64),   // a later value at one place counts
+        control(1200, 1, 7, 127),  //
+        control(1440, 1, 10, 127), // the pan it already has: no change
+        control(1440, 0, 10, 64),  // to the centre
+        off(1920, 0, 60),
+        off(1920, 1, 64),
+        control(1920, 1, 7, 90)}; // at the end of the song: nothing left to change
     const auto imported = importMidi(bytesOf(smf(0, 480, {events})));
     REQUIRE(imported.has_value());
     const Song& song = imported->song;
     REQUIRE(song.trackCount() == 2);
     CHECK(song.track(0).mix() == TrackMix{.volume = 1.0, .pan = -1.0});
     CHECK(song.track(1).mix() == TrackMix{.volume = TrackMix::kDefaultVolume, .pan = 1.0});
-    CHECK(std::ranges::find(imported->warnings, "volume and pan changes dropped") !=
-          imported->warnings.end());
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    CHECK(song.track(0).mixChanges() ==
+          std::vector<MixChange>{
+              {.measure = 0, .offset = Fraction(3, 4), .parameter = MixParameter::Pan}});
+    CHECK(song.track(1).mixChanges() ==
+          std::vector<MixChange>{
+              {.measure = 0, .offset = Fraction(1, 2), .parameter = MixParameter::Volume},
+              {.measure = 0,
+               .offset = Fraction(5, 8),
+               .parameter = MixParameter::Volume,
+               .value = 1.0}});
+    CHECK(imported->warnings.empty());
+}
+
+// ADR-0191: mix changes go out as channel volume and pan where they are
+// played, a gradual one as a step each time the controller's value moves on,
+// and come back as sudden changes.
+TEST_CASE("MIDI export writes mix changes as controllers, and reads them back", "[io][midi]") {
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    Song song = pianoSong(3);
+    for (std::size_t m = 0; m < 3; ++m) {
+        song.track(0).staff(0).measure(m).voices[0].beats = {
+            noteBeat(Duration(NoteValue::Whole), 60)};
+    }
+    song.setMixChanges(
+        0,
+        {{.measure = 0, .offset = Fraction(1, 2), .parameter = MixParameter::Volume, .value = 0.0},
+         {.measure = 1, .parameter = MixParameter::Pan, .value = -1.0, .gradual = true},
+         {.measure = 2, .parameter = MixParameter::Pan, .value = 1.0}});
+    const auto exported = exportMidi(song);
+    CHECK(exported.warnings.empty());
+    const auto imported = importMidi(bytesOf(exported.data));
+    REQUIRE(imported.has_value());
+    REQUIRE(imported->song.trackCount() == 1);
+    const std::vector<MixChange>& back = imported->song.track(0).mixChanges();
+    REQUIRE(!back.empty());
+    CHECK(back.front() == MixChange{.measure = 0,
+                                    .offset = Fraction(1, 2),
+                                    .parameter = MixParameter::Volume,
+                                    .value = 0.0});
+    // The pan sweeps from hard left at measure 2 to hard right at measure 3,
+    // one controller value at a time.
+    std::vector<MixChange> pans(back.begin() + 1, back.end());
+    REQUIRE(pans.size() == 127);
+    CHECK(pans.front() == MixChange{.measure = 1, .parameter = MixParameter::Pan, .value = -1.0});
+    CHECK(pans.back() == MixChange{.measure = 2, .parameter = MixParameter::Pan, .value = 1.0});
+    for (std::size_t i = 1; i < pans.size(); ++i) {
+        CHECK(pans[i].parameter == MixParameter::Pan);
+        CHECK(pans[i].value > pans[i - 1].value);
+        CHECK_FALSE(pans[i].gradual);
+    }
 }
 
 TEST_CASE("MIDI export writes volume and pan, and reads them back", "[io][midi]") {

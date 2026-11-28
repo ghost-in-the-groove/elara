@@ -20,6 +20,7 @@
 #include <optional>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 namespace elara::io {
 
@@ -64,6 +65,13 @@ struct Pedalling {
     std::int64_t up = 0;
 };
 
+// A channel's volume (controller 7) or pan (10) set after its first note.
+struct MixControl {
+    std::int64_t tick = 0;
+    core::MixParameter parameter = core::MixParameter::Volume;
+    int value = 0;
+};
+
 // The notes of one channel of one MIDI track: one Elara track.
 struct Source {
     int channel = 0;
@@ -75,7 +83,16 @@ struct Source {
     std::vector<RawNote> notes{};
     std::vector<SungSyllable> lyrics{}; // by start
     std::vector<Pedalling> pedals{};    // by tick
+    std::vector<MixControl> mix{};      // later volume and pan, by tick (ADR-0191)
 };
+
+// A controller's value as TrackMix holds it: volume / 127; pan with 64 the
+// centre, 1 (or 0) hard left and 127 hard right.
+double mixValueOf(core::MixParameter parameter, int value) {
+    return parameter == core::MixParameter::Volume
+               ? static_cast<double>(value) / 127.0
+               : std::clamp(static_cast<double>(value - 64) / 63.0, -1.0, 1.0);
+}
 
 template <typename T>
 struct Timed {
@@ -267,8 +284,12 @@ Gathered gather(const MidiFile& file, Warnings& warnings) {
                     (event.data[0] == 7 ? volumeOf : panOf)[static_cast<std::size_t>(channel)];
                 if (!started[static_cast<std::size_t>(channel)]) {
                     setting = event.data[1];
-                } else if (setting != event.data[1]) {
-                    warnings.add("", "volume and pan changes dropped");
+                } else {
+                    source(channel).mix.push_back({.tick = event.tick,
+                                                   .parameter = event.data[0] == 7
+                                                                    ? core::MixParameter::Volume
+                                                                    : core::MixParameter::Pan,
+                                                   .value = event.data[1]});
                 }
             } else if (kind == detail::kController && event.data[0] == 64) {
                 auto& down = downOf[static_cast<std::size_t>(channel)];
@@ -1392,14 +1413,51 @@ core::Track trackFor(const Source& source) {
     core::Track track(name, instrument, std::move(staves));
     core::TrackMix mix;
     if (source.volume) {
-        mix.volume = static_cast<double>(*source.volume) / 127.0;
+        mix.volume = mixValueOf(core::MixParameter::Volume, *source.volume);
     }
     if (source.pan) {
-        // 64 is the centre, 1 (or 0) hard left and 127 hard right.
-        mix.pan = std::clamp(static_cast<double>(*source.pan - 64) / 63.0, -1.0, 1.0);
+        mix.pan = mixValueOf(core::MixParameter::Pan, *source.pan);
     }
     track.setMix(mix);
     return track;
+}
+
+// A source's volume and pan set after its first note, where they happen in
+// the measures (ADR-0191): of several at one place the last counts, and one
+// that leaves the value as it was is no change. Past the song's end, they
+// change nothing.
+std::vector<core::MixChange> mixChangesOf(const Source& source, const core::TrackMix& start,
+                                          const std::vector<MeasureInfo>& measures, int division) {
+    std::vector<core::MixChange> changes;
+    std::array<double, 2> now{start.volume, start.pan}; // by parameter
+    for (const MixControl& control : source.mix) {
+        const Fraction at(control.tick, 4 * std::int64_t{division});
+        const auto after = std::ranges::upper_bound(measures, at, {}, &MeasureInfo::start);
+        if (after == measures.begin()) {
+            continue;
+        }
+        const auto m = static_cast<std::size_t>(std::distance(measures.begin(), after) - 1);
+        const Fraction offset = at - measures[m].start;
+        if (offset >= measures[m].length()) {
+            continue;
+        }
+        const double value = mixValueOf(control.parameter, control.value);
+        double& inForce = now[std::to_underlying(control.parameter)];
+        // The changes at this place are the last ones made.
+        auto same = changes.rbegin();
+        while (same != changes.rend() && same->measure == m && same->offset == offset &&
+               same->parameter != control.parameter) {
+            ++same;
+        }
+        if (same != changes.rend() && same->measure == m && same->offset == offset) {
+            same->value = value;
+        } else if (value != inForce) {
+            changes.push_back(
+                {.measure = m, .offset = offset, .parameter = control.parameter, .value = value});
+        }
+        inForce = value;
+    }
+    return changes;
 }
 
 // Writes a source's notes into its track, whose staves have the song's measures.
@@ -1641,6 +1699,12 @@ std::expected<ImportResult, FormatError> importParsed(const MidiFile& file, Warn
         0, sources, detail::threadsFor(options.threads, notes, kParallelNotes, sources), write);
     for (const Warnings& track : trackWarnings) {
         warnings.append(track);
+    }
+    for (std::size_t i = 0; i < sources; ++i) {
+        if (!gathered.sources[i].mix.empty() && !measures.empty()) {
+            song.setMixChanges(
+                i, mixChangesOf(gathered.sources[i], song.track(i).mix(), measures, file.division));
+        }
     }
     result.warnings = warnings.lines();
     return result;
