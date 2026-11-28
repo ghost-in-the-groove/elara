@@ -101,6 +101,10 @@ takes the version (300, 400, 406, 500, 510) and skips what it does not use
   This reading is the least certain one; a file that shows otherwise becomes a
   corpus case and a fix.
 - Tempo changes come from mix-table changes, at the offset of their beat.
+- In Guitar Pro 5 each track's measure ends with a line-break byte. Some
+  writers leave out the last one, at the very end of the file: such a file is
+  read as if it were there, since nothing else is missing. A file cut anywhere
+  else is damaged.
     Repeats and alternate endings are kept (ADR-0016). Instrument and volume
   changes, markers, triplet feel, lyrics, chord diagrams, text, grace notes and trills are listed in the
   warnings, as for Guitar Pro 7-8.

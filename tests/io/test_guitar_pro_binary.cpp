@@ -508,3 +508,26 @@ TEST_CASE("Guitar Pro 3-5: other versions and damaged files are errors with a re
     cut.resize(600);
     CHECK(error(cut) == "Guitar Pro: damaged file: it ends early (byte 600)");
 }
+
+TEST_CASE("Guitar Pro 5: a file without its last measure's closing byte reads as the whole file",
+          "[io][guitarpro]") {
+    // Some writers leave out the byte that ends the last track's last measure
+    // (its line break): the music is all there.
+    for (const char* name : {"techniques.gp5", "piano.gp5", "dal-segno.gp5"}) {
+        INFO(name);
+        const std::vector<std::uint8_t> whole = bytesOf(std::string(name));
+        const auto full = importGuitarPro(whole);
+        REQUIRE(full.has_value());
+        const std::vector<std::uint8_t> short_(whole.begin(), whole.end() - 1);
+        const auto read = importGuitarPro(short_);
+        REQUIRE(read.has_value());
+        CHECK(read->song == full->song);
+        CHECK(read->warnings == full->warnings);
+
+        // Only that byte: a file cut inside the last beat is still damaged.
+        const std::vector<std::uint8_t> cut(whole.begin(), whole.end() - 2);
+        const auto damaged = importGuitarPro(cut);
+        REQUIRE_FALSE(damaged.has_value());
+        CHECK(damaged.error().message.starts_with("Guitar Pro: damaged file: it ends early"));
+    }
+}
