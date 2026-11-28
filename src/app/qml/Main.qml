@@ -91,6 +91,9 @@ ApplicationWindow {
         windowState.remember = rememberSettings || windowStateFile.length > 0;
         restoreWindowState();
         recent.remember = rememberSettings;
+        updates.remember = rememberSettings;
+        if (rememberSettings && updates.checkAtStart)
+            updatesAtStart.start();
         if (initialFiles.length > 0)
             documents.open(initialFiles);
         if (showMenu.length > 0)
@@ -387,6 +390,33 @@ ApplicationWindow {
 
     RecentScores {
         id: recent
+    }
+
+    // Whether a newer Elara is out (ADR-0192): asked a moment after the
+    // window shows, unless turned off, and from the Help menu. News is told
+    // once, in the dialog when it is open, else in a notice.
+    Updates {
+        id: updates
+
+        onChecked: {
+            if (updates.tell() && !updatesDialog.visible)
+                toast.offer(updates.status === "new-release"
+                            ? qsTr("Elara %1 is out.").arg(updates.newVersion)
+                            : qsTr("Main has %n change(s) this build lacks.", "", updates.changes),
+                            qsTr("Details"), () => updatesDialog.open());
+        }
+    }
+    Timer {
+        id: updatesAtStart
+
+        interval: 3000
+        onTriggered: updates.check()
+    }
+
+    /// Asks GitHub whether a newer Elara is out and shows the answer.
+    function checkForUpdates() {
+        updates.check();
+        updatesDialog.open();
     }
 
     // Where the window was, its panels, zoom, page and view, for the next
@@ -699,6 +729,13 @@ ApplicationWindow {
                 color: Theme.inkSoft
             }
         }
+    }
+
+    UpdatesDialog {
+        id: updatesDialog
+
+        anchors.centerIn: parent
+        updates: updates
     }
     // The command bar with the menus and the transport, the song string along
     // its lower edge, and the tool row under it while a score is open.
@@ -1159,6 +1196,18 @@ ApplicationWindow {
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        objectName: "checkForUpdates"
+                        text: qsTr("Check for updates…")
+                        onTriggered: window.checkForUpdates()
+                    }
+                    AppMenuItem {
+                        objectName: "checkUpdatesAtStart"
+                        text: qsTr("Check for updates at start")
+                        chosen: updates.checkAtStart
+                        onTriggered: updates.checkAtStart = !updates.checkAtStart
+                    }
+                    AppMenuSeparator {}
+                    AppMenuItem {
                         text: qsTr("About Elara")
                         onTriggered: about.open()
                     }
@@ -1512,12 +1561,16 @@ ApplicationWindow {
             property string message
             property bool error: true
             property var details: []
+            /// What the button of a notice that offers one does, and its name.
+            property var action: null
+            property string actionText
 
             /// An error, in the danger colours.
             function show(text: string) {
                 message = text;
                 error = true;
                 details = [];
+                action = null;
                 shown = true;
                 hideTimer.restart();
             }
@@ -1527,6 +1580,18 @@ ApplicationWindow {
                 message = text;
                 error = false;
                 details = lines;
+                action = null;
+                shown = true;
+                hideTimer.restart();
+            }
+
+            /// News, with a button named `button` that calls `act`.
+            function offer(text: string, button: string, act: var) {
+                message = text;
+                error = false;
+                details = [];
+                action = act;
+                actionText = button;
                 shown = true;
                 hideTimer.restart();
             }
@@ -1557,7 +1622,7 @@ ApplicationWindow {
             Timer {
                 id: hideTimer
 
-                interval: toast.details.length > 0 ? 10000 : 6000
+                interval: toast.details.length > 0 || toast.action !== null ? 10000 : 6000
                 onTriggered: toast.shown = false
             }
 
@@ -1594,9 +1659,16 @@ ApplicationWindow {
                 TextButton {
                     id: detailsButton
 
-                    visible: toast.details.length > 0
-                    text: qsTr("Details")
+                    objectName: "toastButton"
+                    visible: toast.details.length > 0 || toast.action !== null
+                    text: toast.action !== null ? toast.actionText : qsTr("Details")
                     onClicked: {
+                        if (toast.action !== null) {
+                            const act = toast.action;
+                            toast.shown = false;
+                            act();
+                            return;
+                        }
                         detailsDialog.title = toast.message;
                         detailsDialog.lines = toast.details;
                         toast.shown = false;

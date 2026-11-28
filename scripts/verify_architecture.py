@@ -29,8 +29,9 @@ RULES: list[tuple[str, set[str], list[tuple[str, re.Pattern[str]]]]] = [
     ("audio/", {"core"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID)]),
     ("io/", {"core"}, [("Qt", QT), ("JUCE", JUCE)]),
     ("notation/", {"core"}, [("Qt", QT), ("JUCE", JUCE)]),
-    ("cli/", {"core", "audio", "io", "notation"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID)]),
-    ("app/", {"core", "audio", "io", "notation"}, [("JUCE", JUCE), ("FluidSynth", FLUID)]),
+    ("update/", {"core"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID)]),
+    ("cli/", {"core", "audio", "io", "notation", "update"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID)]),
+    ("app/", {"core", "audio", "io", "notation", "update"}, [("JUCE", JUCE), ("FluidSynth", FLUID)]),
 ]
 
 # Public headers of the backends stay free of the library their sources use.

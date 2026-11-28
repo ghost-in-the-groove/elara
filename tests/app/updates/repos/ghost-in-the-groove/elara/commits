@@ -1,0 +1,9 @@
+[
+  {
+    "sha": "ffffffffffffffffffffffffffffffffffffffff",
+    "commit": {
+      "message": "Keep the caret where it was after an undo\n\nIt jumped to the first measure.",
+      "committer": { "name": "GitHub", "date": "2099-01-01T12:00:00Z" }
+    }
+  }
+]

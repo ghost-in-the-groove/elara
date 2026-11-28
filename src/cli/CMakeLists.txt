@@ -22,7 +22,8 @@ add_executable(elara-cli
   src/font_commands.cpp
   src/render_commands.cpp
   src/song_report.cpp
-  src/theory_commands.cpp)
+  src/theory_commands.cpp
+  src/update_commands.cpp)
 
 target_link_libraries(elara-cli PRIVATE
   elara_cli_json
@@ -33,6 +34,7 @@ target_link_libraries(elara-cli PRIVATE
   elara::audio
   elara::audio_juce
   elara::audio_fluid
+  elara::update
   CLI11::CLI11)
 elara_target_warnings(elara-cli)
 if(WIN32)

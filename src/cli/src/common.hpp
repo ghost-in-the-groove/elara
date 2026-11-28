@@ -61,5 +61,6 @@ void addFileCommands(CLI::App& app, Context& context);
 void addFontCommands(CLI::App& app, Context& context);
 void addRenderCommands(CLI::App& app, Context& context);
 void addTheoryCommands(CLI::App& app, Context& context);
+void addUpdateCommands(CLI::App& app, Context& context);
 
 } // namespace elara::cli
