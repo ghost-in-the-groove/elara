@@ -4,7 +4,11 @@ Headless command-line front end (ADR-0003). Tests and CI cannot hear audio or
 look at a score, so every capability must be observable from here:
 
 ```text
-elara-cli [--json] version
+elara-cli [--json] version                         # with --json, the commit it was built from too
+elara-cli [--json] update-check --releases FILE [--main FILE] [--main-link LINK]
+                                 [--build-version V] [--build-commit SHA] [--build-time T]
+                                 # what a check for a newer Elara finds in GitHub's
+                                 # answers saved in files (ADR-0192); no network
 elara-cli [--json] render-tone --out tone.wav [--frequency 440] [--seconds 1] [--sample-rate 48000]
 elara-cli [--json] devices                         # outputs and inputs
 elara-cli [--json] tone [--frequency 440] [--seconds 1] [--device "TYPE / NAME"]

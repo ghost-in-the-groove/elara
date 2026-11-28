@@ -397,6 +397,9 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
   - [x] An MSI installer (Windows) and an AppImage (Linux), built and
         smoke-tested by CI with `elara.py package --installers` (ADR-0065)
 - [x] Packages built with the vcpkg that CI tests, at the manifest's baseline
+- [x] Update check: the app asks GitHub at start and from the Help menu whether
+      a newer Elara is out, the releases or, while none is published, `main`;
+      it tells, never installs (`elara-cli update-check`, ADR-0192)
 - [ ] Release automation and 1.0
   - [x] Releases drafted from a version tag: the version checked across the
         sources, a changelog, the packages and their checksums on a draft

@@ -22,6 +22,16 @@
     </message>
 </context>
 <context>
+    <name>Main</name>
+    <message numerus="yes">
+        <source>Main has %n change(s) this build lacks.</source>
+        <translation>
+            <numerusform>Main has %n change this build lacks.</numerusform>
+            <numerusform>Main has %n changes this build lacks.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>SongPane</name>
     <message numerus="yes">
         <source>%n measure(s)</source>
@@ -52,6 +62,16 @@
         <translation>
             <numerusform>%n layout issue</numerusform>
             <numerusform>%n layout issues</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>UpdatesDialog</name>
+    <message numerus="yes">
+        <source>No version is released yet. Main has %n change(s) this build lacks, the newest from %1:</source>
+        <translation>
+            <numerusform>No version is released yet. Main has %n change this build lacks, from %1:</numerusform>
+            <numerusform>No version is released yet. Main has %n changes this build lacks, the newest from %1:</numerusform>
         </translation>
     </message>
 </context>

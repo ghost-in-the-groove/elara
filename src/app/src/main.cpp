@@ -14,6 +14,7 @@
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
+#include <QNetworkProxyFactory>
 #include <QQmlApplicationEngine>
 #include <QQmlError>
 #include <QQuickWindow>
@@ -107,6 +108,8 @@ int main(int argc, char* argv[]) {
     }
     QGuiApplication::setWindowIcon(icon);
     QGuiApplication::setDesktopFileName(QStringLiteral("io.github.ghost_in_the_groove.Elara"));
+    // The check for a newer Elara goes through the system's proxy, if any (ADR-0192).
+    QNetworkProxyFactory::setUseSystemConfiguration(true);
 
     const std::optional<QString> language = argumentValue(argc, argv, "--language");
     QTranslator elaraTranslator;
@@ -178,6 +181,12 @@ int main(int argc, char* argv[]) {
         QCoreApplication::translate("main",
                                     "With --smoke-test, move playback through a new song as it "
                                     "plays and check that the view follows it."));
+    const QCommandLineOption updatesFromOption(
+        QStringLiteral("updates-from"),
+        QCoreApplication::translate("main",
+                                    "With --smoke-test, check for updates against GitHub's answers "
+                                    "saved in this folder and check what the window tells."),
+        QStringLiteral("folder"));
     const QCommandLineOption effectsOption(
         QStringLiteral("effects"),
         QCoreApplication::translate("main", "Open the note effects panel at the caret at start."));
@@ -252,6 +261,7 @@ int main(int argc, char* argv[]) {
                        crashOption,      windowStateOption});
     parser.addOption(holdStillOption);
     parser.addOption(followOption);
+    parser.addOption(updatesFromOption);
     parser.process(app);
 
     elara::app::StartupOptions options;
@@ -358,6 +368,9 @@ int main(int argc, char* argv[]) {
     options.commands = parser.isSet(commandsOption);
     options.holdStill = parser.isSet(holdStillOption);
     options.follow = parser.isSet(followOption);
+    if (parser.isSet(updatesFromOption)) {
+        options.updatesFrom = QDir::current().absoluteFilePath(parser.value(updatesFromOption));
+    }
     options.menu = parser.value(menuOption);
     if (!options.menu.isEmpty() &&
         !QStringList{QStringLiteral("file"), QStringLiteral("edit"), QStringLiteral("view"),

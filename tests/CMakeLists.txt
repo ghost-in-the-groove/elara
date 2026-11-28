@@ -109,6 +109,10 @@ target_compile_definitions(elara_notation_tests PRIVATE ELARA_FONT_DIR="${ELARA_
 elara_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp
   LIBRARIES elara_cli_steps elara_cli_json)
 
+# Whether a newer Elara is out, from GitHub's answers (ADR-0192).
+elara_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES elara::update)
+target_compile_definitions(elara_update_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
+
 add_subdirectory(cli)
 
 # Benchmarks: built on demand (`python scripts/elara.py bench`, release preset),
@@ -127,9 +131,9 @@ if(TARGET elara)
     app/test_track_list.cpp
     app/test_when_done.cpp app/test_app_icon.cpp app/test_included_sound.cpp
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
-    app/test_window_state.cpp app/bench_score_painter.cpp)
+    app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp)
   target_link_libraries(elara_app_tests PRIVATE elara_app_view elara_app_icon elara::io
-    Qt6::Concurrent Catch2::Catch2)
+    Qt6::Concurrent Qt6::Network Catch2::Catch2)
   # The document and the transport, compiled again for the tests: their QML
   # types belong to the app's QML module, which a test cannot link. The
   # transport plays through a device of the tests' own (ADR-0126).
@@ -230,10 +234,18 @@ if(TARGET elara)
   # CI) playback does not start, and the window must still close cleanly.
   add_test(NAME app.hold
     COMMAND elara --hold 1 --play "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+  # The check for a newer Elara against GitHub's answers saved in a folder
+  # (ADR-0192): nothing released, main a change ahead. A notice tells it, its
+  # button opens the dialog with main's newest change, and asked again, the
+  # same news is not told twice.
+  add_test(NAME app.smoke_updates
+    COMMAND elara --smoke-test --updates-from "${CMAKE_CURRENT_SOURCE_DIR}/app/updates")
+  set_tests_properties(app.smoke_updates PROPERTIES
+    PASS_REGULAR_EXPRESSION "updates: new-on-main, 1 change.*notice: .*dialog: .*2099-01-01.*Keep the caret where it was after an undo.*smoke-test: ok;updates: unknown-build.*smoke-test: ok")
   set_tests_properties(app.smoke app.smoke_narrow app.smoke_menu app.smoke_open_tracks
     app.smoke_open_views app.smoke_open_missing app.smoke_songs
     app.smoke_tuner app.smoke_tuner_track app.smoke_song_pane app.smoke_measure app.smoke_lyrics
-    app.smoke_effects app.hold app.smoke_hold_still app.smoke_follow
+    app.smoke_effects app.hold app.smoke_hold_still app.smoke_follow app.smoke_updates
     PROPERTIES
       ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
       ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
