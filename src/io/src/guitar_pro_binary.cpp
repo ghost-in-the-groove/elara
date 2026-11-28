@@ -127,6 +127,7 @@ public:
     explicit ByteReader(std::span<const std::uint8_t> bytes) : bytes_(bytes) {}
 
     [[nodiscard]] std::size_t position() const noexcept { return at_; }
+    [[nodiscard]] bool atEnd() const noexcept { return at_ == bytes_.size(); }
 
     std::uint8_t u8() {
         need(1);
@@ -720,8 +721,10 @@ private:
                 warnings_.add(track.name, "voices longer than their measure kept as written", m);
             }
         }
-        if (version_ >= 500) {
-            in_.skip(1); // line break
+        // The line break; some writers leave it out at the end of the file,
+        // after the last track's last measure, with nothing else missing.
+        if (version_ >= 500 && !in_.atEnd()) {
+            in_.skip(1);
         }
         track.measures.push_back(std::move(measure));
     }
