@@ -640,7 +640,16 @@ void Startup::queueUpdates() {
             return false;
         }
         QMetaObject::invokeMethod(dialog, "close");
-        // Asked again: the same news, told already.
+        return false;
+    });
+    // Asked again once the dialog is gone (news shown in an open dialog gets
+    // no notice): the same news, told already.
+    steps_.emplace_back([this, updates] {
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("updatesDialog"));
+        if (dialog->property("visible").toBool()) {
+            again_ = true;
+            return false;
+        }
         updates()->check();
         return false;
     });

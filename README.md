@@ -27,6 +27,11 @@ command-line `elara-cli` next to it (on macOS, inside `elara.app/Contents/MacOS`
 Versions will be published as GitHub releases ([CHANGELOG.md](CHANGELOG.md),
 [docs/releasing.md](docs/releasing.md)); none has been yet.
 
+At start, and from Help ▸ Check for updates…, Elara asks GitHub whether a newer
+version is out (while none is released, whether `main` has changes the build
+lacks) and tells you; it sends nothing about you and installs nothing. Turn it
+off with Help ▸ Check for updates at start.
+
 ## Building
 
 Requirements: CMake 3.28+, Ninja, a C++23 compiler (MSVC 2022, GCC 13+, Clang 17+),

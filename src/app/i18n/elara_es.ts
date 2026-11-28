@@ -704,6 +704,14 @@
         <translation>Ambas</translation>
     </message>
     <message>
+        <source>Check for updates…</source>
+        <translation>Buscar actualizaciones…</translation>
+    </message>
+    <message>
+        <source>Check for updates at start</source>
+        <translation>Buscar actualizaciones al arrancar</translation>
+    </message>
+    <message>
         <source>All tracks</source>
         <translation>Todas las pistas</translation>
     </message>
@@ -714,6 +722,17 @@
     <message>
         <source>Open recent</source>
         <translation>Abrir reciente</translation>
+    </message>
+    <message>
+        <source>Elara %1 is out.</source>
+        <translation>Ha salido Elara %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Main has %n change(s) this build lacks.</source>
+        <translation>
+            <numerusform>Main tiene %n cambio que esta compilación no tiene.</numerusform>
+            <numerusform>Main tiene %n cambios que esta compilación no tiene.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Open scores</source>
@@ -1885,6 +1904,48 @@
     </message>
 </context>
 <context>
+    <name>UpdatesDialog</name>
+    <message>
+        <source>Asking GitHub for the latest Elara…</source>
+        <translation>Preguntando a GitHub por la última versión de Elara…</translation>
+    </message>
+    <message>
+        <source>You have the latest Elara (%1).</source>
+        <translation>Tienes la última versión de Elara (%1).</translation>
+    </message>
+    <message>
+        <source>Elara %1 is out, from %2. You have %3.</source>
+        <translation>Ha salido Elara %1, del %2. Tienes la %3.</translation>
+    </message>
+    <message numerus="yes">
+        <source>No version is released yet. Main has %n change(s) this build lacks, the newest from %1:</source>
+        <translation>
+            <numerusform>Aún no se ha publicado ninguna versión. Main tiene %n cambio que esta compilación no tiene, del %1:</numerusform>
+            <numerusform>Aún no se ha publicado ninguna versión. Main tiene %n cambios que esta compilación no tiene; el más reciente, del %1:</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No version is released yet, and this build does not know the commit it was made from, so it cannot compare itself with main.</source>
+        <translation>Aún no se ha publicado ninguna versión, y esta compilación no sabe de qué commit se hizo, así que no puede compararse con main.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Actualizaciones</translation>
+    </message>
+    <message>
+        <source>Builds of main are on GitHub, which asks you to sign in to download them. From the sources, pull and build again.</source>
+        <translation>Las compilaciones de main están en GitHub, que pide iniciar sesión para descargarlas. Desde el código fuente, actualízalo y vuelve a compilar.</translation>
+    </message>
+    <message>
+        <source>What&apos;s new</source>
+        <translation>Novedades</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Descargar</translation>
+    </message>
+</context>
+<context>
     <name>WelcomePane</name>
     <message>
         <source>Tablature and score editor</source>
@@ -2865,6 +2926,33 @@
     </message>
 </context>
 <context>
+    <name>elara::app::Updates</name>
+    <message>
+        <source>GitHub asks to wait: this network has checked too often. Try again in an hour.</source>
+        <translation>GitHub pide esperar: desde esta red se ha comprobado demasiadas veces. Vuelve a intentarlo dentro de una hora.</translation>
+    </message>
+    <message>
+        <source>GitHub answered with an error (%1).</source>
+        <translation>GitHub respondió con un error (%1).</translation>
+    </message>
+    <message>
+        <source>GitHub did not answer in time.</source>
+        <translation>GitHub no respondió a tiempo.</translation>
+    </message>
+    <message>
+        <source>No secure connection to GitHub could be made.</source>
+        <translation>No se pudo establecer una conexión segura con GitHub.</translation>
+    </message>
+    <message>
+        <source>No connection to GitHub.</source>
+        <translation>Sin conexión con GitHub.</translation>
+    </message>
+    <message>
+        <source>GitHub&apos;s answer could not be read.</source>
+        <translation>No se pudo leer la respuesta de GitHub.</translation>
+    </message>
+</context>
+<context>
     <name>main</name>
     <message>
         <source>Tablature and score editor</source>
@@ -2929,6 +3017,10 @@
     <message>
         <source>With --smoke-test, move playback through a new song as it plays and check that the view follows it.</source>
         <translation>Con --smoke-test, mover la reproducción por una canción nueva como al reproducirla y comprobar que la vista la sigue.</translation>
+    </message>
+    <message>
+        <source>With --smoke-test, check for updates against GitHub&apos;s answers saved in this folder and check what the window tells.</source>
+        <translation>Con --smoke-test, busca actualizaciones con las respuestas de GitHub guardadas en esta carpeta y comprueba lo que dice la ventana.</translation>
     </message>
     <message>
         <source>Open the note effects panel at the caret at start.</source>

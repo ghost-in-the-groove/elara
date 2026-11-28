@@ -136,7 +136,7 @@ qt_add_qml_module(elara
 # :/i18n. The `update_translations` target runs lupdate to refresh the .ts
 # files from the sources; each build compiles them with lrelease.
 qt_add_translations(elara
-  SOURCE_TARGETS elara
+  SOURCE_TARGETS elara elara_app_view
   TS_FILE_DIR i18n
   TS_FILE_BASE elara
   RESOURCE_PREFIX /i18n
