@@ -8,6 +8,7 @@
 #include <elara/core/instrument.hpp>
 #include <elara/core/lyrics.hpp>
 #include <elara/core/names.hpp>
+#include <elara/core/parallel.hpp>
 #include <elara/core/retune.hpp>
 #include <elara/core/transpose.hpp>
 #include <elara/io/compression.hpp>
@@ -274,28 +275,42 @@ std::shared_ptr<const audio::Sequence> sequenceFor(const core::Song& song,
     return sequence;
 }
 
+// Checking a page for layout issues takes about 0.2 ms in an optimised build;
+// handing pages to the worker pool costs about 30 us. Two pages pay for it.
+constexpr std::size_t kParallelPages = 2;
+
 // Finds the layout issues of the pages of `result` (ADR-0150), laid out with
 // `options`: a page the last layout laid out the same keeps the list found
-// then, so that an edit checks only the pages it changed.
+// then, so that an edit checks only the pages it changed. The pages checked
+// are checked on every core: a view shown for the first time checks them all.
 void findIssues(ScoreLayout& result, const notation::EngravingFont& font,
                 const notation::PageLayoutOptions& options, LayoutMemory& memory) {
     static const PageIssues none = std::make_shared<const std::vector<notation::LayoutIssue>>();
     const std::vector<notation::DisplayList>& pages = *result.pages;
     const std::vector<notation::DisplayList>* before = memory.pages.get();
-    result.issues.reserve(pages.size());
+    result.issues.assign(pages.size(), nullptr);
+    std::vector<std::size_t> changed;
     for (std::size_t p = 0; p < pages.size(); ++p) {
         if (before != nullptr && p < before->size() && p < memory.issues.size() &&
             (*before)[p] == pages[p]) {
-            result.issues.push_back(memory.issues[p]);
+            result.issues[p] = memory.issues[p];
         } else {
+            changed.push_back(p);
+        }
+    }
+    core::forEachIndex(
+        0, changed.size(), core::threadsFor(0, changed.size(), kParallelPages, changed.size()),
+        [&](std::size_t k) {
+            const std::size_t p = changed[k];
             std::vector<notation::LayoutIssue> found =
                 notation::layoutIssues(std::span(&pages[p], 1), font, options);
-            result.issues.push_back(
+            result.issues[p] =
                 found.empty()
                     ? none
-                    : std::make_shared<const std::vector<notation::LayoutIssue>>(std::move(found)));
-        }
-        result.issueCount += static_cast<int>(result.issues.back()->size());
+                    : std::make_shared<const std::vector<notation::LayoutIssue>>(std::move(found));
+        });
+    for (const PageIssues& page : result.issues) {
+        result.issueCount += static_cast<int>(page->size());
     }
     memory.pages = result.pages;
     memory.issues = result.issues;
