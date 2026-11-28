@@ -33,7 +33,8 @@ the debug information stayed inside `elara` and `elara-cli`.
 
 - On Windows, `windeployqt` runs with `--no-system-d3d-compiler`,
   `--no-system-dxc-compiler` and `--skip-plugin-types
-  qmltooling,tls,networkinformation,generic`.
+  qmltooling,tls,networkinformation,generic`. (The update check brought
+  Schannel's TLS plugin back, ADR-0192.)
 - On every platform an install step after the deployment removes the unused
   Controls styles: libraries, plugins and QML of Fusion, Imagine, Universal,
   FluentWinUI3, Windows, macOS and iOS, and the native style. Material and

@@ -7,6 +7,7 @@
 #include <QtQml/qqmlregistration.h>
 #include <command_search.hpp>
 #include <recent_scores.hpp>
+#include <updates.hpp>
 #include <window_state.hpp>
 
 namespace elara::app {
@@ -23,6 +24,13 @@ struct RecentScoresForeign {
     Q_GADGET
     QML_FOREIGN(RecentScores)
     QML_NAMED_ELEMENT(RecentScores)
+};
+
+/// Updates, as `Updates` in Elara.App (ADR-0192).
+struct UpdatesForeign {
+    Q_GADGET
+    QML_FOREIGN(Updates)
+    QML_NAMED_ELEMENT(Updates)
 };
 
 /// WindowState, as `WindowState` in Elara.App.
