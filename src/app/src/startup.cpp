@@ -567,11 +567,6 @@ void Startup::queueRecover() {
     });
 }
 
-// Several songs open at once (ADR-0160), given as files on the command line:
-// they load together, each in a tab; a measure copied in the first is pasted
-// in the second, shown by "Next song"; the second, changed, closes after the
-// unsaved changes are discarded, and the first shows again. Prints
-// "songs: ..." at each stage.
 // The check for a newer Elara (ADR-0192) against GitHub's answers saved in a
 // folder: nothing released, main a change ahead of this build. A notice tells
 // it once, its button opens the dialog with main's newest change, and a second
@@ -622,7 +617,7 @@ void Startup::queueUpdates() {
     if (!knowsCommit) {
         return;
     }
-    steps_.emplace_back([this, updates] {
+    steps_.emplace_back([this] {
         auto* dialog = window_->findChild<QObject*>(QStringLiteral("updatesDialog"));
         auto* text = window_->findChild<QObject*>(QStringLiteral("updatesText"));
         auto* summary = window_->findChild<QObject*>(QStringLiteral("updatesSummary"));
@@ -666,6 +661,11 @@ void Startup::queueUpdates() {
     });
 }
 
+// Several songs open at once (ADR-0160), given as files on the command line:
+// they load together, each in a tab; a measure copied in the first is pasted
+// in the second, shown by "Next song"; the second, changed, closes after the
+// unsaved changes are discarded, and the first shows again. Prints
+// "songs: ..." at each stage.
 void Startup::queueSongs() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
