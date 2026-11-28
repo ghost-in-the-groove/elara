@@ -1446,12 +1446,24 @@ ApplicationWindow {
             }
         }
 
+        // Work on the workers that goes on long enough to be waited for. Most
+        // layouts take a few tens of milliseconds: shown for them, the bar
+        // would only flash, and its animation, which runs on the render
+        // thread, held the frame that shows their pages for two vsyncs.
         ProgressBar {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
             indeterminate: true
-            visible: score.busy
+            visible: score.busy && !busyDelay.running
+
+            // Starts with the work; the bar shows once it has run out.
+            Timer {
+                id: busyDelay
+
+                interval: 300
+                running: score.busy
+            }
         }
 
         // Drop files anywhere to open them, each in a tab of its own.
