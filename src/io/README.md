@@ -23,7 +23,9 @@ form, with no tree of values in memory (ADR-0147).
 
 Every importer reads each track's starting volume, pan and, where the format
 has them, mute and solo into its `TrackMix`; MIDI and MusicXML export write the
-volume and pan back (ADR-0020).
+volume and pan back (ADR-0020). Guitar Pro's later volume and pan (GP6-8
+automations, GP3-5 mix tables) become the track's mix changes, which the native
+format keeps under `"mixChanges"` (ADR-0191).
 
 Signs and jumps (ADR-0049) come from Guitar Pro's directions (`src/gp_directions.hpp`
 maps all nineteen for both Guitar Pro readers) and from MusicXML's `<sound>`

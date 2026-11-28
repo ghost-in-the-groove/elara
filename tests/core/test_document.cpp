@@ -825,3 +825,33 @@ TEST_CASE("Edits say whether they change what the pages show and what plays", "[
     doc.execute(std::make_unique<InsertMeasures>(0, 1));
     CHECK(last() == Changes{});
 }
+
+TEST_CASE("Mix changes are one undoable edit and come back with removed measures",
+          "[core][document]") {
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    using elara::core::SetMixChanges;
+    Document doc(smallSong());
+    const Song original = doc.song();
+    const std::vector<MixChange> changes{
+        {.measure = 1, .parameter = MixParameter::Volume, .value = 0.5, .gradual = true},
+        {.measure = 3, .parameter = MixParameter::Pan, .value = -1.0}};
+    doc.execute(std::make_unique<SetMixChanges>(1, changes));
+    CHECK(doc.song().track(1).mixChanges() == changes);
+    CHECK(doc.song().track(0).mixChanges().empty());
+    CHECK(doc.undoName() == "Change mix changes");
+    CHECK_THROWS_AS(doc.execute(std::make_unique<SetMixChanges>(
+                        0, std::vector<MixChange>{{.measure = 9, .value = 0.5}})),
+                    std::invalid_argument);
+    CHECK(doc.undoName() == "Change mix changes"); // refused commands are not recorded
+
+    doc.execute(std::make_unique<RemoveMeasures>(1, 2));
+    REQUIRE(doc.song().track(1).mixChanges().size() == 1);
+    CHECK(doc.song().track(1).mixChanges()[0].measure == 1); // the pan change, moved back
+    doc.undo();
+    CHECK(doc.song().track(1).mixChanges() == changes);
+    doc.undo();
+    CHECK(doc.song() == original);
+    doc.redo();
+    CHECK(doc.song().track(1).mixChanges() == changes);
+}

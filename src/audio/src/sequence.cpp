@@ -758,6 +758,26 @@ Sequence::Sequence(const core::Song& song, SequenceOptions options)
         return;
     }
 
+    // Each track's mix changes every time their measure is played (ADR-0191),
+    // timed as notes are.
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        const std::vector<core::MixChange>& changes = song.track(t).mixChanges();
+        if (changes.empty()) {
+            continue;
+        }
+        mixPoints_.resize(song.trackCount());
+        for (const PlayedMeasure& played : measures_) {
+            const auto [first, last] =
+                std::ranges::equal_range(changes, played.measure, {}, &core::MixChange::measure);
+            for (auto change = first; change != last; ++change) {
+                mixPoints_[t][std::to_underlying(change->parameter)].push_back(
+                    {.time = played.start + secondsInto(played.measure, change->offset),
+                     .value = change->value,
+                     .gradual = change->gradual});
+            }
+        }
+    }
+
     // Where every played measure's tempi start and how it is counted, for
     // count-ins.
     pulses_.reserve(measures_.size());
@@ -1123,6 +1143,27 @@ Sequence::Sequence(const core::Song& song, SequenceOptions options)
 std::span<const NoteEvent> Sequence::trackEvents(std::size_t track) const noexcept {
     return track < trackEvents_.size() ? std::span<const NoteEvent>(trackEvents_[track])
                                        : std::span<const NoteEvent>();
+}
+
+std::span<const MixPoint> Sequence::mixPoints(std::size_t track,
+                                              core::MixParameter parameter) const noexcept {
+    return track < mixPoints_.size()
+               ? std::span<const MixPoint>(mixPoints_[track][std::to_underlying(parameter)])
+               : std::span<const MixPoint>();
+}
+
+double mixValueAt(std::span<const MixPoint> points, double seconds, double start) noexcept {
+    // The last point at or before `seconds`.
+    const auto after = std::ranges::upper_bound(points, seconds, {}, &MixPoint::time);
+    if (after == points.begin()) {
+        return start;
+    }
+    const MixPoint& at = *std::prev(after);
+    if (!at.gradual || after == points.end() || !(after->time > at.time)) {
+        return at.value;
+    }
+    const double share = (seconds - at.time) / (after->time - at.time);
+    return at.value + ((after->value - at.value) * share);
 }
 
 std::vector<NoteEvent> Sequence::events() const {

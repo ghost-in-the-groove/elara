@@ -47,12 +47,12 @@ struct Player::Loaded {
         std::size_t next = 0;
         std::vector<float> buffer{};
         detail::TrackLevel applied{}; // audio thread: the level last mixed at
+        detail::MixCurve curve{};     // how its volume and pan change (ADR-0191)
     };
 
-    // `players`: the song's tracks, and the metronome when it clicks.
-    Loaded(std::size_t trackCount, std::size_t players, double rate, std::size_t maxFrames)
+    Loaded(std::size_t trackCount, double rate, std::size_t maxFrames)
         : songTracks(trackCount), countIn(Timbre::Drums, rate), countInBuffer(maxFrames, 0.0f),
-          levels(2 * players) {}
+          faders(trackCount) {}
 
     std::size_t songTracks = 0;
     std::vector<Track> tracks{}; // the song's, then the metronome's if any
@@ -62,18 +62,33 @@ struct Player::Loaded {
     std::vector<float> right{};
     std::int64_t endFrame = 0;
     float headroom = 1.0f;
-    // Each track's left and right level: written by the control thread
-    // (updateMix), read by the audio thread at the start of each block.
-    std::vector<std::atomic<float>> levels;
+    // A song track's fader and whether it sounds: written by the control
+    // thread (updateMix), read by the audio thread at the start of each block.
+    struct Fader {
+        std::atomic<double> volume{core::TrackMix::kDefaultVolume};
+        std::atomic<double> pan{0.0};
+        std::atomic<bool> audible{true};
+    };
+    static_assert(std::atomic<double>::is_always_lock_free);
+    std::vector<Fader> faders;
 
-    void setLevel(std::size_t t, detail::TrackLevel level) noexcept {
-        levels[2 * t].store(level.left, std::memory_order_relaxed);
-        levels[(2 * t) + 1].store(level.right, std::memory_order_relaxed);
+    void setFader(std::size_t t, const core::TrackMix& mix, bool audible) noexcept {
+        faders[t].volume.store(mix.volume, std::memory_order_relaxed);
+        faders[t].pan.store(mix.pan, std::memory_order_relaxed);
+        faders[t].audible.store(audible, std::memory_order_relaxed);
     }
 
-    [[nodiscard]] detail::TrackLevel level(std::size_t t) const noexcept {
-        return {.left = levels[2 * t].load(std::memory_order_relaxed),
-                .right = levels[(2 * t) + 1].load(std::memory_order_relaxed)};
+    // Track t's level at `seconds` into the song: its fader, moved by its mix
+    // changes (ADR-0191); the metronome's is fixed.
+    [[nodiscard]] detail::TrackLevel level(std::size_t t, double seconds) const noexcept {
+        if (t >= songTracks) {
+            return detail::kMetronomeLevel;
+        }
+        const Fader& fader = faders[t];
+        const core::TrackMix mix{.volume = fader.volume.load(std::memory_order_relaxed),
+                                 .pan = fader.pan.load(std::memory_order_relaxed)};
+        return tracks[t].curve.levelAt(seconds, mix, fader.audible.load(std::memory_order_relaxed),
+                                       headroom);
     }
 
     // Points every track at the first event at or after `frame`.
@@ -123,8 +138,7 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
     const std::size_t tracks = song.trackCount();
     auto events = detail::eventsByTrack(sequence, tracks + 1, sampleRate); // the metronome's last
     const bool clicks = !events[tracks].empty();
-    auto loaded = std::make_unique<Player::Loaded>(tracks, clicks ? tracks + 1 : tracks, sampleRate,
-                                                   maxBlockFrames);
+    auto loaded = std::make_unique<Player::Loaded>(tracks, sampleRate, maxBlockFrames);
     loaded->headroom = detail::headroom(std::span(events).first(tracks));
     loaded->endFrame = std::llround(sequence.duration() * sampleRate);
     loaded->left.assign(maxBlockFrames, 0.0f);
@@ -144,15 +158,17 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
                             .bank = bank,
                             .source = source});
         }
-        const detail::TrackLevel level = detail::levelOf(song, t, loaded->headroom);
-        loaded->setLevel(t, level);
+        loaded->setFader(t, song.track(t).mix(), song.audible(t));
+        detail::MixCurve curve = detail::MixCurve::of(sequence, t);
+        const detail::TrackLevel level =
+            curve.levelAt(0.0, song.track(t).mix(), song.audible(t), loaded->headroom);
         loaded->tracks.push_back({.sound = kept.back().sound,
                                   .events = std::move(events[t]),
                                   .buffer = std::vector<float>(maxBlockFrames, 0.0f),
-                                  .applied = level});
+                                  .applied = level,
+                                  .curve = std::move(curve)});
     }
     if (clicks) {
-        loaded->setLevel(tracks, detail::kMetronomeLevel);
         loaded->tracks.push_back(
             {.sound = builtinBank()->sound({.kind = core::InstrumentKind::Percussion}, sampleRate),
              .events = std::move(events[tracks]),
@@ -202,7 +218,7 @@ void Player::updateMix(const core::Song& song) noexcept {
         return;
     }
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
-        latest_->setLevel(t, detail::levelOf(song, t, latest_->headroom));
+        latest_->setFader(t, song.track(t).mix(), song.audible(t));
     }
 }
 
@@ -213,8 +229,7 @@ void Player::updateMix(std::span<const core::TrackMix> mixes) noexcept {
     const bool anySolo =
         std::ranges::any_of(mixes, [](const core::TrackMix& mix) { return mix.solo; });
     for (std::size_t t = 0; t < mixes.size(); ++t) {
-        latest_->setLevel(t,
-                          detail::levelOf(mixes[t], mixes[t].audible(anySolo), latest_->headroom));
+        latest_->setFader(t, mixes[t], mixes[t].audible(anySolo));
     }
 }
 
@@ -456,7 +471,8 @@ void Player::renderBlock(std::span<float> left, std::span<float> right) noexcept
     std::ranges::fill(mixRight, 0.0f);
     for (std::size_t t = 0; t < current_->tracks.size(); ++t) {
         Loaded::Track& track = current_->tracks[t];
-        const detail::TrackLevel target = current_->level(t);
+        const detail::TrackLevel target =
+            current_->level(t, static_cast<double>(frame_) / sampleRate_);
         detail::mixInto(slice(track.buffer, 0, n), track.applied, target, mixLeft, mixRight);
         track.applied = target;
     }

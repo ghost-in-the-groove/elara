@@ -158,6 +158,7 @@ one that replaces them.
 | [0180](0180-edits-at-the-caret-say-why-they-are-refused.md) | Edits at the caret say why they are refused | Accepted |
 | [0181](0181-the-smoke-test-checks-the-window.md) | The smoke test checks the window | Accepted |
 | [0190](0190-palm-mute-tremolo-and-whammy-marks-read-at-a-glance.md) | Palm mute, tremolo and whammy-bar marks read at a glance | Accepted |
+| [0191](0191-volume-and-pan-changing-during-the-song.md) | Volume and pan changing during the song | Accepted |
 | [0192](0192-the-app-asks-github-for-a-newer-elara.md) | The app asks GitHub for a newer Elara | Accepted |
 
 ## Template

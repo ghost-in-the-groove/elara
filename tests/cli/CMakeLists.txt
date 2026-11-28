@@ -300,6 +300,30 @@ add_test(NAME cli.edit_rejects_mix_out_of_range
 set_tests_properties(cli.edit_rejects_mix_out_of_range PROPERTIES
   PASS_REGULAR_EXPRESSION "Track: volume must be from 0 to 1")
 
+# Volume and pan changing during the song (ADR-0191).
+add_test(NAME cli.edit_sets_mix_changes
+  COMMAND elara-cli --json edit "add-track electric-bass" "append-measures 4"
+    "mix-change 0 2 volume 0.25 at 1/2 gradual" "mix-change 0 3 pan -1")
+set_tests_properties(cli.edit_sets_mix_changes PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"mixChanges\":2,.*\"undo\":{\"count\":4,\"next\":\"Change mix changes\"}")
+
+add_test(NAME cli.edit_removes_a_mix_change
+  COMMAND elara-cli --json edit "add-track electric-bass" "append-measures 4"
+    "mix-change 0 2 volume 0.25" "mix-change 0 2 pan 0.5" "mix-change 0 2 volume none")
+set_tests_properties(cli.edit_removes_a_mix_change PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"mixChanges\":1,.*\"undo\":{\"count\":5,")
+
+add_test(NAME cli.edit_rejects_a_mix_change_outside_the_song
+  COMMAND elara-cli edit "add-track electric-bass" "append-measures 2" "mix-change 0 5 volume 0.5")
+set_tests_properties(cli.edit_rejects_a_mix_change_outside_the_song PROPERTIES
+  PASS_REGULAR_EXPRESSION "no measure 6 for a mix change")
+
+add_test(NAME cli.edit_rejects_a_mix_change_of_another_kind
+  COMMAND elara-cli edit "add-track electric-bass" "append-measures 2" "mix-change 0 1 reverb 0.5")
+set_tests_properties(cli.edit_rejects_a_mix_change_of_another_kind PROPERTIES
+  PASS_REGULAR_EXPRESSION "not volume or pan: reverb")
+
+
 # Keyboard entry at a caret (ADR-0021).
 add_test(NAME cli.edit_types_frets_at_the_caret
   COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 2" "caret 0 0 0 6"
@@ -2079,3 +2103,9 @@ add_test(NAME cli.edit_rejects_break_measure
   COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "break 2 system")
 set_tests_properties(cli.edit_rejects_break_measure PROPERTIES
   PASS_REGULAR_EXPRESSION "break: no measure 2")
+
+# The clarinet of band.gp gets louder halfway through measure 2 (ADR-0191).
+add_test(NAME cli.sequence_lists_mix_points
+  COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/band.gp")
+set_tests_properties(cli.sequence_lists_mix_points PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"mixPoints\":\\[{\"track\":3,\"parameter\":\"volume\",\"time\":[0-9.]+,\"value\":0.8}\\]}")

@@ -33,7 +33,8 @@ Three targets with different rules:
   voice's pitch, ADR-0023) and `OfflineRenderer`, which plays a sequence
   through one sound per track into stereo, with an event log (ADR-0018). Each
   track sits in the stereo mix at its volume and pan, and mute and solo
-  silence tracks (ADR-0020);
+  silence tracks (ADR-0020); its mix changes move them as it plays, from the
+  sequence's `mixPoints()` and `mixValueAt()` (ADR-0191);
 - sound banks (ADR-0043): a `SoundBank` gives each track a `TrackSound`, the
   real-time-safe interface the renderer and the player strike notes on.
   `builtinBank()` wraps the built-in `Synth`; `RenderOptions::bank` and

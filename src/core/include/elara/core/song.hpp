@@ -101,6 +101,36 @@ struct TrackMix {
     friend bool operator==(const TrackMix&, const TrackMix&) = default;
 };
 
+/// What a mix change sets (ADR-0191): the fader or the pan of TrackMix.
+enum class MixParameter : std::uint8_t {
+    Volume,
+    Pan,
+};
+template <>
+struct EnumNames<MixParameter> {
+    static constexpr auto kNames = std::to_array<std::string_view>({"volume", "pan"});
+};
+static_assert(namesEnd(MixParameter::Pan));
+
+/// A track's volume or pan changing during the song (ADR-0191): from
+/// `offset` whole notes into `measure` on, the parameter is `value`, in
+/// TrackMix's range (volume 0 to 1, pan -1 to 1). A gradual change moves from
+/// there to the next change of the same parameter, reached at that change; with
+/// none after it, it holds. Before a parameter's first change, TrackMix holds.
+struct MixChange {
+    std::size_t measure = 0;
+    Fraction offset{};
+    MixParameter parameter = MixParameter::Volume;
+    double value = 0.0;
+    bool gradual = false;
+
+    friend bool operator==(const MixChange&, const MixChange&) = default;
+};
+
+/// True when `a` comes before `b` in a track's list of mix changes: by
+/// measure, offset, then parameter.
+[[nodiscard]] bool mixChangeBefore(const MixChange& a, const MixChange& b) noexcept;
+
 class Track;
 
 /// Roughly how many bytes `track` holds: its staves' measures
@@ -125,6 +155,11 @@ public:
     /// outside [-1, 1] (or either is not a number).
     void setMix(const TrackMix& mix);
 
+    /// How the volume and pan change during the song (ADR-0191), in order
+    /// (mixChangeBefore()), at most one per position and parameter.
+    /// Song::setMixChanges() sets them; they move with their measures.
+    [[nodiscard]] const std::vector<MixChange>& mixChanges() const noexcept { return mixChanges_; }
+
     [[nodiscard]] std::size_t staffCount() const noexcept { return staves_.size(); }
 
     /// Throws std::out_of_range for a missing staff.
@@ -144,6 +179,7 @@ private:
     Instrument instrument_;
     std::vector<Staff> staves_;
     TrackMix mix_;
+    std::vector<MixChange> mixChanges_;
     MeasureLayouts layouts_;
 };
 
@@ -436,6 +472,13 @@ public:
     /// True when track `index` sounds: it is not muted and, when any track is
     /// soloed, it is one of them. Throws std::out_of_range for a missing track.
     [[nodiscard]] bool audible(std::size_t index) const;
+
+    /// Replaces the mix changes of track `index` (ADR-0191), sorted here.
+    /// Throws std::out_of_range for a missing track and std::invalid_argument
+    /// for a change outside the song's measures (an offset past its measure's
+    /// length), a value outside TrackMix's range, or two changes of one
+    /// parameter at one position; the track keeps its changes then.
+    void setMixChanges(std::size_t index, std::vector<MixChange> changes);
 
     /// Inserts `count` empty measures before measure `at` (at == measureCount()
     /// appends) in every staff. Their headers continue the measure before them
