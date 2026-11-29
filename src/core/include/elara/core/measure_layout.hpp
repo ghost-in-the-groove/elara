@@ -33,9 +33,12 @@ static_assert(namesEnd(Break::Keep));
 /// holds them holds one per measure.
 struct MeasureLayout {
     static constexpr std::uint8_t kDefaultSpacing = 100;
+    static constexpr std::uint8_t kMinSpacing = 50;
+    static constexpr std::uint8_t kMaxSpacing = 200;
 
     Break breakBefore = Break::Auto; ///< of the first measure: means nothing
-    /// Percent of the measure's ideal spaces, 50 to 200 (read by layout later).
+    /// Percent of the measure's ideal spaces, kMinSpacing to kMaxSpacing: a
+    /// measure looser or tighter than the others, never under its ink.
     std::uint8_t spacing = kDefaultSpacing;
 
     [[nodiscard]] bool isDefault() const noexcept { return *this == MeasureLayout{}; }

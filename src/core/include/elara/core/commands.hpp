@@ -412,6 +412,16 @@ changeBreaks(const Song& song, LayoutScope scope,
 [[nodiscard]] std::unique_ptr<Command> unlockBreaks(const Song& song, LayoutScope scope,
                                                     std::size_t first, std::size_t last);
 
+/// Sets the spacing of each measure of `spacings`, {measure, percent of its
+/// ideal spaces}, in the measure layouts of `scope` (ADR-0152), as one undo
+/// step, "Change measure spacing"; a later entry for the same measure wins.
+/// Null when every measure has its spacing already. Throws std::out_of_range
+/// for a missing track or measure and std::invalid_argument for a percent
+/// outside MeasureLayout::kMinSpacing to kMaxSpacing.
+[[nodiscard]] std::unique_ptr<Command>
+changeMeasureSpacing(const Song& song, LayoutScope scope,
+                     std::span<const std::pair<std::size_t, std::uint8_t>> spacings);
+
 /// Gives the song the layout settings `settings` as one undo step, "Change
 /// layout settings"; null when it has them already. Throws
 /// std::invalid_argument as checkLayoutSettings() does.

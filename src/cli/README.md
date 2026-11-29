@@ -179,7 +179,9 @@ or `sign <m> none`, `jump <m> <da-capo|dal-segno|dal-segno-segno|none>
 `section <m> [name]`, `break <m> system|page|keep|auto [track <t>]` (a system
 or page break before the measure, or keeping it beside the one before, in the
 measure layouts of the track when it is shown alone or of the song when several
-tracks are, ADR-0152), `lock-breaks [<first> <last>] [track <t>]` (lays the
+tracks are, ADR-0152), `measure-spacing <m> <percent|none> [track <t>]` (the
+measure's ideal spaces at 50 to 200 percent in the same measure layouts, none
+for 100; the song report lists them as `spacing`), `lock-breaks [<first> <last>] [track <t>]` (lays the
 song out on its layout settings, the track as notation and tablature or every
 track, and keeps each system of measures first to last, every measure without
 them, where it is: a system break at its first measure and a keep at the
