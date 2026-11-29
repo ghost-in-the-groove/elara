@@ -76,6 +76,12 @@ struct PlayedMeasures {
     std::vector<Fraction> start{};   // one more than `order`: the end of the file
     std::vector<Fraction> written{}; // one more than the measures: the song's length
     bool straight = true;            // every measure played once, as written
+
+    // Where `offset` whole notes into the k-th measure played is in the file:
+    // as its triplet feel plays it (ADR-0104), the way to place anything timed.
+    [[nodiscard]] Fraction at(const Song& song, std::size_t k, const Fraction& offset) const {
+        return start[k] + core::playedOffset(song, order[k], offset);
+    }
 };
 
 PlayedMeasures playedMeasures(const Song& song) {
@@ -182,7 +188,8 @@ Timing chooseTiming(const Song& song, const PlayedMeasures& played,
     }
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         for (const core::MixChange& change : song.track(t).mixChanges()) {
-            add(played.written[change.measure] + change.offset);
+            add(played.written[change.measure] +
+                core::playedOffset(song, change.measure, change.offset));
         }
     }
     for (const SoundingNote& note : notes) {
@@ -596,14 +603,11 @@ std::vector<MidiEvent> lyricEvents(const Song& song, const Track& track,
             }
         }
         std::ranges::sort(placed, {}, &Placed::start);
-        const core::MeasureHeader& header = song.measureHeader(m);
         for (const Placed& at : placed) {
             const core::Syllable& syllable = *at.syllable;
             extenders = extenders || syllable.extend;
-            // Sung with the notes, as the triplet feel plays them (ADR-0104).
-            const Fraction start =
-                core::swung(header.tripletFeel, at.start, header.timeSignature.measureLength());
-            events.push_back(meta(timing.ticks(played.start[k] + start), detail::kMetaLyric,
+            // Sung with the notes, as the triplet feel plays them.
+            events.push_back(meta(timing.ticks(played.at(song, k, at.start)), detail::kMetaLyric,
                                   syllable.text + (syllable.hyphen ? '-' : ' ')));
         }
     }
@@ -673,8 +677,8 @@ void addPedal(MidiTrack& track, int channelNumber, const Song& song, std::size_t
         const std::size_t m = played.order[k];
         const bool follows = k > 0 && played.order[k - 1] + 1 == m;
         for (const core::PedalSpan& span : song.pedalSpans(t, m)) {
-            const Pedalling pedalling{.start = played.start[k] + span.start,
-                                      .end = played.start[k] + span.end};
+            const Pedalling pedalling{.start = played.at(song, k, span.start),
+                                      .end = played.at(song, k, span.end)};
             if (!span.change && !spans.empty() && spans.back().end == pedalling.start &&
                 (follows || !span.start.isZero())) {
                 spans.back().end = pedalling.end;
@@ -721,7 +725,7 @@ void addMixChanges(MidiTrack& track, int channelNumber, const Song& song, std::s
                 std::ranges::equal_range(changes, played.order[k], {}, &core::MixChange::measure);
             for (auto change = first; change != last; ++change) {
                 if (change->parameter == parameter) {
-                    points.push_back({.at = played.start[k] + change->offset,
+                    points.push_back({.at = played.at(song, k, change->offset),
                                       .value = change->value,
                                       .gradual = change->gradual});
                 }

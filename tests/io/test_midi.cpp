@@ -100,6 +100,55 @@ int division(const std::string& smf) {
     return (static_cast<std::uint8_t>(smf[12]) << 8) | static_cast<std::uint8_t>(smf[13]);
 }
 
+// The ticks of every controller `number` set to `value` in a Standard MIDI
+// File, in every track, in the order they come.
+std::vector<std::int64_t> controllerTicks(const std::string& smf, int number, int value) {
+    std::vector<std::int64_t> ticks;
+    const auto at = [&smf](std::size_t i) {
+        return static_cast<std::uint8_t>(smf[i]);
+    };
+    std::size_t chunk = 14;
+    while (chunk + 8 <= smf.size()) {
+        const std::size_t length = (static_cast<std::size_t>(at(chunk + 4)) << 24) |
+                                   (static_cast<std::size_t>(at(chunk + 5)) << 16) |
+                                   (static_cast<std::size_t>(at(chunk + 6)) << 8) | at(chunk + 7);
+        std::size_t i = chunk + 8;
+        const std::size_t end = i + length;
+        std::int64_t tick = 0;
+        std::uint8_t status = 0;
+        const auto varLength = [&] {
+            std::int64_t read = 0;
+            std::uint8_t byte = 0;
+            do {
+                byte = at(i++);
+                read = (read << 7) | (byte & 0x7F);
+            } while ((byte & 0x80) != 0);
+            return read;
+        };
+        while (i < end) {
+            tick += varLength();
+            if ((at(i) & 0x80) != 0) {
+                status = at(i++);
+            }
+            if (status == 0xFF) {
+                ++i; // the meta event's type
+                i += static_cast<std::size_t>(varLength());
+            } else if (status == 0xF0 || status == 0xF7) {
+                i += static_cast<std::size_t>(varLength());
+            } else if ((status & 0xF0) == 0xC0 || (status & 0xF0) == 0xD0) {
+                ++i;
+            } else {
+                if ((status & 0xF0) == 0xB0 && at(i) == number && at(i + 1) == value) {
+                    ticks.push_back(tick);
+                }
+                i += 2;
+            }
+        }
+        chunk = end;
+    }
+    return ticks;
+}
+
 ImportResult reimport(const Song& song) {
     const auto exported = exportMidi(song);
     const auto imported = importMidi(bytesOf(exported.data));
@@ -443,6 +492,28 @@ TEST_CASE("MIDI export plays a triplet feel's pairs long and short", "[io][midi]
     CHECK(beats[0].duration.length() == Fraction(1, 6));
     CHECK(beats[1].duration.length() == Fraction(1, 12));
     CHECK(beats[2].duration.length() == Fraction(1, 4));
+}
+
+TEST_CASE("MIDI export swings the pedal and mix changes as it swings notes", "[io][midi][feel]") {
+    // ADR-0104: what a measure times plays with its triplet feel, as playback
+    // plays it (audio::Sequence): the pedal and a mix change on the second
+    // eighth of a swung pair come with that eighth, at two thirds of a quarter.
+    Song song = pianoSong(1);
+    song.measureHeader(0).tripletFeel = elara::core::TripletFeel::Eighth;
+    const Duration eighth(NoteValue::Eighth);
+    auto& beats = song.track(0).staff(0).measure(0).voices[0].beats;
+    beats = {noteBeat(eighth, 60), noteBeat(eighth, 62), noteBeat(Duration(NoteValue::Quarter), 64),
+             noteBeat(Duration(NoteValue::Half), 65)};
+    beats[1].effects.pedal = Pedal::Down;
+    song.setMixChanges(0, {{.measure = 0, .offset = Fraction(1, 8), .value = 0.5}});
+    const auto exported = exportMidi(song);
+    CHECK(exported.warnings.empty());
+    REQUIRE(division(exported.data) == 960);
+    constexpr int kSustain = 64;
+    constexpr int kVolume = 7;
+    CHECK(controllerTicks(exported.data, kSustain, 127) == std::vector<std::int64_t>{640});
+    CHECK(controllerTicks(exported.data, kSustain, 0) == std::vector<std::int64_t>{960});
+    CHECK(controllerTicks(exported.data, kVolume, 64) == std::vector<std::int64_t>{640});
 }
 
 TEST_CASE("MIDI export retriggers a key struck again while it sounds", "[io][midi]") {
