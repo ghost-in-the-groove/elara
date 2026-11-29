@@ -342,8 +342,8 @@ void CaretEditor::typeNoteName(int step, bool addToChord) {
     }
     runEntry([this, step, addToChord](const core::Song& song) {
         return core::enterPitch(song, where(), static_cast<core::Step>(step), inputDuration(),
-                                addToChord ? core::PitchMode::AddToChord
-                                           : core::PitchMode::Replace);
+                                addToChord ? core::PitchMode::AddToChord : core::PitchMode::Replace,
+                                document_->session().typing());
     });
 }
 

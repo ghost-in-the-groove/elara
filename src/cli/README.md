@@ -298,7 +298,11 @@ on tablature on the nearest string that reaches it, ADR-0034), `shift
 the caret beat's (moving the caret to a beat gives the input duration that
 beat's, as in the app; the free slot leaves it as it was, ADR-0127), `delete` removes the note on the caret's string (on a staff
 without strings, the beat's notes; on a rest, the rest), `delete-beat` the
-whole beat, and `insert-rest` adds a rest before it. On a percussion staff the
+whole beat, and `insert-rest` adds a rest before it. `typing insert` makes
+`fret` and `pitch` (without `add`) on a beat put a new beat of the input
+duration before it, pushing the rest of the measure on, and `typing overwrite`
+makes them change the beat again; while insert mode is on, the JSON output has
+`"typing": "insert"` and the text a line `typing: insert`. On a percussion staff the
 caret's string is a drum lane, from the crash at the top to the hi-hat pedal
 (ADR-0035): `drum` toggles the lane's piece on the caret's beat, `drum <key>`
 that General MIDI key's lane (moving the caret to it), and `delete` removes the

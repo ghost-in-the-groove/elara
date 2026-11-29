@@ -798,6 +798,14 @@ void ScoreDocument::setContinuous(bool continuous) {
     relayout();
 }
 
+void ScoreDocument::setInsertMode(bool insert) {
+    if (insert == insertMode()) {
+        return;
+    }
+    session_.setTyping(insert ? core::TypingMode::Insert : core::TypingMode::Overwrite);
+    emit insertModeChanged();
+}
+
 double ScoreDocument::staffSpace() const {
     return staffSpace_;
 }

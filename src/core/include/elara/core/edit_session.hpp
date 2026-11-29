@@ -176,6 +176,14 @@ public:
     /// or why the fret of one digit was refused (a staff without strings).
     [[nodiscard]] EntryResult typeDigit(Document& document, int digit, Clock::time_point now);
 
+    /// What typing a note does on a beat (TypingMode): overwrite it, the
+    /// default, or insert a new beat before it. Digits and note names follow it.
+    [[nodiscard]] TypingMode typing() const noexcept { return typing_; }
+    void setTyping(TypingMode typing) noexcept {
+        typed_.reset();
+        typing_ = typing;
+    }
+
     /// Ends the wait for a second digit, as every action but a digit does:
     /// for an edit at the caret that may turn out to change nothing and never
     /// be entered.
@@ -210,6 +218,7 @@ private:
     Duration input_;
     std::optional<std::size_t> shown_; ///< the track shown alone
     std::optional<Typed> typed_;
+    TypingMode typing_ = TypingMode::Overwrite;
     std::optional<std::size_t> anchor_; ///< the measure the selection started at
     /// The measures copied, maybe shared with other songs' sessions.
     std::shared_ptr<Clipboard> clipboard_ = std::make_shared<Clipboard>();

@@ -80,14 +80,24 @@ struct Entry {
     std::optional<Refusal> refused{}; ///< why the edit was not made
 };
 
+/// What typing a note does on a beat.
+enum class TypingMode : std::uint8_t {
+    Overwrite, ///< the note goes on the caret's beat
+    /// A new beat of the input duration holding the note goes before the
+    /// caret's beat, pushing it and what follows on (a voice may run long,
+    /// ADR-0021); the caret stays on the new beat. Named "Insert note".
+    Insert,
+};
+
 /// Typing a fret: the note at `fret` (from the capo) on the caret's string,
 /// spelled in the measure's key. On a beat it replaces the note on that string,
 /// keeping its effects, or joins the chord (a rest becomes a note of the same
-/// duration); on the free slot it adds a beat of `duration`. The caret stays.
-/// A new note takes the dynamic in force at the caret (see dynamicAt()).
-/// Refused on a staff without a tuning (NeedsStrings) and for a fret off the
-/// neck (OffTheNeck).
-[[nodiscard]] Entry enterFret(const Song& song, const Caret& caret, int fret, Duration duration);
+/// duration), or in `TypingMode::Insert` goes on a new beat before it; on the
+/// free slot it adds a beat of `duration`. The caret stays. A new note takes
+/// the dynamic in force at the caret (see dynamicAt()). Refused on a staff
+/// without a tuning (NeedsStrings) and for a fret off the neck (OffTheNeck).
+[[nodiscard]] Entry enterFret(const Song& song, const Caret& caret, int fret, Duration duration,
+                              TypingMode typing = TypingMode::Overwrite);
 
 /// What a note name does to the caret's beat.
 enum class PitchMode : std::uint8_t {
@@ -103,14 +113,18 @@ enum class PitchMode : std::uint8_t {
 /// of the caret's beat (a rest becomes a note of the same duration); on the free
 /// slot it adds a beat of `duration`. `AddToChord` puts the note above the
 /// highest note of the beat, within an octave (on a rest or the free slot it
-/// works as `Replace`). On a fretted staff the note goes on the caret's string
+/// works as `Replace`). In `TypingMode::Insert`, `Replace` on a beat puts the
+/// note on a new beat of `duration` before it, its octave from the beat before
+/// as overwriting picks it; `AddToChord` still joins the caret's beat. On a
+/// fretted staff the note goes on the caret's string
 /// when that string reaches it, otherwise on the nearest string that does (in a
 /// chord, one without a note), and the caret follows it. The note takes the
 /// dynamic in force at the caret (see dynamicAt()). Refused on a percussion
 /// staff (NoNoteNames), when the note leaves MIDI 0..127 (OutOfRange) and when
 /// no string can play it (NoString).
 [[nodiscard]] Entry enterPitch(const Song& song, const Caret& caret, Step step, Duration duration,
-                               PitchMode mode = PitchMode::Replace);
+                               PitchMode mode = PitchMode::Replace,
+                               TypingMode typing = TypingMode::Overwrite);
 
 /// Moves the caret's note by `semitones`, spelled in the measure's key and
 /// keeping its effects. On a fretted staff that is the note on the caret's
