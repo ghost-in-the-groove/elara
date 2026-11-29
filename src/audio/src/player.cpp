@@ -47,6 +47,7 @@ struct Player::Loaded {
         std::vector<detail::FrameEvent> events{};
         std::size_t next = 0;
         std::vector<float> buffer{};
+        std::vector<float> right{};   // a stereo sound's right channel, empty for mono
         detail::TrackLevel applied{}; // audio thread: the level last mixed at
         detail::MixCurve curve{};     // how its volume and pan change (ADR-0191)
     };
@@ -183,9 +184,12 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
         detail::MixCurve curve = detail::MixCurve::of(sequence, t);
         const detail::TrackLevel level =
             curve.levelAt(0.0, song.track(t).mix(), song.audible(t), loaded->headroom);
+        // A stereo sound renders its right channel apart (ADR-0207).
+        const bool stereo = kept.back().sound->stereo();
         loaded->tracks.push_back({.sound = kept.back().sound,
                                   .events = std::move(events[t]),
                                   .buffer = std::vector<float>(maxBlockFrames, 0.0f),
+                                  .right = std::vector<float>(stereo ? maxBlockFrames : 0, 0.0f),
                                   .applied = level,
                                   .curve = std::move(curve)});
     }
@@ -488,14 +492,22 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
     const auto loopTo = static_cast<std::int64_t>(loop & 0xFFFF'FFFFU);
     for (Loaded::Track& track : current_->tracks) {
         std::fill_n(track.buffer.begin(), n, 0.0f);
+        std::fill_n(track.right.begin(), track.right.empty() ? 0 : n, 0.0f);
     }
     std::fill_n(current_->countInBuffer.begin(), n, 0.0f);
+    // A slice of a track's buffer; none of a right channel a mono sound lacks.
     const auto slice = [](std::vector<float>& buffer, std::size_t at, std::size_t count) {
-        return std::span<float>(buffer).subspan(at, count);
+        return buffer.empty() ? std::span<float>() : std::span<float>(buffer).subspan(at, count);
     };
     const auto ring = [&](std::size_t at, std::size_t count) {
         for (Loaded::Track& track : current_->tracks) {
-            track.sound->render(slice(track.buffer, at, count)); // released notes ringing out
+            // Released notes ringing out.
+            if (track.right.empty()) {
+                track.sound->render(slice(track.buffer, at, count));
+            } else {
+                track.sound->renderStereo(slice(track.buffer, at, count),
+                                          slice(track.right, at, count));
+            }
         }
     };
 
@@ -526,7 +538,7 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
                     : static_cast<std::int64_t>(rest));
         for (Loaded::Track& track : current_->tracks) {
             detail::playTrack(*track.sound, track.events, track.next, frame_,
-                              slice(track.buffer, done, count),
+                              slice(track.buffer, done, count), slice(track.right, done, count),
                               [](const detail::FrameEvent&) noexcept {});
         }
         current_->countIn.render(slice(current_->countInBuffer, done, count));
@@ -566,7 +578,8 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
         Loaded::Track& track = current_->tracks[t];
         const detail::TrackLevel target =
             current_->level(t, static_cast<double>(frame_) / sampleRate_);
-        detail::mixInto(slice(track.buffer, 0, n), track.applied, target, mixLeft, mixRight);
+        detail::mixInto(slice(track.buffer, 0, n), slice(track.right, 0, n), track.applied, target,
+                        mixLeft, mixRight);
         track.applied = target;
     }
     detail::mixInto(slice(current_->countInBuffer, 0, n), detail::kMetronomeLevel,

@@ -21,6 +21,7 @@
 #include <span>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
@@ -36,6 +37,7 @@ using elara::audio::TrackSound;
 using elara::audio::test::defaultTestPresets;
 using elara::audio::test::keyFrequency;
 using elara::audio::test::pitchOf;
+using elara::audio::test::TestPreset;
 using elara::audio::test::writeTestSoundFont;
 using elara::core::Beat;
 using elara::core::Duration;
@@ -355,4 +357,75 @@ TEST_CASE("Offline rendering: tracks of one SoundFont render alike on any number
                              {.sampleRate = kRate, .tail = 0.5, .threads = 8, .bank = font});
         CHECK(many.renderRest() == expected);
     }
+}
+
+TEST_CASE("SoundFont: a sound gives two channels that add up to its mono frames",
+          "[audio][soundfont]") {
+    // ADR-0207: what a centred preset plays is half on each side.
+    const auto font = testFont();
+    const auto mono = font->sound(kGuitar, kRate);
+    const auto stereo = font->sound(kGuitar, kRate);
+    CHECK(stereo->stereo());
+    mono->noteOn(57, 100, Touch::Normal);
+    stereo->noteOn(57, 100, Touch::Normal);
+    const std::vector<float> expected = render(*mono, 0.2);
+    std::vector<float> left(expected.size(), 0.0f);
+    std::vector<float> right(expected.size(), 0.0f);
+    // In two calls, as a player renders it between events.
+    stereo->renderStereo(std::span(left).first(1000), std::span(right).first(1000));
+    stereo->renderStereo(std::span(left).subspan(1000), std::span(right).subspan(1000));
+    CHECK(peakLevel(expected) > 0.05f);
+    CHECK(left == right);
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        if (std::abs(left[i] + right[i] - expected[i]) > 1e-6f) {
+            FAIL("frame " << i << ": " << left[i] << " + " << right[i] << " != " << expected[i]);
+        }
+    }
+}
+
+TEST_CASE("SoundFont: a preset panned to one side plays there, through the track's pan",
+          "[audio][soundfont]") {
+    // ADR-0207: a kit's drums, or a preset the SoundFont pans, keep their
+    // place; the track's pan balances the two sides.
+    const TemporaryFile file(".sf2");
+    const std::vector<TestPreset> presets{
+        {.name = "Test Left", .bank = 0, .program = 25, .rootKey = 69, .pan = -500}};
+    writeTestSoundFont(file.path(), presets);
+    auto opened = SoundFont::open(file.path());
+    REQUIRE(opened.has_value());
+    const auto font = *opened;
+    {
+        const auto sound = font->sound(kGuitar, kRate);
+        sound->noteOn(57, 100, Touch::Normal);
+        std::vector<float> left(frames(0.2), 0.0f);
+        std::vector<float> right(left.size(), 0.0f);
+        sound->renderStereo(left, right);
+        CHECK(peakLevel(left) > 0.05f);
+        CHECK(peakLevel(right) < 1e-4f);
+    }
+    Song song;
+    song.addTrack(Track("Guitar", kGuitar, {Staff{}}));
+    song.appendMeasures(1);
+    song.track(0).staff(0).measure(0).voices[0].beats = {Beat{
+        .duration = Duration(NoteValue::Whole), .notes = {Note{.pitch = Pitch::fromMidi(57)}}}};
+    const Sequence sequence(song);
+    const auto sides = [&](double pan) {
+        song.track(0).setMix({.volume = elara::core::TrackMix::kDefaultVolume, .pan = pan});
+        OfflineRenderer renderer(song, sequence, {.sampleRate = kRate, .tail = 0.0, .bank = font});
+        const std::vector<float> stereo = renderer.renderRest();
+        std::vector<float> left;
+        std::vector<float> right;
+        for (std::size_t i = 0; i < stereo.size(); i += 2) {
+            left.push_back(stereo[i]);
+            right.push_back(stereo[i + 1]);
+        }
+        return std::pair{peakLevel(left), peakLevel(right)};
+    };
+    const auto [centreLeft, centreRight] = sides(0.0);
+    CHECK(centreLeft > 0.05f);
+    CHECK(centreRight < 1e-4f);
+    // Turned towards the left, the side it plays on gets louder; turned all
+    // the way right, it has nothing left to play.
+    CHECK(sides(-1.0).first > centreLeft * 1.3f);
+    CHECK(sides(1.0).first < 1e-4f);
 }

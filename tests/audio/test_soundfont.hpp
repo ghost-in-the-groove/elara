@@ -23,6 +23,7 @@ struct TestPreset {
     int bank = 0;
     int program = 0;
     int rootKey = 69; ///< the key that plays the sine at 440 Hz
+    int pan = 0;      ///< where its notes sound, from -500 (left) to 500 (right)
 };
 
 /// Every preset a test needs: a piano, a guitar with its muted and harmonics
@@ -123,7 +124,7 @@ inline void writeTestSoundFont(const std::filesystem::path& path,
     Bytes inst;
     Bytes ibag;
     Bytes igen;
-    constexpr int kInstrumentGenerators = 4;
+    constexpr int kInstrumentGenerators = 5;
     for (int i = 0; i < count; ++i) {
         const TestPreset& preset = presets[static_cast<std::size_t>(i)];
         phdr.name(preset.name);
@@ -141,6 +142,8 @@ inline void writeTestSoundFont(const std::filesystem::path& path,
         inst.u16(i);
         ibag.u16(i * kInstrumentGenerators);
         ibag.u16(0);
+        igen.u16(17); // pan
+        igen.u16(static_cast<std::uint16_t>(preset.pan));
         igen.u16(58); // overridingRootKey
         igen.u16(preset.rootKey);
         igen.u16(38); // releaseVolEnv: 0.1 s

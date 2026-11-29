@@ -217,6 +217,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         General), kept for the next start, `--soundfont FILE`
   - [x] MuseScore General in the packages, played until another sound is
         chosen, `--included-soundfont` (ADR-0069)
+  - [x] The SoundFont in stereo: a drum kit's drums and stereo samples keep
+        their place, the track's pan balancing the two sides (ADR-0207)
 - [x] SFZ instruments and a guitar SFZ library
   - [x] SFZ instruments through Elara's own sampler, each note bent on its own:
         `elara-cli sfz`, `render-audio`/`play --sfz` (ADR-0066)

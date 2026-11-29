@@ -38,7 +38,8 @@ writes songs.
 - Plays through MuseScore General or any SoundFont, and guitars and basses
   through SFZ instruments, with bends, slides, legato, palm mutes, harmonics
   and strums; overdriven and distortion guitars keep their drive on a clean
-  SFZ guitar.
+  SFZ guitar. A SoundFont plays in stereo: a drum kit's drums and stereo
+  samples keep their place.
 - A mixer with volume, pan, mute and solo per track; a track's volume and pan
   changing during the song, drawn under it in the song panel and set, made
   gradual or taken away at the caret (Edit > Volume and pan here…).
