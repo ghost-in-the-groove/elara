@@ -54,6 +54,8 @@ class WindowState : public QObject {
     Q_PROPERTY(bool darkPage MEMBER darkPage_ NOTIFY stateChanged)
     /// The continuous view (ADR-0057).
     Q_PROPERTY(bool continuous MEMBER continuous_ NOTIFY stateChanged)
+    /// The marks where the layout is adjusted (ADR-0152).
+    Q_PROPERTY(bool layoutMarks MEMBER layoutMarks_ NOTIFY stateChanged)
 
 public:
     /// How long the place and size must stay still to be kept: maximizing
@@ -85,6 +87,7 @@ public:
     [[nodiscard]] double zoom() const noexcept { return zoom_; }
     [[nodiscard]] bool darkPage() const noexcept { return darkPage_; }
     [[nodiscard]] bool continuous() const noexcept { return continuous_; }
+    [[nodiscard]] bool layoutMarks() const noexcept { return layoutMarks_; }
 
     /// Writes the state to the settings, while `remember` is on. Called as
     /// the app quits.
@@ -125,6 +128,7 @@ private:
     double zoom_ = 1.0;
     bool darkPage_ = true;
     bool continuous_ = false;
+    bool layoutMarks_ = false;
 };
 
 } // namespace elara::app

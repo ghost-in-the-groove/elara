@@ -101,6 +101,15 @@ adjustment on.
   `elara-cli edit` has the step `reset-layout <first> <last>
   <room|spacing|breaks|all> [track <n>]`, and its output says what the last
   one cleared (`"cleared"`).
+- **Marks**: `notation::layoutMarks(page, song, staves)` says where a laid-out
+  page holds adjustments, from the page's column, measure and system boxes and
+  the song: the room of each column as the layout reads it, and the spacing
+  and break of each measure in `layoutScope()`. A mark stands on the top of
+  its system's ink. The marks are not in the display list, so they are never
+  painted, printed or exported, and finding them lays nothing out: the app
+  asks for those of the pages it has made while its Show layout adjustments
+  switch is on, and draws them over the pages; turning it on or off paints no
+  page again. `elara-cli render --marks` reports them.
 - **Room before a beat**: `Beat::room`, a signed byte in the padding after the
   duration, so a beat is no larger (a test pins its size on every compiler),
   in quarter staff spaces from -8 to 40 (-2 to 10 staff spaces). Whole

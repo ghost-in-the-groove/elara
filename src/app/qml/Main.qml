@@ -64,6 +64,9 @@ ApplicationWindow {
     /// In the dark theme the page is dark too, its ink light (ADR-0114); off,
     /// it stays a dimmed white page.
     property bool darkPage: true
+    /// The marks where the layout is adjusted (ADR-0152), over the pages of
+    /// every song shown.
+    property bool layoutMarks: false
 
     onHasScoreChanged: {
         if (hasScore && showTuning) {
@@ -187,6 +190,7 @@ ApplicationWindow {
                 showSongPane = showSongPane || windowState.songPane;
             darkPage = windowState.darkPage;
             continuous = windowState.continuous;
+            layoutMarks = windowState.layoutMarks;
             scoreView.fit = windowState.zoomFit;
             if (windowState.zoomFit.length === 0)
                 scoreView.setZoom(windowState.zoom);
@@ -195,6 +199,7 @@ ApplicationWindow {
         windowState.songPane = Qt.binding(() => window.showSongPane);
         windowState.darkPage = Qt.binding(() => window.darkPage);
         windowState.continuous = Qt.binding(() => window.continuous);
+        windowState.layoutMarks = Qt.binding(() => window.layoutMarks);
         windowState.zoomFit = Qt.binding(() => scoreView.fit);
         windowState.zoom = Qt.binding(() => scoreView.zoom);
     }
@@ -1227,6 +1232,13 @@ ApplicationWindow {
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        objectName: "layoutMarksItem"
+                        text: qsTr("Show layout adjustments")
+                        chosen: window.layoutMarks
+                        onTriggered: window.layoutMarks = !window.layoutMarks
+                    }
+                    AppMenuSeparator {}
+                    AppMenuItem {
                         text: qsTr("Layout settings…")
                         enabled: window.hasScore
                         onTriggered: layoutSettingsDialog.open()
@@ -1581,6 +1593,7 @@ ApplicationWindow {
 
             objectName: "scoreView"
             darkPage: window.dark && window.darkPage
+            layoutMarks: window.layoutMarks
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.left: palette.right

@@ -19,6 +19,7 @@
 #include <elara/notation/caret.hpp>
 #include <elara/notation/cursor.hpp>
 #include <elara/notation/font_outlines.hpp>
+#include <elara/notation/layout_marks.hpp>
 #include <elara/notation/page_layout.hpp>
 #include <elara/notation/pdf.hpp>
 #include <elara/notation/smufl.hpp>
@@ -2864,6 +2865,27 @@ QVariantList ScoreDocument::measureSpans(int index, int first, int last) const {
         spans.append(span);
     }
     return spans;
+}
+
+QVariantList ScoreDocument::layoutMarks(int index) const {
+    QVariantList marks;
+    if (!pages_ || !pagesSong_ || index < 0 || index >= static_cast<int>(pages_->size())) {
+        return marks;
+    }
+    const std::vector<notation::StaffSelection> staves =
+        notation::selectTracks(*pagesSong_, shownTracks(*pagesSong_, track_), trackView(view_));
+    for (const notation::LayoutMark& mark :
+         notation::layoutMarks((*pages_)[static_cast<std::size_t>(index)], *pagesSong_, staves)) {
+        const std::string_view kind = notation::markKindName(mark.kind);
+        marks.append(
+            QVariantMap{{QStringLiteral("kind"),
+                         QString::fromLatin1(kind.data(), static_cast<qsizetype>(kind.size()))},
+                        {QStringLiteral("measure"), static_cast<int>(mark.measure)},
+                        {QStringLiteral("x"), mark.x},
+                        {QStringLiteral("y"), mark.y},
+                        {QStringLiteral("value"), mark.value}});
+    }
+    return marks;
 }
 
 void ScoreDocument::selectionMoved() {

@@ -44,7 +44,7 @@ elara-cli [--json] render <FILE> [--track 0] [--staff 0 | --tracks all|0,2] [--f
                            [--paper a4|letter] [--staff-space 1.75] [--fit-staves] [--margin 15]
                            [--width W] [--measures-per-system N] [--no-credits] [--svg OUT] [--pdf OUT]
                            [--cursor-at SECONDS] [--time-at PAGE X Y]
-                           [--symbol-at PAGE X Y] [--issues]
+                           [--symbol-at PAGE X Y] [--issues] [--marks]
 ```
 
 `pitch` accepts text (`F#3`, `Bb2`, `Cx4`) or a MIDI number and prints the
@@ -146,6 +146,12 @@ starts at a measure kept with the one before (ADR-0152), its box the system's
 left edge. Stored breaks are kept by the page layout: those of the track when
 one track is shown, the song's otherwise. Measures count from 0 in JSON; the text output
 prints one line per issue, measures and pages from 1, or `issues: none`.
+`--marks` adds `"marks": [{"kind", "page", "measure", "x", "y", "value"}]`:
+where the layout is adjusted, as the app marks it over the pages (ADR-0152).
+A `room` stands at its column with its quarter staff spaces as `value`, a
+`spacing` at the end of its measure with its percent, a `systemBreak`,
+`pageBreak` or `keep` at the start of its measure; each on the top of its
+system's ink. The text output prints one line per mark, or `marks: none`.
 
 `edit` applies quoted steps to a new song, or to `--in FILE`, through the undo
 history, saves the result to `--out FILE` if given, and prints the song, its

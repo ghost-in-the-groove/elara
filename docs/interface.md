@@ -63,7 +63,12 @@ the measure kept with the one before (Ctrl+Return, Ctrl+Shift+Return,
 Alt+Return; pressed again, the break falls where the layout puts it), the
 system breaks locked as the pages show them or unlocked, and Clear layout
 adjustments…, a dialog that says how many it clears in the selection or every
-measure. Last comes the song's layout settings (ADR-0153): a dialog with the
+measure. Show layout adjustments, a switch the window remembers, marks each
+over the pages, a sign in the accent above its system that differs in shape
+by kind: arrows from or to the beat for room, from or to the barlines for a
+looser or tighter measure, a return arrow for a system break, a cut page for
+a page break and a tie over the barline for a measure kept with the one
+before; the marks are never printed or exported. Last comes the song's layout settings (ADR-0153): a dialog with the
 paper, the staff space, the margins, the spacing, the least distances between
 staves and between systems and the last system's fill, changed as one undo
 step on OK.

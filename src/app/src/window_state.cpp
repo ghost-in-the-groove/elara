@@ -25,6 +25,7 @@ const QString kZoomFit = QStringLiteral("zoomFit");
 const QString kZoom = QStringLiteral("zoom");
 const QString kDarkPage = QStringLiteral("darkPage");
 const QString kContinuous = QStringLiteral("continuous");
+const QString kLayoutMarks = QStringLiteral("layoutMarks");
 
 // What the zoom may follow; anything else read back is the default.
 bool knownFit(const QString& fit) {
@@ -107,6 +108,7 @@ void WindowState::read() {
     zoom_ = settings->value(kZoom, zoom_).toDouble();
     darkPage_ = settings->value(kDarkPage, darkPage_).toBool();
     continuous_ = settings->value(kContinuous, continuous_).toBool();
+    layoutMarks_ = settings->value(kLayoutMarks, layoutMarks_).toBool();
     emit geometryChanged();
     emit stateChanged();
 }
@@ -129,6 +131,7 @@ void WindowState::save() const {
     settings->setValue(kZoom, zoom_);
     settings->setValue(kDarkPage, darkPage_);
     settings->setValue(kContinuous, continuous_);
+    settings->setValue(kLayoutMarks, layoutMarks_);
 }
 
 // Once the state is read and there is a window, the window goes back to

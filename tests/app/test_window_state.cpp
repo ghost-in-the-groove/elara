@@ -40,6 +40,7 @@ TEST_CASE("Window state: nothing is read or written until it remembers", "[app][
     CHECK(state.zoomFit() == QStringLiteral("page"));
     CHECK(state.darkPage());
     CHECK_FALSE(state.continuous());
+    CHECK_FALSE(state.layoutMarks());
     CHECK_FALSE(state.geometry().isValid());
 
     state.setProperty("songPane", true);
@@ -67,6 +68,7 @@ TEST_CASE("Window state: the panels, the zoom, the page and the view come back",
         state.setProperty("zoom", 1.75);
         state.setProperty("darkPage", false);
         state.setProperty("continuous", true);
+        state.setProperty("layoutMarks", true);
         state.save();
     }
     WindowState next;
@@ -79,6 +81,7 @@ TEST_CASE("Window state: the panels, the zoom, the page and the view come back",
     CHECK(next.zoom() == 1.75);
     CHECK_FALSE(next.darkPage());
     CHECK(next.continuous());
+    CHECK(next.layoutMarks());
 }
 
 TEST_CASE("Window state: the zoom follows only what it knows", "[app][window]") {
