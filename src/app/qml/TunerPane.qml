@@ -40,12 +40,12 @@ Rectangle {
     // Its body is made the first time it opens.
     property bool made: false
 
-    // Tunes to the shown track's strings, when it has strings and they
-    // changed since the last time.
+    // Tunes to the shown track's strings at the caret's measure (ADR-0201),
+    // when it has strings and they changed since the last time.
     function followTrack() {
         if (!document || document.track < 0)
             return;
-        const shown = document.trackTuning(document.track);
+        const shown = document.tuningAt(document.track, 0, document.caretMeasure);
         if (!shown.fretted)
             return;
         const key = document.track + " " + shown.notes;
@@ -86,6 +86,9 @@ Rectangle {
             root.followTrack();
         }
         function onSongChanged() {
+            root.followTrack();
+        }
+        function onCaretChanged() {
             root.followTrack();
         }
     }
