@@ -421,6 +421,9 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
 - [ ] Practice that users ask for by name
   - [x] The speed in steps of 1 %: the slider, − and + beside it, and the Sound
         menu (Ctrl+Shift+Down and Up)
+  - [ ] Play, pause and turn pages with a MIDI pedal
+    - [x] The map of triggers learned from the pedal, the MIDI input,
+          `elara-cli midi-inputs` and `pedal` (ADR-0199)
   - [x] A speed trainer that raises or lowers the speed of the loop pass after pass
     - [x] The schedule, the next pass's song taken as the loop goes back to A,
           and `elara-cli trainer` (ADR-0195)
