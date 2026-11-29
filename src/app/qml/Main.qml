@@ -312,6 +312,41 @@ ApplicationWindow {
         edit(() => score.showMeasureIssue(index));
     }
 
+    /// Loops measures `first` to `last` (ADR-0197), from the first time
+    /// `first` plays, playback going there; `name` is the loop's, for the
+    /// message when those measures are never played.
+    function playLoop(name: string, first: int, last: int) {
+        const span = score.loopSpan(first, last);
+        if (span.length === 2)
+            audio.setLoop(span[0], span[1]);
+        else
+            toast.show(qsTr("The measures of the loop %1 are never played.").arg(name));
+    }
+
+    /// Asks a name for the measures to save as a loop: those of the A-B loop
+    /// while it plays, as its band on the score shows them, or else the
+    /// selected ones. The section the loop starts in, if any, is the name
+    /// offered.
+    function askLoopName() {
+        let first = score.selectionFirst;
+        let last = score.selectionLast;
+        if (audio.looping) {
+            first = score.measureAt(audio.loopFrom);
+            last = Math.max(first,
+                            score.measureAt(Math.max(audio.loopFrom, audio.loopTo - 0.001)));
+        } else if (!score.hasSelection) {
+            return;
+        }
+        if (first < 0)
+            return;
+        saveLoopDialog.first = first;
+        saveLoopDialog.last = last;
+        const section = score.sectionAt(first);
+        loopNameField.text = section.length > 0
+                             ? section : qsTr("Measures %1 to %2").arg(first + 1).arg(last + 1);
+        saveLoopDialog.open();
+    }
+
     /// Saves, then runs `action` once the song is on the disk.
     function saveThen(action) {
         savedAction = action;
@@ -687,6 +722,47 @@ ApplicationWindow {
                     font.pixelSize: Theme.fontBody
                     color: Theme.ink
                 }
+            }
+        }
+    }
+
+    // A name for the measures about to be saved as a loop (ADR-0197).
+    AppDialog {
+        id: saveLoopDialog
+
+        property int first: 0
+        property int last: 0
+
+        objectName: "saveLoopDialog"
+        anchors.centerIn: parent
+        width: Math.min(420, window.width - 48)
+        modal: true
+        title: qsTr("Save the loop")
+        standardButtons: Dialog.Save | Dialog.Cancel
+        onOpened: {
+            loopNameField.selectAll();
+            loopNameField.forceActiveFocus();
+        }
+        onAccepted: score.saveLoop(loopNameField.text, first, last)
+
+        ColumnLayout {
+            width: saveLoopDialog.availableWidth
+            spacing: 8
+
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Measures %1 to %2, by the name:")
+                      .arg(saveLoopDialog.first + 1).arg(saveLoopDialog.last + 1)
+                wrapMode: Text.Wrap
+                color: Theme.inkSoft
+            }
+            Field {
+                id: loopNameField
+
+                objectName: "loopNameField"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Solo, slow part…")
+                onAccepted: saveLoopDialog.accept()
             }
         }
     }
@@ -1406,6 +1482,61 @@ ApplicationWindow {
                         keys: KeyNames.native("Ctrl+L")
                         enabled: window.hasScore
                         onTriggered: audio.markLoop()
+                    }
+                    // The song's named loops (ADR-0197): choosing one loops
+                    // its measures at once.
+                    AppMenu {
+                        id: loopsMenu
+
+                        objectName: "loopsMenu"
+                        title: qsTr("Saved loops")
+                        enabled: window.hasScore
+
+                        Instantiator {
+                            model: score.loops
+
+                            delegate: AppMenuItem {
+                                required property var modelData
+
+                                text: qsTr("%1 (measures %2 to %3)").arg(modelData.name)
+                                      .arg(modelData.first + 1).arg(modelData.last + 1)
+                                onTriggered: window.playLoop(modelData.name, modelData.first,
+                                                             modelData.last)
+                            }
+                            onObjectAdded: (index, object) => loopsMenu.insertItem(index, object)
+                            onObjectRemoved: (index, object) => loopsMenu.removeItem(object)
+                        }
+                        AppMenuSeparator {
+                            visible: score.loops.length > 0
+                            height: visible ? implicitHeight : 0
+                        }
+                        AppMenuItem {
+                            objectName: "saveLoopItem"
+                            text: audio.looping ? qsTr("Save the A-B loop…")
+                                                : qsTr("Save the selected measures as a loop…")
+                            enabled: audio.looping || score.hasSelection
+                            onTriggered: window.askLoopName()
+                        }
+                        AppMenu {
+                            id: removeLoopMenu
+
+                            title: qsTr("Remove a saved loop")
+                            enabled: score.loops.length > 0
+
+                            Instantiator {
+                                model: score.loops
+
+                                delegate: AppMenuItem {
+                                    required property var modelData
+
+                                    text: modelData.name
+                                    onTriggered: score.removeLoop(modelData.name)
+                                }
+                                onObjectAdded: (index, object) => removeLoopMenu.insertItem(index,
+                                                                                            object)
+                                onObjectRemoved: (index, object) => removeLoopMenu.removeItem(object)
+                            }
+                        }
                     }
                     AppMenuItem {
                         text: qsTr("Follow playback")
