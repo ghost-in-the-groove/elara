@@ -1124,6 +1124,13 @@ ApplicationWindow {
                         onTriggered: window.edit(() => score.fillWithRests())
                     }
                     AppMenuItem {
+                        objectName: "chooseFretsItem"
+                        text: qsTr("Choose strings and frets")
+                        keys: KeyNames.native("Ctrl+Shift+F")
+                        enabled: score.caretPage >= 0
+                        onTriggered: window.edit(() => score.chooseFrets())
+                    }
+                    AppMenuItem {
                         text: qsTr("Measures that do not add up…")
                         enabled: window.hasScore && score.measureIssueCount > 0
                         onTriggered: window.showMeasureIssues()
@@ -2089,6 +2096,11 @@ ApplicationWindow {
         sequence: "Ctrl+Shift+R"
         enabled: window.atCaret
         onActivated: window.edit(() => score.fillWithRests())
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+F"
+        enabled: window.atCaret
+        onActivated: window.edit(() => score.chooseFrets())
     }
     // The Layout menu's keys (ADR-0152); held down, they repeat through the
     // layout lane, which lays out only the newest request (ADR-0110).

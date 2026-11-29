@@ -1038,6 +1038,10 @@
         <translation>Rellenar con silencios</translation>
     </message>
     <message>
+        <source>Choose strings and frets</source>
+        <translation>Elegir cuerdas y trastes</translation>
+    </message>
+    <message>
         <source>Measures that do not add up…</source>
         <translation>Compases que no cuadran…</translation>
     </message>
@@ -3294,6 +3298,17 @@
         <translation>
             <numerusform>%n voz no se pudo rellenar: ningún silencio suma lo que le falta.</numerusform>
             <numerusform>%n voces no se pudieron rellenar: ningún silencio suma lo que les falta.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>These strings and frets already keep the hand from jumping.</source>
+        <translation>Estas cuerdas y trastes ya evitan que la mano salte.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n note(s) moved: the hand&apos;s shifts go from %1 to %2.</source>
+        <translation>
+            <numerusform>%n nota movida: los desplazamientos de la mano pasan de %1 a %2.</numerusform>
+            <numerusform>%n notas movidas: los desplazamientos de la mano pasan de %1 a %2.</numerusform>
         </translation>
     </message>
     <message>
