@@ -628,3 +628,91 @@ TEST_CASE("Player: a track's mix changes move its level as it plays", "[audio][p
     (void)play(player, 480 * kFrame);
     CHECK(peakLevel(play(player, 0.3)) == 0.0f);
 }
+
+// ADR-0195: the speed trainer hands the song of the loop's next pass over
+// while the pass under way plays; the audio thread takes it as it goes back.
+TEST_CASE("Player: a song handed over for the loop's next pass plays from where that pass starts",
+          "[audio][player][practice][trainer]") {
+    const Song s = song(2, 60); // 4 s at full speed, the organ on every beat
+    const Sequence full(s);
+    const Sequence half(s, {.speed = 0.5}); // 8 s
+    Player player(kRate);
+    player.load(s, full);
+    // B off the edges of the blocks of 480 frames, so that the pass starts
+    // inside one.
+    player.setLoop(1.0, 1.995);
+    player.play();
+    static_cast<void>(play(player, 1.2));
+    const std::uint64_t passes = player.loopPasses();
+
+    SECTION("the pass under way ends in its own song, the next one plays the new one") {
+        REQUIRE(player.publishAtLoop(player.preparer()(s, half), 2.0, 3.99));
+        CHECK(player.atLoop() == Player::AtLoop::Waiting);
+        static_cast<void>(play(player, 0.79));
+        CHECK(player.atLoop() == Player::AtLoop::Waiting);
+        CHECK(player.loopPasses() == passes);
+        CHECK_THAT(player.position(), WithinAbs(1.99, kFrame));
+        CHECK_THAT(player.duration(), WithinAbs(4.0, kFrame));
+
+        const std::vector<float> turn = play(player, 0.1);
+        CHECK(peakLevel(between(turn, 0.0, 0.005)) > 0.02f);  // the pass's last note to its end
+        CHECK(peakLevel(between(turn, 0.006, 0.05)) > 0.02f); // the note at the new A, struck
+        CHECK(player.atLoop() == Player::AtLoop::Taken);
+        CHECK(player.atLoop() == Player::AtLoop::None);
+        CHECK(player.loopPasses() == passes + 1);
+        CHECK_THAT(player.duration(), WithinAbs(8.0, kFrame));
+        CHECK_THAT(player.position(), WithinAbs(2.095, kFrame));
+
+        // The new pass sounds as the new song played from its A does.
+        Player alone(kRate);
+        alone.load(s, half);
+        alone.seek(2.0);
+        alone.play();
+        const std::vector<float> fresh = play(alone, 0.095);
+        CHECK(std::ranges::equal(between(turn, 0.005, 0.1), fresh));
+
+        // It loops in the new song: half as fast, from 2 to 3.99 s.
+        player.tidy();
+        static_cast<void>(play(player, 2.0));
+        CHECK(player.loopPasses() == passes + 2);
+        CHECK_THAT(player.position(), WithinAbs(2.105, kFrame));
+    }
+    SECTION("one dropped never plays") {
+        REQUIRE(player.publishAtLoop(player.preparer()(s, half), 2.0, 3.99));
+        CHECK(player.dropAtLoop() == Player::AtLoop::None);
+        static_cast<void>(play(player, 0.9));
+        CHECK(player.loopPasses() == passes + 1);
+        CHECK_THAT(player.position(), WithinAbs(1.105, kFrame));
+        CHECK_THAT(player.duration(), WithinAbs(4.0, kFrame));
+    }
+    SECTION("one taken before it is dropped is told") {
+        REQUIRE(player.publishAtLoop(player.preparer()(s, half), 2.0, 3.99));
+        static_cast<void>(play(player, 0.9));
+        CHECK(player.dropAtLoop() == Player::AtLoop::Taken);
+        CHECK(player.atLoop() == Player::AtLoop::None);
+        CHECK_THAT(player.duration(), WithinAbs(8.0, kFrame));
+    }
+    SECTION("a song published drops it") {
+        REQUIRE(player.publishAtLoop(player.preparer()(s, half), 2.0, 3.99));
+        player.load(s, full);
+        CHECK(player.atLoop() == Player::AtLoop::None);
+        static_cast<void>(play(player, 0.9));
+        CHECK_THAT(player.position(), WithinAbs(1.105, kFrame));
+    }
+    SECTION("a second one replaces the first") {
+        const Sequence slower(s, {.speed = 0.8}); // 5 s
+        REQUIRE(player.publishAtLoop(player.preparer()(s, half), 2.0, 3.99));
+        REQUIRE(player.publishAtLoop(player.preparer()(s, slower), 1.25, 2.49));
+        static_cast<void>(play(player, 0.9));
+        CHECK(player.atLoop() == Player::AtLoop::Taken);
+        CHECK_THAT(player.duration(), WithinAbs(5.0, kFrame));
+        CHECK_THAT(player.position(), WithinAbs(1.355, kFrame));
+    }
+    SECTION("not one for another sample rate, nor an empty loop") {
+        Player other(kRate * 2);
+        CHECK_FALSE(player.publishAtLoop(other.preparer()(s, half), 2.0, 3.99));
+        CHECK_FALSE(player.publishAtLoop(player.preparer()(s, half), 3.0, 3.0));
+        CHECK_FALSE(player.publishAtLoop(player.preparer()(s, half), 9.0, 12.0));
+        CHECK(player.atLoop() == Player::AtLoop::None);
+    }
+}

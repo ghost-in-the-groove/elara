@@ -2016,6 +2016,40 @@ add_test(NAME cli.play_rejects_reversed_loop
 set_tests_properties(cli.play_rejects_reversed_loop PROPERTIES
   PASS_REGULAR_EXPRESSION "error: --loop needs its start before its end")
 
+# The speed trainer (ADR-0195), rendered with no device: each pass at its
+# speed, its loop the same place in the music (half of the first measure of
+# melody.musicxml, 2.4 s at 100 %), played for as long as that loop lasts. The
+# song of a pass at another speed is handed over while the pass before plays.
+add_test(NAME cli.trainer
+  COMMAND elara-cli --json trainer "${ELARA_CORPUS}/musicxml/melody.musicxml"
+          --loop 0 2.4 --speeds 50 100 --step 25)
+set_tests_properties(cli.trainer PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"trainer\":{\"from\":50,\"to\":100,\"step\":25,\"every\":1,\"length\":2},.*\"passes\":\\[{\"pass\":1,\"speed\":50,\"from\":0,\"to\":2\\.4,\"handedOver\":false,\"played\":2\\.4,\"peak\":0\\.[0-9]+},{\"pass\":2,\"speed\":75,\"from\":0,\"to\":1\\.[56][0-9]*,\"handedOver\":true,\"played\":1\\.[56][0-9]*,\"peak\":0\\.[0-9]+},{\"pass\":3,\"speed\":100,\"from\":0,\"to\":1\\.[12][0-9]*,\"handedOver\":true,\"played\":1\\.[12][0-9]*,\"peak\":0\\.[0-9]+}\\]}")
+# Slowing down, two passes at each speed: the second measure, 2.4 s at 100 %.
+add_test(NAME cli.trainer_text
+  COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml"
+          --loop 2.4 4.8 --speeds 100 80 --step 10 --every 2)
+set_tests_properties(cli.trainer_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "trainer 100 % to 80 %, 10 % every 2 pass\\(es\\), 5 passes in 13\\.133 s\npass   1  100 %  loop 2\\.400 to 4\\.800 s, played 2\\.400 s\npass   2  100 %  loop 2\\.400 to 4\\.800 s, played 2\\.400 s\npass   3   90 %  loop 2\\.667 to 5\\.333 s, played 2\\.667 s, handed over\npass   4   90 %  loop 2\\.667 to 5\\.333 s, played 2\\.667 s\npass   5   80 %  loop 3\\.000 to 6\\.000 s, played 3\\.000 s, handed over\n")
+# One speed, as many passes as asked for, with the metronome.
+add_test(NAME cli.trainer_passes
+  COMMAND elara-cli --json trainer "${ELARA_CORPUS}/gp/band.gp" --loop 0 1.5 --speeds 60 60
+          --passes 2 --metronome)
+set_tests_properties(cli.trainer_passes PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"length\":0},\"metronome\":true,.*\"seconds\":3,.*{\"pass\":2,\"speed\":60,\"from\":0,\"to\":1\\.5,\"handedOver\":false,\"played\":1\\.5,")
+add_test(NAME cli.trainer_rejects_reversed_loop
+  COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml" --loop 2 1)
+set_tests_properties(cli.trainer_rejects_reversed_loop PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: --loop needs its start before its end")
+add_test(NAME cli.trainer_rejects_loop_past_the_end
+  COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml" --loop 20 30)
+set_tests_properties(cli.trainer_rejects_loop_past_the_end PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: --loop must hold a tenth of a second of the song at least")
+add_test(NAME cli.trainer_rejects_slow_speed
+  COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml" --loop 1 2 --speeds 10 100)
+set_tests_properties(cli.trainer_rejects_slow_speed PROPERTIES
+  PASS_REGULAR_EXPRESSION "--speeds: Value 10 not in range")
+
 # The playback cursor: guitar-techniques.gp plays measures 1 2 1 2 1 3, about
 # 2.5 s each, so 6 s is in the third measure played, the first one written.
 add_test(NAME cli.render_cursor_in_a_repeat
