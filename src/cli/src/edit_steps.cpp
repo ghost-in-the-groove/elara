@@ -15,6 +15,7 @@
 #include <elara/core/retune.hpp>
 #include <elara/core/transpose.hpp>
 #include <elara/core/validation.hpp>
+#include <elara/notation/page_layout.hpp>
 
 #include <algorithm>
 #include <array>
@@ -66,6 +67,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "barline <m> <double|single>",
     "section <m> [name]",
     "break <m> <system|page|keep|auto> [track <t>]",
+    "layout-settings <key> <value>",
     "title <text>",
     "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
     "tuning <track> [<preset>|<notes>] [capo <n>] [staff <s>] [frets]",
@@ -348,6 +350,77 @@ Kind kindOf(std::string_view verb, std::string_view word,
         throw StepSyntaxError(std::format("{}: {}, not {}", verb, all, word));
     }
     return *kind;
+}
+
+// The song's layout settings with the one a layout-settings step names set
+// (ADR-0153); the song checks the values.
+core::LayoutSettings layoutSettingsStep(const Song& song, const Step& step) {
+    core::LayoutSettings settings = song.layoutSettings();
+    const std::string_view key = step.word(1);
+    if (key == "paper") { // a4, letter or <width>x<height> in mm
+        const std::string_view value = step.word(2);
+        notation::Paper paper;
+        if (value == "a4") {
+            paper = notation::kA4;
+        } else if (value == "letter") {
+            paper = notation::kLetter;
+        } else {
+            const std::size_t by = value.find('x');
+            // strtod, as Step::decimal: from_chars for floating point is not on
+            // every toolchain yet.
+            const auto number = [&](std::string_view part) {
+                const std::string text(part);
+                char* end = nullptr;
+                const double parsed = std::strtod(text.c_str(), &end);
+                if (text.empty() || end != text.c_str() + text.size()) {
+                    throw StepSyntaxError(std::format(
+                        "layout-settings: paper is a4, letter or <width>x<height>, not {}", value));
+                }
+                return parsed;
+            };
+            if (by == std::string_view::npos) {
+                (void)number({}); // throws
+            }
+            paper = notation::Paper{.width = number(value.substr(0, by)),
+                                    .height = number(value.substr(by + 1))};
+        }
+        settings.paperWidth = paper.width;
+        settings.paperHeight = paper.height;
+        return settings;
+    }
+    double* number = nullptr;
+    if (key == "staff-space") {
+        number = &settings.staffSpace;
+    } else if (key == "margin") {
+        number = &settings.margin;
+    } else if (key == "staff-distance") {
+        number = &settings.staffDistance;
+    } else if (key == "staff-gap") {
+        number = &settings.staffInkGap;
+    } else if (key == "system-distance") {
+        number = &settings.systemDistance;
+    } else if (key == "system-gap") {
+        number = &settings.systemInkGap;
+    } else if (key == "last-system-fill") {
+        number = &settings.lastSystemFill;
+    } else if (key == "density") {
+        const int density = step.number<int>(2);
+        if (density < core::LayoutSettings::kMinDensity ||
+            density > core::LayoutSettings::kMaxDensity) {
+            throw std::invalid_argument(std::format(
+                "layout settings: the density must be from {} to {}, not {}",
+                core::LayoutSettings::kMinDensity, core::LayoutSettings::kMaxDensity, density));
+        }
+        settings.density = static_cast<std::uint8_t>(density);
+        return settings;
+    } else {
+        throw StepSyntaxError(std::format(
+            "layout-settings: paper, staff-space, margin, density, staff-distance, staff-gap, "
+            "system-distance, system-gap or last-system-fill, not {}",
+            key));
+    }
+    *number = step.decimal(2);
+    return settings;
 }
 
 // The names of `Kind` as a choice: "a, b or c".
@@ -903,6 +976,10 @@ void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard
         }
         const std::pair<std::size_t, core::Break> one{measure, *kind};
         if (auto change = core::changeBreaks(song, scope, std::span(&one, 1))) {
+            doc.execute(std::move(change));
+        }
+    } else if (verb == "layout-settings") { // layout-settings <key> <value> (ADR-0153)
+        if (auto change = core::changeLayoutSettings(song, layoutSettingsStep(song, step))) {
             doc.execute(std::move(change));
         }
     } else if (verb == "title") {

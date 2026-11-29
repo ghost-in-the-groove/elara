@@ -34,8 +34,6 @@ namespace {
 
 using core::Fraction;
 
-constexpr double kStaffDistance = 4.0;     // at least between the lines of neighbouring staves
-constexpr double kStaffInkGap = 1.0;       // at least between their ink
 constexpr double kMeasureNumberSize = 1.5; // font size of a system's first measure number
 constexpr double kMeasureNumberY = -2.0;   // its baseline, above the clef
 constexpr double kTrackNameSize = 1.9;     // font size of the track names of the first system
@@ -211,14 +209,15 @@ void spacePedals(const std::vector<ColumnInk>& columns, MeasureWidth& width) {
 }
 
 // The springs of a measure `length` long with these columns: each column gets
-// its ideal space unless the ink of its neighbour needs more.
+// its ideal space, times `density` (ADR-0153), unless the ink of its neighbour
+// needs more.
 void springsOf(const std::vector<ColumnInk>& columns, const Fraction& length, double emptyWidth,
-               MeasureWidth& width) {
+               double density, MeasureWidth& width) {
     width.springs.clear();
     if (columns.empty()) {
         width.lead = 0.0;
         width.tail = kEndGap;
-        width.springs.push_back(Spring{.ideal = idealSpace(length), .ink = emptyWidth});
+        width.springs.push_back(Spring{.ideal = idealSpace(length) * density, .ink = emptyWidth});
         return;
     }
     width.lead = std::max(0.0, -columns.front().left);
@@ -226,12 +225,13 @@ void springsOf(const std::vector<ColumnInk>& columns, const Fraction& length, do
     for (std::size_t i = 0; i + 1 < columns.size(); ++i) {
         const ColumnInk& column = columns[i];
         const ColumnInk& next = columns[i + 1];
-        width.springs.push_back(Spring{.ideal = idealSpace(next.start - column.start),
+        width.springs.push_back(Spring{.ideal = idealSpace(next.start - column.start) * density,
                                        .ink = column.right + kMinNoteGap - next.left});
     }
     const ColumnInk& last = columns.back();
-    width.springs.push_back(Spring{.ideal = idealSpace(std::max(last.longest, length - last.start)),
-                                   .ink = last.right + kEndGap});
+    width.springs.push_back(
+        Spring{.ideal = idealSpace(std::max(last.longest, length - last.start)) * density,
+               .ink = last.right + kEndGap});
     spaceChords(columns, width);
     spaceLyrics(columns, width);
     spacePedals(columns, width);
@@ -1047,7 +1047,7 @@ void markTempo(DisplayList& system, const core::Song& song, std::span<const Meas
 
 // Measures [first, last) with one set of writers.
 void measureRange(const core::Song& song, std::span<const StaffSelection> staves,
-                  const EngravingFont& font, std::size_t first, std::size_t last,
+                  const EngravingFont& font, std::size_t first, std::size_t last, double density,
                   std::span<MeasureWidth> widths) {
     const std::vector<std::unique_ptr<StaffWriter>> writers = makeWriters(song, staves, font);
     std::vector<std::vector<ColumnInk>> columns(writers.size());
@@ -1078,7 +1078,8 @@ void measureRange(const core::Song& song, std::span<const StaffSelection> staves
             width.openingInline = m > 0 ? opening - overlap(song, m, font) : width.opening;
         }
         merge(columns, all, merged);
-        springsOf(merged, song.measureHeader(m).timeSignature.measureLength(), emptyWidth, width);
+        springsOf(merged, song.measureHeader(m).timeSignature.measureLength(), emptyWidth, density,
+                  width);
     }
 }
 
@@ -1117,14 +1118,14 @@ std::vector<std::unique_ptr<StaffWriter>> makeWriters(const core::Song& song,
 std::vector<MeasureWidth> measureWidths(const core::Song& song,
                                         std::span<const StaffSelection> staves,
                                         const EngravingFont& font, std::size_t first,
-                                        std::size_t last, unsigned threads) {
+                                        std::size_t last, unsigned threads, double density) {
     std::vector<MeasureWidth> widths(last - first);
     const std::size_t jobs = (widths.size() + kMeasuresPerJob - 1) / kMeasuresPerJob;
     core::forEachIndex(0, jobs, core::threadsFor(threads, widths.size(), kParallelMeasures, jobs),
                        [&](std::size_t job) {
                            const std::size_t from = first + job * kMeasuresPerJob;
                            const std::size_t to = std::min(last, from + kMeasuresPerJob);
-                           measureRange(song, staves, font, from, to,
+                           measureRange(song, staves, font, from, to, density,
                                         std::span(widths).subspan(from - first, to - from));
                        });
     return widths;
@@ -1193,7 +1194,8 @@ DisplayList layoutLine(const core::Song& song, std::span<const StaffSelection> s
             emptyWidth = std::max(emptyWidth, writers[s]->emptyWidth());
         }
         merge(columns, all, merged);
-        springsOf(merged, song.measureHeader(m).timeSignature.measureLength(), emptyWidth, width);
+        springsOf(merged, song.measureHeader(m).timeSignature.measureLength(), emptyWidth,
+                  options.density, width);
         const double start = x;
         const double barline = space(merged, width, start, m == first ? kFirstNoteGap : kBarlineGap,
                                      stretch, positions);
@@ -1236,8 +1238,8 @@ DisplayList layoutLine(const core::Song& song, std::span<const StaffSelection> s
         if (s == 0) {
             system.top = staff.top;
         } else {
-            y = std::max(previousY + previousHeight + kStaffDistance,
-                         previousBottom + kStaffInkGap - staff.top);
+            y = std::max(previousY + previousHeight + options.staffDistance,
+                         previousBottom + options.staffInkGap - staff.top);
         }
         staff.staves.push_back(StaffBox{.track = staves[s].track,
                                         .staff = staves[s].staff,

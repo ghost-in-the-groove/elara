@@ -31,9 +31,7 @@ constexpr double kLinePenalty = 0.02; // per system, so that fewer win when spac
 constexpr double kShrinkCost = 6.25; // tightening by kMaxShrink costs as much as stretching by half
 constexpr double kOverfull = 1e6;    // a measure wider than the page
 constexpr int kBisections = 60;
-constexpr double kSystemDistance = 6.0; // at least between the lines of neighbouring systems
-constexpr double kSystemInkGap = 2.0;   // at least between their ink
-constexpr double kMaxSpread = 8.0;      // added at most between systems to fill a page
+constexpr double kMaxSpread = 8.0; // added at most between systems to fill a page
 constexpr std::size_t kParallelMeasures = 48;
 // Items copied into pages before filling them on several threads pays: one
 // track's 21 pages (40k items) copy faster than threads start.
@@ -280,6 +278,19 @@ PageLayoutOptions pageOptions(const Paper& paper, double staffSpace, double marg
     return options;
 }
 
+PageLayoutOptions pageOptions(const core::LayoutSettings& settings) {
+    PageLayoutOptions options =
+        pageOptions(Paper{.width = settings.paperWidth, .height = settings.paperHeight},
+                    settings.staffSpace, settings.margin);
+    options.density = settings.density / 100.0;
+    options.staffDistance = settings.staffDistance;
+    options.staffInkGap = settings.staffInkGap;
+    options.systemDistance = settings.systemDistance;
+    options.systemInkGap = settings.systemInkGap;
+    options.lastSystemFill = settings.lastSystemFill;
+    return options;
+}
+
 namespace {
 
 // The measures a page layout lays out: [first, last), on lines `width` wide.
@@ -300,6 +311,9 @@ Span checkedSpan(const core::Song& song, std::span<const StaffSelection> staves,
     const double width = options.width - 2 * options.margin;
     if (width <= 0.0 || (options.height > 0.0 && options.height <= 2 * options.margin)) {
         throw std::invalid_argument("layoutPages: the margins leave no room");
+    }
+    if (!(options.density > 0.0)) {
+        throw std::invalid_argument("layoutPages: the density must be more than 0");
     }
     const std::size_t first = options.firstMeasure;
     return Span{.first = first,
@@ -324,10 +338,15 @@ std::vector<Line> breakLines(const core::Song& song, std::span<const StaffSelect
 // One system: the first carries the track names, the others the
 // number of their first measure.
 DisplayList layOutLine(const core::Song& song, std::span<const StaffSelection> staves,
-                       const EngravingFont& font, const Span& span, const Line& line) {
-    return detail::layoutLine(
-        song, staves, font, span.first + line.first, span.first + line.last,
-        {.stretch = line.stretch, .numbered = line.first > 0, .named = line.first == 0});
+                       const EngravingFont& font, const Span& span, const Line& line,
+                       const PageLayoutOptions& options) {
+    return detail::layoutLine(song, staves, font, span.first + line.first, span.first + line.last,
+                              {.stretch = line.stretch,
+                               .numbered = line.first > 0,
+                               .named = line.first == 0,
+                               .density = options.density,
+                               .staffDistance = options.staffDistance,
+                               .staffInkGap = options.staffInkGap});
 }
 
 // The systems stacked into pages, with the credits and page numbers. The
@@ -368,8 +387,8 @@ std::vector<DisplayList> stackPages(const core::Song& song,
         const SystemBox& box = systems[s]->systems.front();
         double y = top - box.top;
         if (!placed.empty()) {
-            y = std::max(previousY + previousHeight + kSystemDistance,
-                         previousBottom + kSystemInkGap - box.top);
+            y = std::max(previousY + previousHeight + options.systemDistance,
+                         previousBottom + options.systemInkGap - box.top);
             if (y + box.bottom > bottom) {
                 flush(true);
                 top = options.margin;
@@ -440,14 +459,16 @@ std::vector<DisplayList> layoutPages(const core::Song& song, std::span<const Sta
     const Span span = checkedSpan(song, staves, options);
     const unsigned threads = threadsFor(options, span);
     const std::vector<MeasureWidth> widths =
-        detail::measureWidths(song, staves, font, span.first, span.last, threads);
+        detail::measureWidths(song, staves, font, span.first, span.last, threads, options.density);
     const std::vector<Line> lines = breakLines(song, staves, widths, span, options);
 
     // Every system on its own: they share nothing but the song.
     std::vector<DisplayList> systems(lines.size());
-    core::forEachIndex(
-        0, lines.size(), std::min<unsigned>(threads, static_cast<unsigned>(lines.size())),
-        [&](std::size_t s) { systems[s] = layOutLine(song, staves, font, span, lines[s]); });
+    core::forEachIndex(0, lines.size(),
+                       std::min<unsigned>(threads, static_cast<unsigned>(lines.size())),
+                       [&](std::size_t s) {
+                           systems[s] = layOutLine(song, staves, font, span, lines[s], options);
+                       });
     std::vector<const DisplayList*> lists;
     lists.reserve(systems.size());
     for (const DisplayList& system : systems) {
@@ -673,7 +694,8 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
     auto state = std::make_unique<State>();
     Reuse reuse{.measures = span.last - span.first};
     if (!related) {
-        state->widths = detail::measureWidths(now, staves, font, span.first, span.last, threads);
+        state->widths = detail::measureWidths(now, staves, font, span.first, span.last, threads,
+                                              options.density);
         reuse.measured = reuse.measures;
     } else {
         state->widths = std::move(before->widths);
@@ -693,7 +715,7 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
                 ++end;
             }
             const std::vector<MeasureWidth> fresh =
-                detail::measureWidths(now, staves, font, m, end, threads);
+                detail::measureWidths(now, staves, font, m, end, threads, options.density);
             std::ranges::copy(fresh,
                               state->widths.begin() + static_cast<std::ptrdiff_t>(m - span.first));
             reuse.measured += end - m;
@@ -767,7 +789,7 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
                        std::min<unsigned>(threads, static_cast<unsigned>(fresh.size())),
                        [&](std::size_t k) {
                            State::System& system = state->systems[fresh[k]];
-                           system.list = layOutLine(now, staves, font, span, system.line);
+                           system.list = layOutLine(now, staves, font, span, system.line, options);
                        });
     reuse.systems = lines.size();
     reuse.laidOut = fresh.size();

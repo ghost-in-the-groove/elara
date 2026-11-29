@@ -267,6 +267,26 @@ private:
     std::string_view name_;
 };
 
+/// Replaces the song's layout settings (ADR-0153). Changes what is drawn,
+/// never what sounds.
+class SetLayoutSettings final : public Command {
+public:
+    explicit SetLayoutSettings(LayoutSettings settings) : settings_(settings) {}
+    void apply(Song& song) override { swapWith(song); }
+    void revert(Song& song) override { swapWith(song); }
+    [[nodiscard]] std::string_view name() const noexcept override {
+        return "Change layout settings";
+    }
+    [[nodiscard]] Changes changes() const noexcept override {
+        return {.notation = true, .sound = false};
+    }
+
+private:
+    void swapWith(Song& song);
+
+    LayoutSettings settings_;
+};
+
 /// Several commands as one undo step, applied in order and reverted in reverse.
 /// If one fails, the ones already applied are reverted and the error propagates.
 class CommandGroup final : public Command {
@@ -382,5 +402,11 @@ private:
 [[nodiscard]] std::unique_ptr<Command>
 changeBreaks(const Song& song, LayoutScope scope,
              std::span<const std::pair<std::size_t, Break>> breaks);
+
+/// Gives the song the layout settings `settings` as one undo step, "Change
+/// layout settings"; null when it has them already. Throws
+/// std::invalid_argument as checkLayoutSettings() does.
+[[nodiscard]] std::unique_ptr<Command> changeLayoutSettings(const Song& song,
+                                                            const LayoutSettings& settings);
 
 } // namespace elara::core

@@ -218,6 +218,7 @@ public:
         out_.beginObject();
         tempoFields(song.startTempo());
         out_.endObject();
+        layoutSettings(song.layoutSettings());
 
         out_.key("measures");
         out_.beginArray();
@@ -309,6 +310,35 @@ private:
             out_.endObject();
         }
         out_.endArray();
+    }
+
+    // The song's layout settings that are not the default (ADR-0153), as
+    // "layoutSettings"; nothing when none is.
+    void layoutSettings(const LayoutSettings& value) {
+        const LayoutSettings defaults;
+        if (value == defaults) {
+            return;
+        }
+        out_.key("layoutSettings");
+        out_.beginObject();
+        const auto numberIfNot = [&](std::string_view key, double set, double otherwise) {
+            if (set != otherwise) {
+                number(key, set);
+            }
+        };
+        numberIfNot("paperWidth", value.paperWidth, defaults.paperWidth);
+        numberIfNot("paperHeight", value.paperHeight, defaults.paperHeight);
+        numberIfNot("staffSpace", value.staffSpace, defaults.staffSpace);
+        numberIfNot("margin", value.margin, defaults.margin);
+        if (value.density != defaults.density) {
+            integer("density", value.density);
+        }
+        numberIfNot("staffDistance", value.staffDistance, defaults.staffDistance);
+        numberIfNot("staffInkGap", value.staffInkGap, defaults.staffInkGap);
+        numberIfNot("systemDistance", value.systemDistance, defaults.systemDistance);
+        numberIfNot("systemInkGap", value.systemInkGap, defaults.systemInkGap);
+        numberIfNot("lastSystemFill", value.lastSystemFill, defaults.lastSystemFill);
+        out_.endObject();
     }
 
     void layouts(const MeasureLayouts& value) {
@@ -745,6 +775,10 @@ public:
             Scope scope(*this, "tempo");
             song.setStartTempo(readTempo(tempo));
         }
+        if (yyjson_val* settings = optionalObject(root, "layoutSettings")) {
+            Scope scope(*this, "layoutSettings");
+            readLayoutSettings(settings, song);
+        }
         if (yyjson_val* measures = optionalArray(root, "measures")) {
             Scope scope(*this, "measures");
             song.appendMeasures(yyjson_arr_size(measures));
@@ -1142,6 +1176,29 @@ private:
                           .gradual = flag(entry, "gradual")});
         });
         guarded([&] { song.setMixChanges(t, std::move(changes)); });
+    }
+
+    // The song's layout settings (ADR-0153): each in its range, then the margin
+    // against the paper.
+    void readLayoutSettings(yyjson_val* object, Song& song) {
+        using S = LayoutSettings;
+        S settings;
+        const auto number = [&](const char* key, double min, double max, double& value) {
+            value = optionalNumberIn(object, key, min, max).value_or(value);
+        };
+        number("paperWidth", S::kMinPaper, S::kMaxPaper, settings.paperWidth);
+        number("paperHeight", S::kMinPaper, S::kMaxPaper, settings.paperHeight);
+        number("staffSpace", S::kMinStaffSpace, S::kMaxStaffSpace, settings.staffSpace);
+        number("margin", 0.0, S::kMaxPaper / 3, settings.margin);
+        settings.density = static_cast<std::uint8_t>(
+            optionalInteger(object, "density", S::kMinDensity, S::kMaxDensity)
+                .value_or(settings.density));
+        number("staffDistance", 0.0, S::kMaxDistance, settings.staffDistance);
+        number("staffInkGap", 0.0, S::kMaxDistance, settings.staffInkGap);
+        number("systemDistance", 0.0, S::kMaxDistance, settings.systemDistance);
+        number("systemInkGap", 0.0, S::kMaxDistance, settings.systemInkGap);
+        number("lastSystemFill", 0.0, 1.0, settings.lastSystemFill);
+        guarded([&] { song.setLayoutSettings(settings); });
     }
 
     // The measure layouts of a scope (ADR-0152): the measures that differ.
