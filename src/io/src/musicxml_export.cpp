@@ -466,6 +466,7 @@ struct MixMark {
     Fraction offset{};
     std::optional<double> volume{};
     std::optional<double> pan{};
+    std::optional<int> program{}; // ADR-0208
     bool written = false;
 };
 
@@ -1292,11 +1293,11 @@ private:
         mixMarks_.clear();
         for (const MixChange& change :
              std::ranges::equal_range(track_.mixChanges(), m, {}, &MixChange::measure)) {
-            if (change.parameter == MixParameter::Program) {
-                warnings_.add(track_.name(), "sound changes dropped", m); // ADR-0208
-                continue;
-            }
-            if (m == 0 && change.offset.isZero()) {
+            const bool program = change.parameter == MixParameter::Program; // ADR-0208
+            if (m == 0 && change.offset.isZero() && program) {
+                warnings_.add(track_.name(),
+                              "a sound change at the start replaces the track's sound", m);
+            } else if (m == 0 && change.offset.isZero()) {
                 warnings_.add(track_.name(),
                               "a volume or pan change at the start replaces the start mix", m);
             }
@@ -1308,7 +1309,11 @@ private:
                 mixMarks_.push_back(MixMark{.offset = change.offset});
             }
             MixMark& mark = mixMarks_.back();
-            (change.parameter == MixParameter::Volume ? mark.volume : mark.pan) = change.value;
+            if (program) {
+                mark.program = static_cast<int>(change.value);
+            } else {
+                (change.parameter == MixParameter::Volume ? mark.volume : mark.pan) = change.value;
+            }
         }
     }
 
@@ -1327,6 +1332,9 @@ private:
                 xml.start("midi-instrument");
                 xml.attribute("id", std::format("{}-I{}", id_, number));
                 xml.endOpen();
+                if (mark.program) {
+                    xml.number("midi-program", *mark.program + 1);
+                }
                 if (mark.volume) {
                     xml.text("volume", decimal(fourDecimals(*mark.volume * 100.0)));
                 }
