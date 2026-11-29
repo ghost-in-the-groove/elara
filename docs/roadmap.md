@@ -355,6 +355,9 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] A mark at a short measure's gap on the page, never printed
   - [x] Insert mode: typing a note on a beat puts a new beat before it, pushing
         what follows on; a measure pushed past its barline runs long (ADR-0021)
+- [ ] Strings and frets that keep the hand from jumping, suggested for a
+      passage and left to the player to change
+  - [x] The search, `elara-cli fretting` and the edit step (ADR-0196)
 
 ## The interface
 

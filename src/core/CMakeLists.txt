@@ -10,6 +10,7 @@ add_library(elara_core STATIC
   src/entry.cpp
   src/fraction.cpp
   src/fret_placement.cpp
+  src/fretting.cpp
   src/instrument.cpp
   src/lyrics.cpp
   src/measure.cpp

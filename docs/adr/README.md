@@ -163,6 +163,7 @@ one that replaces them.
 | [0192](0192-the-app-asks-github-for-a-newer-elara.md) | The app asks GitHub for a newer Elara | Accepted |
 | [0193](0193-volume-and-pan-changes-seen-and-edited-in-the-app.md) | Volume and pan changes seen and edited in the app | Accepted |
 | [0194](0194-guitar-pro-3-to-5-mix-transitions-as-gradual-changes.md) | Guitar Pro 3 to 5 mix transitions as gradual changes | Accepted |
+| [0196](0196-strings-and-frets-chosen-so-the-hand-moves-little.md) | Strings and frets chosen so the hand moves little | Accepted |
 
 ## Template
 
