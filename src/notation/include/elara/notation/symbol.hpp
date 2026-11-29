@@ -16,7 +16,8 @@ namespace elara::notation {
 
 /// A symbol on a display list: everything of one role drawn together for one
 /// measure, such as the sharps of a key signature, the two numbers of a time
-/// signature, or the note and the number of a tempo mark.
+/// signature, or the note and the number of a tempo mark; for chord symbols and
+/// beat texts, the items layout gave one SymbolNumber, those of one beat.
 struct Symbol {
     Role role{};
     std::size_t measure = 0; ///< the measure it was laid out for

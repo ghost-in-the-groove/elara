@@ -23,7 +23,11 @@ staff it stands on.
 - `notation::symbolAt` says which symbol of a page is drawn at a point: the
   smallest piece under it among the roles asked for, with the pieces of its
   role and measure drawn beside it as one box, and the staff nearest to it in
-  its system. It reads the display list and the font's metrics, nothing of
+  its system. Chord symbols and beat texts, which a measure can hold several
+  of, are not joined by distance: layout numbers the items of each one
+  (`SymbolNumber`, in padding the items already have), since it keeps
+  neighbouring chord symbols closer than any distance that would still join
+  a name to its diagram. It reads the display list and the font's metrics, nothing of
   the song; `elara-cli render --symbol-at` prints what it finds.
 - A double click on a symbol edits it. A click still puts the caret under it
   and moves playback there, so a double click does that and then edits.

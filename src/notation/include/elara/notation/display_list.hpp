@@ -68,11 +68,19 @@ inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Parenth
 /// The role's name in JSON and SVG output ("staffLine", "fretNumber").
 [[nodiscard]] std::string_view roleName(Role role) noexcept;
 
+/// Which symbol of its role and measure an item is part of, when layout draws
+/// several there that are edited one by one (ADR-0130): the items of one
+/// chord symbol, or of one beat's text, share a number from 1 up, in the order
+/// of their beats. 0 for the roles drawn once per measure and staff. It sits
+/// in the items' padding, so it costs no memory.
+using SymbolNumber = std::uint16_t;
+
 /// A glyph drawn with its SMuFL origin at `origin`.
 struct GlyphItem {
     Glyph glyph{};
     Point origin;
     Role role{};
+    SymbolNumber symbol = 0;
     std::size_t measure = 0; ///< index of the measure it belongs to in the song
     double scale = 1.0;      ///< of the glyph's size: 1 at the staff's size
     friend bool operator==(const GlyphItem&, const GlyphItem&) = default;
@@ -85,6 +93,7 @@ struct LineItem {
     Point to;
     double thickness = 0.0;
     Role role{};
+    SymbolNumber symbol = 0;
     std::size_t measure = 0;
     double dash = 0.0;
     friend bool operator==(const LineItem&, const LineItem&) = default;
@@ -118,6 +127,7 @@ struct TextItem {
     TextFace face = TextFace::Regular;
     bool knockout = false;
     Role role{};
+    SymbolNumber symbol = 0;
     std::size_t measure = 0;
     friend bool operator==(const TextItem&, const TextItem&) = default;
 };
