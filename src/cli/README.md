@@ -37,9 +37,9 @@ elara-cli [--json] render-audio <FILE> [--out FILE.wav] [--sample-rate 48000] [-
                                  [--events] [--speed 100] [--metronome] [--soundfont FILE.sf2]
                                  [--sfz [TRACKS=]FILE.sfz]...
 elara-cli [--json] play <FILE> [--from 0] [--seconds S] [--speed 100] [--metronome]
-                         [--count-in] [--loop FROM TO] [--soundfont FILE.sf2] [--sfz [TRACKS=]FILE.sfz]...
+                         [--count-in] [--loop FROM TO | --loop-named NAME] [--soundfont FILE.sf2] [--sfz [TRACKS=]FILE.sfz]...
                          [--device "TYPE / NAME"]   # as devices lists it; NAME alone for any type
-elara-cli [--json] trainer <FILE> --loop FROM TO [--speeds 50 100] [--step 5] [--every 1]
+elara-cli [--json] trainer <FILE> (--loop FROM TO | --loop-named NAME) [--speeds 50 100] [--step 5] [--every 1]
                             [--passes N] [--metronome]   # the speed trainer, with no device
 elara-cli [--json] soundfont <FILE.sf2>                       # a SoundFont's presets
 elara-cli [--json] sfz <FILE.sfz>                             # what Elara plays of an SFZ
@@ -205,7 +205,11 @@ or `sign <m> none`, `jump <m> <da-capo|dal-segno|dal-segno-segno|none>
 [al-fine|al-coda|al-double-coda]`, `repeat <m> [start] [end <times>]` or
 `repeat <m> none`, `ending <m> <time>...` or `ending <m> none`,
 `barline <m> double|single`,
-`section <m> [name]`, `break <m> system|page|keep|auto [track <t>]` (a system
+`section <m> [name]`, `loop <first> <last> <name>` (saves measures first to
+last as a named loop, in place of one of that name, "Save loop"; the JSON then
+lists the song's `"loops"` after `"measures"`, the text a line each, ADR-0197),
+`unloop <name>` (takes it away, "Remove loop"; a name the song has no loop of
+is an error), `break <m> system|page|keep|auto [track <t>]` (a system
 or page break before the measure, or keeping it beside the one before, in the
 measure layouts of the track when it is shown alone or of the song when several
 tracks are, ADR-0152), `measure-spacing <m> <percent|none> [track <t>]` (the
@@ -401,8 +405,10 @@ the written tempo) and `"metronome"`; `sequence` puts them after
 `"duration"`, the others at the end. `sequence --count-in-at SECONDS` adds
 `"countIn": {"clicks", "interval"}` after them: the count-in for playback
 from there. `play --count-in` clicks it before playing, and `--loop FROM TO`
-loops a passage; without `--seconds`, a looped `play` stops after going round
-the loop twice.
+loops a passage, or `--loop-named NAME` one of the song's named loops, from
+the first time its first measure plays to the end of its last measure played
+from then on (ADR-0197); without `--seconds`, a looped `play` stops after
+going round the loop twice. `trainer` takes `--loop-named` too.
 
 `trainer` plays a loop pass after pass with the speed trainer (ADR-0195), on a
 player rendered block by block with no device: the first pass at the first of

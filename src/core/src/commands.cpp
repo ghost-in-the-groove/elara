@@ -49,6 +49,7 @@ void RemoveMeasures::apply(Song& song) {
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         mixChanges_.push_back(song.track(t).mixChanges());
     }
+    loops_ = song.loops();
 
     for (std::size_t m = at_; m < at_ + count_; ++m) {
         headers_.push_back(std::move(song.measureHeader(m)));
@@ -88,10 +89,12 @@ void RemoveMeasures::revert(Song& song) {
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         song.setMixChanges(t, std::move(mixChanges_[t]));
     }
+    song.setLoops(std::move(loops_));
     headers_.clear();
     measures_.clear();
     layouts_.clear();
     mixChanges_.clear();
+    loops_.clear();
 }
 
 // ---- Tracks ------------------------------------------------------------------
@@ -247,6 +250,12 @@ void SetMixChanges::swapWith(Song& song) {
     changes_ = std::move(previous);
 }
 
+void SetLoops::swapWith(Song& song) {
+    std::vector<NamedLoop> previous = song.loops();
+    song.setLoops(std::move(loops_)); // sorts them, or throws untouched
+    loops_ = std::move(previous);
+}
+
 void SetTrackName::swapWith(Song& song) {
     Track& track = song.track(track_);
     std::string previous = track.name();
@@ -287,11 +296,20 @@ std::size_t RemoveMeasures::heldBytes() const noexcept {
     for (const std::vector<MixChange>& changes : mixChanges_) {
         bytes += detail::heapBytes(changes);
     }
+    bytes += detail::heapBytes(loops_);
     return bytes;
 }
 
 std::size_t SetMixChanges::heldBytes() const noexcept {
     return detail::heapBytes(changes_);
+}
+
+std::size_t SetLoops::heldBytes() const noexcept {
+    std::size_t bytes = detail::heapBytes(loops_);
+    for (const NamedLoop& loop : loops_) {
+        bytes += loop.name.capacity();
+    }
+    return bytes;
 }
 
 std::size_t SetMeasureLayouts::heldBytes() const noexcept {
@@ -580,6 +598,36 @@ std::unique_ptr<Command> changeSection(const Song& song, std::size_t measure, st
     std::vector<std::unique_ptr<Command>> steps;
     steps.push_back(std::make_unique<SetMeasureHeader>(measure, std::move(header)));
     return std::make_unique<CommandGroup>("Change section", std::move(steps));
+}
+
+// ---- Named loops (ADR-0197) --------------------------------------------------------
+
+std::unique_ptr<Command> saveLoop(const Song& song, NamedLoop loop) {
+    if (loop.name.empty()) {
+        throw std::invalid_argument("Save loop: a loop needs a name");
+    }
+    if (loop.first > loop.last || loop.last >= song.measureCount()) {
+        throw std::invalid_argument("Save loop: not measures inside the song");
+    }
+    std::vector<NamedLoop> loops = song.loops();
+    const auto same = std::ranges::find(loops, loop.name, &NamedLoop::name);
+    if (same != loops.end() && *same == loop) {
+        return nullptr;
+    }
+    if (same != loops.end()) {
+        *same = std::move(loop);
+    } else {
+        loops.push_back(std::move(loop));
+    }
+    return std::make_unique<SetLoops>(std::move(loops), "Save loop");
+}
+
+std::unique_ptr<Command> removeLoop(const Song& song, std::string_view name) {
+    std::vector<NamedLoop> loops = song.loops();
+    if (std::erase_if(loops, [name](const NamedLoop& loop) { return loop.name == name; }) == 0) {
+        return nullptr;
+    }
+    return std::make_unique<SetLoops>(std::move(loops), "Remove loop");
 }
 
 // ---- Mix changes (ADR-0191) --------------------------------------------------------

@@ -378,6 +378,17 @@ void checkRepeatTimes(int times);
 /// naming the edit).
 [[nodiscard]] std::uint8_t endingBit(int time);
 
+/// A passage saved with the song to practise, by name (ADR-0197): measures
+/// `first` to `last` as written. The transport loops it from the first time
+/// `first` plays to the end of `last` played after it.
+struct NamedLoop {
+    std::string name{};
+    std::size_t first = 0;
+    std::size_t last = 0;
+
+    friend bool operator==(const NamedLoop&, const NamedLoop&) = default;
+};
+
 struct SongInfo {
     std::string title{};
     std::string subtitle{};
@@ -514,6 +525,19 @@ public:
     /// and std::invalid_argument when they are not one per measure.
     void setMeasureLayouts(LayoutScope scope, MeasureLayouts layouts);
 
+    // ---- Named loops (ADR-0197) --------------------------------------------
+    // They stay on their measures: measures inserted before a loop move it,
+    // inside it make it longer; measures removed make it shorter, or take it
+    // away with its last measure.
+
+    /// The passages saved to practise, in the order of their measures.
+    [[nodiscard]] const std::vector<NamedLoop>& loops() const noexcept { return loops_; }
+    /// Replaces the named loops, sorted here by their measures. Throws
+    /// std::invalid_argument for an empty name, two loops of one name, or a
+    /// loop whose measures are outside the song or the wrong way round; the
+    /// song keeps its loops then.
+    void setLoops(std::vector<NamedLoop> loops);
+
     /// Paper, staff size, margins, spacing and least distances (ADR-0153).
     [[nodiscard]] const LayoutSettings& layoutSettings() const noexcept { return settings_; }
     /// Throws std::invalid_argument as checkLayoutSettings() does.
@@ -581,6 +605,7 @@ private:
     std::vector<Track> tracks_;
     MeasureLayouts layouts_; // used when staves of several tracks are shown
     LayoutSettings settings_;
+    std::vector<NamedLoop> loops_;
 };
 
 /// The measure whose music measure `measure` of `staff`, a staff of `song`,

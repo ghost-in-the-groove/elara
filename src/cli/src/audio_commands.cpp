@@ -611,6 +611,29 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
     return kExitOk;
 }
 
+// The loop playback goes round: --loop FROM TO as given, or the song's loop
+// named by --loop-named, where `sequence` plays it (ADR-0197); none without
+// either.
+using LoopSpan = std::optional<std::pair<double, double>>;
+std::expected<LoopSpan, std::string> chosenLoop(const core::Song& song,
+                                                const audio::Sequence& sequence,
+                                                const std::vector<double>& seconds,
+                                                const std::string& name) {
+    if (name.empty()) {
+        return seconds.size() == 2 ? LoopSpan(std::pair{seconds[0], seconds[1]}) : LoopSpan();
+    }
+    const std::vector<core::NamedLoop>& loops = song.loops();
+    const auto found = std::ranges::find(loops, name, &core::NamedLoop::name);
+    if (found == loops.end()) {
+        return std::unexpected(std::format("the song has no loop named \"{}\"", name));
+    }
+    const auto span = sequence.passage(found->first, found->last);
+    if (!span) {
+        return std::unexpected(std::format("the loop \"{}\" is never played", name));
+    }
+    return LoopSpan(*span);
+}
+
 struct PlayOptions {
     std::string file;
     double from = 0.0;
@@ -618,14 +641,14 @@ struct PlayOptions {
     PracticeOptions practice;
     bool countIn = false;
     std::vector<double> loop; // from, to
+    std::string loopNamed;    // a loop of the song's, by name
     std::string soundFont;
     std::vector<std::string> sfz;
     std::string device;
 };
 
 int runPlay(bool json, const PlayOptions& options) {
-    const bool looping = options.loop.size() == 2;
-    if (looping && options.loop[1] <= options.loop[0]) {
+    if (options.loop.size() == 2 && options.loop[1] <= options.loop[0]) {
         return usageError("--loop needs its start before its end");
     }
     const auto song = openSong(options.file);
@@ -641,6 +664,11 @@ int runPlay(bool json, const PlayOptions& options) {
         return fail(bank.error());
     }
     const audio::Sequence sequence(*song, options.practice.sequence());
+    const auto loop = chosenLoop(*song, sequence, options.loop, options.loopNamed);
+    if (!loop) {
+        return fail(loop.error());
+    }
+    const bool looping = loop->has_value();
     audio::SystemAudio system;
     if (auto opened = system.open(audio::parseOutputDeviceChoice(options.device)); !opened) {
         return fail(opened.error());
@@ -651,7 +679,7 @@ int runPlay(bool json, const PlayOptions& options) {
     player.seek(options.from);
     const double from = player.position();
     if (looping) {
-        player.setLoop(options.loop[0], options.loop[1]);
+        player.setLoop((*loop)->first, (*loop)->second);
     }
     const audio::CountIn countIn = options.countIn ? sequence.countInAt(from) : audio::CountIn{};
     player.play(countIn);
@@ -659,8 +687,8 @@ int runPlay(bool json, const PlayOptions& options) {
 
     // Without --seconds: to the end, or into the loop and twice round it.
     using namespace std::chrono_literals;
-    const double loopFrom = looping ? std::clamp(options.loop[0], 0.0, sequence.duration()) : 0.0;
-    const double loopTo = looping ? std::clamp(options.loop[1], 0.0, sequence.duration()) : 0.0;
+    const double loopFrom = looping ? std::clamp((*loop)->first, 0.0, sequence.duration()) : 0.0;
+    const double loopTo = looping ? std::clamp((*loop)->second, 0.0, sequence.duration()) : 0.0;
     const bool inLoop = looping && from < loopTo;
     const double length = options.seconds > 0.0 ? options.seconds
                           : inLoop ? std::max(0.0, loopFrom - from) + (2.0 * (loopTo - loopFrom))
@@ -715,6 +743,7 @@ int runPlay(bool json, const PlayOptions& options) {
 struct TrainerOptions {
     std::string file;
     std::vector<double> loop;         // from, to: seconds at the first pass's speed
+    std::string loopNamed;            // or a loop of the song's, by name
     std::vector<int> speeds{50, 100}; // from, to: percent
     int step = 5;                     // percent
     int every = 1;                    // passes at each speed
@@ -737,7 +766,10 @@ struct TrainerPass {
 // is handed over while the pass before plays, as the app does, and the player
 // takes it as playback goes back to A.
 int runTrainer(bool json, const TrainerOptions& options) {
-    if (options.loop[1] <= options.loop[0]) {
+    if (options.loop.empty() == options.loopNamed.empty()) {
+        return usageError("trainer needs --loop or --loop-named");
+    }
+    if (options.loop.size() == 2 && options.loop[1] <= options.loop[0]) {
         return usageError("--loop needs its start before its end");
     }
     const audio::SpeedTrainer trainer{.from = options.speeds[0],
@@ -760,8 +792,12 @@ int runTrainer(bool json, const TrainerOptions& options) {
 
     TrainerPass pass{.speed = audio::trainerSpeed(trainer, 0)};
     auto sequence = sequenceAt(pass.speed);
-    pass.from = std::clamp(options.loop[0], 0.0, sequence->duration());
-    pass.to = std::clamp(options.loop[1], 0.0, sequence->duration());
+    const auto loop = chosenLoop(*song, *sequence, options.loop, options.loopNamed);
+    if (!loop) {
+        return fail(loop.error());
+    }
+    pass.from = std::clamp((*loop)->first, 0.0, sequence->duration());
+    pass.to = std::clamp((*loop)->second, 0.0, sequence->duration());
     if (pass.to - pass.from < 0.1) {
         return usageError("--loop must hold a tenth of a second of the song at least");
     }
@@ -1280,9 +1316,14 @@ void addAudioCommands(CLI::App& app, Context& context) {
     playCommand->add_option("--soundfont", playing->soundFont,
                             "Play the tracks with this SoundFont (SF2 or SF3)");
     playCommand->add_option("--sfz", playing->sfz, kSfzHelp)->type_name("[TRACKS=]FILE");
-    playCommand->add_option("--loop", playing->loop, "Loop from FROM to TO seconds")
-        ->expected(2)
-        ->type_name("FROM TO");
+    auto* playLoop =
+        playCommand->add_option("--loop", playing->loop, "Loop from FROM to TO seconds")
+            ->expected(2)
+            ->type_name("FROM TO");
+    playCommand
+        ->add_option("--loop-named", playing->loopNamed,
+                     "Loop the song's loop of this name, from the first time it plays")
+        ->excludes(playLoop);
     playCommand->add_option("--device", playing->device, kDeviceHelp);
     playCommand->callback(
         [&context, playing] { context.exitCode = runPlay(context.json, *playing); });
@@ -1293,12 +1334,16 @@ void addAudioCommands(CLI::App& app, Context& context) {
                    "pass at the speed the trainer gives it, and what each pass played");
     trainerCommand->add_option("file", training->file, "A .elara file or any file import reads")
         ->required();
+    auto* trainerLoop =
+        trainerCommand
+            ->add_option("--loop", training->loop,
+                         "Loop from FROM to TO seconds of the song at the first pass's speed")
+            ->expected(2)
+            ->type_name("FROM TO");
     trainerCommand
-        ->add_option("--loop", training->loop,
-                     "Loop from FROM to TO seconds of the song at the first pass's speed")
-        ->expected(2)
-        ->type_name("FROM TO")
-        ->required();
+        ->add_option("--loop-named", training->loopNamed,
+                     "Or loop the song's loop of this name, from the first time it plays")
+        ->excludes(trainerLoop);
     trainerCommand
         ->add_option(
             "--speeds", training->speeds,

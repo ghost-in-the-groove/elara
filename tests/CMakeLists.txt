@@ -49,6 +49,7 @@ elara_add_unit_tests(core
     core/test_layout_settings.cpp
     core/test_room.cpp
     core/test_room_survives.cpp
+    core/test_named_loops.cpp
     core/test_fill_rests.cpp
     core/test_fretting.cpp
     core/test_voice_lengths.cpp core/test_insert_mode.cpp

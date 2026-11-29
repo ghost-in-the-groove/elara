@@ -1198,6 +1198,18 @@ std::optional<double> Sequence::secondsAt(std::size_t measure, double fraction) 
     return played->start + std::clamp(fraction, 0.0, 1.0) * (played->end - played->start);
 }
 
+std::optional<std::pair<double, double>> Sequence::passage(std::size_t first,
+                                                           std::size_t last) const noexcept {
+    const auto from = std::ranges::find(measures_, first, &PlayedMeasure::measure);
+    const auto to = std::find_if(from, measures_.end(), [last](const PlayedMeasure& played) {
+        return played.measure == last;
+    });
+    if (to == measures_.end()) {
+        return std::nullopt;
+    }
+    return std::pair{from->start, to->end};
+}
+
 std::size_t Sequence::playedMeasureAt(double seconds) const noexcept {
     if (measures_.empty() || seconds > measures_.back().end) {
         return measures_.size();
