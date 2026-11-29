@@ -38,6 +38,7 @@ using elara::core::SetSongInfo;
 using elara::core::SetStartTempo;
 using elara::core::SetTrackMix;
 using elara::core::SetTrackName;
+using elara::core::SetTrackProgram;
 using elara::core::Song;
 using elara::core::SongInfo;
 using elara::core::Tempo;
@@ -289,6 +290,38 @@ TEST_CASE("The history counts the curves of the measures a step holds", "[core][
     Document doc(song);
     doc.execute(std::make_unique<ReplaceMeasure>(0, 0, 1, Measure{})); // holds the bent measure
     CHECK(doc.historyBytes() == bent);
+}
+
+TEST_CASE("A track plays another General MIDI program as one undo step", "[core][document]") {
+    Song song = smallSong();
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("drum-kit")));
+    Document doc(std::move(song));
+    const int clean = doc.song().track(1).instrument().midiProgram;
+    REQUIRE(clean == 27);
+
+    doc.execute(std::make_unique<SetTrackProgram>(1, 30));
+    CHECK(doc.song().track(1).instrument().midiProgram == 30);
+    CHECK(doc.song().track(0).instrument().midiProgram == clean);
+    CHECK(doc.undoName() == "Change sound");
+    // Only what plays changes: the pages stay as they are.
+    CHECK(doc.lastChanges() == elara::core::Changes{.notation = false, .sound = true});
+    // The rest of the instrument and the notes stay.
+    CHECK(doc.song().track(1).instrument().kind == elara::core::InstrumentKind::Fretted);
+    CHECK(doc.song().track(1).staff(0).measure(0) == smallSong().track(1).staff(0).measure(0));
+
+    // Out of range, a missing track, and a drum track, which plays the kit
+    // whatever its program: refused and not recorded.
+    CHECK_THROWS_AS(doc.execute(std::make_unique<SetTrackProgram>(1, 128)), std::invalid_argument);
+    CHECK_THROWS_AS(doc.execute(std::make_unique<SetTrackProgram>(1, -1)), std::invalid_argument);
+    CHECK_THROWS_AS(doc.execute(std::make_unique<SetTrackProgram>(9, 0)), std::out_of_range);
+    CHECK_THROWS_AS(doc.execute(std::make_unique<SetTrackProgram>(2, 1)), std::invalid_argument);
+    CHECK(doc.undoCount() == 1);
+    CHECK(doc.song().track(1).instrument().midiProgram == 30);
+
+    doc.undo();
+    CHECK(doc.song().track(1).instrument().midiProgram == clean);
+    doc.redo();
+    CHECK(doc.song().track(1).instrument().midiProgram == 30);
 }
 
 TEST_CASE("Content, header, info and tempo edits are undoable", "[core][document]") {

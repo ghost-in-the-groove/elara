@@ -412,6 +412,23 @@ add_test(NAME cli.edit_rejects_rename_of_a_missing_track
 set_tests_properties(cli.edit_rejects_rename_of_a_missing_track PROPERTIES
   PASS_REGULAR_EXPRESSION "step 2 \\(rename-track 3 Nobody\\)")
 
+# A track's General MIDI program, the sound it plays with (ADR-0206);
+# undoable as "Change sound". A drum track plays the kit whatever it says.
+add_test(NAME cli.edit_sets_track_program
+  COMMAND elara-cli --json edit "add-track electric-guitar" "add-track drum-kit" "program 0 29")
+set_tests_properties(cli.edit_sets_track_program PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"name\":\"Electric Guitar\",\"kind\":\"fretted\",\"program\":29,\"sound\":\"Overdriven Guitar\",\"mix\".*\"name\":\"Drums\",\"kind\":\"percussion\",\"program\":null,\"sound\":null,.*\"next\":\"Change sound\"")
+
+add_test(NAME cli.edit_rejects_program_on_drums
+  COMMAND elara-cli edit "add-track drum-kit" "program 0 5")
+set_tests_properties(cli.edit_rejects_program_on_drums PROPERTIES
+  PASS_REGULAR_EXPRESSION "step 2 \\(program 0 5\\).*plays the kit")
+
+add_test(NAME cli.edit_rejects_program_out_of_range
+  COMMAND elara-cli edit "add-track electric-guitar" "program 0 128")
+set_tests_properties(cli.edit_rejects_program_out_of_range PROPERTIES
+  PASS_REGULAR_EXPRESSION "step 2 \\(program 0 128\\).*from 0 to 127")
+
 add_test(NAME cli.edit_sets_track_mix
   COMMAND elara-cli --json edit "add-track electric-bass" "mix 0 0.5 -0.25 solo")
 set_tests_properties(cli.edit_sets_track_mix PROPERTIES
