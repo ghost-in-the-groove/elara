@@ -63,6 +63,7 @@ int main(int argc, char** argv) {
     addFileCommands(app, context);
     addFontCommands(app, context);
     addRenderCommands(app, context);
+    addPedalCommands(app, context);
     addUpdateCommands(app, context);
 
     try {

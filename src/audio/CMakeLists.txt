@@ -4,6 +4,7 @@ add_library(elara_audio STATIC
   src/offline_renderer.cpp
   src/output_device.cpp
   src/pitch_detector.cpp
+  src/pedal.cpp
   src/player.cpp
   src/sample_ring.cpp
   src/sequence.cpp
@@ -27,6 +28,7 @@ elara_target_warnings(elara_audio)
 # header is plain C++; JUCE stays an implementation detail behind a pimpl.
 add_library(elara_audio_juce STATIC
   backend_juce/src/microphone_input.cpp
+  backend_juce/src/midi_input.cpp
   backend_juce/src/system_audio.cpp)
 add_library(elara::audio_juce ALIAS elara_audio_juce)
 
@@ -53,7 +55,7 @@ target_compile_definitions(elara_audio_juce PRIVATE
   JUCE_DISABLE_JUCE_VERSION_PRINTING=1)
 target_compile_options(elara_audio_juce PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
 # Strict warnings for our file only; JUCE's module sources compile in this target too.
-elara_source_warnings(backend_juce/src/system_audio.cpp)
+elara_source_warnings(backend_juce/src/system_audio.cpp backend_juce/src/midi_input.cpp)
 
 # elara_audio_fluid: SoundFonts as sound banks, through FluidSynth (ADR-0043).
 # Its public header is plain C++; FluidSynth stays in its source.
