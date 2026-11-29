@@ -58,16 +58,20 @@ struct Rect {
 
 /// Where a click puts a note on standard notation (ADR-0200).
 struct NotePlace {
-    core::Caret caret; ///< as caretAt() picks it
-    int written = 0;   ///< the note written there, steps from C0 (C4 is 28)
-    Point head;        ///< the centre of the notehead it would show, for a preview
+    core::Caret caret;   ///< as caretAt() picks it
+    int written = 0;     ///< the note written there, steps from C0 (C4 is 28)
+    Point head;          ///< the centre of the notehead it would show, for a preview
+    double top = 0.0;    ///< the y of the staff's top line, for the ledger lines
+    double bottom = 0.0; ///< the y of its bottom line
+    double space = 1.0;  ///< its line space, for the notehead's size
     friend bool operator==(const NotePlace&, const NotePlace&) = default;
 };
 
 /// The note a click at `point` on `list` puts on a standard staff (not a
 /// percussion staff): the caret caretAt() picks, and the step of the staff
 /// under the point, half a staff space a step, read in the clef in force at
-/// the measure. The head is at the caret's beat, on that step. Empty when the
+/// the measure. The head is at the caret's beat, on that step, and the staff's
+/// lines say where ledger lines go between it and the staff. Empty when the
 /// point picks no caret, or the staff nearest to it is a tablature or a
 /// percussion staff.
 [[nodiscard]] std::optional<NotePlace> notePlaceAt(const DisplayList& list, const core::Song& song,

@@ -693,6 +693,13 @@ public:
     /// Puts the caret where a click at (x, y) on page `index` points, in staff
     /// spaces from the page's top-left corner. Returns whether it moved there.
     Q_INVOKABLE bool placeCaret(int index, double x, double y);
+    /// Notes by click (ADR-0200): the note a click at `x`, `y` (staff spaces)
+    /// on page `index` puts on a standard staff, as {"written" (steps from
+    /// C0), "name" ("E5"), "x" and "y" (the centre of its notehead), "top"
+    /// and "bottom" (the staff's outer lines), "space" (its line space)};
+    /// empty on tablature, a drum staff, away from the music or while the
+    /// page is behind the song.
+    Q_INVOKABLE [[nodiscard]] QVariantMap notePlaceAt(int index, double x, double y) const;
     /// Puts the caret on the first beat of `measure` (from 0), on its track,
     /// staff, voice and string: a measure past the song's end is its last.
     Q_INVOKABLE void caretToMeasure(int measure);

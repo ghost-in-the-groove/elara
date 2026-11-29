@@ -70,6 +70,10 @@ ApplicationWindow {
     /// How long after a digit a second one makes a two-digit fret, in
     /// milliseconds; 0 until another key. Given to the song shown.
     property int secondDigit: 700
+    /// Whether a click on a staff of notation puts a note (ADR-0200), in every
+    /// song shown; off, a click places the caret. Not kept from one run to
+    /// the next: a way of working turned on for a while.
+    property bool notesByClick: false
 
     onHasScoreChanged: {
         if (hasScore && showTuning) {
@@ -1198,6 +1202,14 @@ ApplicationWindow {
                         chosen: window.hasScore && score.insertMode
                         onTriggered: score.insertMode = !score.insertMode
                     }
+                    AppMenuItem {
+                        objectName: "notesByClickItem"
+                        text: qsTr("Notes by click")
+                        keys: KeyNames.native("Ctrl+Shift+N")
+                        enabled: window.hasScore
+                        chosen: window.hasScore && window.notesByClick
+                        onTriggered: window.notesByClick = !window.notesByClick
+                    }
                     AppMenu {
                         // For whoever types slowly (the competitor study): a
                         // longer time, or none, the digits making one fret
@@ -1776,6 +1788,8 @@ ApplicationWindow {
                 anchors.verticalCenterOffset: 1
                 document: score
                 editor: caretEditor
+                notesByClick: window.notesByClick
+                onNotesByClickRequested: window.notesByClick = !window.notesByClick
                 // Tools for the caret: there is none before a staff is shown.
                 enabled: score.caretPage >= 0
                 opacity: enabled ? 1.0 : 0.38
@@ -1925,6 +1939,7 @@ ApplicationWindow {
             anchors.right: rightDock.left
             document: score
             editor: caretEditor
+            notesByClick: window.notesByClick
             // The cursor shows while playing and where playback stopped, until
             // the score is touched: then the caret marks the place (ADR-0173).
             cursorSeconds: audio.playingSong || audio.position > 0 ? audio.position : -1
@@ -2257,6 +2272,11 @@ ApplicationWindow {
         sequence: "Ctrl+Shift+I"
         enabled: window.hasScore
         onActivated: score.insertMode = !score.insertMode
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+N"
+        enabled: window.hasScore
+        onActivated: window.notesByClick = !window.notesByClick
     }
     Shortcut {
         sequence: "Ctrl+Shift+R"
