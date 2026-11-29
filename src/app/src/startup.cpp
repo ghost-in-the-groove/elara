@@ -10,7 +10,9 @@
 #include <elara/update/check.hpp>
 
 #include "audio_controller.hpp"
+#include "caret_editor.hpp"
 #include "key_map.hpp"
+#include "keyboard_guide.hpp"
 #include "quit_as_crash.hpp"
 #include "recent_scores.hpp"
 #include "score_page.hpp"
@@ -820,6 +822,34 @@ void Startup::queueChosenKeys() {
               QStringLiteral("F6 was not given to the text command"));
         QMetaObject::invokeMethod(dialog, "close");
         keys->restoreAll();
+        return false;
+    });
+    steps_.emplace_back([this, check, popupShows] {
+        if (popupShows()) {
+            again_ = true;
+            return false;
+        }
+        auto* guide = window_->findChild<QObject*>(QStringLiteral("keyboardGuide"));
+        auto* keysDialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
+        if (guide == nullptr || keysDialog == nullptr) {
+            check(false, QStringLiteral("no keyboard guide"));
+            return false;
+        }
+        // F1 opens the keyboard guide (ADR-0205): every line of it, the note
+        // effects among them.
+        pressKey(Qt::Key_F1);
+        std::size_t lines = CaretEditor::kEffectCount;
+        for (const GuideSection& section : keyboardGuide()) {
+            lines += section.lines.size();
+        }
+        const int rows = guide->property("rows").value<QJSValue>().property("length").toInt();
+        check(guide->property("visible").toBool() && std::cmp_equal(rows, lines),
+              QStringLiteral("F1 showed a guide of %1 lines, not %2").arg(rows).arg(lines));
+        // Its button shows the Keys dialog in its place.
+        QMetaObject::invokeMethod(guide, "chooseKeys");
+        check(!guide->property("opened").toBool() && keysDialog->property("visible").toBool(),
+              QStringLiteral("Choose keys did not take the guide to the Keys dialog"));
+        QMetaObject::invokeMethod(keysDialog, "close");
         return false;
     });
 }

@@ -989,6 +989,17 @@ ApplicationWindow {
         menus: menuBar
     }
 
+    KeyboardGuide {
+        id: keyboardGuide
+
+        anchors.centerIn: parent
+        editor: caretEditor
+        onChooseKeys: {
+            close();
+            keysDialog.open();
+        }
+    }
+
     /// Gives the caret's measure the break `kind` (a ScoreDocument.Break), or
     /// lets it fall where the layout puts it when the measure has it already.
     function toggleBreak(kind: int) {
@@ -1808,6 +1819,13 @@ ApplicationWindow {
                         objectName: "findCommand"
                         text: qsTr("Find a command…")
                         onTriggered: commandPalette.show("")
+                    }
+                    AppMenuItem {
+                        command: "help.keyboardGuide"
+                        // The score's keys and the commands' (ADR-0205).
+                        objectName: "keyboardGuideItem"
+                        text: qsTr("Keyboard guide…")
+                        onTriggered: keyboardGuide.open()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
