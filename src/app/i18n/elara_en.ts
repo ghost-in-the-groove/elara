@@ -127,6 +127,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n note(s) moved: the hand&apos;s shifts go from %1 to %2.</source>
+        <translation>
+            <numerusform>%n note moved: the hand&apos;s shifts go from %1 to %2.</numerusform>
+            <numerusform>%n notes moved: the hand&apos;s shifts go from %1 to %2.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Exported %1. %2 left out %n thing(s).</source>
         <translation>
             <numerusform>Exported %1. %2 left out %n thing.</numerusform>
