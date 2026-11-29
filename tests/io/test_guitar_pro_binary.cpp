@@ -303,6 +303,53 @@ TEST_CASE("Guitar Pro 5.00: a mix table is read to its end, wah included", "[io]
     CHECK(bar2[0].notes[0].position == core::FretPosition{.string = 1, .fret = 3});
 }
 
+TEST_CASE("Guitar Pro 5: a mix table that takes some beats is a gradual change",
+          "[io][guitarpro]") {
+    const ImportResult result = load("swell.gp5");
+    const core::Song& song = result.song;
+    // Only the last table, whose beats run past the end, comes in at once.
+    CHECK(result.warnings ==
+          std::vector<std::string>{
+              "Guitar: gradual volume and pan changes written as sudden ones (measure 3)"});
+    CHECK(core::validate(song).empty());
+    CHECK(song.track(0).mix() == core::TrackMix{.volume = 0.8125, .pan = 0.0});
+    using core::Fraction;
+    using core::MixParameter;
+    CHECK(
+        song.track(0).mixChanges() ==
+        std::vector<core::MixChange>{
+            // The volume falls from the fader's 13 of 16 to 4 over the
+            // second and third beats, and the balance moves full left over
+            // six beats: three in measure 1, three eighths in measure 2.
+            {.measure = 0,
+             .offset = Fraction(1, 4),
+             .parameter = MixParameter::Volume,
+             .value = 0.8125,
+             .gradual = true},
+            {.measure = 0,
+             .offset = Fraction(1, 4),
+             .parameter = MixParameter::Pan,
+             .value = 0.0,
+             .gradual = true},
+            {.measure = 0,
+             .offset = Fraction(3, 4),
+             .parameter = MixParameter::Volume,
+             .value = 0.25},
+            {.measure = 1, .offset = Fraction(3, 8), .parameter = MixParameter::Pan, .value = -1.0},
+            // The rise over eight beats meets the table on measure 3 first,
+            // so it moves to that table's 8 of 16.
+            {.measure = 1,
+             .offset = Fraction(5, 8),
+             .parameter = MixParameter::Volume,
+             .value = 0.25,
+             .gradual = true},
+            {.measure = 2, .parameter = MixParameter::Volume, .value = 0.5},
+            {.measure = 2,
+             .offset = Fraction(1, 2),
+             .parameter = MixParameter::Pan,
+             .value = 1.0}});
+}
+
 TEST_CASE("Guitar Pro 4: a band keeps its instruments, drums and tempo changes",
           "[io][guitarpro]") {
     const ImportResult result = load("quartet.gp4");
@@ -325,8 +372,8 @@ TEST_CASE("Guitar Pro 4: a band keeps its instruments, drums and tempo changes",
     CHECK(song.track(2).mix() == core::TrackMix{.volume = 1.0, .pan = 0.0});
     CHECK(song.track(3).mix() == core::TrackMix{.volume = 0.8125, .pan = 0.0});
     // The drums' mix table in measure 2 turns them down to 10 of 16 and moves
-    // them to balance 12 (half right) over four beats, written at once
-    // (ADR-0191).
+    // them to balance 12 (half right) over four beats; it is the song's last
+    // beat, so the move is written at once (ADR-0191, ADR-0194).
     CHECK(song.track(2).mixChanges() ==
           std::vector<core::MixChange>{
               {.measure = 1, .parameter = core::MixParameter::Volume, .value = 0.625},
