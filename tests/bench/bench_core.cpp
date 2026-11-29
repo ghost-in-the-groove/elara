@@ -169,6 +169,25 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
         return elara::core::validate(song).size();
     };
 
+    // The short and long voices of every track, as the app finds them after a
+    // layout: whole, then after an edit of one measure, given what was found
+    // in the song before it.
+    std::vector<std::size_t> shown(song.trackCount());
+    for (std::size_t t = 0; t < shown.size(); ++t) {
+        shown[t] = t;
+    }
+    BENCHMARK("find the short and long voices of the large song's 20 tracks") {
+        return elara::core::voiceLengthIssues(song, shown).size();
+    };
+    {
+        const auto found = elara::core::voiceLengthIssues(song, shown);
+        elara::core::Song edited = song;
+        edited.track(0).staff(0).measure(250).voices[0].beats.pop_back();
+        BENCHMARK("find them again after an edit of one measure") {
+            return elara::core::voiceLengthIssues(edited, shown, &song, found).size();
+        };
+    }
+
     // Song::tempoAt() walks the headers from the start: asking it at every
     // measure of a song with a change in each is the worst case.
     elara::core::Song changing = song;

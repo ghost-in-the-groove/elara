@@ -11,6 +11,7 @@
 #include <elara/core/entry.hpp>
 #include <elara/core/measure_layout.hpp>
 #include <elara/core/song.hpp>
+#include <elara/core/validation.hpp>
 #include <elara/io/result.hpp>
 #include <elara/notation/display_list.hpp>
 #include <elara/notation/layout_issues.hpp>
@@ -98,6 +99,10 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(double staffSpace READ staffSpace NOTIFY layoutChanged)
     Q_PROPERTY(int layoutMilliseconds READ layoutMilliseconds NOTIFY layoutChanged)
     Q_PROPERTY(int layoutIssueCount READ layoutIssueCount NOTIFY layoutIssuesChanged)
+    /// How many voices of the tracks shown do not fill their measure, short
+    /// or long; found on the layout worker, again only in the measures an
+    /// edit replaced (core::voiceLengthIssues()).
+    Q_PROPERTY(int measureIssueCount READ measureIssueCount NOTIFY measureIssuesChanged)
     Q_PROPERTY(QStringList nameFilters READ nameFilters CONSTANT)
     // Editing.
     Q_PROPERTY(QString songTitle READ songTitle NOTIFY songChanged)
@@ -283,6 +288,16 @@ public:
     /// Puts the caret on the measure of issue `index` of layoutIssueList(),
     /// on the staff whose ink it is.
     Q_INVOKABLE void showLayoutIssue(int index);
+    [[nodiscard]] int measureIssueCount() const {
+        return measureIssues_ ? static_cast<int>(measureIssues_->size()) : 0;
+    }
+    /// The voices that do not fill their measure, one line each, in the order
+    /// of the song ("Measure 3, Guitar: 5/8 short").
+    Q_INVOKABLE QStringList measureIssueList() const;
+    /// Puts the caret in the voice of issue `index` of measureIssueList():
+    /// after its last beat when it is short, so that typing goes on there, and
+    /// on its first beat when it is long.
+    Q_INVOKABLE void showMeasureIssue(int index);
     /// File dialog filters for the files open() reads.
     [[nodiscard]] static QStringList nameFilters();
 
@@ -439,6 +454,10 @@ public:
     Q_INVOKABLE QVariantMap layoutAdjustmentCount(bool selected) const;
     /// Clears what layoutAdjustmentCount() counts.
     Q_INVOKABLE void clearLayoutAdjustments(bool selected);
+    /// Fills with rests the short voices of the tracks shown in the selected
+    /// measures, or else in the caret's measure, as one undo step (core::
+    /// fillRests()), and says how many it could not fill.
+    Q_INVOKABLE void fillWithRests();
     [[nodiscard]] QVariantList caretGrips() const;
     /// Gives column `column` of the caret's measure (caretGrips()) `quarters`
     /// quarter staff spaces of room, as one undo step (core::setColumnRoom()).
@@ -787,6 +806,7 @@ signals:
     /// The layout issues changed: a layout changed a page that had some, or
     /// found some on a page it changed.
     void layoutIssuesChanged();
+    void measureIssuesChanged();
     void historyChanged();
     /// An edit, an undo or a redo changed what the score shows (not only how
     /// the song sounds, as a fader does). Comes after songChanged() and
@@ -907,6 +927,9 @@ private:
     std::shared_ptr<LayoutMemories> layoutMemories_;
     std::vector<PageIssues> pageIssues_; ///< of each of pages_
     int layoutIssueCount_ = 0;
+    /// The voices of the tracks shown that do not fill their measure, in
+    /// pagesSong_; the same list while a layout finds nothing new.
+    std::shared_ptr<const std::vector<core::Issue>> measureIssues_;
     /// The caret, the input duration, the digit waiting for a second one, the
     /// selection and the measures copied (ADR-0127).
     core::EditSession session_;

@@ -64,7 +64,7 @@ sixth string of a guitar sounds F#2.
 | `chord_name.hpp` | `ChordPitch` and `splitChordName()`: a chord symbol's name as its root, suffix and bass ("Bb7/F"), for writers and transposition (ADR-0080). |
 | `retune.hpp` | `Retuning` and `makeRetune()`: one undo step that gives a fretted staff another tuning and capo, keeping its notes' pitches (frets move, as in transposition) or their frets (pitches move, spelled in the key; `Retune`) (ADR-0046). |
 | `performance.hpp` | `soundingNotes(song)`: every note as it sounds (start and length in whole notes from the start of the song, ties joined, velocity from the dynamic and ramped under hairpins (ADR-0078), grace notes borrowing time from the beat before or their own (ADR-0079), and the measure, beat, grace and note of its attack, where playback finds its articulations; `beatOf()` and `noteOf()` find its beat and note, in the measure repeated for a measure repeat, whose music sounds in the measure with the sign, ADR-0102), ordered by time, each voice read on its own thread; what MIDI export writes and the sequencer builds on (ADR-0009, ADR-0017). `applyTripletFeel()` swings them, and `playedOffset()` says where any place written in a measure is played with its triplet feel (ADR-0104), so playback and MIDI export place the pedal and mix changes as they place notes. |
-| `validation.hpp` | `voiceFill()` (empty, incomplete, complete, overfull), `voiceGap()` (the time a voice is short, or long when negative), `fillWithRests()` and `restsToFill()` (the rests it would append), `splitBeatAt()` (a beat split into tied beats so that one starts at a time, sounding the same; ADR-0096) and `validate(song)`, which lists every `Issue`: voices that do not fill their measure, fret positions on missing strings, beyond the neck, sounding another pitch or on a staff without tuning, two notes on one string, ties with nothing to tie from. |
+| `validation.hpp` | `voiceFill()` (empty, incomplete, complete, overfull), `voiceGap()` (the time a voice is short, or long when negative), `fillWithRests()` and `restsToFill()` (the rests it would append), `splitBeatAt()` (a beat split into tied beats so that one starts at a time, sounding the same; ADR-0096), `voiceLengthIssues()` (the short and long voices of some tracks, summed again only in the measures a song does not share with the one checked before) and `validate(song)`, which lists every `Issue`: voices that do not fill their measure, fret positions on missing strings, beyond the neck, sounding another pitch or on a staff without tuning, two notes on one string, ties with nothing to tie from. |
 
 ## Utilities
 
@@ -100,6 +100,11 @@ quarter: quarter + half, never a dotted half; 6/8 uses dotted rests by beat).
 It changes nothing and returns false when the gap cannot be written that way.
 `restsToFill()` gives those rests without changing the voice, and `voiceGap()`
 how much is missing or over, so that a report can say both.
+`voiceLengthIssues()` lists the short and long voices of the tracks given, as
+`validate()` does; given the song checked before and what it found there, it
+keeps what was found in every measure the two songs share (the same address,
+ADR-0051) under the same time signature, so that the app checks after an edit
+only the measures it replaced.
 `splitBeatAt()` makes a beat start at a time inside another: the beat splits
 into plain or dotted values tied to each other, the first keeping what the
 beat holds and the others what spans beats (ADR-0096); tuplets and beats with

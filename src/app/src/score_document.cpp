@@ -69,6 +69,8 @@ struct ScoreLayout {
     std::shared_ptr<const std::vector<notation::DisplayList>> pages;
     std::vector<PageIssues> issues; ///< of each page (ADR-0150)
     int issueCount = 0;
+    /// The voices of the tracks shown that do not fill their measure.
+    std::shared_ptr<const std::vector<core::Issue>> measureIssues;
     int track = 0;
     ScoreDocument::View view = ScoreDocument::View::Both;
     bool continuous = false; ///< the pages are strips of one endless page
@@ -93,6 +95,10 @@ struct LayoutMemory {
     std::shared_ptr<const std::vector<notation::DisplayList>> pages;
     std::vector<PageIssues> issues; ///< of each of pages
     int issueCount = 0;
+    /// The song whose short and long voices `measureIssues` are, kept so that
+    /// the next layout compares its measures with those (ADR-0051).
+    std::shared_ptr<const core::Song> checked;
+    std::shared_ptr<const std::vector<core::Issue>> measureIssues;
     double staffSpace = 0.0;
     bool hasTablature = false;
 };
@@ -288,6 +294,28 @@ void findIssues(ScoreLayout& result, const notation::EngravingFont& font,
     memory.issueCount = result.issueCount;
 }
 
+// Finds the voices of `tracks` that do not fill their measure, again only in
+// the measures `song` does not share with the song the memory checked last;
+// hands back the same list when they are the same, so that the interface sees
+// no change.
+void findMeasureIssues(ScoreLayout& result, const std::shared_ptr<const core::Song>& song,
+                       std::span<const std::size_t> tracks, LayoutMemory& memory) {
+    static const auto none = std::make_shared<const std::vector<core::Issue>>();
+    const std::vector<core::Issue>* before = memory.measureIssues.get();
+    std::vector<core::Issue> found = core::voiceLengthIssues(
+        *song, tracks, memory.checked.get(),
+        before != nullptr ? std::span(*before) : std::span<const core::Issue>{});
+    if (before != nullptr && found == *before) {
+        result.measureIssues = memory.measureIssues;
+    } else {
+        result.measureIssues =
+            found.empty() ? none
+                          : std::make_shared<const std::vector<core::Issue>>(std::move(found));
+    }
+    memory.checked = song;
+    memory.measureIssues = result.measureIssues;
+}
+
 // Lays out `track` (or every track) of `song` as `view` on A4 pages or, when
 // `continuous`, on one endless page cut into strips as high as A4 pages
 // (ADR-0057), and finds their layout issues. Goes through the memory of that
@@ -312,6 +340,7 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.pages = memory.pages;
         result.issues = memory.issues;
         result.issueCount = memory.issueCount;
+        result.measureIssues = memory.measureIssues;
         result.staffSpace = memory.staffSpace;
         result.hasTablature = memory.hasTablature;
         result.kept = true;
@@ -342,6 +371,7 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
             std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
         result.pages = std::make_shared<const std::vector<notation::DisplayList>>(std::move(pages));
         findIssues(result, *font, page, memory);
+        findMeasureIssues(result, song, tracks, memory);
         memory.staffSpace = result.staffSpace;
         memory.hasTablature = result.hasTablature;
         memory.song = std::move(song);
@@ -1094,9 +1124,14 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     const bool issuesMoved = layout.issues != pageIssues_;
     pageIssues_ = layout.issues;
     layoutIssueCount_ = layout.issueCount;
+    const bool measuresMoved = layout.measureIssues != measureIssues_;
+    measureIssues_ = layout.measureIssues;
     emit layoutChanged();
     if (issuesMoved) {
         emit layoutIssuesChanged();
+    }
+    if (measuresMoved) {
+        emit measureIssuesChanged();
     }
     clampCaret();
     placeCaretBox();
@@ -1195,6 +1230,62 @@ void ScoreDocument::showLayoutIssue(int index) {
         placeCaretAt(caret);
         return;
     }
+}
+
+QStringList ScoreDocument::measureIssueList() const {
+    QStringList lines;
+    if (!measureIssues_ || !pagesSong_) {
+        return lines;
+    }
+    const core::Song& song = *pagesSong_;
+    lines.reserve(static_cast<qsizetype>(measureIssues_->size()));
+    for (const core::Issue& issue : *measureIssues_) {
+        const core::Track& track = song.track(issue.track);
+        QString where = qstring(track.name());
+        if (track.staffCount() > 1) {
+            where = tr("%1, staff %2").arg(where).arg(issue.staff + 1);
+        }
+        if (issue.voice > 0) {
+            where = tr("%1, voice %2").arg(where).arg(issue.voice + 1);
+        }
+        const core::Fraction gap =
+            core::voiceGap(track.staff(issue.staff).measure(issue.measure).voices[issue.voice],
+                           song.measureHeader(issue.measure).timeSignature);
+        lines.append(gap > core::Fraction(0)
+                         ? tr("Measure %1, %2: %3 short")
+                               .arg(issue.measure + 1)
+                               .arg(where, qstring(gap.toString()))
+                         : tr("Measure %1, %2: %3 long")
+                               .arg(issue.measure + 1)
+                               .arg(where, qstring((core::Fraction(0) - gap).toString())));
+    }
+    return lines;
+}
+
+void ScoreDocument::showMeasureIssue(int index) {
+    if (!document_ || !measureIssues_ || index < 0 ||
+        static_cast<std::size_t>(index) >= measureIssues_->size()) {
+        return;
+    }
+    const core::Issue& issue = (*measureIssues_)[static_cast<std::size_t>(index)];
+    const core::Song& song = document_->song();
+    if (issue.track >= song.trackCount() || issue.measure >= song.measureCount() ||
+        issue.staff >= song.track(issue.track).staffCount()) {
+        return;
+    }
+    core::Caret caret = session_.caret();
+    caret.track = issue.track;
+    caret.staff = issue.staff;
+    caret.measure = issue.measure;
+    caret.voice = issue.voice;
+    caret.beat = issue.kind == core::IssueKind::VoiceIncomplete
+                     ? song.track(issue.track)
+                           .staff(issue.staff)
+                           .measure(issue.measure)
+                           .voices[issue.voice]
+                           .beats.size() // the free slot after its last beat
+                     : 0;
+    placeCaretAt(caret);
 }
 
 // ---- Practice -----------------------------------------------------------------
@@ -1790,6 +1881,34 @@ void ScoreDocument::clearLayoutAdjustments(bool selected) {
     const auto [first, last] = adjustedMeasures(selected);
     execute(
         core::resetLayout(document_->song(), shownScope(), first, last, core::LayoutParts::all()));
+}
+
+void ScoreDocument::fillWithRests() {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    const std::size_t at = session_.caret().measure;
+    const auto [first, last] =
+        session_.hasSelection() ? adjustedMeasures(true) : std::pair{at, at + 1};
+    std::vector<std::unique_ptr<core::Command>> commands;
+    std::size_t left = 0;
+    for (const std::size_t t : shownTracks(song, track_)) {
+        core::RestFill fill = core::fillRests(song, t, first, last);
+        left += fill.left;
+        if (fill.command) {
+            commands.push_back(std::move(fill.command));
+        }
+    }
+    if (commands.size() == 1) {
+        execute(std::move(commands.front()));
+    } else if (!commands.empty()) {
+        execute(std::make_unique<core::CommandGroup>("Fill with rests", std::move(commands)));
+    }
+    if (left > 0) {
+        emit notice(tr("%n voice(s) could not be filled: no rests add up to what they lack.", "",
+                       static_cast<int>(left)));
+    }
 }
 
 void ScoreDocument::setTimeSignature(int numerator, int denominator) {
