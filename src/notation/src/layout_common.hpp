@@ -9,6 +9,7 @@
 #include <elara/core/instrument.hpp>
 #include <elara/core/measure.hpp>
 #include <elara/core/signature.hpp>
+#include <elara/core/song.hpp>
 #include <elara/notation/display_list.hpp>
 #include <elara/notation/smufl.hpp>
 #include <elara/notation/staff_layout.hpp>
@@ -23,6 +24,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -445,20 +447,24 @@ inline constexpr double kTuningStringSpace = 0.8; // between two retuned strings
 
 /// What is written above a staff over its beats. Chord symbols: each name
 /// centred over its column with its diagram under it on staves with frets, all
-/// of a line on one baseline above the technique lanes. Beat texts and tuning
-/// changes above them, each starting at its column; one that would run into
-/// the one before it goes on a row above. They take no room between the
-/// columns.
+/// of a line on one baseline above the technique lanes. Beat texts, tuning
+/// changes and sound changes above them, each starting at its column; one that
+/// would run into the one before it goes on a row above. They take no room
+/// between the columns.
 class AboveRow {
 public:
-    /// `diagrams`: the staff has frets, so diagrams show.
-    AboveRow(const EngravingFont& font, bool diagrams) : font_(font), diagrams_(diagrams) {}
+    /// `diagrams`: the staff has frets, so diagrams show. `mix`: the mix
+    /// changes of the staff's track when the row writes its sound changes
+    /// (ADR-0208), above the track's first staff; none otherwise.
+    AboveRow(const EngravingFont& font, bool diagrams, std::span<const core::MixChange> mix = {})
+        : font_(font), diagrams_(diagrams), mix_(mix) {}
 
     /// Reads the chord symbols and texts of measure `m` of `staff`, one of
-    /// each per start (the first voice's), and the strings its tuning change
-    /// retunes (ADR-0201); gives the columns of `ink` (in time order) the
-    /// chord symbols' reach; a column with no ink is added where one starts and
-    /// no notes do. `centre` is where a symbol's middle lies from its column's x.
+    /// each per start (the first voice's), the strings its tuning change
+    /// retunes (ADR-0201) and the track's sound changes in it (ADR-0208); gives
+    /// the columns of `ink` (in time order) the chord symbols' reach; a column
+    /// with no ink is added where one starts and no notes do. `centre` is
+    /// where a symbol's middle lies from its column's x.
     void collect(const core::Staff& staff, std::size_t m, std::vector<ColumnInk>& ink,
                  double centre);
 
@@ -468,7 +474,7 @@ public:
               std::size_t measure);
 
     [[nodiscard]] bool empty() const noexcept {
-        return marks_.empty() && texts_.empty() && tunings_.empty();
+        return marks_.empty() && texts_.empty() && tunings_.empty() && sounds_.empty();
     }
 
     /// Places the line's chord symbols above `top` (the highest ink of the
@@ -480,9 +486,10 @@ public:
 private:
     struct Read {
         core::Fraction start;
-        core::Fraction length; // of its beat
+        core::Fraction length; // of its beat; 0 for a sound change between beats
         const core::ChordSymbol* symbol = nullptr;
         const std::string* text = nullptr;
+        int program = -1; // a sound change's General MIDI program; -1 for none
     };
 
     struct Mark {
@@ -512,7 +519,16 @@ private:
         std::size_t measure = 0;
     };
 
-    // Places the line's texts and tuning changes above `top`, rows upwards.
+    // A sound change: the program's name from its column (ADR-0208).
+    struct SoundMark {
+        std::string_view name;
+        double left = 0.0;
+        std::size_t measure = 0;
+        SymbolNumber number = 0;
+    };
+
+    // Places the line's texts, tuning and sound changes above `top`, rows
+    // upwards.
     void placeTexts(DisplayList& list, double top, double width);
 
     // How wide a tuning change is drawn.
@@ -534,11 +550,13 @@ private:
 
     const EngravingFont& font_;
     bool diagrams_;
-    std::vector<Read> read_;          // of the measure read last
-    std::vector<Retuned> retuned_;    // of the measure read last
-    std::vector<Mark> marks_;         // of the line
-    std::vector<TextMark> texts_;     // of the line
-    std::vector<TuningMark> tunings_; // of the line
+    std::span<const core::MixChange> mix_; // the track's, by measure (ADR-0208)
+    std::vector<Read> read_;               // of the measure read last
+    std::vector<Retuned> retuned_;         // of the measure read last
+    std::vector<Mark> marks_;              // of the line
+    std::vector<TextMark> texts_;          // of the line
+    std::vector<TuningMark> tunings_;      // of the line
+    std::vector<SoundMark> sounds_;        // of the line
 };
 
 // ---- Lyrics (ADR-0084) -----------------------------------------------------------------

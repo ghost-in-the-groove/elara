@@ -120,12 +120,14 @@ std::string harmonicFret(const core::Harmonic& harmonic, int fret) {
 
 class TabWriter final : public StaffWriter {
 public:
+    /// `mix`: the track's mix changes when the staff is its first, whose
+    /// sound changes it writes when alone (ADR-0208).
     TabWriter(const core::Song& song, const core::Staff& staff, const EngravingFont& font,
-              bool alone)
+              bool alone, std::span<const core::MixChange> mix)
         : StaffWriter(font, kLineSpace * (staff.tuning()->stringCount() - 1),
                       static_cast<std::size_t>(staff.tuning()->stringCount())),
           song_(song), staff_(staff), alone_(alone), lanes_(font), dynamics_(font),
-          aboveRow_(font, true), lyrics_(staff) {}
+          aboveRow_(font, true, mix), lyrics_(staff) {}
 
     double header(std::size_t first) override {
         measure_ = first;
@@ -748,7 +750,7 @@ private:
     std::vector<double> rhythmX_;    // the stems' x
     TechniqueLanes lanes_;
     DynamicMarks dynamics_;
-    AboveRow aboveRow_; // chord symbols and beat text, when alone (ADR-0080, ADR-0081)
+    AboveRow aboveRow_; // chord symbols, beat text, tuning and sound changes, when alone
     LyricsRow lyrics_;  // when alone (ADR-0084)
     std::size_t measureIndex_ = 0;
     core::MeasureRepeat repeat_ = core::MeasureRepeat::None; // the sign of the measure read
@@ -762,7 +764,11 @@ private:
 std::unique_ptr<StaffWriter> makeTabWriter(const core::Song& song, std::size_t track,
                                            std::size_t staff, const EngravingFont& font,
                                            bool alone) {
-    return std::make_unique<TabWriter>(song, song.track(track).staff(staff), font, alone);
+    const core::Track& part = song.track(track);
+    return std::make_unique<TabWriter>(song, part.staff(staff), font, alone,
+                                       staff == 0
+                                           ? std::span<const core::MixChange>(part.mixChanges())
+                                           : std::span<const core::MixChange>());
 }
 
 } // namespace elara::notation::detail
