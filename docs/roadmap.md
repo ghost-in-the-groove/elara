@@ -238,11 +238,16 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] Overdriven and distortion guitar tracks keep their drive when an SFZ
       library plays them: a drive stage after the sampler, chosen by the
       track's instrument, in `render-audio` and the app (ADR-0203)
-- [x] A track's sound changed after it is made: its General MIDI program
+- [ ] A track's sound changed after it is made: its General MIDI program
   - [x] The model, one undo step "Change sound", the 128 programs named, the
         `edit` step `program` (ADR-0206)
   - [x] In the app: the sound of each track chosen in the song panel and in
         Sound > Track sound, the programs by family, named in each language
+  - [x] Changing during the song, as a mix change of the program: in the
+        model, playback and the native format, `edit` step
+        `mix-change <track> <m> program <n>` (ADR-0208)
+  - [ ] Sound changes read from Guitar Pro, MIDI and MusicXML and written to
+        MIDI and MusicXML, shown in the score and set in the app
 - [x] Mixer (volume, pan, mute, solo): playback (ADR-0020) and the app, in the song panel (ADR-0039)
   - [x] Volume and pan changing during the song: in the model, playback and the
         native format, read from Guitar Pro 3-8, `edit` step `mix-change`

@@ -46,7 +46,15 @@ Three targets with different rules:
   A sound with two channels of its own (`TrackSound::stereo()`, a SoundFont's)
   renders them with `renderStereo()` into a right buffer the song is loaded
   with; the mix takes each at twice its side's level, so that the track's pan
-  balances them and the middle is as loud as a mono sound's (ADR-0207);
+  balances them and the middle is as loud as a mono sound's (ADR-0207).
+  A track whose program changes during the song (ADR-0208) plays a set of
+  the bank's sounds, one per program (`src/program_set.hpp`): playback turns
+  the sequence's program points into `EventKind::Program` events, after the
+  releases at their time and before the attacks, that choose the sound the
+  next notes are struck on (`TrackSound::changeProgram()`); a key's release
+  goes to the sound that struck it, every sound renders, and a seek or a
+  loop chooses the program in force where it lands. The player keeps the
+  set while the programs stay the same;
 - SFZ instruments (ADR-0066): `parseSfz()`/`readSfz()` read the text format
   into regions (`SfzProgram`, `SfzRegion`), listing the opcodes not played,
   and `SfzBank` plays them through a sampler of Elara's own: WAV and FLAC

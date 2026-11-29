@@ -123,22 +123,27 @@ struct TrackMix {
     friend bool operator==(const TrackMix&, const TrackMix&) = default;
 };
 
-/// What a mix change sets (ADR-0191): the fader or the pan of TrackMix.
+/// What a mix change sets (ADR-0191): the fader or the pan of TrackMix, or
+/// the General MIDI program the track plays (ADR-0208), as Guitar Pro's mix
+/// table holds them together.
 enum class MixParameter : std::uint8_t {
     Volume,
     Pan,
+    Program,
 };
 template <>
 struct EnumNames<MixParameter> {
-    static constexpr auto kNames = std::to_array<std::string_view>({"volume", "pan"});
+    static constexpr auto kNames = std::to_array<std::string_view>({"volume", "pan", "program"});
 };
-static_assert(namesEnd(MixParameter::Pan));
+static_assert(namesEnd(MixParameter::Program));
 
 /// A track's volume or pan changing during the song (ADR-0191): from
 /// `offset` whole notes into `measure` on, the parameter is `value`, in
 /// TrackMix's range (volume 0 to 1, pan -1 to 1). A gradual change moves from
 /// there to the next change of the same parameter, reached at that change; with
 /// none after it, it holds. Before a parameter's first change, TrackMix holds.
+/// A program change (ADR-0208) is a whole number from 0 to 127 and never
+/// gradual; before the first one, the instrument's program holds.
 struct MixChange {
     std::size_t measure = 0;
     Fraction offset{};
@@ -514,8 +519,10 @@ public:
     /// Replaces the mix changes of track `index` (ADR-0191), sorted here.
     /// Throws std::out_of_range for a missing track and std::invalid_argument
     /// for a change outside the song's measures (an offset past its measure's
-    /// length), a value outside TrackMix's range, or two changes of one
-    /// parameter at one position; the track keeps its changes then.
+    /// length), a value outside TrackMix's range, two changes of one parameter
+    /// at one position, or a program change that is not a whole number from 0
+    /// to 127, is gradual or is on a drum track (ADR-0208); the track keeps
+    /// its changes then.
     void setMixChanges(std::size_t index, std::vector<MixChange> changes);
 
     /// Inserts `count` empty measures before measure `at` (at == measureCount()

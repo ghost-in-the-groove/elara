@@ -1,0 +1,50 @@
+# 0208. A track's sound changing during the song
+
+- Status: Accepted
+- Date: 2026-11-29
+
+## Context
+
+A track's General MIDI program can be changed (ADR-0206), but only for the
+whole song. Players switch sounds within a track all the time: a clean
+guitar for the verse and an overdriven one for the chorus, a nylon intro
+before the steel strings come in. Guitar Pro keeps such a switch in its mix
+table, beside the volume, pan and tempo changes; MIDI files send a program
+change on the track's channel; MusicXML writes a `<midi-instrument>` in a
+`<sound>`. Elara's importers drop them: an import sweep over 246 public Guitar
+Pro files found them in 9 of them, each warned as "instrument changes dropped".
+
+Volume and pan already change during the song (ADR-0191): a list of changes
+on the track, at a measure and an offset, that moves with its measures, is
+undone as one step, saved, sequenced as points in seconds and played.
+
+## Decision
+
+- A program change is a mix change of a third parameter,
+  `MixParameter::Program`: from its place on, the track plays General MIDI
+  program `value` (a whole number from 0 to 127). It is never gradual, and a
+  drum track takes none, as it plays the kit (ADR-0206). Before the first one
+  the instrument's program holds. It is stored, moved, edited and undone with
+  the volume and pan changes, as Guitar Pro's mix table holds them together.
+- The native format writes it under a key of its own, `programChanges`, so
+  that an Elara that does not know it opens the song without it.
+- The sequence gives its points (`mixPoints(track, MixParameter::Program)`), and
+  playback turns them into `EventKind::Program` events at their times: after
+  the releases there, before the attacks.
+- A track with program changes plays a set of sounds, one for each program it
+  uses, made from the bank like any track's. Notes struck after a change sound
+  on its program's sound; a release, glide or legato goes to the sound that
+  struck its key, and every sound renders, so the notes of the sound before
+  ring on through the change. A seek or a loop selects the program in force
+  where it lands. The set is stereo when all its sounds are (ADR-0207).
+- The player keeps a track's sounds when the programs it plays are the same
+  (ADR-0120).
+
+## Consequences
+
+- An overdriven chorus plays through the drive when an SFZ library plays the
+  guitars (ADR-0203): the set holds one sound with the drive and one without.
+- A track with program changes holds one sound per program; a SoundFont shares
+  its samples among them (ADR-0146), so each costs a synthesizer, not a copy.
+- The importers, MIDI and MusicXML export, the score's marks and the app's
+  editing follow in their own changes.

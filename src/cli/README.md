@@ -206,9 +206,11 @@ ADR-0206),
 `insert-measures <at> [n]`,
 `append-measures <n>`, `remove-measures <at> [n]`, `time <m> <N/D>`,
 `key <m> <key>`, `mix <track> <volume> <pan> [mute] [solo]` (volume 0 to 1,
-pan -1 left to 1 right, ADR-0020), `mix-change <track> <m> <volume|pan>
+pan -1 left to 1 right, ADR-0020), `mix-change <track> <m> <volume|pan|program>
 <value|none> [at <n/d>] [gradual]` (sets or removes a change of the volume or
-pan at that place, `at` whole notes into the measure, ADR-0191), `tempo <bpm>`, `tempo-from <m> <bpm>|none`
+pan at that place, `at` whole notes into the measure, ADR-0191, or of the
+General MIDI program 0 to 127 the track plays from there, never gradual and
+not on drums, ADR-0208), `tempo <bpm>`, `tempo-from <m> <bpm>|none`
 (ADR-0042: on measure 0, as `tempo`, the song's tempo in the beat it counts in), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
 `title`, `subtitle`, `artist`, `album`, `words`, `music`, `copyright`,
 `transcriber` or `notes`; no text clears it, ADR-0059),
@@ -452,10 +454,10 @@ the last speed, that one too, or `--passes`. The JSON has `"trainer"` (with
 "peak"}`, `played` being the seconds the pass lasted, which is its loop's
 length at its speed.
 
-A song whose tracks change volume or pan as they play (ADR-0191) gets
-`"mixPoints"` at the end of `sequence`'s JSON: each change every time it is
-played, as `{"track", "parameter", "time", "value"}` and `"gradual": true` for
-one that moves on to the next; `import`, `dump` and `edit` count each track's
+A song whose tracks change volume, pan or program as they play (ADR-0191,
+ADR-0208) gets `"mixPoints"` at the end of `sequence`'s JSON: each change
+every time it is played, as `{"track", "parameter", "time", "value"}` and
+`"gradual": true` for one that moves on to the next; `import`, `dump` and `edit` count each track's
 `"mixChanges"`.
 
 `render-audio` and `play` play the tracks through the built-in synthesizer, or

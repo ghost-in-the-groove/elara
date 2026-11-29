@@ -1142,6 +1142,16 @@ TEST_CASE("MIDI import reads each channel's volume and pan into its track's mix 
 // ADR-0191: mix changes go out as channel volume and pan where they are
 // played, a gradual one as a step each time the controller's value moves on,
 // and come back as sudden changes.
+TEST_CASE("MIDI export drops a track's sound changes, and says so", "[io][midi]") {
+    Song song = pianoSong(3);
+    using elara::core::MixParameter;
+    song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4},
+                           {.measure = 2, .parameter = MixParameter::Program, .value = 0}});
+    CHECK(exportMidi(song).warnings ==
+          std::vector<std::string>{
+              "Piano: sound changes dropped (2 times, first in measure 2)"}); // ADR-0208
+}
+
 TEST_CASE("MIDI export writes mix changes as controllers, and reads them back", "[io][midi]") {
     using elara::core::MixChange;
     using elara::core::MixParameter;

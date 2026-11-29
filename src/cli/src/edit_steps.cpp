@@ -57,7 +57,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "time <m> <N/D>",
     "key <m> <key>",
     "mix <track> <volume 0..1> <pan -1..1> [mute] [solo]",
-    "mix-change <track> <m> <volume|pan> <value|none> [at <n/d>] [gradual]",
+    "mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]",
     "tempo <bpm>",
     "tempo-from <m> <bpm|none>",
     "tempo-gradual <m> <on|off>",
@@ -1039,14 +1039,16 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
         }
         doc.execute(std::make_unique<core::SetTrackMix>(step.index(1), mix));
     } else if (verb == "mix-change") {
-        // mix-change <track> <m> <volume|pan> <value|none> [at <n/d>] [gradual]
-        // (ADR-0191): sets or removes the change of a parameter at a place.
+        // mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>]
+        // [gradual] (ADR-0191, ADR-0208): sets or removes the change of a
+        // parameter at a place.
         const std::size_t track = step.index(1);
         const std::size_t measure = step.index(2);
         const std::optional<core::MixParameter> parameter =
             parseName<core::MixParameter>(step.word(3));
         if (!parameter) {
-            throw StepSyntaxError(std::format("mix-change: not volume or pan: {}", step.word(3)));
+            throw StepSyntaxError(
+                std::format("mix-change: not volume, pan or program: {}", step.word(3)));
         }
         const bool none = step.word(4) == "none";
         const double value = none ? 0.0 : step.decimal(4);

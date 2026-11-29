@@ -46,6 +46,9 @@ writes songs.
 - The sound of each track, any of the 128 General MIDI programs, changed in
   the song panel or in Sound > Track sound: a clean guitar made overdriven, a
   nylon guitar made a steel-string one.
+- A track's sound can change during the song, a clean guitar for the verse
+  and an overdriven one for the chorus: notes struck after the change play
+  the new sound while those before ring on.
 - A metronome with count-in, an A-B loop, speeds from 25 to 200 %, and a tuner
   that listens to the microphone.
 
