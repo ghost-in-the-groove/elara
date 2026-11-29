@@ -5,6 +5,7 @@
 #include <elara/core/document.hpp>
 #include <elara/core/duration.hpp>
 #include <elara/core/fraction.hpp>
+#include <elara/core/measure_layout.hpp>
 #include <elara/core/parallel.hpp>
 #include <elara/core/song.hpp>
 #include <elara/core/transpose.hpp>
@@ -129,6 +130,24 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
     BENCHMARK("copy the large song, room before every beat") {
         elara::core::Song copy = roomy;
         return copy.trackCount();
+    };
+
+    // Clearing layout adjustments (ADR-0152): the count reads a byte per beat;
+    // clearing the room of one track copies its measures that hold room.
+    const elara::core::LayoutScope everyTrack = elara::core::LayoutScope::song();
+    BENCHMARK("count the layout adjustments of the large song, room before every beat") {
+        return elara::core::layoutAdjustmentCount(roomy, everyTrack, 0, roomy.measureCount(),
+                                                  elara::core::LayoutParts::all())
+            .total();
+    };
+    BENCHMARK("count them in the large song without any") {
+        return elara::core::layoutAdjustmentCount(song, everyTrack, 0, song.measureCount(),
+                                                  elara::core::LayoutParts::all())
+            .total();
+    };
+    BENCHMARK("clear the room of one track of the large song") {
+        return elara::core::resetLayout(roomy, elara::core::LayoutScope::ofTrack(0), 0,
+                                        roomy.measureCount(), elara::core::LayoutParts::all());
     };
 
     BENCHMARK("seconds at the end of the large song (tempo map walk)") {

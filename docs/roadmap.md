@@ -327,7 +327,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Room before a beat (ADR-0152)
   - [x] Room survives edits, copy and paste (ADR-0152)
   - [x] A measure looser or tighter (ADR-0152)
-  - [ ] Clear the layout adjustments of a range
+  - [x] Clear the layout adjustments of a range (ADR-0152)
   - [ ] A Layout menu: the commands at the caret, and marks on the score
   - [x] Layout issues found on the worker and shown in the status bar (ADR-0150)
   - [x] The caret's system keeps its place on screen after an edit

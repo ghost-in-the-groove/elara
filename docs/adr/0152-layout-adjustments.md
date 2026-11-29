@@ -89,6 +89,18 @@ adjustment on.
   change the sound; it shares its checks with `changeBreaks()`. `.elara`
   writes `"spacing":125` in the scope's `"layout"` entries; `elara-cli edit`
   has the step `measure-spacing <measure> <percent|none> [track <n>]`.
+- **Clearing a range**: `resetLayout(song, scope, first, last, parts)` clears
+  room, spacing, breaks or all of them (`LayoutParts`) in measures
+  [first, last) as one undo step, "Clear layout adjustments", that does not
+  change the sound: room before the beats of the scope's tracks (every track
+  for the song's scope), spacing and breaks in the scope's measure layouts.
+  It copies only the measures that hold room, so the others stay shared
+  (ADR-0051), and a scope left with nothing holds no measure layouts.
+  `layoutAdjustmentCount()` counts the same without changing anything, a byte
+  per beat read, so the app can say how many before it clears them.
+  `elara-cli edit` has the step `reset-layout <first> <last>
+  <room|spacing|breaks|all> [track <n>]`, and its output says what the last
+  one cleared (`"cleared"`).
 - **Room before a beat**: `Beat::room`, a signed byte in the padding after the
   duration, so a beat is no larger (a test pins its size on every compiler),
   in quarter staff spaces from -8 to 40 (-2 to 10 staff spaces). Whole

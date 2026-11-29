@@ -75,7 +75,8 @@ void writeCaret(JsonWriter& json, const Song& song, const core::Caret& caret) {
         .endObject();
 }
 
-void printJson(const Document& doc, const core::EditSession& session) {
+void printJson(const Document& doc, const StepState& state) {
+    const core::EditSession& session = state.session;
     const Song& song = doc.song();
     JsonWriter out;
     out.beginObject()
@@ -93,11 +94,20 @@ void printJson(const Document& doc, const core::EditSession& session) {
     writeHistory(out, doc.undoCount(), doc.undoName());
     out.key("redo");
     writeHistory(out, doc.redoCount(), doc.redoName());
+    if (state.cleared) { // what the last reset-layout step cleared
+        out.key("cleared")
+            .beginObject()
+            .field("room", state.cleared->room)
+            .field("spacing", state.cleared->spacing)
+            .field("breaks", state.cleared->breaks)
+            .endObject();
+    }
     out.field("historyBytes", doc.historyBytes()).field("modified", doc.isModified()).endObject();
     std::cout << out.text() << '\n';
 }
 
-void printText(const Document& doc, const core::EditSession& session) {
+void printText(const Document& doc, const StepState& state) {
+    const core::EditSession& session = state.session;
     printSongText(doc.song());
     if (const core::Caret& caret = session.caret(); hasCaret(doc.song())) {
         std::cout << std::format(
@@ -110,6 +120,12 @@ void printText(const Document& doc, const core::EditSession& session) {
                              doc.canUndo() ? doc.undoName() : "-", doc.undoCount(),
                              doc.canRedo() ? doc.redoName() : "-", doc.redoCount(),
                              doc.isModified() ? ", modified" : "");
+    if (state.cleared) {
+        std::cout << std::format("cleared: room before {} beat(s), the spacing of {} measure(s), "
+                                 "{} break(s)\n",
+                                 state.cleared->room, state.cleared->spacing,
+                                 state.cleared->breaks);
+    }
 }
 
 struct EditOptions {
@@ -182,9 +198,9 @@ int runEdit(bool json, const EditOptions& options) {
         doc.markSaved();
     }
     if (json) {
-        printJson(doc, state.session);
+        printJson(doc, state);
     } else {
-        printText(doc, state.session);
+        printText(doc, state);
     }
     return kExitOk;
 }

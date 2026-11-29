@@ -7,8 +7,10 @@
 #include <elara/core/clipboard.hpp>
 #include <elara/core/document.hpp>
 #include <elara/core/edit_session.hpp>
+#include <elara/core/measure_layout.hpp>
 
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -37,6 +39,8 @@ struct StepState {
     /// The SMuFL metadata of the music font the steps that lay the song out
     /// (lock-breaks) use; the edit subcommand sets the one shipped with it.
     std::filesystem::path fontMetadata;
+    /// What the last reset-layout step cleared, which edit reports.
+    std::optional<core::LayoutAdjustmentCount> cleared;
 };
 
 /// Every form of step runStep() runs, as the edit subcommand's help lists

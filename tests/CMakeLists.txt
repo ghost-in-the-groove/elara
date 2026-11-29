@@ -44,7 +44,7 @@ elara_add_unit_tests(core
     core/test_retune.cpp
     core/test_transpose.cpp
     core/test_parallel.cpp
-    core/test_measure_layout.cpp
+    core/test_measure_layout.cpp core/test_reset_layout.cpp
     core/test_layout_settings.cpp
     core/test_room.cpp
     core/test_room_survives.cpp

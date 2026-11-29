@@ -422,6 +422,23 @@ changeBreaks(const Song& song, LayoutScope scope,
 changeMeasureSpacing(const Song& song, LayoutScope scope,
                      std::span<const std::pair<std::size_t, std::uint8_t>> spacings);
 
+/// The layout adjustments of `parts` that measures [first, last) hold in
+/// `scope` (ADR-0152): room before the beats of the scope's tracks (every
+/// track for the song's scope), spacing and breaks in the scope's measure
+/// layouts. Reads a byte per beat. Throws std::out_of_range for a missing
+/// track or a range outside the song.
+[[nodiscard]] LayoutAdjustmentCount layoutAdjustmentCount(const Song& song, LayoutScope scope,
+                                                          std::size_t first, std::size_t last,
+                                                          LayoutParts parts);
+
+/// Clears what layoutAdjustmentCount() counts, as one undo step, "Clear layout
+/// adjustments", that does not change the sound. Only measures that hold room
+/// are copied; a scope left with nothing holds no measure layouts. Null when
+/// there is nothing to clear. Throws as layoutAdjustmentCount() does.
+[[nodiscard]] std::unique_ptr<Command> resetLayout(const Song& song, LayoutScope scope,
+                                                   std::size_t first, std::size_t last,
+                                                   LayoutParts parts);
+
 /// Gives the song the layout settings `settings` as one undo step, "Change
 /// layout settings"; null when it has them already. Throws
 /// std::invalid_argument as checkLayoutSettings() does.
