@@ -139,6 +139,8 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(QVariantMap caretTempo READ caretTempo NOTIFY caretChanged)
     Q_PROPERTY(int caretTripletFeel READ caretTripletFeel NOTIFY caretChanged)
     Q_PROPERTY(QString caretSection READ caretSection NOTIFY caretChanged)
+    /// The volume and pan at the caret's beat (ADR-0193); see caretMix().
+    Q_PROPERTY(QVariantMap caretMix READ caretMix NOTIFY caretChanged)
     // Selected measures (ADR-0036).
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY selectionChanged)
     Q_PROPERTY(int selectionFirst READ selectionFirst NOTIFY selectionChanged)
@@ -336,8 +338,10 @@ public:
     /// volume (0 to 1), pan (-1 to 1), mute, solo, and audible when it sounds
     /// (ADR-0039).
     /// The tracks: name, detail, symbol, mix ("volume", "pan", "mute", "solo",
-    /// "audible") and tuning ("fretted", "tuning", "tuningPreset", "capo", as
-    /// trackTuning() names them "fretted", "notes", "preset" and "capo").
+    /// "audible"), tuning ("fretted", "tuning", "tuningPreset", "capo", as
+    /// trackTuning() names them "fretted", "notes", "preset" and "capo") and,
+    /// for a track whose volume or pan changes during the song, "mixLane"
+    /// (mixLanes(), ADR-0193).
     [[nodiscard]] QVariantList tracks() const;
     /// tracks() as a model the song panel keeps its rows in: what changes
     /// changes only its rows. Follows songChanged.
@@ -448,6 +452,33 @@ public:
     Q_INVOKABLE void setTrackTuning(int track, const QString& tuning, int capo, bool keepFrets);
     /// The mixes previewTrackMix() last made, one per track.
     [[nodiscard]] std::span<const core::TrackMix> previewMixes() const { return previewMixes_; }
+
+    // ---- Volume and pan during the song at the caret (ADR-0191, ADR-0193) ----
+
+    /// The volume and pan at the caret's beat, of the caret's track: "track"
+    /// (its index) and "trackName", "measure" (from 1), "room" (false on a
+    /// beat at or past the end of its measure, which holds no change), and
+    /// "volume" and "pan", each
+    /// a map of "value" (the beat's change's, else the value in force at the
+    /// beat's start, mixValueAt()), "here" (the beat holds a change of it,
+    /// mixChangeIn()) and "gradual" (that change moves on to the next one).
+    /// Empty without a song.
+    [[nodiscard]] QVariantMap caretMix() const;
+    /// Sets `parameter` ("volume" or "pan") at the caret's beat to `value`, as
+    /// one undo step ("Change mix changes", core::SetMixChanges): the beat's
+    /// change keeps its place and whether it is gradual, a beat without one
+    /// gets a sudden one at its start (withMixAt()). Nothing where there is no
+    /// room or the value is the change's already.
+    Q_INVOKABLE void setCaretMix(const QString& parameter, double value);
+    /// Makes the change of `parameter` at the caret's beat gradual, moving on
+    /// to the next change, or sudden, as one undo step; nothing without one.
+    Q_INVOKABLE void setCaretMixGradual(const QString& parameter, bool gradual);
+    /// Takes the change of `parameter` at the caret's beat away, as one undo
+    /// step; nothing without one.
+    Q_INVOKABLE void removeCaretMix(const QString& parameter);
+    /// Puts the caret on the beat that holds change `index` of track `track`'s
+    /// mix changes, showing that track when one other track is shown.
+    Q_INVOKABLE void caretToMixChange(int track, int index);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     /// Saves the song as a .elara file (the extension is added when missing)
@@ -707,6 +738,9 @@ private:
     /// after an unsaved change, removed once there are none.
     void keepRecovery();
     bool execute(std::unique_ptr<core::Command> command);
+    /// Gives track `track` the mix changes `changes` as one undo step, unless
+    /// it has them already.
+    void changeMix(std::size_t track, std::vector<core::MixChange> changes);
     bool writeExport(const QString& local, const io::ExportResult& result, const QString& format);
     /// Tells that `local` was exported, and what its format left out.
     void reportExport(const QString& local, const std::vector<std::string>& warnings,

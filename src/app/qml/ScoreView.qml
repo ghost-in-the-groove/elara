@@ -362,6 +362,18 @@ Item {
     function openTextPopupAtCaret() {
         openWordsPopupAtCaret(textPopup);
     }
+    /// Opens the volume and pan of the caret's beat (ADR-0193) under it, or
+    /// over it when there is no room below; at the top of the view while no
+    /// page shows the caret yet (a track just asked for).
+    function openMixPopupAtCaret() {
+        if (document.caretPage < 0) {
+            mixPopup.x = Math.max(8, width - mixPopup.width - 16);
+            mixPopup.y = 8;
+            mixPopup.open();
+            return;
+        }
+        openWordsPopupAtCaret(mixPopup);
+    }
     /// Opens the lyrics popup away from the caret's staff, so that the
     /// lyrics under it show as they change: at the bottom of the view under a
     /// staff in its upper half, and at the top otherwise (ADR-0084).
@@ -1158,6 +1170,14 @@ Item {
         current: root.editor.caretText
         onOpening: offered = root.editor.songTexts()
         onApplied: words => root.editor.setBeatText(words)
+        onClosed: root.forceActiveFocus()
+    }
+
+    MixPopup {
+        id: mixPopup
+        objectName: "mixPopup"
+
+        document: root.document
         onClosed: root.forceActiveFocus()
     }
 

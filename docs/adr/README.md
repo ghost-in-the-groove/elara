@@ -158,8 +158,9 @@ one that replaces them.
 | [0180](0180-edits-at-the-caret-say-why-they-are-refused.md) | Edits at the caret say why they are refused | Accepted |
 | [0181](0181-the-smoke-test-checks-the-window.md) | The smoke test checks the window | Accepted |
 | [0190](0190-palm-mute-tremolo-and-whammy-marks-read-at-a-glance.md) | Palm mute, tremolo and whammy-bar marks read at a glance | Accepted |
-| [0191](0191-volume-and-pan-changing-during-the-song.md) | Volume and pan changing during the song | Accepted |
+| [0191](0191-volume-and-pan-changing-during-the-song.md) | Volume and pan changing during the song | Accepted; shown and edited in the app by 0193 |
 | [0192](0192-the-app-asks-github-for-a-newer-elara.md) | The app asks GitHub for a newer Elara | Accepted |
+| [0193](0193-volume-and-pan-changes-seen-and-edited-in-the-app.md) | Volume and pan changes seen and edited in the app | Accepted |
 | [0194](0194-guitar-pro-3-to-5-mix-transitions-as-gradual-changes.md) | Guitar Pro 3 to 5 mix transitions as gradual changes | Accepted |
 
 ## Template
