@@ -2155,6 +2155,28 @@ add_test(NAME cli.render_measure_spacing
 set_tests_properties(cli.render_measure_spacing PROPERTIES
   FIXTURES_REQUIRED cli_loose
   PASS_REGULAR_EXPRESSION "\"systems\":\\[{\"firstMeasure\":0,\"measureCount\":10,")
+# The marks an editor shows where the layout is adjusted (ADR-0152): room
+# before measure 0's first beat, the track's spacing of measure 1 and its
+# system break at measure 3, which the track shown alone reads.
+set(ELARA_CLI_MARKS "${CMAKE_CURRENT_BINARY_DIR}/cli-marks.elara")
+add_test(NAME cli.edit_layout_marks
+  COMMAND elara-cli edit --out "${ELARA_CLI_MARKS}" "add-track electric-guitar"
+    "append-measures 6" "caret 0 0 0 5" "fret 2" "room 1" "measure-spacing 1 150 track 0"
+    "break 3 system track 0")
+set_tests_properties(cli.edit_layout_marks PROPERTIES FIXTURES_SETUP cli_marks)
+add_test(NAME cli.render_marks
+  COMMAND elara-cli --json render "${ELARA_CLI_MARKS}" --track 0 --layout page --marks)
+set_tests_properties(cli.render_marks PROPERTIES
+  FIXTURES_REQUIRED cli_marks
+  PASS_REGULAR_EXPRESSION "\"marks\":\\[{\"kind\":\"room\",\"page\":0,\"measure\":0,\"x\":[0-9.]+,\"y\":[0-9.]+,\"value\":4},{\"kind\":\"spacing\",\"page\":0,\"measure\":1,[^}]*,\"value\":150},{\"kind\":\"systemBreak\",\"page\":0,\"measure\":3,[^}]*,\"value\":0}\\]")
+add_test(NAME cli.render_marks_text
+  COMMAND elara-cli render "${ELARA_CLI_MARKS}" --track 0 --layout page --marks)
+set_tests_properties(cli.render_marks_text PROPERTIES
+  FIXTURES_REQUIRED cli_marks
+  PASS_REGULAR_EXPRESSION "mark: room at measure 1 on page 1, x [0-9.]+, y [0-9.]+ \\(4\\)[\r\n]+mark: spacing at measure 2 on page 1, x [0-9.]+, y [0-9.]+ \\(150\\)[\r\n]+mark: systemBreak at measure 4 on page 1")
+add_test(NAME cli.render_no_marks
+  COMMAND elara-cli render "${ELARA_CORPUS}/musicxml/melody.musicxml" --layout page --marks)
+set_tests_properties(cli.render_no_marks PROPERTIES PASS_REGULAR_EXPRESSION "marks: none")
 # The page layout keeps them: the second track alone reads its own, a page
 # break at measure 5 and measure 4 kept with the one before.
 add_test(NAME cli.render_breaks

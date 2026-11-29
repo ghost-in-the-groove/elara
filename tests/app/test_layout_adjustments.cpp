@@ -10,7 +10,9 @@
 
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
+#include <QRectF>
 #include <QString>
+#include <QVariantList>
 #include <QVariantMap>
 #include <catch2/catch_test_macros.hpp>
 
@@ -215,4 +217,40 @@ TEST_CASE("layout adjustments: every track shown adjusts the song's measures") {
     song.score.setTrack(0);
     REQUIRE(song.laidOut());
     CHECK(song.score.caretSpacing() == 100);
+}
+
+TEST_CASE("layout adjustments: the marks of a page say where they are, nothing laid out") {
+    SongToEdit song("new");
+    song.score.typeDigit(5);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.layoutMarks(0).isEmpty());
+    CHECK(song.score.layoutMarks(-1).isEmpty());
+    CHECK(song.score.layoutMarks(song.score.pageCount()).isEmpty());
+
+    song.score.changeRoom(2);
+    song.score.changeMeasureSpacing(20);
+    song.score.caretToMeasure(1);
+    song.score.setCaretBreak(static_cast<int>(ScoreDocument::Break::System));
+    REQUIRE(song.laidOut());
+    const QVariantList marks = song.score.layoutMarks(0);
+    REQUIRE(marks.size() == 3);
+    const QVariantMap room = marks[0].toMap();
+    const QVariantMap spacing = marks[1].toMap();
+    const QVariantMap system = marks[2].toMap();
+    CHECK(room.value(QStringLiteral("kind")).toString() == QStringLiteral("room"));
+    CHECK(room.value(QStringLiteral("measure")).toInt() == 0);
+    CHECK(room.value(QStringLiteral("value")).toInt() == 2);
+    CHECK(spacing.value(QStringLiteral("kind")).toString() == QStringLiteral("spacing"));
+    CHECK(spacing.value(QStringLiteral("value")).toInt() == 120);
+    CHECK(system.value(QStringLiteral("kind")).toString() == QStringLiteral("systemBreak"));
+    CHECK(system.value(QStringLiteral("measure")).toInt() == 1);
+    // At the start of measure 1, which starts the second system, as its box says.
+    const QRectF box = song.score.measureBox(0, 1);
+    CHECK(system.value(QStringLiteral("x")).toDouble() == box.x());
+    CHECK(system.value(QStringLiteral("y")).toDouble() < box.y());
+
+    // Reading them lays nothing out.
+    const auto asked = song.score.layoutWork().asked;
+    static_cast<void>(song.score.layoutMarks(0));
+    CHECK(song.score.layoutWork().asked == asked);
 }

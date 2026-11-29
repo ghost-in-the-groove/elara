@@ -1119,6 +1119,10 @@
         <translation>Quitar ajustes de maquetación…</translation>
     </message>
     <message>
+        <source>Show layout adjustments</source>
+        <translation>Mostrar los ajustes de maquetación</translation>
+    </message>
+    <message>
         <source>Layout settings…</source>
         <translation>Ajustes de maquetación…</translation>
     </message>

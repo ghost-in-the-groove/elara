@@ -80,6 +80,18 @@ QtObject {
     readonly property string tremolo16: "M7 11 L17 7 M7 17 L17 13"
     readonly property string tremolo32: "M7 8 L17 4 M7 13 L17 9 M7 18 L17 14"
 
+    // Layout adjustments (ADR-0152), marked over the pages: room before a
+    // beat added or taken (arrows from or to the beat), a measure looser or
+    // tighter (arrows from or to its barlines), a system or page started, a
+    // measure kept with the one before (a tie over its barline).
+    readonly property string roomMore: "M12 5 L12 19 M3 12 L9.5 12 M6 9 L3 12 L6 15 M14.5 12 L21 12 M18 9 L21 12 L18 15"
+    readonly property string roomLess: "M12 5 L12 19 M3 12 L9.5 12 M6.5 9 L9.5 12 L6.5 15 M14.5 12 L21 12 M17.5 9 L14.5 12 L17.5 15"
+    readonly property string looser: "M4 5 L4 19 M20 5 L20 19 M8 12 L16 12 M10.5 9.5 L8 12 L10.5 14.5 M13.5 9.5 L16 12 L13.5 14.5"
+    readonly property string tighter: "M4 5 L4 19 M20 5 L20 19 M7 12 L11 12 M8.5 9.5 L11 12 L8.5 14.5 M17 12 L13 12 M15.5 9.5 L13 12 L15.5 14.5"
+    readonly property string systemBreak: "M19 5 L19 11 Q19 14.5 15.5 14.5 L5 14.5 M9 10.5 L5 14.5 L9 18.5"
+    readonly property string pageBreak: "M6 9 L6 3.5 L18 3.5 L18 9 M6 15 L6 20.5 L18 20.5 L18 15 M3.5 12 L5.5 12 M8.5 12 L10.5 12 M13.5 12 L15.5 12 M18.5 12 L20.5 12"
+    readonly property string keepWith: "M12 4 L12 20 M4 10 Q12 18 20 10"
+
     // Small signs.
     readonly property string close: "M7 7 L17 17 M17 7 L7 17"
     readonly property string plus: "M12 6 L12 18 M6 12 L18 12"
