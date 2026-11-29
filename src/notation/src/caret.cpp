@@ -388,6 +388,9 @@ std::optional<NotePlace> notePlaceAt(const DisplayList& list, const core::Song& 
         .written = detail::topLineIndex(clef) - step,
         .head = {centreX(list, *box, slotOf(voice, caret.beat), length, font),
                  staff.y + step * half},
+        .top = staff.y,
+        .bottom = staff.y + staff.height,
+        .space = 2 * half,
     };
 }
 

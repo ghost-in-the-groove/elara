@@ -347,6 +347,15 @@ void CaretEditor::typeNoteName(int step, bool addToChord) {
     });
 }
 
+void CaretEditor::putWritten(int written, bool addToChord) {
+    runEntry([this, written, addToChord](const core::Song& song) {
+        return core::enterWritten(song, where(), written, inputDuration(),
+                                  addToChord ? core::PitchMode::AddToChord
+                                             : core::PitchMode::Replace,
+                                  document_->session().typing());
+    });
+}
+
 void CaretEditor::shiftPitch(int semitones) {
     runEntry([this, semitones](const core::Song& song) {
         return core::shiftPitch(song, where(), semitones);

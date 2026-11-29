@@ -129,7 +129,12 @@ Insert while it is on. Edit ▸ Second digit of a fret gives whoever types
 slowly 1.5 s for the second digit of a fret, or no time limit at all. Edit ▸
 Choose strings and frets (Ctrl+Shift+F) puts the notes of the selected
 measures, or of the caret's, where the hand jumps least, and says how many
-moved.
+moved. Edit ▸ Notes by click (Ctrl+Shift+N, and a pencil among the entry
+tools) makes a click on a staff of notation put the note written there, at
+the beat under it, and Shift and a click add it to the beat's chord; the note
+shows under the pointer, with its name and the ledger lines it needs, before
+it is put (ADR-0200). On tablature a click still places the caret on its
+string.
 
 ## Colours
 
