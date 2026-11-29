@@ -14,13 +14,13 @@ namespace {
 struct Line {
     std::array<std::string_view, 2> keys{};
     bool through = false;
-    std::string_view command;
+    std::string_view command{};
     const char* what = nullptr;
 };
 
 struct Section {
     const char* title = nullptr;
-    std::span<const Line> lines;
+    std::span<const Line> lines{};
     bool effects = false;
 };
 
