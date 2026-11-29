@@ -171,6 +171,9 @@ int main(int argc, char* argv[]) {
         QStringLiteral("mix"),
         QCoreApplication::translate("main",
                                     "Open the volume and pan of the caret's beat at start."));
+    const QCommandLineOption layoutSettingsOption(
+        QStringLiteral("layout-settings"),
+        QCoreApplication::translate("main", "Open the song's layout settings at start."));
     const QCommandLineOption tuningOption(
         QStringLiteral("tuning"),
         QCoreApplication::translate("main",
@@ -202,8 +205,8 @@ int main(int argc, char* argv[]) {
         QCoreApplication::translate("main", "Show the score as one continuous scroll."));
     const QCommandLineOption menuOption(
         QStringLiteral("menu"),
-        QCoreApplication::translate("main",
-                                    "Open a menu at start: file, edit, view, sound or help."),
+        QCoreApplication::translate(
+            "main", "Open a menu at start: file, edit, view, layout, sound or help."),
         QStringLiteral("menu"));
     const QCommandLineOption sizeOption(
         QStringLiteral("size"),
@@ -277,6 +280,7 @@ int main(int argc, char* argv[]) {
                        recoveryFolderOption,
                        crashOption,
                        windowStateOption});
+    parser.addOption(layoutSettingsOption);
     parser.addOption(holdStillOption);
     parser.addOption(followOption);
     parser.addOption(updatesFromOption);
@@ -392,9 +396,9 @@ int main(int argc, char* argv[]) {
     options.menu = parser.value(menuOption);
     if (!options.menu.isEmpty() &&
         !QStringList{QStringLiteral("file"), QStringLiteral("edit"), QStringLiteral("view"),
-                     QStringLiteral("sound"), QStringLiteral("help")}
+                     QStringLiteral("layout"), QStringLiteral("sound"), QStringLiteral("help")}
              .contains(options.menu)) {
-        std::fprintf(stderr, "elara: --menu takes file, edit, view, sound or help\n");
+        std::fprintf(stderr, "elara: --menu takes file, edit, view, layout, sound or help\n");
         return EXIT_FAILURE;
     }
     options.tuner = parser.isSet(tunerOption);
@@ -444,6 +448,7 @@ int main(int argc, char* argv[]) {
          {QStringLiteral("showMeasure"), parser.isSet(measureOption)},
          {QStringLiteral("showLyrics"), parser.isSet(lyricsOption)},
          {QStringLiteral("showMix"), parser.isSet(mixOption)},
+         {QStringLiteral("showLayoutSettings"), parser.isSet(layoutSettingsOption)},
          {QStringLiteral("showEffects"), options.effects},
          {QStringLiteral("showCommands"), options.commands},
          {QStringLiteral("showMenu"), options.menu},

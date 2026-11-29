@@ -113,6 +113,20 @@ TEST_CASE("exporting: a PDF of a song several pages long has each of them") {
     CHECK(pdf.count("/Type /Page ") == song.score.pageCount());
 }
 
+TEST_CASE("exporting: a PDF of a song on Letter paper has Letter pages") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("new");
+    REQUIRE(song.score.setLayoutSettings(
+        {{QStringLiteral("paperWidth"), 215.9}, {QStringLiteral("paperHeight"), 279.4}}));
+    REQUIRE(song.laidOut());
+
+    const QByteArray pdf = exportedPdf(song.score, folder);
+    REQUIRE_FALSE(pdf.isEmpty());
+    // 8.5 by 11 inches, in points.
+    CHECK(pdf.count("/MediaBox [0 0 612 792]") == song.score.pageCount());
+}
+
 TEST_CASE("exporting: MusicXML and MIDI read back, each telling what its format left out") {
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);

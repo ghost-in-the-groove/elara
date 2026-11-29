@@ -80,6 +80,10 @@ struct PaperFit {
     friend bool operator==(const PaperFit&, const PaperFit&) = default;
 };
 
+/// The paper of the song's layout settings (ADR-0153): its size, staff space
+/// and margin, the staff space fitted to the staves shown.
+[[nodiscard]] PaperFit paperFit(const core::LayoutSettings& settings);
+
 /// Pages laid out at the staff space that fits them.
 struct FittedPages {
     std::vector<DisplayList> pages;
