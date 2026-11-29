@@ -28,7 +28,9 @@ automations, GP3-5 mix tables), MIDI's (controllers 7 and 10 after a
 channel's first note) and MusicXML's (a `<sound>` setting a MIDI instrument's
 volume or pan after the part's start) become the track's mix changes, which
 the native format keeps under `"mixChanges"`, MIDI export writes back as those
-controllers and MusicXML export as such `<sound>`s (ADR-0191).
+controllers and MusicXML export as such `<sound>`s (ADR-0191). A GP3-5 table
+that takes some beats is a gradual change from the value before it, reached
+that many of the voice's beats later (ADR-0194).
 
 Signs and jumps (ADR-0049) come from Guitar Pro's directions (`src/gp_directions.hpp`
 maps all nineteen for both Guitar Pro readers) and from MusicXML's `<sound>`
