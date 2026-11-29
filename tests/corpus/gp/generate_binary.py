@@ -784,8 +784,47 @@ def piano_gp5() -> dict:
     }
 
 
+def reported_losses(version: int) -> dict:
+    """What other editors' importers are reported to lose from Guitar Pro 4 and
+    5: text with accents (Windows-1252), bends one after the other on the same
+    string, each its own, and harmonics with vibrato."""
+    full = (1, 100, [(0, 0), (30, 100), (60, 100)])
+    release = (2, 100, [(0, 0), (15, 100), (30, 100), (45, 0), (60, 0)])
+    pre_bend = (4, 100, [(0, 100), (60, 100)])
+    # Guitar Pro 5 writes the fret a tapped harmonic is struck at, 4 only the kind.
+    tapped = (3, 17) if version >= 500 else (3,)
+    guitar = {
+        "name": "Guitarra rítmica", "channel": 1, "program": 27, "strings": STANDARD,
+        "content": [
+            # Measure 1: a full bend twice, a bend and release, a pre-bend.
+            [[beat(0, [note(3, 7, effects={"bend": full})]),
+              beat(0, [note(3, 7, effects={"bend": full})]),
+              beat(0, [note(3, 7, effects={"bend": release})]),
+              beat(0, [note(3, 7, effects={"bend": pre_bend})])],
+             [EMPTY]],
+            # Measure 2: a natural harmonic with vibrato, a tapped one too.
+            [[beat(-1, [note(1, 12, effects={"harmonic": (1,), "vibrato": True})]),
+              beat(-1, [note(2, 5, effects={"harmonic": tapped, "vibrato": True})])],
+             [EMPTY]],
+        ],
+    }
+    return {
+        "version": version,
+        "info": {"title": "Corpus Pérdidas", "subtitle": "Canción del ñandú",
+                 "artist": "Ghost in the Groove", "album": "Été", "words": "Zoë",
+                 "music": "Müller", "copyright": "CC0 1.0", "tab": "Elara contributors",
+                 "instructions": "¡Despacio!", "notice": ["Fichero de prueba «hecho a mano»"]},
+        "lyrics": (1, [(1, "Can-ción del ña-ndú")]),
+        "tempo": 90, "key": 0,
+        "measures": [{"time": (4, 4), "marker": "Introducción"}, {}],
+        "tracks": [guitar],
+    }
+
+
 FILES = {
     "techniques.gp5": techniques_gp5,
+    "reported-losses-v5.gp5": lambda: reported_losses(510),
+    "reported-losses-v4.gp4": lambda: reported_losses(406),
     "piano.gp5": piano_gp5,
     "dal-segno.gp5": dal_segno_gp5,
     "fade.gp5": fade_gp5,

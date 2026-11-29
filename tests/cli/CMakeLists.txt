@@ -1917,6 +1917,14 @@ add_test(NAME cli.sequence_articulations
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/guitar-techniques.gp" --notes --events)
 set_tests_properties(cli.sequence_articulations PROPERTIES
   PASS_REGULAR_EXPRESSION "\"start\":0,\"end\":0\\.6,\"key\":40,\"velocity\":80,\"touch\":\"palm-mute\"}.*\"start\":1\\.8,\"end\":6\\.9,\"key\":73,\"velocity\":88,\"touch\":\"harmonic\"}.*\"start\":4\\.35,\"end\":5\\.1,\"key\":40,\"velocity\":127,\"touch\":\"dead\"}.*\"start\":12\\.975,\"end\":13\\.35,\"key\":57,\"velocity\":76}.*\"events\":\\[{\"time\":0,\"kind\":\"on\",\"track\":0,\"key\":40,\"velocity\":80,\"touch\":\"palm-mute\"}")
+# Bends one after the other on the same string play as written: each note is
+# picked again and bends from its own pitch, the bend and release comes back
+# down, and the pre-bend starts bent. Harmonics with vibrato sound as
+# harmonics and waver, the wide vibrato further.
+add_test(NAME cli.sequence_reported_losses
+  COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/reported-losses.gp" --events)
+set_tests_properties(cli.sequence_reported_losses PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"events\":\\[{\"time\":0,\"kind\":\"on\",\"track\":0,\"key\":62,[^}]*},{\"time\":0,\"kind\":\"pitch\",\"track\":0,\"key\":62,\"cents\":200,\"glide\":0\\.6667},.*{\"time\":0\\.6667,\"kind\":\"on\",\"track\":0,\"key\":62,[^}]*},{\"time\":0\\.6667,\"kind\":\"pitch\",\"track\":0,\"key\":62,\"cents\":200,\"glide\":0\\.6667},.*{\"time\":1\\.3333,\"kind\":\"on\",\"track\":0,\"key\":62,.*{\"time\":1\\.7333,\"kind\":\"pitch\",\"track\":0,\"key\":62,\"cents\":0,.*{\"time\":2,\"kind\":\"on\",\"track\":0,\"key\":62,[^}]*},{\"time\":2,\"kind\":\"pitch\",\"track\":0,\"key\":62,\"cents\":200,\"glide\":0},.*\"touch\":\"harmonic\"},{\"time\":2\\.6667,\"kind\":\"pitch\",\"track\":0,\"key\":76,\"cents\":20,.*\"touch\":\"harmonic\"},{\"time\":4,\"kind\":\"pitch\",\"track\":0,\"key\":76,\"cents\":50,")
 # Pitch articulations (ADR-0023): the hammer-on in the triplet is not struck
 # but joins the voice of the note before it a whole tone up (ADR-0070), and
 # the shift slide goes up to the next note over the last half of the staccato

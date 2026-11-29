@@ -13,6 +13,7 @@
 #include <format>
 #include <initializer_list>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -865,4 +866,58 @@ TEST_CASE("Guitar Pro: volume and pan automations are the track's mix changes",
     CHECK(ends.track(0).mixChanges() ==
           std::vector<core::MixChange>{
               {.measure = 1, .parameter = MixParameter::Volume, .value = 0.25}});
+}
+
+TEST_CASE("Guitar Pro: what other importers are reported to lose is kept",
+          "[io][guitarpro][losses]") {
+    const ImportResult result = load("reported-losses.gp");
+    const core::Song& song = result.song;
+    CHECK(result.warnings.empty());
+    CHECK(core::validate(song).empty());
+    CHECK(song.info().title == "Corpus P\xc3\xa9rdidas");
+    CHECK(song.info().subtitle == "Canci\xc3\xb3n del \xc3\xb1"
+                                  "and\xc3\xba");
+    CHECK(song.info().album == "\xc3\x89t\xc3\xa9");
+    CHECK(song.measureHeader(0).section == "Introducci\xc3\xb3n");
+    CHECK(song.track(0).name() == "Guitarra r\xc3\xadtmica");
+
+    // Four bends one after the other on the same string, each its own and each
+    // picked: a full bend twice, a bend and release, a pre-bend.
+    const core::Staff& staff = song.track(0).staff(0);
+    const auto& bar1 = staff.measure(0).voices[0].beats;
+    REQUIRE(bar1.size() == 4);
+    const core::BendCurve full({{.position = 0, .cents = 0}, {.position = 100, .cents = 200}});
+    CHECK(bar1[0].notes.at(0).effects.bend == full);
+    CHECK(bar1[1].notes.at(0).effects.bend == full);
+    CHECK(bar1[2].notes.at(0).effects.bend == core::BendCurve({{.position = 0, .cents = 0},
+                                                               {.position = 30, .cents = 200},
+                                                               {.position = 60, .cents = 200},
+                                                               {.position = 100, .cents = 0}}));
+    CHECK(core::bendForm(bar1[3].notes.at(0).effects.bend) == core::BendForm::PreBend);
+    for (const core::Beat& beat : bar1) {
+        CHECK_FALSE(beat.notes.at(0).effects.tiedFromPrevious);
+        CHECK_FALSE(beat.notes.at(0).effects.legatoFromPrevious);
+    }
+
+    // Harmonics with vibrato keep both.
+    const auto& bar2 = staff.measure(1).voices[0].beats;
+    REQUIRE(bar2.size() == 2);
+    CHECK(bar2[0].notes.at(0).effects.harmonic ==
+          core::Harmonic{.kind = core::HarmonicKind::Natural, .fretTenths = 120});
+    CHECK(bar2[0].notes.at(0).effects.vibrato == core::Vibrato::Slight);
+    CHECK(bar2[1].notes.at(0).effects.harmonic ==
+          core::Harmonic{.kind = core::HarmonicKind::Artificial, .fretTenths = 120});
+    CHECK(bar2[1].notes.at(0).effects.vibrato == core::Vibrato::Wide);
+
+    // Tenuto, portato (tenuto and staccato), an accent with a tenuto, nothing.
+    const auto& bar3 = staff.measure(2).voices[0].beats;
+    REQUIRE(bar3.size() == 4);
+    const auto marks = [&](std::size_t i) {
+        const core::NoteEffects& fx = bar3[i].notes.at(0).effects;
+        return std::tuple(fx.tenuto, fx.staccato, fx.accent);
+    };
+    CHECK(marks(0) == std::tuple(true, false, core::Accent::None));
+    CHECK(marks(1) == std::tuple(true, true, core::Accent::None));
+    CHECK(marks(2) == std::tuple(true, false, core::Accent::Accent));
+    CHECK(marks(3) == std::tuple(false, false, core::Accent::None));
 }

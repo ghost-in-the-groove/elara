@@ -638,8 +638,63 @@ def simile() -> str:
         master_bars=[{"time": "4/4", "bars": [bar]} for bar in bars])
 
 
+# ---- reported-losses.gp ------------------------------------------------------------
+
+def reported_losses() -> str:
+    """What other editors' importers are reported to lose: bends one after the
+    other on the same string, each its own; harmonics with vibrato; tenuto and
+    portato marks; text with accents."""
+    guitar = Track("Guitarra rítmica", set_type="electricGuitar", set_name="Electric Guitar",
+                   program=27, transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def fretted(string: int, fret: int, **kwargs) -> Note:  # in standard tuning, no capo
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret, **kwargs)
+
+    def bent(origin, destination, middle=None):
+        props = [prop("Bended"), prop("BendOriginValue", f"<Float>{origin}</Float>"),
+                 prop("BendOriginOffset", "<Float>0</Float>")]
+        if middle is not None:
+            props += [prop("BendMiddleValue", f"<Float>{middle}</Float>"),
+                      prop("BendMiddleOffset1", "<Float>30</Float>"),
+                      prop("BendMiddleOffset2", "<Float>60</Float>")]
+        props += [prop("BendDestinationValue", f"<Float>{destination}</Float>"),
+                  prop("BendDestinationOffset", "<Float>100</Float>")]
+        return fretted(3, 7, props=props)
+
+    # A full bend twice, a bend and release, a pre-bend: four notes, four bends.
+    bar1 = [[Beat("Quarter", [bent(0, 100)]), Beat("Quarter", [bent(0, 100)]),
+             Beat("Quarter", [bent(0, 0, middle=100)]), Beat("Quarter", [bent(100, 100)])]]
+    # A natural harmonic with slight vibrato, an artificial one with wide.
+    bar2 = [[Beat("Half", [fretted(5, 12, props=[prop("HarmonicType", "<HType>Natural</HType>"),
+                                                 prop("HarmonicFret", "<HFret>12</HFret>")],
+                                   elements=["<Vibrato>Slight</Vibrato>"])]),
+             Beat("Half", [fretted(4, 5, props=[prop("HarmonicType", "<HType>Artificial</HType>"),
+                                                prop("HarmonicFret", "<HFret>12</HFret>")],
+                                   elements=["<Vibrato>Wide</Vibrato>"])])]]
+    # Tenuto (16), portato (tenuto and staccato, 17), an accent with a tenuto
+    # (8 and 16), a plain note.
+    bar3 = [[Beat("Quarter", [fretted(2, 5, elements=["<Accent>16</Accent>"])]),
+             Beat("Quarter", [fretted(2, 7, elements=["<Accent>17</Accent>"])]),
+             Beat("Quarter", [fretted(3, 5, elements=["<Accent>24</Accent>"])]),
+             Beat("Quarter", [fretted(3, 7)])]]
+    return score(
+        info={"Title": "Corpus Pérdidas", "SubTitle": "Canción del ñandú",
+              "Artist": "Ghost in the Groove", "Album": "Été", "Copyright": "CC0 1.0",
+              "Tabber": "Elara contributors"},
+        tempos=[(0, 0, "90 2", False)],
+        tracks=[guitar],
+        master_bars=[
+            {"time": "4/4", "key": (0, "Major"), "bars": [("G2", bar1)],
+             "extra": (f"<Section><Letter>{cdata('A')}</Letter>"
+                       f"<Text>{cdata('Introducción')}</Text></Section>")},
+            {"time": "4/4", "key": (0, "Major"), "bars": [("G2", bar2)]},
+            {"time": "4/4", "key": (0, "Major"), "bars": [("G2", bar3)]},
+        ])
+
+
 FILES = {
     "guitar-techniques.gp": lambda: gp_file(guitar_techniques()),
+    "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
