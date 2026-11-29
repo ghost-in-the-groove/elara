@@ -28,6 +28,17 @@ enum class VoiceFill : std::uint8_t { Empty, Incomplete, Complete, Overfull };
 /// (e.g. after a 5:3 tuplet that does not fill its beat).
 bool fillWithRests(Voice& voice, const TimeSignature& time);
 
+/// How far the voice is from filling its measure: the time missing when it is
+/// short (positive), the time over when it is long (negative), and zero when it
+/// fills it or is empty (a measure rest).
+[[nodiscard]] Fraction voiceGap(const Voice& voice, const TimeSignature& time);
+
+/// The rests fillWithRests() would append to the voice, in order, the voice left
+/// as it is: none when it fills its measure or is empty; nullopt when it is
+/// overfull or its gap cannot be written with such rests.
+[[nodiscard]] std::optional<std::vector<Duration>> restsToFill(const Voice& voice,
+                                                               const TimeSignature& time);
+
 /// Where splitBeatAt() made a beat start.
 struct BeatSplit {
     std::size_t first = 0; ///< the beat that was split, now its first part

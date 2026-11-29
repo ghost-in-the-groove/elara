@@ -87,7 +87,7 @@ void printJson(const Document& doc, const StepState& state) {
     out.field("measureCount", song.measureCount()).key("measures");
     writeMeasures(out, song);
     out.key("issues");
-    writeIssues(out, core::validate(song));
+    writeIssues(out, song, core::validate(song));
     out.key("caret");
     writeCaret(out, song, session.caret());
     out.field("input", session.input().toString()).key("undo");

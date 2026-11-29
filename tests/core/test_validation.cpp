@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,11 +13,13 @@ using elara::core::Beat;
 using elara::core::Duration;
 using elara::core::fillWithRests;
 using elara::core::findInstrumentPreset;
+using elara::core::Fraction;
 using elara::core::Issue;
 using elara::core::IssueKind;
 using elara::core::Note;
 using elara::core::NoteValue;
 using elara::core::Pitch;
+using elara::core::restsToFill;
 using elara::core::Song;
 using elara::core::Step;
 using elara::core::TimeSignature;
@@ -26,6 +29,7 @@ using elara::core::validate;
 using elara::core::Voice;
 using elara::core::VoiceFill;
 using elara::core::voiceFill;
+using elara::core::voiceGap;
 
 namespace {
 
@@ -119,6 +123,34 @@ TEST_CASE("Filling leaves empty and overfull voices alone", "[core][validation]"
     Voice odd = voiceOf({"8*5:3"});
     CHECK_FALSE(fillWithRests(odd, TimeSignature(4, 4)));
     CHECK(odd.beats.size() == 1);
+}
+
+TEST_CASE("A voice says how far it is from its measure and the rests that fill it",
+          "[core][validation]") {
+    const TimeSignature common(4, 4);
+    CHECK(voiceGap(voiceOf({"4", "8"}), common) == Fraction(5, 8));
+    CHECK(voiceGap(voiceOf({"1", "8"}), common) == Fraction(-1, 8));
+    CHECK(voiceGap(voiceOf({"2", "2"}), common) == Fraction(0));
+    CHECK(voiceGap(Voice{}, common) == Fraction(0)); // a measure rest
+
+    const auto texts = [](const std::optional<std::vector<Duration>>& rests) {
+        REQUIRE(rests.has_value());
+        Texts out;
+        for (const Duration& rest : *rests) {
+            out.push_back(rest.toString());
+        }
+        return out;
+    };
+    // The rests fillWithRests() appends, the voice left as it is.
+    const Voice short4 = voiceOf({"4", "8"});
+    CHECK(texts(restsToFill(short4, common)) == Texts{"8", "2"});
+    CHECK(short4.beats.size() == 2);
+    CHECK(texts(restsToFill(voiceOf({"8"}), TimeSignature(6, 8))) == Texts{"8", "8", "4."});
+    CHECK(texts(restsToFill(voiceOf({"2", "2"}), common)).empty());
+    CHECK(texts(restsToFill(Voice{}, common)).empty());
+    // None for a long voice, nor for a gap no such rests write.
+    CHECK_FALSE(restsToFill(voiceOf({"1", "4"}), common).has_value());
+    CHECK_FALSE(restsToFill(voiceOf({"8*5:3"}), common).has_value());
 }
 
 TEST_CASE("Song validation reports where the model is inconsistent", "[core][validation]") {
