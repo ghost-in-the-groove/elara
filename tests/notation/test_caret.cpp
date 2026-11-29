@@ -53,6 +53,7 @@ using elara::notation::GapMark;
 using elara::notation::gapMarks;
 using elara::notation::layoutPages;
 using elara::notation::layoutSystem;
+using elara::notation::notePlaceAt;
 using elara::notation::PageLayoutOptions;
 using elara::notation::Point;
 using elara::notation::Rect;
@@ -390,6 +391,74 @@ TEST_CASE("A click picks the staff, string and beat nearest to it", "[notation][
     // Far from any measure: nothing.
     CHECK_FALSE(caretAt(both, song, {x, tablature.y + 40.0}, Caret{}, bravura()).has_value());
     CHECK_FALSE(caretAt(both, song, {both.width + 5.0, 0.0}, Caret{}, bravura()).has_value());
+}
+
+TEST_CASE("A click on a standard staff picks the note written there", "[notation][caret]") {
+    const Song song = guitar({{play(1, 0), play(2, 1), play(3, 2), play(4, 3)}});
+    const DisplayList both = notationAndTab(song);
+    const auto& notation = both.staves[0];
+    const auto& tablature = both.staves[1];
+    const double half = notation.height / 8; // half a staff space
+    const auto beat2 = caretBox(both, song, Caret{.beat = 2, .string = 1}, bravura());
+    REQUIRE(beat2.has_value());
+    const double x = centreOf(*beat2).x + 0.3;
+    const double centre = centreOf(*beat2).x;
+
+    // The top line of the guitar's treble staff is F5 (5 * 7 + 3), as written.
+    auto place =
+        notePlaceAt(both, song, {x, notation.y + 0.2 * half}, Caret{.string = 4}, bravura());
+    REQUIRE(place.has_value());
+    CHECK(place->written == 38);
+    CHECK(place->caret == *caretAt(both, song, {x, notation.y}, Caret{.string = 4}, bravura()));
+    CHECK(place->caret.beat == 2);
+    CHECK(place->caret.string == 4);
+    CHECK_THAT(place->head.x, WithinAbs(centre, kEpsilon));
+    CHECK_THAT(place->head.y, WithinAbs(notation.y, kEpsilon));
+
+    // The bottom line is E4; two ledger steps above the staff, A5.
+    place =
+        notePlaceAt(both, song, {x, notation.y + notation.height - 0.4 * half}, Caret{}, bravura());
+    REQUIRE(place.has_value());
+    CHECK(place->written == 30);
+    CHECK_THAT(place->head.y, WithinAbs(notation.y + notation.height, kEpsilon));
+    place = notePlaceAt(both, song, {x, notation.y - 2 * half}, Caret{}, bravura());
+    REQUIRE(place.has_value());
+    CHECK(place->written == 40);
+
+    // Nothing on the tablature, nor away from the measures.
+    CHECK_FALSE(notePlaceAt(both, song, {x, tablature.y + 1.0}, Caret{}, bravura()).has_value());
+    CHECK_FALSE(notePlaceAt(both, song, {both.width + 5.0, 0.0}, Caret{}, bravura()).has_value());
+}
+
+TEST_CASE("A click reads the staff in the clef in force", "[notation][caret]") {
+    Song song;
+    song.appendMeasures(2);
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("flute")));
+    song.track(0).staff(0).measure(1).clef = Clef::Bass;
+    const DisplayList list = elara::notation::layoutStaff(song, 0, 0, bravura());
+    REQUIRE(list.staves.size() == 1);
+    const auto& staff = list.staves[0];
+    const auto first = caretBox(list, song, Caret{.measure = 0}, bravura());
+    const auto second = caretBox(list, song, Caret{.measure = 1}, bravura());
+    REQUIRE(first.has_value());
+    REQUIRE(second.has_value());
+    // The middle line: B4 in the treble clef, D3 in the bass clef.
+    const double middle = staff.y + staff.height / 2;
+    auto place = notePlaceAt(list, song, {centreOf(*first).x, middle}, Caret{}, bravura());
+    REQUIRE(place.has_value());
+    CHECK(place->written == 34);
+    place = notePlaceAt(list, song, {centreOf(*second).x, middle}, Caret{}, bravura());
+    REQUIRE(place.has_value());
+    CHECK(place->caret.measure == 1);
+    CHECK(place->written == 22);
+
+    // A drum staff has lanes, not notes.
+    const Song drums = drumKit({{hits({36}), rest()}});
+    const DisplayList kit = elara::notation::layoutStaff(drums, 0, 0, bravura());
+    REQUIRE(kit.staves.size() == 1);
+    const auto hit = caretBox(kit, drums, Caret{.string = lane(36)}, bravura());
+    REQUIRE(hit.has_value());
+    CHECK_FALSE(notePlaceAt(kit, drums, centreOf(*hit), Caret{}, bravura()).has_value());
 }
 
 TEST_CASE("A click on a page finds the system under it", "[notation][caret]") {

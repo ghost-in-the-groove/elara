@@ -126,6 +126,17 @@ enum class PitchMode : std::uint8_t {
                                PitchMode mode = PitchMode::Replace,
                                TypingMode typing = TypingMode::Overwrite);
 
+/// A note put where it is written (ADR-0200), as a click on a standard staff
+/// puts it: `written` steps from C0 (C4 is 28, B4 34), the place on the staff,
+/// with the accidental of the measure's key (the written key on a transposing
+/// instrument). On the caret's beat it sounds where the beat's octave line puts
+/// it. `Replace` and `AddToChord` work as for enterPitch() but keep the octave
+/// written: a note joins the chord in its place among the notes, and a note
+/// the chord already has changes nothing. Refused as enterPitch() is.
+[[nodiscard]] Entry enterWritten(const Song& song, const Caret& caret, int written,
+                                 Duration duration, PitchMode mode = PitchMode::Replace,
+                                 TypingMode typing = TypingMode::Overwrite);
+
 /// Moves the caret's note by `semitones`, spelled in the measure's key and
 /// keeping its effects. On a fretted staff that is the note on the caret's
 /// string, which keeps its string; elsewhere every note of the beat. Nothing

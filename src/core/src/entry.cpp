@@ -426,37 +426,41 @@ Entry enterFret(const Song& song, const Caret& at, int fret, Duration duration, 
     return replace(caret, std::move(content), "Enter note");
 }
 
-Entry enterPitch(const Song& song, const Caret& at, Step step, Duration duration, PitchMode mode,
-                 TypingMode typing) {
-    Caret caret = clampCaret(song, at);
+namespace {
+
+bool pitchedStaff(const Song& song, const Caret& caret) {
+    const Track& track = song.track(caret.track);
+    return track.staff(caret.staff).clef() != Clef::Percussion &&
+           track.instrument().kind != InstrumentKind::Percussion;
+}
+
+/// Whether a note on the caret's beat joins its chord: asked for, on a beat
+/// with notes.
+bool joinsChord(const Song& song, const Caret& caret, PitchMode mode) {
+    const std::vector<Beat>& beats = song.track(caret.track)
+                                         .staff(caret.staff)
+                                         .measure(caret.measure)
+                                         .voices.at(caret.voice)
+                                         .beats;
+    return mode == PitchMode::AddToChord && caret.beat < beats.size() &&
+           !beats[caret.beat].isRest();
+}
+
+/// The note written `index` steps from C0 on the caret's pitched staff, with
+/// the accidental of the measure's key, sounding `octaves` octaves above where
+/// it is written (under an octave line): on the caret's beat as enterPitch()
+/// puts it, joining the beat's chord when `chord`. A note the chord already has
+/// changes nothing.
+Entry enterStepIndex(const Song& song, Caret caret, int index, int octaves, Duration duration,
+                     bool chord, TypingMode typing) {
     const Track& track = song.track(caret.track);
     const Staff& staff = track.staff(caret.staff);
-    if (staff.clef() == Clef::Percussion || track.instrument().kind == InstrumentKind::Percussion) {
-        return refuse(caret, Refusal::NoNoteNames);
-    }
     const Interval toWritten = writtenInterval(track.instrument().writtenOffset);
     const KeySignature writtenKey =
         transposed(song.measureHeader(caret.measure).keySignature, toWritten);
-    const auto written = [&](const Note& note) {
-        const std::optional<Pitch> pitch = transposed(note.pitch, toWritten);
-        return diatonicIndex(pitch ? *pitch : note.pitch);
-    };
 
-    Measure content = measureAt(song, caret);
-    std::vector<Beat>& beats = content.voices.at(caret.voice).beats;
-    const bool onBeat = caret.beat < beats.size();
-    const bool chord = mode == PitchMode::AddToChord && onBeat && !beats[caret.beat].isRest();
-
-    int index = 0;
-    if (chord) {
-        index = stepIndex(static_cast<int>(step), written(highest(beats[caret.beat].notes)), true);
-    } else {
-        const Note* previous = previousNote(song, caret);
-        index = stepIndex(static_cast<int>(step),
-                          previous ? written(*previous) : middleLine(staff.clefAt(caret.measure)),
-                          false);
-    }
-    const int octave = floorDiv(index, 7);
+    const int octave = floorDiv(index, 7) + octaves;
+    const auto step = static_cast<Step>(index - 7 * floorDiv(index, 7));
     const int alter = writtenKey.alterFor(step);
     const int midi = (octave + 1) * 12 + Pitch(step, 0, 4).midiNumber() - 60 + alter;
     if (midi < 0 || midi > 127) {
@@ -466,6 +470,15 @@ Entry enterPitch(const Song& song, const Caret& at, Step step, Duration duration
         transposed(Pitch(step, alter, octave), inverse(toWritten));
     if (!sounding) {
         return refuse(caret, Refusal::OutOfRange);
+    }
+
+    Measure content = measureAt(song, caret);
+    std::vector<Beat>& beats = content.voices.at(caret.voice).beats;
+    const bool onBeat = caret.beat < beats.size();
+    if (chord && std::ranges::any_of(beats[caret.beat].notes, [&](const Note& existing) {
+            return existing.pitch.midiNumber() == sounding->midiNumber();
+        })) {
+        return unchanged(caret);
     }
 
     Note note{.pitch = *sounding};
@@ -509,9 +522,60 @@ Entry enterPitch(const Song& song, const Caret& at, Step step, Duration duration
         });
         notes.insert(lower, std::move(note));
     } else {
-        notes.insert(notes.begin(), std::move(note)); // the highest note first
+        // The highest note first.
+        const int pitch = note.pitch.midiNumber();
+        const auto lower = std::ranges::find_if(
+            notes, [&](const Note& existing) { return existing.pitch.midiNumber() < pitch; });
+        notes.insert(lower, std::move(note));
     }
     return replace(caret, std::move(content), "Enter note");
+}
+
+} // namespace
+
+Entry enterPitch(const Song& song, const Caret& at, Step step, Duration duration, PitchMode mode,
+                 TypingMode typing) {
+    const Caret caret = clampCaret(song, at);
+    if (!pitchedStaff(song, caret)) {
+        return refuse(caret, Refusal::NoNoteNames);
+    }
+    const Track& track = song.track(caret.track);
+    const Staff& staff = track.staff(caret.staff);
+    const Interval toWritten = writtenInterval(track.instrument().writtenOffset);
+    const auto written = [&](const Note& note) {
+        const std::optional<Pitch> pitch = transposed(note.pitch, toWritten);
+        return diatonicIndex(pitch ? *pitch : note.pitch);
+    };
+    const bool chord = joinsChord(song, caret, mode);
+    int index = 0;
+    if (chord) {
+        const Beat& beat = staff.measure(caret.measure).voices.at(caret.voice).beats[caret.beat];
+        index = stepIndex(static_cast<int>(step), written(highest(beat.notes)), true);
+    } else {
+        const Note* previous = previousNote(song, caret);
+        index = stepIndex(static_cast<int>(step),
+                          previous ? written(*previous) : middleLine(staff.clefAt(caret.measure)),
+                          false);
+    }
+    return enterStepIndex(song, caret, index, 0, duration, chord, typing);
+}
+
+Entry enterWritten(const Song& song, const Caret& at, int written, Duration duration,
+                   PitchMode mode, TypingMode typing) {
+    const Caret caret = clampCaret(song, at);
+    if (!pitchedStaff(song, caret)) {
+        return refuse(caret, Refusal::NoNoteNames);
+    }
+    const bool chord = joinsChord(song, caret, mode);
+    // On the caret's beat the note sounds where the beat's octave line puts it.
+    const std::vector<Beat>& beats = song.track(caret.track)
+                                         .staff(caret.staff)
+                                         .measure(caret.measure)
+                                         .voices.at(caret.voice)
+                                         .beats;
+    const bool onTheBeat = caret.beat < beats.size() && (chord || typing == TypingMode::Overwrite);
+    const int octaves = onTheBeat ? ottavaOctaves(beats[caret.beat].effects.ottava) : 0;
+    return enterStepIndex(song, caret, written, octaves, duration, chord, typing);
 }
 
 Entry shiftPitch(const Song& song, const Caret& at, int semitones) {
