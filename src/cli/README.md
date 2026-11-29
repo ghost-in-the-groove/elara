@@ -218,7 +218,7 @@ short voice of the track's staves in measures first to last, as one undo step
 `paste <m> [track <t>] [insert]`,
 `transpose <semitones> [measures <m> <n>] [tracks <t>...]`,
 `fretting [measures <m> <n>] [tracks <t>...]`,
-`tuning <track> [<preset>|<notes>] [capo <n>] [staff <s>] [frets]`,
+`tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]`,
 `sign <m> <segno|segno-segno|coda|double-coda|fine|to-coda|to-double-coda>...`
 or `sign <m> none`, `jump <m> <da-capo|dal-segno|dal-segno-segno|none>
 [al-fine|al-coda|al-double-coda]`, `repeat <m> [start] [end <times>]` or
@@ -323,8 +323,14 @@ tuning, a preset such as `guitar-drop-d` or open strings from the lowest
 Notes keep their pitches and move to frets that play them, as `transpose`
 places them; with `frets` they keep their frets and sound what those play
 now, spelled in the key. A note the new tuning cannot play rejects the step.
-The output gives each track's `tuning` (its first staff's; `null` without
-strings) and `capo`.
+The tuning is the one the staff starts with, until its first change; with
+`from <m>` the strings change from measure m to the next change instead
+(ADR-0201), the same two ways, as many as the staff has, and `none` (or the
+tuning in force before m) takes the change at m away; a change keeps the
+capo. The output gives each track's `tuning` (its first staff's; `null`
+without strings), `capo` and `tuningChanges`, each `measure` and its
+`tuning`; the text form adds each change as `D2 A2 D3 G3 B3 E4 from measure
+8`.
 
 Keyboard entry steps work at a caret, as the editor's keys do (ADR-0021):
 `caret <track> <m> <beat> [string]` places it in the first voice, `voice <1-4>`

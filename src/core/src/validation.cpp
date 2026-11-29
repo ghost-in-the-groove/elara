@@ -180,8 +180,9 @@ bool continuesFrom(const Note& note, const Beat* previous) {
     });
 }
 
-void checkNotes(const Staff& staff, Issue where, const Beat& beat, const Beat* previous,
-                std::vector<Issue>& issues) {
+// `tuning` is the one in force in the beat's measure (ADR-0201).
+void checkNotes(const Staff& staff, const Tuning* tuning, Issue where, const Beat& beat,
+                const Beat* previous, std::vector<Issue>& issues) {
     const auto report = [&](IssueKind kind, std::size_t note) {
         Issue issue = where;
         issue.kind = kind;
@@ -191,7 +192,6 @@ void checkNotes(const Staff& staff, Issue where, const Beat& beat, const Beat* p
     for (std::size_t n = 0; n < beat.notes.size(); ++n) {
         const Note& note = beat.notes[n];
         if (note.position) {
-            const auto& tuning = staff.tuning();
             const int string = note.position->string;
             const int fret = note.position->fret;
             if (!tuning) {
@@ -324,7 +324,12 @@ std::vector<Issue> validate(const Song& song) {
         const Track& track = song.track(t);
         for (std::size_t s = 0; s < track.staffCount(); ++s) {
             const Staff& staff = track.staff(s);
+            const Tuning* tuning = staff.tuning() ? &*staff.tuning() : nullptr;
             for (std::size_t m = 0; m < staff.measureCount(); ++m) {
+                if (const SharedOptional<Tuning>& change = staff.measure(m).tuning;
+                    change && tuning != nullptr) {
+                    tuning = &*change;
+                }
                 const TimeSignature& time = song.measureHeader(m).timeSignature;
                 for (std::size_t v = 0; v < Measure::kMaxVoices; ++v) {
                     const Voice& voice = staff.measure(m).voices[v];
@@ -339,8 +344,8 @@ std::vector<Issue> validate(const Song& song) {
                     for (std::size_t b = 0; b < voice.beats.size(); ++b) {
                         Issue atBeat = where;
                         atBeat.beat = b;
-                        checkNotes(staff, atBeat, voice.beats[b], previousBeat(staff, m, v, b),
-                                   issues);
+                        checkNotes(staff, tuning, atBeat, voice.beats[b],
+                                   previousBeat(staff, m, v, b), issues);
                     }
                 }
             }

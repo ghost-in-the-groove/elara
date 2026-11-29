@@ -5,6 +5,8 @@
 #include <elara/core/lyrics.hpp>
 #include <elara/core/transpose.hpp>
 
+#include "fret_placement.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -206,13 +208,16 @@ const Note* previousNote(const Song& song, const Caret& caret) {
     return nullptr;
 }
 
-/// Where a note of `pitch` goes on a fretted staff: the caret's string when it
-/// reaches it, otherwise the nearest string that does, skipping `taken` strings;
-/// none when no string can play it.
-std::optional<FretPosition> placeOnString(const Staff& staff, const Pitch& pitch, int caretString,
+/// Where a note of `pitch` goes in measure `measure` of a fretted staff, under
+/// the tuning in force there: the caret's string when it reaches it, otherwise
+/// the nearest string that does, skipping `taken` strings; none when no string
+/// can play it.
+std::optional<FretPosition> placeOnString(const Staff& staff, std::size_t measure,
+                                          const Pitch& pitch, int caretString,
                                           const std::vector<int>& taken) {
     std::optional<FretPosition> best;
-    for (const FretPosition& position : staff.tuning()->positionsFor(pitch, staff.capo())) {
+    for (const FretPosition& position :
+         staff.tuningAt(measure)->positionsFor(pitch, staff.capo())) {
         if (std::ranges::find(taken, int{position.string}) != taken.end()) {
             continue;
         }
@@ -392,7 +397,7 @@ Entry enterFret(const Song& song, const Caret& at, int fret, Duration duration, 
     if (fret < 0 || staff.capo() + fret > Tuning::kMaxFret) {
         return refuse(caret, Refusal::OffTheNeck);
     }
-    Note note = staff.frettedNote(caret.string, fret);
+    Note note = staff.frettedNoteAt(caret.measure, caret.string, fret);
     note.pitch = song.measureHeader(caret.measure).keySignature.spell(note.pitch.midiNumber());
     note.effects.dynamic = dynamicAt(song, caret);
 
@@ -492,7 +497,7 @@ Entry enterStepIndex(const Song& song, Caret caret, int index, int octaves, Dura
                 }
             }
         }
-        note.position = placeOnString(staff, note.pitch, caret.string, taken);
+        note.position = placeOnString(staff, caret.measure, note.pitch, caret.string, taken);
         if (!note.position) {
             return refuse(caret, Refusal::NoString);
         }
@@ -597,7 +602,7 @@ Entry shiftPitch(const Song& song, const Caret& at, int semitones) {
             if (fret < 0 || staff.capo() + fret > Tuning::kMaxFret) {
                 return refuse(caret, Refusal::OffTheNeck);
             }
-            const Note moved = staff.frettedNote(caret.string, fret);
+            const Note moved = staff.frettedNoteAt(caret.measure, caret.string, fret);
             note.pitch = key.spell(moved.pitch.midiNumber());
             note.position = moved.position;
         } else {
@@ -698,7 +703,13 @@ Entry moveToString(const Song& song, const Caret& at, CaretMove side) {
     }
     const std::vector<BeatAt> beats =
         tiedBeats(staff, caret.voice, BeatAt{caret.measure, caret.beat}, caret.string);
-    const Tuning& tuning = *staff.tuning();
+    const Tuning& tuning = *staff.tuningAt(caret.measure);
+    // A tie into a measure under another tuning (ADR-0201) holds no string
+    // the note could move to on every beat.
+    if (std::ranges::any_of(
+            beats, [&](const BeatAt& b) { return *staff.tuningAt(b.measure) != tuning; })) {
+        return refuse(caret, Refusal::NoString);
+    }
     const int midi = note->pitch.midiNumber();
     const int step = side == CaretMove::StringUp ? -1 : 1;
     // The nearest string that way that reaches the note and is free on every
@@ -1186,7 +1197,7 @@ Entry addGraceNote(const Song& song, const Caret& at, int semitones, Duration du
         if (fret < 0 || staff.capo() + fret > Tuning::kMaxFret) {
             return refuse(caret, Refusal::OffTheNeck);
         }
-        grace = staff.frettedNote(caret.string, fret);
+        grace = staff.frettedNoteAt(caret.measure, caret.string, fret);
         grace.pitch = key.spell(grace.pitch.midiNumber());
         grace.effects.dynamic = target->effects.dynamic;
     } else {
@@ -1524,11 +1535,19 @@ std::optional<std::size_t> repeatPartner(const Staff& staff, std::size_t m) {
     return std::nullopt;
 }
 
-/// Measure m without its sign, holding the music the sign played.
+/// Measure m without its sign, holding the music the sign played. Under
+/// another tuning than that music's (ADR-0201) its notes find strings again;
+/// std::invalid_argument when one finds none.
 Measure writtenOut(const Song& song, const Staff& staff, std::size_t m) {
     Measure content = staff.measure(m);
-    content.voices = staff.measure(repeatSource(song, staff, m)).voices;
+    const std::size_t source = repeatSource(song, staff, m);
+    content.voices = staff.measure(source).voices;
     content.repeat = MeasureRepeat::None;
+    if (const Tuning* tuning = staff.tuningAt(m);
+        tuning != nullptr && *tuning != *staff.tuningAt(source)) {
+        detail::FollowedByVoice followed{};
+        detail::placeOnStrings(content, *tuning, staff.capo(), followed, m);
+    }
     return content;
 }
 
@@ -1579,8 +1598,14 @@ Entry setMeasureRepeat(const Song& song, const Caret& at, std::size_t measures) 
     }
     std::vector<std::unique_ptr<Command>> commands;
     for (const std::size_t measure : writeOut) {
-        commands.push_back(std::make_unique<ReplaceMeasure>(
-            caret.track, caret.staff, measure, writtenOut(song, staff, measure), name));
+        Measure content;
+        try {
+            content = writtenOut(song, staff, measure);
+        } catch (const std::invalid_argument&) {
+            return refuse(caret, Refusal::NoString);
+        }
+        commands.push_back(std::make_unique<ReplaceMeasure>(caret.track, caret.staff, measure,
+                                                            std::move(content), name));
     }
     for (std::size_t i = 0; i < measures; ++i) {
         Measure content = staff.measure(m + i);
