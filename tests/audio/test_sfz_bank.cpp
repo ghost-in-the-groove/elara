@@ -618,3 +618,60 @@ TEST_CASE("SFZ sampler: a picked note on a fretted track is never legato", "[aud
     keyboard->noteOn(64, 100, Touch::Normal);
     CHECK(rms(render(*keyboard, 0.1)) > 0.1);
 }
+
+TEST_CASE("SFZ sampler: overdriven and distortion guitars play through a drive",
+          "[audio][sfz][drive]") {
+    using elara::audio::DriveKind;
+    using elara::audio::SfzTracks;
+    const Instrument overdriven{.name = "Lead", .kind = InstrumentKind::Fretted, .midiProgram = 29};
+    const Instrument distortion{
+        .name = "Rhythm", .kind = InstrumentKind::Fretted, .midiProgram = 30};
+    const auto bank = bankOf("<region> sample=*sine ampeg_release=0.01\n");
+    CHECK_FALSE(bank->drives(kGuitar).has_value());
+    CHECK(bank->drives(overdriven) == DriveKind::Overdrive);
+    CHECK(bank->drives(distortion) == DriveKind::Distortion);
+    CHECK(bank->soundName(kGuitar) == "test");
+    CHECK(bank->soundName(overdriven) == "test + overdrive");
+    CHECK(bank->soundName(distortion) == "test + distortion");
+
+    const auto play = [&](const SfzBank& from, const Instrument& instrument, std::size_t block) {
+        const auto sound = from.sound(instrument, kRate);
+        std::vector<float> out(9600, 0.0f);
+        sound->noteOn(45, 100, Touch::Normal);
+        for (std::size_t at = 0; at < out.size(); at += block) {
+            if (at >= 4800 && at < 4800 + block) {
+                sound->noteOff(45);
+            }
+            sound->render(std::span(out).subspan(at, std::min(block, out.size() - at)));
+        }
+        CHECK(sound->activeVoices() == 0);
+        return out;
+    };
+    const std::vector<float> clean = play(*bank, kGuitar, 4800);
+    const std::vector<float> driven = play(*bank, distortion, 4800);
+    // The sine comes out with its odd harmonics, louder than it went in.
+    const std::span<const float> held = std::span<const float>(driven).subspan(1200, 3600);
+    const std::span<const float> heldClean = std::span<const float>(clean).subspan(1200, 3600);
+    CHECK(rms(held) > 0.1);
+    CHECK(rms(held) > 0.5 * rms(heldClean));
+    CHECK(std::ranges::max(driven) <= 1.0f);
+    CHECK(play(*bank, distortion, 100) == driven); // whatever the split
+    CHECK(play(*bank, overdriven, 4800) != driven);
+
+    // A library named for its drive plays the tracks as they are.
+    auto program = parseSfz("<region> sample=*sine ampeg_release=0.01\n",
+                            [](std::string_view) -> std::expected<std::string, std::string> {
+                                return std::unexpected(std::string("no includes here"));
+                            });
+    REQUIRE(program.has_value());
+    const auto crunch = SfzBank::load(*std::move(program), {}, "Crunch Guitar");
+    REQUIRE(crunch.has_value());
+    CHECK_FALSE((*crunch)->drives(distortion).has_value());
+    CHECK((*crunch)->soundName(distortion) == "Crunch Guitar");
+    CHECK(play(**crunch, distortion, 4800) == clean);
+
+    // A track the library leaves keeps the other bank's sound.
+    const auto basses = bank->with(elara::audio::builtinBank(), SfzTracks::Basses);
+    CHECK_FALSE(basses->drives(distortion).has_value());
+    CHECK(basses->soundName(distortion) == elara::audio::builtinBank()->soundName(distortion));
+}
