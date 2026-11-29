@@ -133,6 +133,19 @@ enum class PitchMode : std::uint8_t {
 /// note would leave MIDI 0..127 (OutOfRange) or the neck (OffTheNeck).
 [[nodiscard]] Entry shiftPitch(const Song& song, const Caret& caret, int semitones);
 
+/// Moves the note on the caret's string to another string, keeping its pitch:
+/// `side` is CaretMove::StringUp for the higher strings, StringDown for the
+/// lower. It goes to the nearest string that way that reaches the note on the
+/// neck and holds no other note on its beat, nor on the beats of the notes tied
+/// to it, before and after it across barlines, which move with it; a natural
+/// harmonic is touched as many frets further along. The caret follows it.
+/// Named "Change string". Refused on a staff without a tuning (NeedsStrings),
+/// on a rest, the free slot or a string without a note (NothingAtCaret), when
+/// no string that way can take it (NoString) and for a natural harmonic whose
+/// new fret has no node (NoNaturalHarmonic). Throws std::invalid_argument for
+/// another `side`.
+[[nodiscard]] Entry moveToString(const Song& song, const Caret& caret, CaretMove side);
+
 /// The caret's beat gets `duration`; nothing changes on the free slot.
 [[nodiscard]] Entry setBeatDuration(const Song& song, const Caret& caret, Duration duration);
 

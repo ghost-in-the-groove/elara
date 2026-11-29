@@ -96,3 +96,6 @@ where, changing nothing; the edit step `fretting [measures <m> <n>] [tracks
   undo step, and says how many notes moved and how the hand's shifts
   changed. Transposing, retuning and importing keep their nearest-string
   placement.
+- What the search chooses stays the player's to change: Ctrl+Up/Down
+  (`moveToString()`, the edit step `string <up|down>`) moves the caret's
+  note to the nearest free string above or below, with the notes tied to it.

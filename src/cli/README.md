@@ -311,7 +311,9 @@ string (adding a beat of the input duration on the free slot after the last
 beat of a short measure), `pitch <C..B> [add]` types a note name in the
 octave nearest the previous note (with `add`, above the beat's highest note;
 on tablature on the nearest string that reaches it, ADR-0034), `shift
-<semitones>` moves the caret's note, `duration <d>` sets the input duration and
+<semitones>` moves the caret's note, `string <up|down>` moves it to the
+nearest free string above or below that plays its pitch, with the notes tied
+to it, the caret following, `duration <d>` sets the input duration and
 the caret beat's (moving the caret to a beat gives the input duration that
 beat's, as in the app; the free slot leaves it as it was, ADR-0127), `delete` removes the note on the caret's string (on a staff
 without strings, the beat's notes; on a rest, the rest), `delete-beat` the
