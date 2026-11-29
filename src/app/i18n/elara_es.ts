@@ -1538,6 +1538,30 @@
         <translation>Gradual</translation>
     </message>
     <message>
+        <source>Tuning</source>
+        <translation>Afinación</translation>
+    </message>
+    <message>
+        <source>The tuning of this staff from this measure on</source>
+        <translation>La afinación de este pentagrama desde este compás</translation>
+    </message>
+    <message>
+        <source>Remove the tuning change</source>
+        <translation>Quitar el cambio de afinación</translation>
+    </message>
+    <message>
+        <source>Retuning keeps</source>
+        <translation>Al reafinar, mantener</translation>
+    </message>
+    <message>
+        <source>the sound</source>
+        <translation>el sonido</translation>
+    </message>
+    <message>
+        <source>the frets</source>
+        <translation>los trastes</translation>
+    </message>
+    <message>
         <source>Speed up or slow down to the next tempo change</source>
         <translation>Acelerar o frenar hasta el siguiente cambio de tempo</translation>
     </message>
@@ -3798,6 +3822,13 @@
     <message>
         <source>MIDI (*.mid *.midi *.smf *.kar)</source>
         <translation>MIDI (*.mid *.midi *.smf *.kar)</translation>
+    </message>
+    <message numerus="yes">
+        <source>A tuning that changes within a track keeps its %n strings.</source>
+        <translation>
+            <numerusform>Una afinación que cambia dentro de una pista mantiene su %n cuerda.</numerusform>
+            <numerusform>Una afinación que cambia dentro de una pista mantiene sus %n cuerdas.</numerusform>
+        </translation>
     </message>
     <message>
         <source>That goes on a note: put the caret on one.</source>
