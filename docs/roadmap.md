@@ -360,6 +360,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [ ] Strings and frets that keep the hand from jumping, suggested for a
       passage and left to the player to change
   - [x] The search, `elara-cli fretting` and the edit step (ADR-0196)
+  - [x] Edit ▸ Choose strings and frets (Ctrl+Shift+F) in the app, for the
+        selected measures or the caret's
 
 ## The interface
 
