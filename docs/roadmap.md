@@ -217,6 +217,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         General), kept for the next start, `--soundfont FILE`
   - [x] MuseScore General in the packages, played until another sound is
         chosen, `--included-soundfont` (ADR-0069)
+  - [x] The SoundFont in stereo: a drum kit's drums and stereo samples keep
+        their place, the track's pan balancing the two sides (ADR-0207)
 - [x] SFZ instruments and a guitar SFZ library
   - [x] SFZ instruments through Elara's own sampler, each note bent on its own:
         `elara-cli sfz`, `render-audio`/`play --sfz` (ADR-0066)
@@ -236,6 +238,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] Overdriven and distortion guitar tracks keep their drive when an SFZ
       library plays them: a drive stage after the sampler, chosen by the
       track's instrument, in `render-audio` and the app (ADR-0203)
+- [ ] A track's sound changed after it is made: its General MIDI program
+  - [x] The model, one undo step "Change sound", the 128 programs named, the
+        `edit` step `program` (ADR-0206)
+  - [ ] In the app: the sound of each track chosen in the song panel
 - [x] Mixer (volume, pan, mute, solo): playback (ADR-0020) and the app, in the song panel (ADR-0039)
   - [x] Volume and pan changing during the song: in the model, playback and the
         native format, read from Guitar Pro 3-8, `edit` step `mix-change`

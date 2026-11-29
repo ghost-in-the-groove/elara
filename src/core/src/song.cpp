@@ -308,6 +308,16 @@ Track Song::takeTrack(std::size_t index) {
     return taken;
 }
 
+void Track::setMidiProgram(int program) {
+    if (program < 0 || program > 127) {
+        throw std::invalid_argument("Track: a General MIDI program is from 0 to 127");
+    }
+    if (instrument_.kind == InstrumentKind::Percussion) {
+        throw std::invalid_argument("Track: a drum track plays the kit, not a program");
+    }
+    instrument_.midiProgram = program;
+}
+
 void Track::setMix(const TrackMix& mix) {
     // Written so that NaN fails too.
     if (!(mix.volume >= 0.0 && mix.volume <= 1.0)) {

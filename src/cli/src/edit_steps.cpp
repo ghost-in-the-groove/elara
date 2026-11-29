@@ -50,6 +50,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "add-track <preset> [at]",
     "remove-track <i>",
     "rename-track <i> [name]",
+    "program <track> <0..127>",
     "insert-measures <at> [n]",
     "append-measures <n>",
     "remove-measures <at> [n]",
@@ -1015,6 +1016,15 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
         std::string name = step.has(2) ? step.rest(2) : std::string();
         if (name != song.track(track).name()) {
             doc.execute(std::make_unique<core::SetTrackName>(track, std::move(name)));
+        }
+    } else if (verb == "program") { // program <track> <0..127>: its sound (ADR-0206)
+        const std::size_t track = step.index(1);
+        const int program = step.number<int>(2);
+        if (step.has(3)) {
+            throw StepSyntaxError("program: a track and a program from 0 to 127");
+        }
+        if (program != song.track(track).instrument().midiProgram) {
+            doc.execute(std::make_unique<core::SetTrackProgram>(track, program));
         }
     } else if (verb == "mix") { // mix <track> <volume> <pan> [mute] [solo]
         core::TrackMix mix{.volume = step.decimal(2), .pan = step.decimal(3)};
