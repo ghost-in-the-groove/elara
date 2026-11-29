@@ -48,8 +48,8 @@ writes songs.
   nylon guitar made a steel-string one.
 - A track's sound can change during the song, a clean guitar for the verse
   and an overdriven one for the chorus: notes struck after the change play
-  the new sound while those before ring on. Guitar Pro files keep theirs.
-  The score names the new sound where it starts.
+  the new sound while those before ring on. Guitar Pro, MIDI and MusicXML
+  files keep theirs. The score names the new sound where it starts.
 - A metronome with count-in, an A-B loop, speeds from 25 to 200 %, and a tuner
   that listens to the microphone.
 
