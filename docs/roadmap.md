@@ -348,7 +348,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       follows
   - [x] How much a voice is short or long, and the rests that fill it, in the
         CLI's issues
-  - [ ] Fill the short voices of a range of measures with rests, one undo step
+  - [x] Fill the short voices of a range of measures with rests, one undo step
   - [ ] The app counts and lists the short and long measures of the tracks
         shown, found again only where an edit changed them; Fill with rests in
         the Edit menu

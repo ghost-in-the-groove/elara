@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <elara/core/commands.hpp>
 #include <elara/core/names.hpp>
+#include <elara/core/validation.hpp>
 
 #include "held_bytes.hpp"
 
@@ -860,6 +861,47 @@ std::unique_ptr<Command> resetLayout(const Song& song, LayoutScope scope, std::s
         return nullptr;
     }
     return std::make_unique<CommandGroup>("Clear layout adjustments", std::move(commands));
+}
+
+RestFill fillRests(const Song& song, std::size_t track, std::size_t first, std::size_t last) {
+    const LayoutScope scope = LayoutScope::ofTrack(track);
+    checkRange(song, scope, first, last);
+    RestFill fill;
+    std::vector<std::unique_ptr<Command>> commands;
+    forEachMeasureOf(
+        song, scope, first, last,
+        [&](std::size_t t, std::size_t s, std::size_t m, const Measure& measure) {
+            const TimeSignature time = song.measureHeader(m).timeSignature;
+            std::optional<Measure> filled; // copied only when a voice changes (ADR-0051)
+            for (std::size_t v = 0; v < measure.voices.size(); ++v) {
+                if (voiceFill(measure.voices[v], time) != VoiceFill::Incomplete) {
+                    continue;
+                }
+                const std::optional<std::vector<Duration>> rests =
+                    restsToFill(measure.voices[v], time);
+                if (!rests) {
+                    ++fill.left;
+                    continue;
+                }
+                if (!filled) {
+                    filled = measure;
+                }
+                std::vector<Beat>& beats = filled->voices[v].beats;
+                beats.reserve(beats.size() + rests->size());
+                for (const Duration& rest : *rests) {
+                    beats.push_back(Beat{.duration = rest, .notes = {}});
+                }
+                ++fill.filled;
+            }
+            if (filled) {
+                commands.push_back(std::make_unique<ReplaceMeasure>(t, s, m, std::move(*filled),
+                                                                    "Fill with rests"));
+            }
+        });
+    if (!commands.empty()) {
+        fill.command = std::make_unique<CommandGroup>("Fill with rests", std::move(commands));
+    }
+    return fill;
 }
 
 void SetLayoutSettings::swapWith(Song& song) {

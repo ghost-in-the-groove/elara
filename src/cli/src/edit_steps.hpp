@@ -41,6 +41,13 @@ struct StepState {
     std::filesystem::path fontMetadata;
     /// What the last reset-layout step cleared, which edit reports.
     std::optional<core::LayoutAdjustmentCount> cleared;
+    /// How many short voices the last fill-rests step filled, and how many it
+    /// left short because rests cannot write their gap; edit reports them.
+    struct RestsFilled {
+        std::size_t filled = 0;
+        std::size_t left = 0;
+    };
+    std::optional<RestsFilled> restsFilled;
 };
 
 /// Every form of step runStep() runs, as the edit subcommand's help lists
