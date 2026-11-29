@@ -313,6 +313,11 @@ const Note& noteOf(const Song& song, const SoundingNote& sounding) {
     return notes.at(sounding.note);
 }
 
+Fraction playedOffset(const Song& song, std::size_t measure, const Fraction& offset) {
+    const MeasureHeader& header = song.measureHeader(measure);
+    return swung(header.tripletFeel, offset, header.timeSignature.measureLength());
+}
+
 void applyTripletFeel(const Song& song, std::span<SoundingNote> notes) {
     const std::size_t count = song.measureCount();
     bool swings = false;
@@ -332,9 +337,7 @@ void applyTripletFeel(const Song& song, std::span<SoundingNote> notes) {
         while (m + 1 < count && at > starts[m + 1]) {
             ++m;
         }
-        const MeasureHeader& header = song.measureHeader(m);
-        return starts[m] +
-               swung(header.tripletFeel, at - starts[m], header.timeSignature.measureLength());
+        return starts[m] + playedOffset(song, m, at - starts[m]);
     };
     for (SoundingNote& note : notes) {
         const Fraction start = played(note.start, note.measure);
