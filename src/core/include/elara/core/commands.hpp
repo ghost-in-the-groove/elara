@@ -288,7 +288,11 @@ private:
 /// Changes the time signature from measure `from` until the next measure whose
 /// time signature differs from the one `from` had: what changing it "here"
 /// means in an editor. One undo step; null when nothing would change. Throws
-/// std::out_of_range when the song has no measure `from`.
+/// std::out_of_range when the song has no measure `from`. What a shorter
+/// measure leaves past its end moves to the start of the next measure: the
+/// last tempo change, and each track's last mix change of each parameter,
+/// unless one of its kind already starts that measure; the others, and those
+/// in the song's last measure, go (ADR-0042, ADR-0191).
 [[nodiscard]] std::unique_ptr<Command> changeTimeSignature(const Song& song, std::size_t from,
                                                            TimeSignature time);
 
@@ -333,6 +337,17 @@ private:
 /// measure `measure`.
 [[nodiscard]] std::unique_ptr<Command> changeSection(const Song& song, std::size_t measure,
                                                      std::string name);
+
+/// Sets the change of `parameter` at `offset` whole notes into `measure` of
+/// track `track` to `value`, sudden or `gradual`, or with no `value` takes it
+/// away (ADR-0191): one SetMixChanges, "Change mix changes"; null when nothing
+/// would change. Throws std::out_of_range for a missing track; executing it
+/// throws std::invalid_argument as Song::setMixChanges does for a place
+/// outside the song or a value outside TrackMix's range.
+[[nodiscard]] std::unique_ptr<Command> changeMix(const Song& song, std::size_t track,
+                                                 std::size_t measure, const Fraction& offset,
+                                                 MixParameter parameter,
+                                                 std::optional<double> value, bool gradual = false);
 
 // The marks of a measure header, a group at a time (ADR-0123): each takes the
 // whole group, checks it and is one undo step named as SetMeasureHeader names
