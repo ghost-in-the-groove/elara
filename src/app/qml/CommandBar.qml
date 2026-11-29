@@ -113,7 +113,8 @@ Rectangle {
             IconButton {
                 nightBar: true
                 iconPath: Icons.open
-                tip: qsTr("Open a score (Ctrl+O)")
+                tip: qsTr("Open a score")
+                keys: KeyNames.native("Ctrl+O")
                 onClicked: root.openRequested()
             }
             IconButton {
@@ -121,7 +122,8 @@ Rectangle {
                 visible: root.hasScore
                 enabled: root.document.modified || !root.document.savesInPlace
                 iconPath: Icons.save
-                tip: qsTr("Save (Ctrl+S)")
+                tip: qsTr("Save")
+                keys: KeyNames.native("Ctrl+S")
                 onClicked: root.saveRequested()
             }
             IconButton {
@@ -129,8 +131,9 @@ Rectangle {
                 visible: root.hasScore
                 enabled: root.document.canUndo
                 iconPath: Icons.undo
-                tip: root.document.canUndo ? qsTr("Undo %1 (Ctrl+Z)").arg(root.document.undoName)
-                                           : qsTr("Undo (Ctrl+Z)")
+                tip: root.document.canUndo ? qsTr("Undo %1").arg(root.document.undoName)
+                                           : qsTr("Undo")
+                keys: KeyNames.native("Ctrl+Z")
                 onClicked: root.document.undo()
             }
             IconButton {
@@ -138,8 +141,9 @@ Rectangle {
                 visible: root.hasScore
                 enabled: root.document.canRedo
                 iconPath: Icons.redo
-                tip: root.document.canRedo ? qsTr("Redo %1 (Ctrl+Y)").arg(root.document.redoName)
-                                           : qsTr("Redo (Ctrl+Y)")
+                tip: root.document.canRedo ? qsTr("Redo %1").arg(root.document.redoName)
+                                           : qsTr("Redo")
+                keys: KeyNames.native("Ctrl+Y")
                 onClicked: root.document.redo()
             }
         }
@@ -167,7 +171,8 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     nightBar: true
                     iconPath: Icons.toStart
-                    tip: qsTr("Back to the start (Home)")
+                    tip: qsTr("Back to the start")
+                    keys: KeyNames.native("Home")
                     enabled: root.playback.playingSong || root.playback.position > 0
                     onClicked: root.playback.stopPlayback()
                 }
@@ -185,8 +190,9 @@ Rectangle {
                     Accessible.name: root.playback.playingSong ? qsTr("Pause") : qsTr("Play")
                     ToolTip.visible: hovered
                     ToolTip.delay: 600
-                    ToolTip.text: (root.playback.playingSong ? qsTr("Pause") : qsTr("Play"))
-                                  + qsTr(" (Space)")
+                    ToolTip.text: qsTr("%1 (%2)").arg(root.playback.playingSong ? qsTr("Pause")
+                                                                                 : qsTr("Play"))
+                                                  .arg(KeyNames.native("Space"))
                     onClicked: root.playback.togglePlayback()
 
                     background: Rectangle {
@@ -303,14 +309,16 @@ Rectangle {
                 objectName: "commandsButton"
                 nightBar: true
                 iconPath: Icons.search
-                tip: qsTr("Find a command (Ctrl+E)")
+                tip: qsTr("Find a command")
+                keys: KeyNames.native("Ctrl+E")
                 onClicked: root.commandsRequested()
             }
             IconButton {
                 nightBar: true
                 visible: root.hasScore
                 iconPath: Icons.panelLeft
-                tip: qsTr("Note effects (F2)")
+                tip: qsTr("Note effects")
+                keys: KeyNames.native("F2")
                 checked: root.paletteShown
                 onClicked: root.paletteToggled()
             }
@@ -318,7 +326,8 @@ Rectangle {
                 nightBar: true
                 visible: root.hasScore
                 iconPath: Icons.panelRight
-                tip: qsTr("Song and tracks (Ctrl+I)")
+                tip: qsTr("Song and tracks")
+                keys: KeyNames.native("Ctrl+I")
                 // Bound, not checkable: the panel also closes by itself.
                 checked: root.songPaneShown
                 onClicked: root.songPaneToggled()
@@ -326,7 +335,8 @@ Rectangle {
             IconButton {
                 nightBar: true
                 iconPath: Icons.tuner
-                tip: qsTr("Tuner (Ctrl+Shift+T)")
+                tip: qsTr("Tuner")
+                keys: KeyNames.native("Ctrl+Shift+T")
                 checked: root.tunerShown
                 onClicked: root.tunerRequested()
             }
