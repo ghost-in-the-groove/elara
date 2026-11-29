@@ -148,7 +148,10 @@ The playback cursor and clicks on the score (the app's transport): with
 "measure", "page", "x", "y", "height"}` before the display lists: the measure
 played then (`played` counts repeats, `measure` is the written one) and the
 line across its system, standing on each column of notes as it starts; `null`
-after the end. `--time-at PAGE X Y` (the page from 0, x and y as the cursor
+after the end; `"jumpsTo"`, after `height`, is the written measure played
+next when playback leaves the order of the page there (a repeat going back,
+an ending skipped, a sign; ADR-0198), which the text adds as "then measure
+N". `--time-at PAGE X Y` (the page from 0, x and y as the cursor
 gives them) adds `"timeAt": {"page", "x", "y", "measure", "seconds"}`: where a
 click there starts playback, on the column of notes under it the first time
 its measure plays; `measure` and `seconds` are `null` away from every measure.

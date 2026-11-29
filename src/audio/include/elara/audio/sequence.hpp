@@ -167,6 +167,12 @@ public:
     /// measures().size() after that or when there is none.
     [[nodiscard]] std::size_t playedMeasureAt(double seconds) const noexcept;
 
+    /// The written measure played after the `played`th of measures() when
+    /// playback leaves the order of the page there (ADR-0198): a repeat going
+    /// back, an ending skipped, a sign or a coda; nothing when the measure
+    /// written after it follows, or it is the last.
+    [[nodiscard]] std::optional<std::size_t> jumpAfter(std::size_t played) const noexcept;
+
     /// The time `fraction` of the way through written measure `measure` (0 at
     /// its start, 1 at its end, clamped) the first time it is played; nothing
     /// when it never is.

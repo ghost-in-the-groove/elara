@@ -430,6 +430,8 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
           `--loop-named` for `play` and `trainer` (ADR-0197)
     - [x] In the app: Sound ▸ Saved loops, to choose one, save the A-B loop or
           the selected measures by name, and remove one
+  - [x] The measure playback goes to after a repeat, an ending or a sign,
+        outlined while the measure before it plays (ADR-0198)
 
 ## Milestone 7 - Distribution
 

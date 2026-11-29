@@ -1866,6 +1866,10 @@
 <context>
     <name>ScoreView</name>
     <message>
+        <source>Next</source>
+        <translation>Siguiente</translation>
+    </message>
+    <message>
         <source>Room before the beat</source>
         <translation>Espacio antes del tiempo</translation>
     </message>

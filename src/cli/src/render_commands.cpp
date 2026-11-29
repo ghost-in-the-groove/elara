@@ -78,7 +78,8 @@ struct RenderOptions {
 };
 
 /// The playback cursor at `seconds`, as JSON ("null" when no page shows the
-/// measure played then), and the played measure it is in.
+/// measure played then), the played measure it is in and, when playback
+/// leaves the order of the page after it, the measure it goes to (ADR-0198).
 struct CursorReport {
     std::string json = "null";
     std::string text;
@@ -101,6 +102,7 @@ CursorReport cursorReport(const core::Song& song, std::span<const notation::Disp
                 .text = std::format("cursor at {} s: measure {} is not shown\n", seconds,
                                     measure.measure + 1)};
     }
+    const std::optional<std::size_t> jump = sequence.jumpAfter(played);
     JsonWriter out;
     out.beginObject()
         .field("seconds", seconds)
@@ -109,12 +111,16 @@ CursorReport cursorReport(const core::Song& song, std::span<const notation::Disp
         .field("page", cursor->page)
         .field("x", cursor->x)
         .field("y", cursor->y)
-        .field("height", cursor->height)
-        .endObject();
+        .field("height", cursor->height);
+    if (jump) {
+        out.field("jumpsTo", *jump);
+    }
+    out.endObject();
     return {.json = out.text(),
-            .text = std::format("cursor at {} s: measure {}, page {}, x {}, y {}\n", seconds,
+            .text = std::format("cursor at {} s: measure {}, page {}, x {}, y {}{}\n", seconds,
                                 measure.measure + 1, cursor->page + 1, jsonNumber(cursor->x),
-                                jsonNumber(cursor->y))};
+                                jsonNumber(cursor->y),
+                                jump ? std::format(", then measure {}", *jump + 1) : "")};
 }
 
 /// When playback would start for a click at `at` (page, x, y), as JSON, with
