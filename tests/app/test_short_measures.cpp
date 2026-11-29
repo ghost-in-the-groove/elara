@@ -12,6 +12,8 @@
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QUrl>
+#include <QVariantList>
+#include <QVariantMap>
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
@@ -36,6 +38,17 @@ TEST_CASE("short measures: counted, listed and the caret taken to one") {
     REQUIRE(lines.size() == 1);
     CHECK(lines.front().startsWith(QStringLiteral("Measure 1, ")));
     CHECK(lines.front().endsWith(QStringLiteral(": 3/4 short")));
+
+    // Its gap is marked on the page, from after the quarter to the barline.
+    REQUIRE(song.score.caretPage() >= 0);
+    const QVariantList gaps = song.score.gapMarks(song.score.caretPage());
+    REQUIRE(gaps.size() == 1);
+    const QVariantMap gap = gaps.front().toMap();
+    CHECK(gap.value(QStringLiteral("measure")).toInt() == 0);
+    CHECK(gap.value(QStringLiteral("width")).toDouble() > 0.0);
+    CHECK(gap.value(QStringLiteral("height")).toDouble() > 0.0);
+    CHECK(song.score.gapMarks(-1).isEmpty());
+    CHECK(song.score.gapMarks(song.score.pageCount()).isEmpty());
 
     // Elsewhere, then back to it: after its last beat, where typing goes on.
     song.score.caretToMeasure(2);
@@ -84,7 +97,8 @@ TEST_CASE("short measures: filled with rests as one undo step, the selection or 
     song.score.fillWithRests();
     REQUIRE(song.laidOut());
     CHECK(song.score.measureIssueCount() == 0);
-    song.score.undo(); // one step takes both back
+    CHECK(song.score.gapMarks(song.score.caretPage()).isEmpty()); // no gap left to mark
+    song.score.undo();                                            // one step takes both back
     REQUIRE(song.laidOut());
     CHECK(song.score.measureIssueCount() == 2);
 
