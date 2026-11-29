@@ -435,26 +435,41 @@ inline constexpr double kChordBarlineReach =
     0.6;                                    // how far one reaches into the gap after a barline
 inline constexpr double kChordEndGap = 0.3; // between one and the barline after it
 
+// A tuning change above a staff (ADR-0201): each retuned string's number in a
+// circle and its new note.
+inline constexpr double kTuningDigitSize = 1.3;    // font size of a string's number
+inline constexpr double kTuningCircleRadius = 0.8; // of the circle round it
+inline constexpr double kTuningCircleThickness = 0.12;
+inline constexpr double kTuningNoteGap = 0.3;     // between a circle and "= D"
+inline constexpr double kTuningStringSpace = 0.8; // between two retuned strings
+
 /// What is written above a staff over its beats. Chord symbols: each name
 /// centred over its column with its diagram under it on staves with frets, all
-/// of a line on one baseline above the technique lanes. Beat texts above them,
-/// each starting at its column; one that would run into the text before it
-/// goes on a row above. Texts take no room between the columns.
+/// of a line on one baseline above the technique lanes. Beat texts and tuning
+/// changes above them, each starting at its column; one that would run into
+/// the one before it goes on a row above. They take no room between the
+/// columns.
 class AboveRow {
 public:
     /// `diagrams`: the staff has frets, so diagrams show.
     AboveRow(const EngravingFont& font, bool diagrams) : font_(font), diagrams_(diagrams) {}
 
-    /// Reads the chord symbols and texts of `measure`, one of each per start
-    /// (the first voice's), and gives the columns of `ink` (in time order) the
+    /// Reads the chord symbols and texts of measure `m` of `staff`, one of
+    /// each per start (the first voice's), and the strings its tuning change
+    /// retunes (ADR-0201); gives the columns of `ink` (in time order) the
     /// chord symbols' reach; a column with no ink is added where one starts and
     /// no notes do. `centre` is where a symbol's middle lies from its column's x.
-    void collect(const core::Measure& measure, std::vector<ColumnInk>& ink, double centre);
+    void collect(const core::Staff& staff, std::size_t m, std::vector<ColumnInk>& ink,
+                 double centre);
 
-    /// What was read last, with its columns at `positions`.
-    void draw(std::span<const ColumnPosition> positions, double centre, std::size_t measure);
+    /// What was read last, with its columns at `positions`; a tuning change
+    /// stands at the first column, or at `start` in a measure without one.
+    void draw(std::span<const ColumnPosition> positions, double centre, double start,
+              std::size_t measure);
 
-    [[nodiscard]] bool empty() const noexcept { return marks_.empty() && texts_.empty(); }
+    [[nodiscard]] bool empty() const noexcept {
+        return marks_.empty() && texts_.empty() && tunings_.empty();
+    }
 
     /// Places the line's chord symbols above `top` (the highest ink of the
     /// staff, negative above it) and its texts above them, draws them into
@@ -484,8 +499,27 @@ private:
         SymbolNumber number = 0;
     };
 
-    // Places the line's texts above `top`, rows upwards.
+    // A string a tuning change retunes, and what is written after its
+    // number: "= D".
+    struct Retuned {
+        int string = 0;
+        std::string label;
+    };
+
+    struct TuningMark {
+        std::vector<Retuned> strings;
+        double left = 0.0;
+        std::size_t measure = 0;
+    };
+
+    // Places the line's texts and tuning changes above `top`, rows upwards.
     void placeTexts(DisplayList& list, double top, double width);
+
+    // How wide a tuning change is drawn.
+    [[nodiscard]] static double tuningWidth(const TuningMark& mark);
+
+    // A tuning change from `left`, on `baseline`.
+    static void drawTuning(DisplayList& list, const TuningMark& mark, double left, double baseline);
 
     [[nodiscard]] bool showsDiagram(const core::ChordSymbol& symbol) const noexcept {
         return diagrams_ && symbol.diagram && !symbol.diagram->frets.empty();
@@ -500,9 +534,11 @@ private:
 
     const EngravingFont& font_;
     bool diagrams_;
-    std::vector<Read> read_;      // of the measure read last
-    std::vector<Mark> marks_;     // of the line
-    std::vector<TextMark> texts_; // of the line
+    std::vector<Read> read_;          // of the measure read last
+    std::vector<Retuned> retuned_;    // of the measure read last
+    std::vector<Mark> marks_;         // of the line
+    std::vector<TextMark> texts_;     // of the line
+    std::vector<TuningMark> tunings_; // of the line
 };
 
 // ---- Lyrics (ADR-0084) -----------------------------------------------------------------

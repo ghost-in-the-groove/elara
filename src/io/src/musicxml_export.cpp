@@ -845,11 +845,15 @@ private:
         for (int s = 0; s < staffCount_ && previous != nullptr; ++s) {
             clefs = clefs || clefChanges(m, s);
         }
+        bool tunings = false;
+        for (int s = 0; s < xmlStaves_ && previous != nullptr; ++s) {
+            tunings = tunings || tuningChanges(m, s);
+        }
         const bool repeats =
             std::ranges::any_of(repeatStyles_, [m](const std::vector<RepeatStyle>& styles) {
                 return styles[m] != RepeatStyle::None;
             });
-        if (!key && !time && !clefs && !repeats) {
+        if (!key && !time && !clefs && !tunings && !repeats) {
             return;
         }
         xml.open("attributes");
@@ -880,7 +884,7 @@ private:
                 writeClef(xml, s, 0);
             }
             for (int s = 0; s < xmlStaves_; ++s) {
-                writeStaffDetails(xml, s);
+                writeStaffDetails(xml, s, 0);
             }
             if (transposition_.semitones() != 0) {
                 xml.open("transpose");
@@ -895,6 +899,11 @@ private:
             for (int s = 0; s < staffCount_; ++s) {
                 if (clefChanges(m, s)) {
                     writeClef(xml, s, m);
+                }
+            }
+            for (int s = 0; s < xmlStaves_; ++s) {
+                if (tuningChanges(m, s)) {
+                    writeStaffDetails(xml, s, m);
                 }
             }
         }
@@ -1016,15 +1025,27 @@ private:
         xml.close("clef");
     }
 
+    /// Whether measure m retunes the strings of staff s (ADR-0201); a TAB copy
+    /// shares its staff's.
+    [[nodiscard]] bool tuningChanges(std::size_t m, int s) const {
+        const bool tab = s >= staffCount_;
+        const Staff& staff = track_.staff(tab ? 0 : static_cast<std::size_t>(s));
+        if (m == 0 || percussion_ || !staff.tuning() || (tabCopy_ && !tab)) {
+            return false;
+        }
+        const SharedOptional<Tuning>& tuning = staff.measure(m).tuning;
+        return tuning && *tuning != *staff.tuningAt(m - 1);
+    }
+
     /// Tuning and capo: on the TAB staff of a single fretted staff, otherwise on
-    /// each fretted staff.
-    void writeStaffDetails(XmlWriter& xml, int s) const {
+    /// each fretted staff; the tuning in force at measure m (ADR-0201).
+    void writeStaffDetails(XmlWriter& xml, int s, std::size_t m) const {
         const bool tab = s >= staffCount_;
         const Staff& staff = track_.staff(tab ? 0 : static_cast<std::size_t>(s));
         if (percussion_ || !staff.tuning() || (tabCopy_ && !tab)) {
             return;
         }
-        const Tuning& tuning = *staff.tuning();
+        const Tuning& tuning = *staff.tuningAt(m);
         xml.start("staff-details");
         if (xmlStaves_ > 1) {
             xml.attribute("number", s + 1);
