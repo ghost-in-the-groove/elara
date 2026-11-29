@@ -62,7 +62,10 @@ end, as an export does.
   the same share of the same played measure, which a tempo edit uses too.
 - In the app, the speed and the metronome sit in the transport and belong to
   the document, not the song: they stay when another song is opened and are
-  not saved in it.
+  not saved in it. The speed goes in steps of 1 %, which practice asks for
+  (a step of 5 % is too coarse near the tempo being worked up to): on the
+  slider, on − and + buttons beside it, and from the Sound menu
+  (Ctrl+Shift+Down and Up).
 - The metronome adds two events per beat. The song's own events, notes and
   measures are the same with it as without it.
 - `TimeSignature::isCompound()` and `pulseLength()` are now the one place that

@@ -405,6 +405,9 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
   - [x] Count-in and A-B loop in the player and the CLI (ADR-0024)
   - [x] Count-in and A-B loop in the app's transport; the loop keeps its place in the music when the speed changes
 - [x] Tuner: pitch detection, microphone input, the app panel, `elara-cli tune` and `listen` (ADR-0028, ADR-0029)
+- [ ] Practice that users ask for by name
+  - [x] The speed in steps of 1 %: the slider, − and + beside it, and the Sound
+        menu (Ctrl+Shift+Down and Up)
 
 ## Milestone 7 - Distribution
 

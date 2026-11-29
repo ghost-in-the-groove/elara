@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Practice controls of the transport, on the command bar: the A-B loop, the
 // metronome, a measure of clicks before playing, and the playback speed as a
-// button that opens a slider with the usual practice speeds (ADR-0024).
+// button that opens a slider in steps of 1 %, with buttons for a step either
+// way and the usual practice speeds (ADR-0024).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -192,6 +193,7 @@ RowLayout {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 2
 
                     Label {
                         Layout.fillWidth: true
@@ -200,14 +202,31 @@ RowLayout {
                         font.weight: Font.DemiBold
                         color: Theme.ink
                     }
+                    IconButton {
+                        objectName: "slowerButton"
+                        iconPath: Icons.minus
+                        tip: qsTr("Slower by 1 %")
+                        enabled: root.document.speed > speedSlider.from
+                        onClicked: root.document.speed = root.document.speed - 1
+                    }
                     Label {
-                        // Follows the slider while it is dragged.
+                        // Follows the slider while it is dragged; as wide as
+                        // the widest speed, so that the buttons stay put.
+                        Layout.minimumWidth: speedMetrics.advanceWidth
+                        horizontalAlignment: Text.AlignHCenter
                         text: qsTr("%1 %").arg(Math.round(speedSlider.value))
                         font.pixelSize: Theme.fontBody
                         font.features: {
                             "tnum": 1
                         }
                         color: Theme.inkSoft
+                    }
+                    IconButton {
+                        objectName: "fasterButton"
+                        iconPath: Icons.plus
+                        tip: qsTr("Faster by 1 %")
+                        enabled: root.document.speed < speedSlider.to
+                        onClicked: root.document.speed = root.document.speed + 1
                     }
                 }
 
@@ -218,7 +237,7 @@ RowLayout {
                     Layout.fillWidth: true
                     from: 25
                     to: 200
-                    stepSize: 5
+                    stepSize: 1
                     snapMode: Slider.SnapAlways
                     // The song is sequenced again once the slider is let go,
                     // not at every step of a drag.
