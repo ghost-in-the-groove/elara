@@ -1206,6 +1206,10 @@
         <translation>Cuenta previa</translation>
     </message>
     <message>
+        <source>Speed trainer</source>
+        <translation>Entrenador de velocidad</translation>
+    </message>
+    <message>
         <source>Slower by 1 %</source>
         <translation>Más lento un 1 %</translation>
     </message>
@@ -1684,6 +1688,78 @@
     <message>
         <source>Faster by 1 %</source>
         <translation>Más rápido un 1 %</translation>
+    </message>
+    <message>
+        <source>Speed trainer</source>
+        <translation>Entrenador de velocidad</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Activado</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Desactivado</translation>
+    </message>
+    <message>
+        <source>While the A-B loop plays, play each pass at the next speed</source>
+        <translation>Mientras suena el bucle A-B, toca cada pasada a la velocidad siguiente</translation>
+    </message>
+    <message>
+        <source>First pass (%)</source>
+        <translation>Primera pasada (%)</translation>
+    </message>
+    <message>
+        <source>Speed of the first pass</source>
+        <translation>Velocidad de la primera pasada</translation>
+    </message>
+    <message>
+        <source>The speed the trainer starts at</source>
+        <translation>La velocidad a la que empieza el entrenador</translation>
+    </message>
+    <message>
+        <source>Up to (%)</source>
+        <translation>Hasta (%)</translation>
+    </message>
+    <message>
+        <source>Speed the trainer steps towards</source>
+        <translation>Velocidad hacia la que avanza el entrenador</translation>
+    </message>
+    <message>
+        <source>The speed it steps towards and stays at; below the first, it slows down</source>
+        <translation>La velocidad hacia la que avanza y en la que se queda; por debajo de la primera, frena</translation>
+    </message>
+    <message>
+        <source>Step (%)</source>
+        <translation>Paso (%)</translation>
+    </message>
+    <message>
+        <source>Speed step</source>
+        <translation>Paso de velocidad</translation>
+    </message>
+    <message>
+        <source>How far each change goes</source>
+        <translation>Cuánto cambia la velocidad cada vez</translation>
+    </message>
+    <message>
+        <source>Passes at each speed</source>
+        <translation>Pasadas a cada velocidad</translation>
+    </message>
+    <message>
+        <source>How many times the loop plays at a speed before the next</source>
+        <translation>Cuántas veces suena el bucle a una velocidad antes de la siguiente</translation>
+    </message>
+    <message>
+        <source>Mark an A-B loop to start (Ctrl+L)</source>
+        <translation>Marca un bucle A-B para empezar (Ctrl+L)</translation>
+    </message>
+    <message>
+        <source>Pass %1 of %2 at %3 %</source>
+        <translation>Pasada %1 de %2 al %3 %</translation>
+    </message>
+    <message>
+        <source>Pass %1 at %2 %</source>
+        <translation>Pasada %1 al %2 %</translation>
     </message>
 </context>
 <context>

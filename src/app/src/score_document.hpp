@@ -378,6 +378,13 @@ public:
     /// sequence again, and playback keeps its place in the music.
     [[nodiscard]] int speed() const noexcept;
     void setSpeed(int percent);
+    /// Playback took `sequence`, built from `song` at another speed (the
+    /// speed trainer's next pass, ADR-0195): the speed and the sequence become
+    /// its, without sequencing the song again. When the song heard is no
+    /// longer `song` (an edit is being sequenced), the speed is set as
+    /// setSpeed() sets it.
+    void takeSequence(const std::shared_ptr<const core::Song>& song,
+                      std::shared_ptr<const audio::Sequence> sequence);
     [[nodiscard]] bool metronome() const noexcept { return practice_.metronome; }
     void setMetronome(bool on);
     /// What every sequence is built with.

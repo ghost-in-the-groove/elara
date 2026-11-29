@@ -411,9 +411,10 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
 - [ ] Practice that users ask for by name
   - [x] The speed in steps of 1 %: the slider, − and + beside it, and the Sound
         menu (Ctrl+Shift+Down and Up)
-  - [ ] A speed trainer that raises or lowers the speed of the loop pass after pass
+  - [x] A speed trainer that raises or lowers the speed of the loop pass after pass
     - [x] The schedule, the next pass's song taken as the loop goes back to A,
           and `elara-cli trainer` (ADR-0195)
+    - [x] In the app: the speed popup and the Sound menu; marking B goes back to A
 
 ## Milestone 7 - Distribution
 

@@ -200,6 +200,14 @@ struct Rig {
     bool reaches(double seconds) {
         return settle([this, seconds] { return std::abs(audio.position() - seconds) < 0.02; });
     }
+    // Plays `seconds` a twentieth of a second at a time, the transport
+    // following between blocks as it does in real time.
+    void playAlong(double seconds) {
+        for (double left = seconds; left > 1e-9; left -= 0.05) {
+            device.play(std::min(left, 0.05));
+            pump(15);
+        }
+    }
 };
 
 // A song to edit and a transport on it, paused: its device stays closed.
@@ -615,4 +623,115 @@ TEST_CASE("transport: an edit keeps playback's place and the loop, and a new son
     CHECK(audio.position() == 0.0);
     CHECK_FALSE(audio.looping());
     CHECK_FALSE(audio.loopMarked());
+}
+
+// ADR-0195: the speed trainer. Each pass starts at its speed, in the song the
+// player was handed while the pass before played; the transport, the loop and
+// the document follow without loading the song again.
+TEST_CASE("transport: the speed trainer plays each pass of the loop at its speed") {
+    Rig rig;
+    rig.audio.setTrainerFrom(50);
+    rig.audio.setTrainerTo(100);
+    rig.audio.setTrainerStep(25);
+    rig.audio.setTrainerEvery(1);
+    CHECK(rig.audio.trainerPasses() == 3);
+    rig.audio.setTrainer(true);
+    CHECK(rig.audio.trainerPass() == 0); // no loop yet
+    rig.audio.togglePlayback();
+    REQUIRE(rig.startsPlaying());
+    rig.device.play(1.0);
+    REQUIRE(rig.reaches(1.0));
+    rig.audio.markLoop();
+    rig.device.play(1.0);
+    REQUIRE(rig.reaches(2.0));
+    // B goes back to A, and the first pass plays at the first speed: the
+    // loop from 1 to 2 s at full speed is from 2 to 4 s at half.
+    rig.audio.markLoop();
+    REQUIRE(rig.audio.looping());
+    CHECK(rig.audio.trainerPass() == 1);
+    CHECK(rig.score.speed() == 50);
+    REQUIRE(settle([&rig] { return std::abs(rig.audio.loopFrom() - 2.0) < 0.02; }));
+    CHECK(rig.audio.loopTo() == Catch::Approx(4.0).margin(0.02));
+    CHECK(rig.reaches(2.0));
+
+    // The second pass's song waits in the player, and takes over at B.
+    REQUIRE(settle([&rig] { return rig.audio.nextPassWaiting(); }));
+    rig.playAlong(2.1);
+    REQUIRE(settle([&rig] { return rig.score.speed() == 75; }));
+    CHECK(rig.audio.trainerPass() == 2);
+    CHECK(rig.score.sequence()->speed() == 0.75);
+    CHECK(rig.audio.loopFrom() == Catch::Approx(1.0 / 0.75).margin(0.02));
+    CHECK(rig.audio.loopTo() == Catch::Approx(2.0 / 0.75).margin(0.02));
+    CHECK(rig.reaches((1.0 / 0.75) + 0.1)); // from the new A on, no seek
+
+    // The third at full speed, and the trainer stays there.
+    REQUIRE(settle([&rig] { return rig.audio.nextPassWaiting(); }));
+    rig.playAlong(1.3);
+    REQUIRE(settle([&rig] { return rig.score.speed() == 100; }));
+    CHECK(rig.audio.trainerPass() == 3);
+    CHECK(rig.audio.loopFrom() == Catch::Approx(1.0).margin(0.02));
+    CHECK(rig.audio.loopTo() == Catch::Approx(2.0).margin(0.02));
+    // B at 2/0.75 s came 1.3 - (2/0.75 - (1/0.75 + 0.1)) s before the end.
+    CHECK(rig.reaches(1.0 + 1.3 - ((2.0 / 0.75) - ((1.0 / 0.75) + 0.1))));
+    pump(50);
+    CHECK_FALSE(rig.audio.nextPassWaiting());
+    rig.playAlong(1.0);
+    REQUIRE(settle([&rig] { return rig.audio.trainerPass() == 4; }));
+    CHECK(rig.score.speed() == 100);
+    CHECK(rig.audio.playingSong());
+
+    // Off, it leaves the speed where it is.
+    rig.audio.setTrainer(false);
+    CHECK(rig.audio.trainerPass() == 0);
+    CHECK(rig.score.speed() == 100);
+    CHECK(rig.audio.looping());
+}
+
+TEST_CASE("transport: the speed trainer slows down, and starts over when it changes") {
+    Rig rig;
+    rig.audio.togglePlayback();
+    REQUIRE(rig.startsPlaying());
+    rig.device.play(1.0);
+    REQUIRE(rig.reaches(1.0));
+    rig.audio.markLoop();
+    rig.device.play(1.0);
+    REQUIRE(rig.reaches(2.0));
+    rig.audio.markLoop();
+    REQUIRE(rig.reaches(1.0));
+
+    // On while the loop plays: this pass is the first.
+    rig.audio.setTrainerFrom(100);
+    rig.audio.setTrainerTo(80);
+    rig.audio.setTrainerStep(20);
+    rig.audio.setTrainer(true);
+    CHECK(rig.audio.trainerPass() == 1);
+    REQUIRE(settle([&rig] { return rig.audio.nextPassWaiting(); }));
+    rig.playAlong(1.1);
+    REQUIRE(settle([&rig] { return rig.score.speed() == 80; }));
+    CHECK(rig.audio.trainerPass() == 2);
+    CHECK(rig.audio.loopFrom() == Catch::Approx(1.25).margin(0.02));
+    CHECK(rig.audio.loopTo() == Catch::Approx(2.5).margin(0.02));
+
+    // Changed while it plays: it starts over at its first speed.
+    rig.audio.setTrainerFrom(90);
+    CHECK(rig.audio.trainerPass() == 1);
+    REQUIRE(settle([&rig] { return rig.score.speed() == 90; }));
+    CHECK(rig.audio.trainerPasses() == 2);
+
+    // An edit while the next pass waits: that song gives way, and the next
+    // one is made from the edited song.
+    REQUIRE(settle([&rig] { return rig.audio.nextPassWaiting(); }));
+    const auto before = rig.score.sequence();
+    rig.score.addTrack(QStringLiteral("electric-bass"));
+    REQUIRE(settle([&rig, &before] { return rig.score.sequence() != before; }));
+    rig.playAlong(2.0);
+    REQUIRE(settle([&rig] { return rig.score.speed() == 80; }));
+    CHECK(rig.score.song()->trackCount() == 2);
+    CHECK(rig.score.sequenceSong() == rig.score.song());
+
+    // The loop ended: no pass waits, and the speed stays.
+    rig.audio.clearLoop();
+    CHECK(rig.audio.trainerPass() == 0);
+    CHECK_FALSE(rig.audio.nextPassWaiting());
+    CHECK(rig.score.speed() == 80);
 }
