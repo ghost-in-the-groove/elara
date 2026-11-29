@@ -81,11 +81,12 @@ struct ScoreLayout {
 };
 
 // What the layout worker keeps of one view from one layout to the next: the
-// systems it laid out (ADR-0052), and the pages it laid out last with their
-// layout issues (ADR-0150), so that the next layout checks only the pages it
-// changed. Used by one layout at a time: the layout lane runs one job at once.
+// systems it laid out and the staff space it fitted (ADR-0052, ADR-0176), and
+// the pages it laid out last with their layout issues (ADR-0150), so that the
+// next layout checks only the pages it changed. Used by one layout at a time:
+// the layout lane runs one job at once.
 struct LayoutMemory {
-    notation::PageLayoutCache cache;
+    notation::ViewLayout layout;
     /// The song `pages` are the layout of; empty until a layout succeeds.
     std::shared_ptr<const core::Song> song;
     std::shared_ptr<const std::vector<notation::DisplayList>> pages;
@@ -93,10 +94,6 @@ struct LayoutMemory {
     int issueCount = 0;
     double staffSpace = 0.0;
     bool hasTablature = false;
-    /// The staff space this view was narrowed to for a measure wider than the
-    /// page, and that measure (ADR-0176); 0 while every measure fits.
-    double narrowed = 0.0;
-    std::size_t narrowedBy = 0;
 };
 
 // The memories of the views of a song shown last (ADR-0175): a track or every
@@ -148,55 +145,15 @@ struct SequenceResult {
 
 namespace {
 
-constexpr double kStaffSpaceMm = 1.75;
+// The score's pages: A4, staff spaces 1.75 mm apart, smaller as more staves are
+// shown at once (ADR-0171) and when a measure is wider than the page there
+// (ADR-0176).
+constexpr notation::PaperFit kPaper{
+    .paper = notation::kA4, .staffSpace = 1.75, .margin = 15.0, .fit = true};
 
 // A4 pages with staff spaces `staffSpace` mm apart.
 notation::PageLayoutOptions pageOptions(double staffSpace) {
     return notation::pageOptions(notation::kA4, staffSpace);
-}
-
-// The staff space `staves` are laid out with: smaller as more are shown at once
-// (ADR-0171).
-double staffSpaceFor(const core::Song& song, std::span<const notation::StaffSelection> staves) {
-    return notation::fittedStaffSpace(song, staves, notation::kA4, kStaffSpaceMm);
-}
-
-// Whether measure `m` is in `now` as it was in `before`: its header and what
-// each of `staves` plays in it.
-bool sameMeasure(const core::Song& before, const core::Song& now,
-                 std::span<const notation::StaffSelection> staves, std::size_t m) {
-    if (m >= before.measureCount() || m >= now.measureCount() ||
-        before.measureHeader(m) != now.measureHeader(m)) {
-        return false;
-    }
-    return std::ranges::all_of(staves, [&](const notation::StaffSelection& shown) {
-        if (shown.track >= before.trackCount() ||
-            shown.staff >= before.track(shown.track).staffCount()) {
-            return false;
-        }
-        const core::Measure& was = before.track(shown.track).staff(shown.staff).measure(m);
-        const core::Measure& is = now.track(shown.track).staff(shown.staff).measure(m);
-        return &was == &is || was == is;
-    });
-}
-
-// `staves` on A4 pages at the staff space that fits them, and that staff
-// space: the one of the staves shown (ADR-0171), smaller when a measure is
-// wider than the page there (ADR-0176). What an export lays out; the window's
-// layout does the same through its memory.
-std::pair<std::vector<notation::DisplayList>, double>
-fittedPages(const core::Song& song, std::span<const notation::StaffSelection> staves,
-            const notation::EngravingFont& font) {
-    double space = staffSpaceFor(song, staves);
-    auto pages = notation::layoutPages(song, staves, font, pageOptions(space));
-    const double narrower =
-        notation::narrowedStaffSpace(notation::kA4, kStaffSpaceMm, space,
-                                     notation::widthOverflow(pages, pageOptions(space)).amount);
-    if (narrower < space) {
-        space = narrower;
-        pages = notation::layoutPages(song, staves, font, pageOptions(space));
-    }
-    return {std::move(pages), space};
 }
 
 // The music font's metrics, read once from the app's resources.
@@ -347,48 +304,22 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.kept = true;
         return result;
     }
-    // Until this layout is done the memory holds no song's pages: a layout
-    // that fails leaves its cache empty.
-    const std::shared_ptr<const core::Song> before = std::move(memory.song);
+    // Until this layout is done the memory holds no song's pages.
     memory.song.reset();
     try {
         const auto tracks = shownTracks(*song, track);
         result.hasTablature = notation::hasTablature(*song, tracks);
         const auto staves = notation::selectTracks(*song, tracks, trackView(view));
         const auto start = std::chrono::steady_clock::now();
-        // The staff space of the staves shown (ADR-0171) or, while the measure
-        // that did not fit the page's width there is as it was, the smaller
-        // one found for it (ADR-0176): an edit elsewhere then lays out only
-        // what it changed.
-        const double byStaves = staffSpaceFor(*song, staves);
-        result.staffSpace = byStaves;
-        if (memory.narrowed > 0.0 && memory.narrowed < byStaves && before &&
-            sameMeasure(*before, *song, staves, memory.narrowedBy)) {
-            result.staffSpace = memory.narrowed;
-        }
-        std::vector<notation::DisplayList> pages;
-        double pageHeight = 0.0;
-        for (int pass = 0;; ++pass) {
-            notation::PageLayoutOptions options = pageOptions(result.staffSpace);
-            pageHeight = options.height;
-            if (continuous) {
-                options.height = 0.0;
-            }
-            pages = memory.cache.layout(song, staves, *font, options);
-            // A measure wider than the page gets smaller staff spaces, on a
-            // page that is as wide in millimetres and so wider in them.
-            const notation::WidthOverflow over = notation::widthOverflow(pages, options);
-            const double narrower = notation::narrowedStaffSpace(notation::kA4, kStaffSpaceMm,
-                                                                 result.staffSpace, over.amount);
-            if (pass > 0 || narrower >= result.staffSpace) {
-                break;
-            }
-            result.staffSpace = narrower;
-            memory.narrowedBy = over.measure;
-        }
-        memory.narrowed = result.staffSpace < byStaves ? result.staffSpace : 0.0;
+        notation::PageLayoutOptions rest;
         if (continuous) {
-            pages = notation::cutIntoStrips(pages.front(), pageHeight);
+            rest.height = 0.0;
+        }
+        notation::FittedPages fitted = memory.layout.layout(song, staves, *font, kPaper, rest);
+        result.staffSpace = fitted.staffSpace;
+        std::vector<notation::DisplayList> pages = std::move(fitted.pages);
+        if (continuous) {
+            pages = notation::cutIntoStrips(pages.front(), pageOptions(result.staffSpace).height);
         }
         const auto elapsed = std::chrono::steady_clock::now() - start;
         result.milliseconds = static_cast<int>(
@@ -2081,32 +2012,32 @@ void ScoreDocument::exportPdf(const QUrl& file) {
                   tr("Could not export %1: %2").arg(local, tr("The music font is missing.")));
         return;
     }
-    whenDone(QtConcurrent::run(&exportQueue_,
-                               [song = song_, tracks = shownTracks(*song_, track_),
-                                view = trackView(view_), font, outlines, local] {
-                                   std::string pdf;
-                                   try {
-                                       const auto staves =
-                                           notation::selectTracks(*song, tracks, view);
-                                       const auto [pages, space] =
-                                           fittedPages(*song, staves, *font);
-                                       pdf = notation::toPdf(pages, *outlines,
-                                                             {.staffSpace = space * 72.0 / 25.4,
-                                                              .title = song->info().title,
-                                                              .compress = io::zlibCompress});
-                                   } catch (const std::exception& error) {
-                                       return qstring(error.what());
-                                   }
-                                   // Written whole or not at all: a failed export leaves no half
-                                   // file behind.
-                                   QSaveFile out(local);
-                                   const auto size = static_cast<qint64>(pdf.size());
-                                   if (!out.open(QIODevice::WriteOnly) ||
-                                       out.write(pdf.data(), size) != size || !out.commit()) {
-                                       return out.errorString();
-                                   }
-                                   return QString();
-                               }),
+    whenDone(QtConcurrent::run(
+                 &exportQueue_,
+                 [song = song_, tracks = shownTracks(*song_, track_), view = trackView(view_), font,
+                  outlines, local] {
+                     std::string pdf;
+                     try {
+                         const auto staves = notation::selectTracks(*song, tracks, view);
+                         const notation::FittedPages fitted =
+                             notation::layoutFitted(*song, staves, *font, kPaper);
+                         pdf = notation::toPdf(fitted.pages, *outlines,
+                                               {.staffSpace = fitted.staffSpace * 72.0 / 25.4,
+                                                .title = song->info().title,
+                                                .compress = io::zlibCompress});
+                     } catch (const std::exception& error) {
+                         return qstring(error.what());
+                     }
+                     // Written whole or not at all: a failed export leaves no half
+                     // file behind.
+                     QSaveFile out(local);
+                     const auto size = static_cast<qint64>(pdf.size());
+                     if (!out.open(QIODevice::WriteOnly) || out.write(pdf.data(), size) != size ||
+                         !out.commit()) {
+                         return out.errorString();
+                     }
+                     return QString();
+                 }),
              this, [this, local](const QString& error) {
                  if (error.isEmpty()) {
                      emit notice(tr("Exported %1.").arg(QFileInfo(local).fileName()));

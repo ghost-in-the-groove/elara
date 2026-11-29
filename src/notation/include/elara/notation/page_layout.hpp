@@ -38,6 +38,8 @@ struct PageLayoutOptions {
 struct Paper {
     double width = 210.0;
     double height = 297.0;
+
+    friend bool operator==(const Paper&, const Paper&) = default;
 };
 inline constexpr Paper kA4{.width = 210.0, .height = 297.0};
 inline constexpr Paper kLetter{.width = 215.9, .height = 279.4};

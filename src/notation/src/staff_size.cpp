@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace elara::notation {
 
@@ -91,6 +92,104 @@ double narrowedStaffSpace(const Paper& paper, double asked, double laidOut, doub
     // The system needs the staff spaces the page has and `overflow` more.
     const double space = room / (room / laidOut + overflow);
     return std::clamp(std::floor(space * 100.0) / 100.0, least, laidOut);
+}
+
+namespace {
+
+// The options of a page of `fit.paper` at `staffSpace`, the rest from `rest`.
+PageLayoutOptions optionsAt(const PaperFit& fit, double staffSpace, const PageLayoutOptions& rest) {
+    const PageLayoutOptions size = pageOptions(fit.paper, staffSpace, fit.margin);
+    PageLayoutOptions options = rest;
+    options.width = size.width;
+    options.height = rest.height == 0.0 ? 0.0 : size.height;
+    options.margin = size.margin;
+    return options;
+}
+
+// Lays out with `layOut` at `start` mm and, when fitting and a measure runs
+// past the margin, once more at the narrowed staff space; sets `narrowedBy` to
+// that measure.
+template <class LayOut>
+FittedPages fitPages(const LayOut& layOut, const PaperFit& fit, const PageLayoutOptions& rest,
+                     double start, std::size_t& narrowedBy) {
+    FittedPages result;
+    result.staffSpace = start;
+    for (int pass = 0;; ++pass) {
+        result.options = optionsAt(fit, result.staffSpace, rest);
+        result.pages = layOut(result.options);
+        if (!fit.fit || pass > 0) {
+            return result;
+        }
+        const WidthOverflow over = widthOverflow(result.pages, result.options);
+        const double narrower = narrowedStaffSpace(fit.paper, fit.staffSpace, result.staffSpace,
+                                                   over.amount, fit.margin);
+        if (narrower >= result.staffSpace) {
+            return result;
+        }
+        result.staffSpace = narrower;
+        narrowedBy = over.measure;
+    }
+}
+
+double staffSpaceOf(const core::Song& song, std::span<const StaffSelection> staves,
+                    const PaperFit& fit) {
+    return fit.fit ? fittedStaffSpace(song, staves, fit.paper, fit.staffSpace, fit.margin)
+                   : fit.staffSpace;
+}
+
+// Whether measure `m` is in `now` as it was in `before`: its header and what
+// each of `staves` plays in it.
+bool sameMeasure(const core::Song& before, const core::Song& now,
+                 std::span<const StaffSelection> staves, std::size_t m) {
+    if (m >= before.measureCount() || m >= now.measureCount() ||
+        before.measureHeader(m) != now.measureHeader(m)) {
+        return false;
+    }
+    return std::ranges::all_of(staves, [&](const StaffSelection& shown) {
+        if (shown.track >= before.trackCount() ||
+            shown.staff >= before.track(shown.track).staffCount() ||
+            shown.track >= now.trackCount() || shown.staff >= now.track(shown.track).staffCount()) {
+            return false;
+        }
+        const core::Measure& was = before.track(shown.track).staff(shown.staff).measure(m);
+        const core::Measure& is = now.track(shown.track).staff(shown.staff).measure(m);
+        return &was == &is || was == is;
+    });
+}
+
+} // namespace
+
+FittedPages layoutFitted(const core::Song& song, std::span<const StaffSelection> staves,
+                         const EngravingFont& font, const PaperFit& fit,
+                         const PageLayoutOptions& rest) {
+    std::size_t narrowedBy = 0;
+    return fitPages(
+        [&](const PageLayoutOptions& options) { return layoutPages(song, staves, font, options); },
+        fit, rest, staffSpaceOf(song, staves, fit), narrowedBy);
+}
+
+FittedPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
+                               std::span<const StaffSelection> staves, const EngravingFont& font,
+                               const PaperFit& fit, const PageLayoutOptions& rest) {
+    // Until this layout is done nothing is kept: one that throws starts again.
+    const std::shared_ptr<const core::Song> before = std::move(song_);
+    song_.reset();
+    const double byStaves = staffSpaceOf(*song, staves, fit);
+    double start = byStaves;
+    if (narrowed_ > 0.0 && narrowed_ < byStaves && before && fit == fit_ &&
+        std::ranges::equal(staves, staves_) && sameMeasure(*before, *song, staves, narrowedBy_)) {
+        start = narrowed_;
+    }
+    FittedPages result = fitPages(
+        [&](const PageLayoutOptions& options) {
+            return cache_.layout(song, staves, font, options);
+        },
+        fit, rest, start, narrowedBy_);
+    narrowed_ = result.staffSpace < byStaves ? result.staffSpace : 0.0;
+    staves_.assign(staves.begin(), staves.end());
+    fit_ = fit;
+    song_ = std::move(song);
+    return result;
 }
 
 } // namespace elara::notation
