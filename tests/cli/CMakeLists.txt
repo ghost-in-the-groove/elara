@@ -476,6 +476,11 @@ add_test(NAME cli.sequence_lists_program_points
 set_tests_properties(cli.sequence_lists_program_points PROPERTIES
   FIXTURES_REQUIRED cli_program_changes
   PASS_REGULAR_EXPRESSION "\"mixPoints\":\\[{\"track\":0,\"parameter\":\"program\",\"time\":2,\"value\":29}\\]")
+add_test(NAME cli.render_draws_a_sound_change
+  COMMAND elara-cli --json render "${ELARA_CLI_PROGRAMS}")
+set_tests_properties(cli.render_draws_a_sound_change PROPERTIES
+  FIXTURES_REQUIRED cli_program_changes
+  PASS_REGULAR_EXPRESSION "\"sound\":1[,}]")
 add_test(NAME cli.edit_rejects_a_gradual_program_change
   COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2"
     "mix-change 0 1 program 29 gradual")

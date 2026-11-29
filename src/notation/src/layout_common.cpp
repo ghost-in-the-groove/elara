@@ -1043,6 +1043,19 @@ void AboveRow::collect(const core::Staff& staff, std::size_t m, std::vector<Colu
         }
     }
     read_.clear();
+    // The track's sound changes in the measure, each where it starts, where a
+    // column may have no beat (ADR-0208).
+    for (auto change = std::ranges::lower_bound(mix_, m, {}, &core::MixChange::measure);
+         change != mix_.end() && change->measure == m; ++change) {
+        if (change->parameter != core::MixParameter::Program) {
+            continue;
+        }
+        auto found = std::ranges::find(read_, change->offset, &Read::start);
+        if (found == read_.end()) {
+            found = read_.insert(read_.end(), Read{.start = change->offset});
+        }
+        found->program = static_cast<int>(change->value);
+    }
     for (const core::Voice& voice : measure.voices) {
         core::Fraction at;
         for (const core::Beat& beat : voice.beats) {
@@ -1052,6 +1065,7 @@ void AboveRow::collect(const core::Staff& staff, std::size_t m, std::vector<Colu
                     found = read_.insert(read_.end(),
                                          Read{.start = at, .length = beat.duration.length()});
                 }
+                found->length = std::max(found->length, beat.duration.length());
                 if (beat.chord && found->symbol == nullptr) {
                     found->symbol = &*beat.chord;
                 }
@@ -1093,6 +1107,7 @@ void AboveRow::draw(std::span<const ColumnPosition> positions, double centre, do
     // Numbered in the order of their beats, so that each is picked on its own.
     SymbolNumber chords = 0;
     SymbolNumber texts = 0;
+    SymbolNumber sounds = 0;
     for (const Read& item : read_) {
         const double x = columnX(positions, item.start);
         if (item.symbol != nullptr) {
@@ -1104,6 +1119,12 @@ void AboveRow::draw(std::span<const ColumnPosition> positions, double centre, do
         if (item.text != nullptr) {
             texts_.push_back(
                 TextMark{.text = item.text, .left = x, .measure = measure, .number = ++texts});
+        }
+        if (item.program >= 0) {
+            sounds_.push_back(SoundMark{.name = core::generalMidiName(item.program),
+                                        .left = x,
+                                        .measure = measure,
+                                        .number = ++sounds});
         }
     }
 }
@@ -1169,7 +1190,7 @@ void AboveRow::place(DisplayList& list, double top, double width) {
 }
 
 void AboveRow::placeTexts(DisplayList& list, double top, double width) {
-    if (texts_.empty() && tunings_.empty()) {
+    if (texts_.empty() && tunings_.empty() && sounds_.empty()) {
         return;
     }
     struct Placed {
@@ -1177,22 +1198,27 @@ void AboveRow::placeTexts(DisplayList& list, double top, double width) {
         double right = 0.0;
         const TextMark* text = nullptr;
         const TuningMark* tuning = nullptr;
+        const SoundMark* sound = nullptr;
     };
     std::vector<Placed> placed;
-    placed.reserve(texts_.size() + tunings_.size());
+    placed.reserve(texts_.size() + tunings_.size() + sounds_.size());
     // One that would run past the end of the line starts early enough to end
     // with it, as far back as the line's start allows.
-    const auto add = [&](double left, double wide, const TextMark* text, const TuningMark* tuning) {
-        left = std::max(0.0, std::min(left, width - wide));
-        placed.push_back(
-            Placed{.left = left, .right = left + wide, .text = text, .tuning = tuning});
+    const auto add = [&](double left, double wide, Placed item) {
+        item.left = std::max(0.0, std::min(left, width - wide));
+        item.right = item.left + wide;
+        placed.push_back(item);
     };
-    // Tuning changes first, so that on a column with a text they stay lower.
+    // Tuning changes first, then sound changes, so that on a column with a
+    // text they stay lower.
     for (const TuningMark& mark : tunings_) {
-        add(mark.left, tuningWidth(mark), nullptr, &mark);
+        add(mark.left, tuningWidth(mark), Placed{.tuning = &mark});
+    }
+    for (const SoundMark& mark : sounds_) {
+        add(mark.left, textWidth(mark.name, kBeatTextSize), Placed{.sound = &mark});
     }
     for (const TextMark& mark : texts_) {
-        add(mark.left, textWidth(*mark.text, kBeatTextSize), &mark, nullptr);
+        add(mark.left, textWidth(*mark.text, kBeatTextSize), Placed{.text = &mark});
     }
     std::ranges::stable_sort(placed, {}, &Placed::left);
     const double rowHeight = ((kTextAscent + kTextDescent) * kBeatTextSize) + kBeatTextRowGap;
@@ -1213,6 +1239,17 @@ void AboveRow::placeTexts(DisplayList& list, double top, double width) {
             drawTuning(list, *item.tuning, item.left, baseline);
             continue;
         }
+        if (item.sound != nullptr) {
+            list.texts.push_back(TextItem{.text = std::string(item.sound->name),
+                                          .origin = {item.left, baseline},
+                                          .size = kBeatTextSize,
+                                          .align = TextAlign::Left,
+                                          .knockout = false,
+                                          .role = Role::Sound,
+                                          .symbol = item.sound->number,
+                                          .measure = item.sound->measure});
+            continue;
+        }
         list.texts.push_back(TextItem{.text = *item.text->text,
                                       .origin = {item.left, baseline},
                                       .size = kBeatTextSize,
@@ -1225,6 +1262,7 @@ void AboveRow::placeTexts(DisplayList& list, double top, double width) {
     }
     texts_.clear();
     tunings_.clear();
+    sounds_.clear();
 }
 
 double AboveRow::tuningWidth(const TuningMark& mark) {

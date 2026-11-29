@@ -3,6 +3,7 @@
 #include <elara/core/commands.hpp>
 #include <elara/core/entry.hpp>
 #include <elara/core/measure_layout.hpp>
+#include <elara/core/song.hpp>
 #include <elara/core/validation.hpp>
 #include <elara/io/compression.hpp>
 #include <elara/notation/caret.hpp>
@@ -168,6 +169,23 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
     };
     BENCHMARK("the same with a second voice a step under the first") {
         return layoutPages(voices, std::span(&standard, 1), font, pages);
+    };
+
+    // Sound changes (ADR-0208): one at the start of every measure, each named
+    // above the staff, is the worst case for finding a measure's changes.
+    elara::core::Song sounds = song;
+    {
+        std::vector<elara::core::MixChange> changes;
+        changes.reserve(sounds.measureCount());
+        for (std::size_t m = 0; m < sounds.measureCount(); ++m) {
+            changes.push_back({.measure = m,
+                               .parameter = elara::core::MixParameter::Program,
+                               .value = static_cast<double>(24 + (m % 8))});
+        }
+        sounds.setMixChanges(0, std::move(changes));
+    }
+    BENCHMARK("the same, a sound change in every measure") {
+        return layoutPages(sounds, std::span(&standard, 1), font, pages);
     };
 
     // Tempo context: a tempo change at the start of every measure, every other
