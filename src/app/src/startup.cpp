@@ -522,6 +522,21 @@ void Startup::queueLayoutMenu() {
             return false;
         });
     }
+    // The speed a step of 1 % up and down again from the Sound menu.
+    steps_.emplace_back([this, check] {
+        for (const auto& [name, speed] :
+             {std::pair{"fasterItem", 101}, std::pair{"slowerItem", 100}}) {
+            auto* item = window_->findChild<QObject*>(QLatin1StringView(name));
+            check(item != nullptr, QStringLiteral("there is no %1").arg(QLatin1StringView(name)));
+            if (item != nullptr) {
+                QMetaObject::invokeMethod(item, "triggered");
+            }
+            check(score_->speed() == speed, QStringLiteral("%1 made the speed %2 %")
+                                                .arg(QLatin1StringView(name))
+                                                .arg(score_->speed()));
+        }
+        return false;
+    });
     // The marks of the spacing left on measure 1: shown and hidden again,
     // neither laying out nor painting a page.
     steps_.emplace_back([this, check] {
