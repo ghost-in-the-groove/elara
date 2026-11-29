@@ -442,6 +442,35 @@ add_test(NAME cli.dump_note_names COMMAND elara-cli --json dump "${ELARA_CLI_NAM
 set_tests_properties(cli.dump_note_names PROPERTIES
   FIXTURES_REQUIRED cli_note_names
   PASS_REGULAR_EXPRESSION "\"measures\":\\[\\[\\[{\"duration\":\"4\",\"notes\":\\[{\"pitch\":\"C5\"}\\]},{\"duration\":\"4\",\"notes\":\\[{\"pitch\":\"G5\"},{\"pitch\":\"E5\"}\\]},{\"duration\":\"4\",\"notes\":\\[{\"pitch\":\"G#5\"}\\]}\\]\\]\\]")
+# Notes put where they are written, as a click puts them (ADR-0200): a note
+# name with an octave keeps it, and one added to a chord takes its place among
+# the notes. A click's note on the staff, and none away from the music.
+set(ELARA_CLI_WRITTEN "${CMAKE_CURRENT_BINARY_DIR}/cli-written-notes.elara")
+add_test(NAME cli.edit_puts_written_notes
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_WRITTEN}" "add-track flute" "append-measures 1"
+    "caret 0 0 0" "pitch E6" right "pitch F4" "pitch A4 add")
+set_tests_properties(cli.edit_puts_written_notes PROPERTIES
+  FIXTURES_SETUP cli_written_notes
+  PASS_REGULAR_EXPRESSION "\"undo\":{\"count\":5,\"next\":\"Enter note\"}")
+add_test(NAME cli.dump_written_notes COMMAND elara-cli --json dump "${ELARA_CLI_WRITTEN}")
+set_tests_properties(cli.dump_written_notes PROPERTIES
+  FIXTURES_REQUIRED cli_written_notes
+  PASS_REGULAR_EXPRESSION "\"measures\":\\[\\[\\[{\"duration\":\"4\",\"notes\":\\[{\"pitch\":\"E6\"}\\]},{\"duration\":\"4\",\"notes\":\\[{\"pitch\":\"A4\"},{\"pitch\":\"F4\"}\\]}\\]\\]\\]")
+add_test(NAME cli.render_note_at
+  COMMAND elara-cli --json render "${ELARA_CLI_WRITTEN}" --note-at 0 12 -1)
+set_tests_properties(cli.render_note_at PROPERTIES
+  FIXTURES_REQUIRED cli_written_notes
+  PASS_REGULAR_EXPRESSION "\"noteAt\":{\"page\":0,\"x\":12,\"y\":-1,\"written\":\"A5\",\"track\":0,\"staff\":0,\"measure\":0,\"beat\":1,\"head\":\\[")
+add_test(NAME cli.render_note_at_text
+  COMMAND elara-cli render "${ELARA_CLI_WRITTEN}" --note-at 0 12 2)
+set_tests_properties(cli.render_note_at_text PROPERTIES
+  FIXTURES_REQUIRED cli_written_notes
+  PASS_REGULAR_EXPRESSION "note at page 1, x 12, y 2: B4 on measure 1, beat 2, track 1, staff 1")
+add_test(NAME cli.render_note_at_nothing
+  COMMAND elara-cli --json render "${ELARA_CLI_WRITTEN}" --note-at 0 7.664 40)
+set_tests_properties(cli.render_note_at_nothing PROPERTIES
+  FIXTURES_REQUIRED cli_written_notes
+  PASS_REGULAR_EXPRESSION "\"noteAt\":{\"page\":0,\"x\":7.664,\"y\":40,\"written\":null}")
 # Voices: the caret's voice picks where typing goes, the first voice keeps its
 # notes; voices are 1 to 4.
 set(ELARA_CLI_VOICES "${CMAKE_CURRENT_BINARY_DIR}/cli-voices.elara")

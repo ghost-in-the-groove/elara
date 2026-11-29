@@ -6,6 +6,7 @@
 #include <elara/core/duration.hpp>
 #include <elara/core/effects.hpp>
 #include <elara/core/fraction.hpp>
+#include <elara/core/instrument.hpp>
 #include <elara/core/measure.hpp>
 #include <elara/core/signature.hpp>
 #include <elara/notation/display_list.hpp>
@@ -31,6 +32,28 @@ class Staff;
 } // namespace elara::core
 
 namespace elara::notation::detail {
+
+// ---- Staff positions ---------------------------------------------------------------
+
+/// The written note on the top line of a standard staff in `clef`, as
+/// octave * 7 + step: F5 in the treble clef. A step down the staff is half a
+/// staff space.
+[[nodiscard]] constexpr int topLineIndex(core::Clef clef) noexcept {
+    switch (clef) {
+    case core::Clef::Bass:
+    case core::Clef::Bass8vb:
+        return 26; // A3
+    case core::Clef::Alto:
+        return 32; // G4
+    case core::Clef::Tenor:
+        return 30; // E4
+    case core::Clef::Treble:
+    case core::Clef::Treble8vb:
+    case core::Clef::Percussion:
+        break;
+    }
+    return 38; // F5
+}
 
 // ---- Spacing, in staff spaces (ADR-0012) ------------------------------------------
 

@@ -98,7 +98,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "previous-measure",
     "typing <insert|overwrite>",
     "fret <n>",
-    "pitch <C..B> [add]",
+    "pitch <C..B>[octave] [add]",
     "shift <semitones>",
     "string <up|down>",
     "duration <d>",
@@ -241,6 +241,23 @@ public:
             throw StepSyntaxError(std::format("{}: not a note name (C to B): {}", verb(), text));
         }
         return static_cast<core::Step>(found);
+    }
+
+    /// A note name with an octave ("E5", "C-1") as steps from C0, where it is
+    /// written; empty for a note name without one or for other words.
+    [[nodiscard]] std::optional<int> writtenNote(std::size_t i) const {
+        static constexpr std::string_view kNames = "CDEFGAB";
+        const std::string_view text = word(i);
+        if (text.size() < 2 || kNames.find(text.front()) == std::string_view::npos) {
+            return std::nullopt;
+        }
+        int octave = 0;
+        const char* const end = text.data() + text.size();
+        const auto [at, error] = std::from_chars(text.data() + 1, end, octave);
+        if (error != std::errc{} || at != end) {
+            return std::nullopt;
+        }
+        return octave * 7 + static_cast<int>(kNames.find(text.front()));
     }
 
     [[nodiscard]] core::Duration duration(std::size_t i) const {
@@ -569,13 +586,19 @@ bool runEntryStep(Document& doc, const Step& step, core::EditSession& session) {
     } else if (verb == "fret") {
         edit = enterFret(song, session.caret(), step.number<int>(1), session.input(),
                          session.typing());
-    } else if (verb == "pitch") { // pitch <C..B> [add]
+    } else if (verb == "pitch") { // pitch <C..B>[octave] [add]
         if (step.has(2) && step.word(2) != "add") {
             throw StepSyntaxError(std::format("pitch: expected add, got {}", step.word(2)));
         }
-        edit =
-            enterPitch(song, session.caret(), step.noteName(1), session.input(),
-                       step.has(2) ? PitchMode::AddToChord : PitchMode::Replace, session.typing());
+        const PitchMode mode = step.has(2) ? PitchMode::AddToChord : PitchMode::Replace;
+        // With an octave, where it is written, as a click puts it (ADR-0200).
+        if (const std::optional<int> written = step.writtenNote(1)) {
+            edit = enterWritten(song, session.caret(), *written, session.input(), mode,
+                                session.typing());
+        } else {
+            edit = enterPitch(song, session.caret(), step.noteName(1), session.input(), mode,
+                              session.typing());
+        }
     } else if (verb == "shift") { // shift <semitones>
         edit = shiftPitch(song, session.caret(), step.number<int>(1));
     } else if (verb == "string") { // string <up|down>

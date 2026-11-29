@@ -364,6 +364,9 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         selected measures or the caret's
   - [x] A note moved to the string above or below, keeping its pitch and its
         ties (Ctrl+Up/Down, the edit step `string <up|down>`)
+- [ ] Notes put with the mouse, a way in besides the keyboard
+  - [x] The note a click puts where the staff writes it: `enterWritten()`,
+        `notePlaceAt()`, the edit step `pitch E5`, `render --note-at` (ADR-0200)
 
 ## The interface
 
