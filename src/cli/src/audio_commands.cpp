@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Audio subcommands: sequence, render-audio, play, soundfont, sfz, render-tone, devices, tone,
-// tune, listen.
+// Audio subcommands: sequence, render-audio, play, trainer, soundfont, sfz, render-tone, devices,
+// tone, tune, listen.
 #include <elara/audio/flac_reader.hpp>
 #include <elara/audio/microphone_input.hpp>
 #include <elara/audio/offline_renderer.hpp>
@@ -9,6 +9,7 @@
 #include <elara/audio/sequence.hpp>
 #include <elara/audio/sfz_bank.hpp>
 #include <elara/audio/sound_font.hpp>
+#include <elara/audio/speed_trainer.hpp>
 #include <elara/audio/system_audio.hpp>
 #include <elara/audio/tone_generator.hpp>
 #include <elara/audio/tuner.hpp>
@@ -711,6 +712,180 @@ int runPlay(bool json, const PlayOptions& options) {
                     : fail("playback did not finish; the audio callback may not be running");
 }
 
+struct TrainerOptions {
+    std::string file;
+    std::vector<double> loop;         // from, to: seconds at the first pass's speed
+    std::vector<int> speeds{50, 100}; // from, to: percent
+    int step = 5;                     // percent
+    int every = 1;                    // passes at each speed
+    std::uint64_t passes = 0;         // 0: up to the first pass at the last speed, that one too
+    bool metronome = false;
+};
+
+// A pass of the loop as the trainer played it.
+struct TrainerPass {
+    int speed = 100;   // percent
+    double from = 0.0; // the loop, in seconds of the song played at that speed
+    double to = 0.0;
+    bool handedOver = false; // it started in a song handed over for it
+    double played = 0.0;     // seconds rendered from its start to its end
+    float peak = 0.0f;
+};
+
+// The speed trainer (ADR-0195) on a player rendered block by block as an
+// audio device would, with no device: the song of each pass at another speed
+// is handed over while the pass before plays, as the app does, and the player
+// takes it as playback goes back to A.
+int runTrainer(bool json, const TrainerOptions& options) {
+    if (options.loop[1] <= options.loop[0]) {
+        return usageError("--loop needs its start before its end");
+    }
+    const audio::SpeedTrainer trainer{.from = options.speeds[0],
+                                      .to = options.speeds[1],
+                                      .step = options.step,
+                                      .every = options.every};
+    const auto song = openSong(options.file);
+    if (!song) {
+        return fail(song.error());
+    }
+    const std::uint64_t passes =
+        options.passes > 0 ? options.passes : audio::trainerLength(trainer) + 1;
+    constexpr double kRate = 48000.0;
+    constexpr std::size_t kBlock = 512;
+    const auto sequenceAt = [&](int percent) {
+        return std::make_shared<const audio::Sequence>(
+            *song,
+            audio::SequenceOptions{.speed = percent / 100.0, .metronome = options.metronome});
+    };
+
+    TrainerPass pass{.speed = audio::trainerSpeed(trainer, 0)};
+    auto sequence = sequenceAt(pass.speed);
+    pass.from = std::clamp(options.loop[0], 0.0, sequence->duration());
+    pass.to = std::clamp(options.loop[1], 0.0, sequence->duration());
+    if (pass.to - pass.from < 0.1) {
+        return usageError("--loop must hold a tenth of a second of the song at least");
+    }
+    audio::Player player(kRate, kBlock);
+    player.load(*song, *sequence);
+    player.setLoop(pass.from, pass.to);
+    player.seek(pass.from);
+    player.play();
+
+    // The next pass's song, when it plays at another speed: its loop is the
+    // same place in the music (audio::carriedPosition).
+    std::shared_ptr<const audio::Sequence> nextSequence;
+    TrainerPass next;
+    const auto handOver = [&](std::uint64_t index) {
+        nextSequence.reset();
+        next = {.speed = audio::trainerSpeed(trainer, index + 1)};
+        if (next.speed == pass.speed) {
+            return;
+        }
+        nextSequence = sequenceAt(next.speed);
+        next.from = audio::carriedPosition(*sequence, pass.from, *nextSequence);
+        next.to = audio::carriedPosition(*sequence, pass.to, *nextSequence);
+        next.handedOver = true;
+        if (!player.publishAtLoop(player.preparer()(*song, *nextSequence), next.from, next.to)) {
+            nextSequence.reset();
+        }
+    };
+
+    std::vector<TrainerPass> played;
+    played.reserve(static_cast<std::size_t>(std::min<std::uint64_t>(passes, 4096)));
+    std::vector<float> left(kBlock);
+    std::vector<float> right(kBlock);
+    std::uint64_t ended = player.loopPasses(); // the passes ended before this one
+    // The first block takes the song and the seek: the pass starts at A.
+    player.render(left, right);
+    double position = player.position();
+    pass.played = position - pass.from;
+    pass.peak = audio::peakLevel(left);
+    handOver(0);
+    while (player.isPlaying()) {
+        player.render(left, right);
+        const double now = player.position();
+        if (player.loopPasses() == ended) {
+            pass.played += now - position;
+            pass.peak = std::max(pass.peak, audio::peakLevel(left));
+            position = now;
+            continue;
+        }
+        // The pass ended inside this block; the next one started there.
+        const auto split = std::min(kBlock, static_cast<std::size_t>(std::max(
+                                                0.0, std::round((pass.to - position) * kRate))));
+        pass.played += pass.to - position;
+        pass.peak = std::max(pass.peak, audio::peakLevel(std::span(left).first(split)));
+        played.push_back(pass);
+        if (played.size() == passes) {
+            break;
+        }
+        if (player.atLoop() == audio::Player::AtLoop::Taken && nextSequence) {
+            sequence = nextSequence;
+            pass = next;
+        } else {
+            pass.handedOver = false;
+        }
+        pass.played = now - pass.from;
+        pass.peak = audio::peakLevel(std::span(left).subspan(split));
+        position = now;
+        player.tidy();
+        handOver(played.size());
+        ended = player.loopPasses();
+    }
+    player.pause();
+
+    float peak = 0.0f;
+    double seconds = 0.0;
+    for (const TrainerPass& done : played) {
+        peak = std::max(peak, done.peak);
+        seconds += done.played;
+    }
+    if (json) {
+        JsonWriter out;
+        out.beginObject()
+            .field("file", options.file)
+            .key("trainer")
+            .beginObject()
+            .field("from", trainer.from)
+            .field("to", trainer.to)
+            .field("step", trainer.step)
+            .field("every", trainer.every)
+            .field("length", audio::trainerLength(trainer))
+            .endObject()
+            .field("metronome", options.metronome)
+            .field("sampleRate", kRate)
+            .field("seconds", seconds)
+            .field("peak", peak)
+            .key("passes")
+            .beginArray();
+        for (std::size_t i = 0; i < played.size(); ++i) {
+            const TrainerPass& done = played[i];
+            out.beginObject()
+                .field("pass", i + 1)
+                .field("speed", done.speed)
+                .field("from", done.from)
+                .field("to", done.to)
+                .field("handedOver", done.handedOver)
+                .field("played", done.played)
+                .field("peak", done.peak)
+                .endObject();
+        }
+        out.endArray().endObject();
+        std::cout << out.text() << '\n';
+        return kExitOk;
+    }
+    std::cout << std::format(
+        "trainer {} % to {} %, {} % every {} pass(es), {} passes in {:.3f} s\n", trainer.from,
+        trainer.to, trainer.step, trainer.every, played.size(), seconds);
+    for (std::size_t i = 0; i < played.size(); ++i) {
+        const TrainerPass& done = played[i];
+        std::cout << std::format("pass {:3}  {:3} %  loop {:.3f} to {:.3f} s, played {:.3f} s{}\n",
+                                 i + 1, done.speed, done.from, done.to, done.played,
+                                 done.handedOver ? ", handed over" : "");
+    }
+    return kExitOk;
+}
+
 struct SoundFontOptions {
     std::string file;
 };
@@ -1111,6 +1286,41 @@ void addAudioCommands(CLI::App& app, Context& context) {
     playCommand->add_option("--device", playing->device, kDeviceHelp);
     playCommand->callback(
         [&context, playing] { context.exitCode = runPlay(context.json, *playing); });
+
+    auto training = std::make_shared<TrainerOptions>();
+    auto* trainerCommand = app.add_subcommand(
+        "trainer", "Play a loop pass after pass with the speed trainer, with no device: each "
+                   "pass at the speed the trainer gives it, and what each pass played");
+    trainerCommand->add_option("file", training->file, "A .elara file or any file import reads")
+        ->required();
+    trainerCommand
+        ->add_option("--loop", training->loop,
+                     "Loop from FROM to TO seconds of the song at the first pass's speed")
+        ->expected(2)
+        ->type_name("FROM TO")
+        ->required();
+    trainerCommand
+        ->add_option(
+            "--speeds", training->speeds,
+            "The speed of the first pass and the one the trainer steps towards, in percent")
+        ->expected(2)
+        ->type_name("FROM TO")
+        ->check(CLI::Range(25, 200))
+        ->capture_default_str();
+    trainerCommand->add_option("--step", training->step, "How far each change goes, in percent")
+        ->check(CLI::Range(1, 175))
+        ->capture_default_str();
+    trainerCommand->add_option("--every", training->every, "Passes played at each speed")
+        ->check(CLI::Range(1, 100))
+        ->capture_default_str();
+    trainerCommand
+        ->add_option("--passes", training->passes,
+                     "Passes to play (default: up to the first at the last speed, that one too)")
+        ->check(CLI::Range(1, 1000));
+    trainerCommand->add_flag("--metronome", training->metronome,
+                             "Click every beat, on a track after the song's last");
+    trainerCommand->callback(
+        [&context, training] { context.exitCode = runTrainer(context.json, *training); });
 
     auto font = std::make_shared<SoundFontOptions>();
     auto* soundFont =
