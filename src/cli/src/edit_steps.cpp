@@ -102,6 +102,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "fret <n>",
     "pitch <C..B> [add]",
     "shift <semitones>",
+    "string <up|down>",
     "duration <d>",
     "delete",
     "delete-beat",
@@ -579,6 +580,13 @@ bool runEntryStep(Document& doc, const Step& step, core::EditSession& session) {
                        step.has(2) ? PitchMode::AddToChord : PitchMode::Replace, session.typing());
     } else if (verb == "shift") { // shift <semitones>
         edit = shiftPitch(song, session.caret(), step.number<int>(1));
+    } else if (verb == "string") { // string <up|down>
+        const std::string_view side = step.word(1);
+        if (side != "up" && side != "down") {
+            throw StepSyntaxError(std::format("string: expected up or down, got {}", side));
+        }
+        edit = moveToString(song, session.caret(),
+                            side == "up" ? CaretMove::StringUp : CaretMove::StringDown);
     } else if (verb == "duration") {
         const Duration duration = step.duration(1);
         requireCaret();

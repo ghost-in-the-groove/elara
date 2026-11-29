@@ -695,6 +695,28 @@ add_test(NAME cli.edit_rejects_grace_off_the_neck
     "fret 1" "grace -2")
 set_tests_properties(cli.edit_rejects_grace_off_the_neck PROPERTIES
   PASS_REGULAR_EXPRESSION "refused: off-the-neck")
+# A note moved to another string keeps its pitch, and the caret follows it;
+# the top string has no string above it.
+set(ELARA_CLI_STRING "${CMAKE_CURRENT_BINARY_DIR}/cli-move-to-string.elara")
+add_test(NAME cli.edit_moves_to_string
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_STRING}" "add-track electric-guitar"
+    "append-measures 1" "caret 0 0 0 5" "fret 7" "string up")
+set_tests_properties(cli.edit_moves_to_string PROPERTIES
+  FIXTURES_SETUP cli_move_to_string
+  PASS_REGULAR_EXPRESSION "\"string\":4,\"freeSlot\":false},\"input\":\"4\",\"undo\":{\"count\":[0-9]+,\"next\":\"Change string\"}")
+add_test(NAME cli.dump_moved_to_string COMMAND elara-cli --json dump "${ELARA_CLI_STRING}")
+set_tests_properties(cli.dump_moved_to_string PROPERTIES
+  FIXTURES_REQUIRED cli_move_to_string
+  PASS_REGULAR_EXPRESSION "\"notes\":\\[{\"pitch\":\"E3\",\"string\":4,\"fret\":2}\\]")
+add_test(NAME cli.edit_string_refused
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 1"
+    "fret 0" "string up")
+set_tests_properties(cli.edit_string_refused PROPERTIES
+  PASS_REGULAR_EXPRESSION "refused: no-string")
+add_test(NAME cli.edit_string_rejects_word
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 1"
+    "fret 0" "string sideways")
+set_tests_properties(cli.edit_string_rejects_word PROPERTIES WILL_FAIL TRUE)
 add_test(NAME cli.edit_rejects_unknown_hairpin
   COMMAND elara-cli edit "add-track piano" "append-measures 1" "pitch C" "hairpin swell")
 set_tests_properties(cli.edit_rejects_unknown_hairpin PROPERTIES
