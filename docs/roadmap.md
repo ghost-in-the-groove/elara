@@ -357,11 +357,13 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         what follows on; a measure pushed past its barline runs long (ADR-0021)
 - [x] Typing at anyone's pace: the second digit of a fret within 0.7 s, 1.5 s
       or until another key (Edit menu, kept with the window's settings)
-- [ ] Strings and frets that keep the hand from jumping, suggested for a
+- [x] Strings and frets that keep the hand from jumping, suggested for a
       passage and left to the player to change
   - [x] The search, `elara-cli fretting` and the edit step (ADR-0196)
   - [x] Edit ▸ Choose strings and frets (Ctrl+Shift+F) in the app, for the
         selected measures or the caret's
+  - [x] A note moved to the string above or below, keeping its pitch and its
+        ties (Ctrl+Up/Down, the edit step `string <up|down>`)
 
 ## The interface
 
@@ -423,6 +425,9 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
     - [x] The schedule, the next pass's song taken as the loop goes back to A,
           and `elara-cli trainer` (ADR-0195)
     - [x] In the app: the speed popup and the Sound menu; marking B goes back to A
+  - [ ] Named loops, saved with the song
+    - [x] The model, the native format, the edit steps `loop` and `unloop`, and
+          `--loop-named` for `play` and `trainer` (ADR-0197)
 
 ## Milestone 7 - Distribution
 

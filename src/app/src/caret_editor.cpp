@@ -353,6 +353,13 @@ void CaretEditor::shiftPitch(int semitones) {
     });
 }
 
+void CaretEditor::moveToString(bool up) {
+    runEntry([this, up](const core::Song& song) {
+        return core::moveToString(song, where(),
+                                  up ? core::CaretMove::StringUp : core::CaretMove::StringDown);
+    });
+}
+
 void CaretEditor::toggleDrum() {
     runEntry([this](const core::Song& song) {
         return core::toggleDrum(song, where(), inputDuration());

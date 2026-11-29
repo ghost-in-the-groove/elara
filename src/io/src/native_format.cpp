@@ -224,6 +224,7 @@ public:
         }
         out_.endArray();
         layouts(song.measureLayouts(LayoutScope::song()));
+        loops(song.loops());
 
         out_.key("tracks");
         out_.beginArray();
@@ -304,6 +305,24 @@ private:
             }
             number(nameOf(change.parameter), change.value);
             flag("gradual", change.gradual);
+            out_.endObject();
+        }
+        out_.endArray();
+    }
+
+    // The passages saved to practise (ADR-0197), as "loops"; nothing when
+    // there are none.
+    void loops(const std::vector<NamedLoop>& loops) {
+        if (loops.empty()) {
+            return;
+        }
+        out_.key("loops");
+        out_.beginArray();
+        for (const NamedLoop& loop : loops) {
+            out_.beginObject();
+            text("name", loop.name);
+            integer("first", static_cast<std::int64_t>(loop.first));
+            integer("last", static_cast<std::int64_t>(loop.last));
             out_.endObject();
         }
         out_.endArray();
@@ -787,6 +806,7 @@ public:
             });
         }
         readLayouts(root, song, LayoutScope::song());
+        readLoops(root, song);
         if (yyjson_val* tracks = optionalArray(root, "tracks")) {
             Scope scope(*this, "tracks");
             forEach(tracks, [&](std::size_t, yyjson_val* track) { readTrack(track, song); });
@@ -1146,6 +1166,28 @@ private:
             readClefs(staffJson, track.staff(s), song.measureCount());
             readRepeats(staffJson, track.staff(s), song.measureCount());
         });
+    }
+
+    // The passages saved to practise (ADR-0197), each a name and the first and
+    // last of its measures.
+    void readLoops(yyjson_val* root, Song& song) {
+        yyjson_val* entries = optionalArray(root, "loops");
+        if (entries == nullptr) {
+            return;
+        }
+        Scope where(*this, "loops");
+        const auto last = static_cast<std::int64_t>(song.measureCount()) - 1;
+        std::vector<NamedLoop> loops;
+        forEach(entries, [&](std::size_t, yyjson_val* entry) {
+            if (!yyjson_is_obj(entry)) {
+                fail("expected an object");
+            }
+            loops.push_back(
+                NamedLoop{.name = std::string(requiredText(entry, "name")),
+                          .first = static_cast<std::size_t>(integer(entry, "first", 0, last)),
+                          .last = static_cast<std::size_t>(integer(entry, "last", 0, last))});
+        });
+        guarded([&] { song.setLoops(std::move(loops)); });
     }
 
     // How track `t`'s volume and pan change (ADR-0191): either "volume" or

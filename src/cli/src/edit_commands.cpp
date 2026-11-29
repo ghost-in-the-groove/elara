@@ -87,6 +87,10 @@ void printJson(const Document& doc, const StepState& state) {
     writeTracks(out, song);
     out.field("measureCount", song.measureCount()).key("measures");
     writeMeasures(out, song);
+    if (!song.loops().empty()) { // ADR-0197
+        out.key("loops");
+        writeLoops(out, song);
+    }
     out.key("issues");
     writeIssues(out, song, core::validate(song));
     out.key("caret");

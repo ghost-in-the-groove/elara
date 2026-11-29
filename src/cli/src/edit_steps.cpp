@@ -71,6 +71,8 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "ending <m> none",
     "barline <m> <double|single>",
     "section <m> [name]",
+    "loop <first> <last> <name>",
+    "unloop <name>",
     "break <m> <system|page|keep|auto> [track <t>]",
     "lock-breaks [<first> <last>] [track <t>]",
     "unlock-breaks [<first> <last>] [track <t>]",
@@ -100,6 +102,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "fret <n>",
     "pitch <C..B> [add]",
     "shift <semitones>",
+    "string <up|down>",
     "duration <d>",
     "delete",
     "delete-beat",
@@ -577,6 +580,13 @@ bool runEntryStep(Document& doc, const Step& step, core::EditSession& session) {
                        step.has(2) ? PitchMode::AddToChord : PitchMode::Replace, session.typing());
     } else if (verb == "shift") { // shift <semitones>
         edit = shiftPitch(song, session.caret(), step.number<int>(1));
+    } else if (verb == "string") { // string <up|down>
+        const std::string_view side = step.word(1);
+        if (side != "up" && side != "down") {
+            throw StepSyntaxError(std::format("string: expected up or down, got {}", side));
+        }
+        edit = moveToString(song, session.caret(),
+                            side == "up" ? CaretMove::StringUp : CaretMove::StringDown);
     } else if (verb == "duration") {
         const Duration duration = step.duration(1);
         requireCaret();
@@ -1062,6 +1072,23 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
         if (auto change = core::changeSection(song, measure, step.has(2) ? step.rest(2) : "")) {
             doc.execute(std::move(change));
         }
+    } else if (verb == "loop") { // loop <first> <last> <name>: a named loop (ADR-0197)
+        const std::size_t first = step.index(1);
+        const std::size_t last = step.index(2);
+        if (first > last || last >= song.measureCount()) {
+            throw std::out_of_range(std::format("loop: no measures {} to {}", first, last));
+        }
+        if (auto save =
+                core::saveLoop(song, {.name = step.rest(3), .first = first, .last = last})) {
+            doc.execute(std::move(save));
+        }
+    } else if (verb == "unloop") { // unloop <name>
+        const std::string name = step.rest(1);
+        auto remove = core::removeLoop(song, name);
+        if (!remove) {
+            throw std::out_of_range(std::format("unloop: no loop named {}", name));
+        }
+        doc.execute(std::move(remove));
     } else if (verb == "break") { // break <m> <system|page|keep|auto> [track <t>] (ADR-0152)
         const std::size_t measure = step.index(1);
         const std::string_view name = step.word(2);

@@ -26,34 +26,6 @@
 <context>
     <name>CommandBar</name>
     <message>
-        <source>Open a score (Ctrl+O)</source>
-        <translation>Abrir una partitura (Ctrl+O)</translation>
-    </message>
-    <message>
-        <source>Save (Ctrl+S)</source>
-        <translation>Guardar (Ctrl+S)</translation>
-    </message>
-    <message>
-        <source>Undo %1 (Ctrl+Z)</source>
-        <translation>Deshacer: %1 (Ctrl+Z)</translation>
-    </message>
-    <message>
-        <source>Undo (Ctrl+Z)</source>
-        <translation>Deshacer (Ctrl+Z)</translation>
-    </message>
-    <message>
-        <source>Redo %1 (Ctrl+Y)</source>
-        <translation>Rehacer: %1 (Ctrl+Y)</translation>
-    </message>
-    <message>
-        <source>Redo (Ctrl+Y)</source>
-        <translation>Rehacer (Ctrl+Y)</translation>
-    </message>
-    <message>
-        <source>Back to the start (Home)</source>
-        <translation>Volver al principio (Inicio)</translation>
-    </message>
-    <message>
         <source>Pause</source>
         <translation>Pausa</translation>
     </message>
@@ -62,8 +34,36 @@
         <translation>Reproducir</translation>
     </message>
     <message>
-        <source> (Space)</source>
-        <translation> (Espacio)</translation>
+        <source>Open a score</source>
+        <translation>Abrir una partitura</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Guardar</translation>
+    </message>
+    <message>
+        <source>Undo %1</source>
+        <translation>Deshacer: %1</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Deshacer</translation>
+    </message>
+    <message>
+        <source>Redo %1</source>
+        <translation>Rehacer: %1</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Rehacer</translation>
+    </message>
+    <message>
+        <source>Back to the start</source>
+        <translation>Volver al principio</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
     </message>
     <message>
         <source>Measure</source>
@@ -82,20 +82,20 @@
         <translation>Tempo al %1 % de la velocidad escrita</translation>
     </message>
     <message>
-        <source>Find a command (Ctrl+E)</source>
-        <translation>Buscar un comando (Ctrl+E)</translation>
+        <source>Find a command</source>
+        <translation>Buscar un comando</translation>
     </message>
     <message>
-        <source>Note effects (F2)</source>
-        <translation>Efectos de nota (F2)</translation>
+        <source>Note effects</source>
+        <translation>Efectos de nota</translation>
     </message>
     <message>
-        <source>Song and tracks (Ctrl+I)</source>
-        <translation>Canción y pistas (Ctrl+I)</translation>
+        <source>Song and tracks</source>
+        <translation>Canción y pistas</translation>
     </message>
     <message>
-        <source>Tuner (Ctrl+Shift+T)</source>
-        <translation>Afinador (Ctrl+Mayús+T)</translation>
+        <source>Tuner</source>
+        <translation>Afinador</translation>
     </message>
 </context>
 <context>
@@ -155,6 +155,14 @@
     <message>
         <source>Lower an octave</source>
         <translation>Bajar una octava</translation>
+    </message>
+    <message>
+        <source>Move to the string above</source>
+        <translation>Pasar a la cuerda de arriba</translation>
+    </message>
+    <message>
+        <source>Move to the string below</source>
+        <translation>Pasar a la cuerda de abajo</translation>
     </message>
     <message>
         <source>Drum hit on the lane</source>
@@ -470,6 +478,10 @@
         <translation>Semifusa</translation>
     </message>
     <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
+    </message>
+    <message>
         <source>Voice %1</source>
         <translation>Voz %1</translation>
     </message>
@@ -482,8 +494,36 @@
         <translation>Con puntillo (.)</translation>
     </message>
     <message>
-        <source>Triplet (Ctrl+3); a right click for other tuplets (Ctrl+2 to Ctrl+9)</source>
-        <translation>Tresillo (Ctrl+3); clic derecho para otros grupos irregulares (Ctrl+2 a Ctrl+9)</translation>
+        <source>Triplet (%1); a right click for other tuplets (%2 to %3)</source>
+        <translation>Tresillo (%1); clic derecho para otros grupos irregulares (%2 a %3)</translation>
+    </message>
+    <message>
+        <source>Voice %1 (%2 to %3); a right click picks one</source>
+        <translation>Voz %1 (%2 a %3); clic derecho para elegir otra</translation>
+    </message>
+    <message>
+        <source>Insert a rest</source>
+        <translation>Insertar un silencio</translation>
+    </message>
+    <message>
+        <source>Delete the note (%1); the beat with %2</source>
+        <translation>Borrar la nota (%1); el tiempo con %2</translation>
+    </message>
+    <message>
+        <source>Chord symbol</source>
+        <translation>Cifrado</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Texto</translation>
+    </message>
+    <message>
+        <source>Lyrics</source>
+        <translation>Letra</translation>
+    </message>
+    <message>
+        <source>Measure: signatures, insert, delete</source>
+        <translation>Compás: indicación de compás y armadura, insertar, borrar</translation>
     </message>
     <message>
         <source>Duplet (2 in the time of 3)</source>
@@ -518,36 +558,8 @@
         <translation>Sin grupo irregular</translation>
     </message>
     <message>
-        <source>Voice %1 (Alt+1 to Alt+4); a right click picks one</source>
-        <translation>Voz %1 (Alt+1 a Alt+4); clic derecho para elegir otra</translation>
-    </message>
-    <message>
         <source>V%1</source>
         <translation>V%1</translation>
-    </message>
-    <message>
-        <source>Insert a rest (Insert)</source>
-        <translation>Insertar un silencio (Insert)</translation>
-    </message>
-    <message>
-        <source>Delete the note (Delete); the beat with Ctrl+Delete</source>
-        <translation>Borrar la nota (Supr); el tiempo con Ctrl+Supr</translation>
-    </message>
-    <message>
-        <source>Chord symbol (Ctrl+K)</source>
-        <translation>Cifrado (Ctrl+K)</translation>
-    </message>
-    <message>
-        <source>Text (Ctrl+T)</source>
-        <translation>Texto (Ctrl+T)</translation>
-    </message>
-    <message>
-        <source>Lyrics (Ctrl+Shift+L)</source>
-        <translation>Letra (Ctrl+Mayús+L)</translation>
-    </message>
-    <message>
-        <source>Measure: signatures, insert, delete (Ctrl+M)</source>
-        <translation>Compás: indicación de compás y armadura, insertar, borrar (Ctrl+M)</translation>
     </message>
 </context>
 <context>
@@ -563,6 +575,13 @@
     <message>
         <source>%1 %</source>
         <translation>%1 %</translation>
+    </message>
+</context>
+<context>
+    <name>IconButton</name>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
     </message>
 </context>
 <context>
@@ -1553,8 +1572,12 @@
         <translation>Insertar antes</translation>
     </message>
     <message>
-        <source>An empty measure before this one (Ctrl+Insert)</source>
-        <translation>Un compás vacío antes de este (Ctrl+Insert)</translation>
+        <source>An empty measure before this one (%1)</source>
+        <translation>Un compás vacío antes de este (%1)</translation>
+    </message>
+    <message>
+        <source>Delete this measure from every track (%1)</source>
+        <translation>Borrar este compás de todas las pistas (%1)</translation>
     </message>
     <message>
         <source>Insert after</source>
@@ -1563,10 +1586,6 @@
     <message>
         <source>Delete</source>
         <translation>Borrar</translation>
-    </message>
-    <message>
-        <source>Delete this measure from every track (Ctrl+Shift+Delete)</source>
-        <translation>Borrar este compás de todas las pistas (Ctrl+Mayús+Supr)</translation>
     </message>
 </context>
 <context>
@@ -1658,8 +1677,8 @@
         <translation>Marcar el punto A del bucle</translation>
     </message>
     <message>
-        <source>Loop: mark A, then B, at the playback position; again to end it (Ctrl+L)</source>
-        <translation>Bucle: marca A y luego B en la posición de reproducción; otra vez para terminarlo (Ctrl+L)</translation>
+        <source>Loop: mark A, then B, at the playback position; again to end it (%1)</source>
+        <translation>Bucle: marca A y luego B en la posición de reproducción; otra vez para terminarlo (%1)</translation>
     </message>
     <message>
         <source>A–B</source>
@@ -1754,8 +1773,8 @@
         <translation>Cuántas veces suena el bucle a una velocidad antes de la siguiente</translation>
     </message>
     <message>
-        <source>Mark an A-B loop to start (Ctrl+L)</source>
-        <translation>Marca un bucle A-B para empezar (Ctrl+L)</translation>
+        <source>Mark an A-B loop to start (%1)</source>
+        <translation>Marca un bucle A-B para empezar (%1)</translation>
     </message>
     <message>
         <source>Pass %1 of %2 at %3 %</source>
@@ -1913,8 +1932,8 @@
         <translation>Canción y pistas</translation>
     </message>
     <message>
-        <source>Close (Ctrl+I)</source>
-        <translation>Cerrar (Ctrl+I)</translation>
+        <source>Close</source>
+        <translation>Cerrar</translation>
     </message>
     <message>
         <source>Song</source>
@@ -2127,20 +2146,20 @@
         <translation>Vista continua</translation>
     </message>
     <message>
-        <source>Zoom out (Ctrl+-)</source>
-        <translation>Alejar (Ctrl+-)</translation>
+        <source>Zoom out</source>
+        <translation>Alejar</translation>
+    </message>
+    <message>
+        <source>Fit the page width (%1)</source>
+        <translation>Ajustar al ancho de la página (%1)</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Acercar</translation>
     </message>
     <message>
         <source>Zoom: %1</source>
         <translation>Zoom: %1</translation>
-    </message>
-    <message>
-        <source>Fit the page width (Ctrl+0)</source>
-        <translation>Ajustar al ancho de la página (Ctrl+0)</translation>
-    </message>
-    <message>
-        <source>Zoom in (Ctrl++)</source>
-        <translation>Acercar (Ctrl++)</translation>
     </message>
 </context>
 <context>
@@ -2304,8 +2323,8 @@
         <translation>Escuchando</translation>
     </message>
     <message>
-        <source>Close (Ctrl+Shift+T)</source>
-        <translation>Cerrar (Ctrl+Mayús+T)</translation>
+        <source>Close</source>
+        <translation>Cerrar</translation>
     </message>
     <message>
         <source>Play a note</source>

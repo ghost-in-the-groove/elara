@@ -34,6 +34,7 @@ elara_add_unit_tests(core
     core/test_effects.cpp
     core/test_names.cpp
     core/test_entry.cpp
+    core/test_move_to_string.cpp
     core/test_edit_session.cpp
     core/test_drum_entry.cpp
     core/test_entry_effects.cpp
@@ -48,6 +49,7 @@ elara_add_unit_tests(core
     core/test_layout_settings.cpp
     core/test_room.cpp
     core/test_room_survives.cpp
+    core/test_named_loops.cpp
     core/test_fill_rests.cpp
     core/test_fretting.cpp
     core/test_voice_lengths.cpp core/test_insert_mode.cpp
@@ -137,7 +139,8 @@ if(TARGET elara)
     app/test_track_list.cpp
     app/test_when_done.cpp app/test_app_icon.cpp app/test_included_sound.cpp
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
-    app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp)
+    app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
+    app/test_key_names.cpp "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(elara_app_tests PRIVATE elara_app_view elara_app_icon elara::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
   # The document and the transport, compiled again for the tests: their QML

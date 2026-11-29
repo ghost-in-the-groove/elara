@@ -44,6 +44,9 @@ Item {
         id: tool
 
         property string tip
+        /// The keys that do the same, as KeyNames.native() writes them, shown
+        /// after the tip; empty for none.
+        property string keys
         /// Lit in the accent: what typing uses now.
         property bool lit: false
 
@@ -62,7 +65,7 @@ Item {
 
         ToolTip.visible: hovered && tip.length > 0
         ToolTip.delay: 500
-        ToolTip.text: tip
+        ToolTip.text: keys.length > 0 ? qsTr("%1 (%2)").arg(tip).arg(keys) : tip
         Accessible.name: tip
     }
 
@@ -200,7 +203,9 @@ Item {
 
             readonly property bool on: root.document.inputTuplet > 0
 
-            tip: qsTr("Triplet (Ctrl+3); a right click for other tuplets (Ctrl+2 to Ctrl+9)")
+            tip: qsTr("Triplet (%1); a right click for other tuplets (%2 to %3)")
+                 .arg(KeyNames.native("Ctrl+3")).arg(KeyNames.native("Ctrl+2"))
+                 .arg(KeyNames.native("Ctrl+9"))
             lit: on
             onClicked: root.document.setInputTuplet(on ? 0 : 3)
             onPressAndHold: tupletMenu.popup(tuplet, 0, tuplet.height + 6)
@@ -264,7 +269,8 @@ Item {
 
             readonly property int voice: root.document.caretVoice
 
-            tip: qsTr("Voice %1 (Alt+1 to Alt+4); a right click picks one").arg(voice)
+            tip: qsTr("Voice %1 (%2 to %3); a right click picks one").arg(voice)
+                 .arg(KeyNames.native("Alt+1")).arg(KeyNames.native("Alt+4"))
             lit: voice > 1
             onClicked: root.document.setCaretVoice(voice % 4 + 1)
             onPressAndHold: voiceMenu.popup(voiceTool, 0, voiceTool.height + 6)
@@ -304,7 +310,8 @@ Item {
         Separator {}
 
         Tool {
-            tip: qsTr("Insert a rest (Insert)")
+            tip: qsTr("Insert a rest")
+            keys: KeyNames.native("Ins")
             onClicked: root.editor.insertRest()
 
             contentItem: MusicSymbol {
@@ -314,7 +321,8 @@ Item {
             }
         }
         IconTool {
-            tip: qsTr("Delete the note (Delete); the beat with Ctrl+Delete")
+            tip: qsTr("Delete the note (%1); the beat with %2").arg(KeyNames.native("Del"))
+                 .arg(KeyNames.native("Ctrl+Del"))
             path: Icons.trash
             onClicked: root.editor.deleteAtCaret()
         }
@@ -322,24 +330,28 @@ Item {
         Separator {}
 
         IconTool {
-            tip: qsTr("Chord symbol (Ctrl+K)")
+            tip: qsTr("Chord symbol")
+            keys: KeyNames.native("Ctrl+K")
             path: Icons.chord
             marked: root.editor.caretChord.length > 0
             onClicked: root.chordRequested()
         }
         IconTool {
-            tip: qsTr("Text (Ctrl+T)")
+            tip: qsTr("Text")
+            keys: KeyNames.native("Ctrl+T")
             path: Icons.text
             marked: root.editor.caretText.length > 0
             onClicked: root.textRequested()
         }
         IconTool {
-            tip: qsTr("Lyrics (Ctrl+Shift+L)")
+            tip: qsTr("Lyrics")
+            keys: KeyNames.native("Ctrl+Shift+L")
             path: Icons.lyrics
             onClicked: root.lyricsRequested()
         }
         IconTool {
-            tip: qsTr("Measure: signatures, insert, delete (Ctrl+M)")
+            tip: qsTr("Measure: signatures, insert, delete")
+            keys: KeyNames.native("Ctrl+M")
             path: Icons.measure
             onClicked: root.measureRequested()
         }

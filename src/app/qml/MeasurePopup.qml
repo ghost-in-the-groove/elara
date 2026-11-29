@@ -468,7 +468,7 @@ Sheet {
                     onClicked: root.document.insertMeasure(false)
                     ToolTip.visible: hovered
                     ToolTip.delay: 600
-                    ToolTip.text: qsTr("An empty measure before this one (Ctrl+Insert)")
+                    ToolTip.text: qsTr("An empty measure before this one (%1)").arg(KeyNames.native("Ctrl+Ins"))
                 }
                 TextButton {
                     focusPolicy: Qt.NoFocus
@@ -486,7 +486,8 @@ Sheet {
                     onClicked: root.document.removeMeasure()
                     ToolTip.visible: hovered
                     ToolTip.delay: 600
-                    ToolTip.text: qsTr("Delete this measure from every track (Ctrl+Shift+Delete)")
+                    ToolTip.text: qsTr("Delete this measure from every track (%1)")
+                                  .arg(KeyNames.native("Ctrl+Shift+Del"))
                 }
             }
         }
