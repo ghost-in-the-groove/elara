@@ -8,6 +8,7 @@
 #include <elara/core/song.hpp>
 
 #include "playback.hpp"
+#include "program_set.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -28,14 +29,17 @@ struct Player::KeptSound {
     /// The bank last asked for this track's sound. Holding it keeps `source`
     /// alive, so that no other bank's source can take its address.
     std::shared_ptr<const SoundBank> bank;
-    const void* source = nullptr; ///< bank->source(instrument)
+    /// The programs it plays, the instrument's first (ADR-0208), and what
+    /// makes the sound of each (bank->source()).
+    std::vector<int> programs;
+    std::vector<const void*> sources;
 
-    /// Whether a track of `other`, whose sound comes from `from`, sounds as
-    /// this one: the same kind and program, whatever its name, from the same
-    /// source.
-    [[nodiscard]] bool fits(const core::Instrument& other, const void* from) const noexcept {
-        return other.kind == instrument.kind && other.midiProgram == instrument.midiProgram &&
-               from == source;
+    /// Whether a track of `other` that plays `played`, whose sounds come from
+    /// `from`, sounds as this one: the same kind and programs, whatever its
+    /// name, from the same sources.
+    [[nodiscard]] bool fits(const core::Instrument& other, const std::vector<int>& played,
+                            const std::vector<const void*>& from) const noexcept {
+        return other.kind == instrument.kind && played == programs && from == sources;
     }
 };
 
@@ -50,6 +54,21 @@ struct Player::Loaded {
         std::vector<float> right{};   // a stereo sound's right channel, empty for mono
         detail::TrackLevel applied{}; // audio thread: the level last mixed at
         detail::MixCurve curve{};     // how its volume and pan change (ADR-0191)
+        // Its program changes (ADR-0208): their frames, and the program each
+        // plays, after `program`, the instrument's.
+        std::vector<std::int64_t> changes{};
+        std::vector<int> changed{};
+        int program = 0;
+
+        // Selects the program in force just before `frame`.
+        void selectAt(std::int64_t frame) const noexcept {
+            if (changes.empty()) {
+                return;
+            }
+            const auto after = std::ranges::lower_bound(changes, frame) - changes.begin();
+            sound->changeProgram(after == 0 ? program
+                                            : changed[static_cast<std::size_t>(after - 1)]);
+        }
     };
 
     Loaded(std::size_t trackCount, double rate, std::size_t maxFrames)
@@ -95,10 +114,12 @@ struct Player::Loaded {
                                        headroom);
     }
 
-    // Points every track at the first event at or after `frame`.
+    // Points every track at the first event at or after `frame`, on the
+    // program in force there.
     void seat(std::int64_t frame) noexcept {
         for (Track& track : tracks) {
             track.next = detail::firstAt(track.events, frame);
+            track.selectAt(frame);
         }
     }
 };
@@ -170,15 +191,21 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
     kept.reserve(tracks);
     for (std::size_t t = 0; t < tracks; ++t) {
         const core::Instrument& instrument = song.track(t).instrument();
-        const void* source = bank->source(instrument);
-        if (t < keptBefore.size() && keptBefore[t].fits(instrument, source)) {
+        const std::span<const MixPoint> changes =
+            sequence.mixPoints(t, core::MixParameter::Program);
+        std::vector<int> programs = detail::programsOf(instrument, changes);
+        std::vector<const void*> sources = detail::sourcesOf(*bank, instrument, programs);
+        if (t < keptBefore.size() && keptBefore[t].fits(instrument, programs, sources)) {
             kept.push_back(keptBefore[t]);
             kept.back().bank = bank; // lets the bank before go
         } else {
+            std::shared_ptr<TrackSound> sound =
+                detail::soundFor(*bank, instrument, programs, sampleRate);
             kept.push_back({.instrument = instrument,
-                            .sound = bank->sound(instrument, sampleRate),
+                            .sound = std::move(sound),
                             .bank = bank,
-                            .source = source});
+                            .programs = std::move(programs),
+                            .sources = std::move(sources)});
         }
         loaded->setFader(t, song.track(t).mix(), song.audible(t));
         detail::MixCurve curve = detail::MixCurve::of(sequence, t);
@@ -191,7 +218,15 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
                                   .buffer = std::vector<float>(maxBlockFrames, 0.0f),
                                   .right = std::vector<float>(stereo ? maxBlockFrames : 0, 0.0f),
                                   .applied = level,
-                                  .curve = std::move(curve)});
+                                  .curve = std::move(curve),
+                                  .program = instrument.midiProgram});
+        Player::Loaded::Track& added = loaded->tracks.back();
+        added.changes.reserve(changes.size());
+        added.changed.reserve(changes.size());
+        for (const MixPoint& change : changes) {
+            added.changes.push_back(std::llround(change.time * sampleRate));
+            added.changed.push_back(static_cast<int>(change.value));
+        }
     }
     if (clicks) {
         loaded->tracks.push_back(

@@ -4,8 +4,8 @@
 #include "held_bytes.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -367,8 +367,7 @@ void Song::setMixChanges(std::size_t index, std::vector<MixChange> changes) {
                     "Song: a program change is a General MIDI program from 0 to 127, at once");
             }
             if (target.instrument().kind == InstrumentKind::Percussion) {
-                throw std::invalid_argument(
-                    "Song: a drum track plays the kit, not a program");
+                throw std::invalid_argument("Song: a drum track plays the kit, not a program");
             }
             break;
         }

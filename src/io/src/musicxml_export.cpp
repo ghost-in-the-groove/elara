@@ -1292,6 +1292,10 @@ private:
         mixMarks_.clear();
         for (const MixChange& change :
              std::ranges::equal_range(track_.mixChanges(), m, {}, &MixChange::measure)) {
+            if (change.parameter == MixParameter::Program) {
+                warnings_.add(track_.name(), "sound changes dropped", m); // ADR-0208
+                continue;
+            }
             if (m == 0 && change.offset.isZero()) {
                 warnings_.add(track_.name(),
                               "a volume or pan change at the start replaces the start mix", m);

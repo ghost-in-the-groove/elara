@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A track's sound changing during the song (ADR-0208): notes struck after a
+// program change sound on its program, those struck before ring on.
+#include <elara/audio/offline_renderer.hpp>
+#include <elara/audio/player.hpp>
+#include <elara/audio/sequence.hpp>
+#include <elara/audio/sound_bank.hpp>
+#include <elara/core/song.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <format>
+#include <iterator>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+using Catch::Matchers::WithinAbs;
+using elara::audio::OfflineRenderer;
+using elara::audio::Player;
+using elara::audio::Sequence;
+using elara::audio::SoundBank;
+using elara::audio::Touch;
+using elara::audio::TrackSound;
+using elara::core::Beat;
+using elara::core::Duration;
+using elara::core::Fraction;
+using elara::core::Instrument;
+using elara::core::MixChange;
+using elara::core::MixParameter;
+using elara::core::Note;
+using elara::core::NoteValue;
+using elara::core::Pitch;
+using elara::core::Song;
+using elara::core::Staff;
+using elara::core::Track;
+
+namespace {
+
+constexpr double kRate = 48000.0;
+
+// The level a held note of `program` sounds at: each program its own.
+float levelOf(int program) {
+    return 0.01f * static_cast<float>(program + 1);
+}
+
+// A test sound of one program: a constant level for every key held, which
+// logs what it is asked to play as "on <program> <key>" and "off ...".
+class ProgramSound final : public TrackSound {
+public:
+    ProgramSound(int program, std::vector<std::string>& log) : program_(program), log_(log) {}
+    void noteOn(int key, int /*velocity*/, Touch /*touch*/) noexcept override {
+        ++held_;
+        log_.push_back(std::format("on {} {}", program_, key));
+    }
+    void noteOff(int key) noexcept override {
+        held_ = std::max(held_ - 1, 0);
+        log_.push_back(std::format("off {} {}", program_, key));
+    }
+    void glide(int /*key*/, double /*cents*/, double /*seconds*/) noexcept override {}
+    void releaseAll() noexcept override { held_ = 0; }
+    void reset() noexcept override { held_ = 0; }
+    void render(std::span<float> out) noexcept override {
+        for (float& sample : out) {
+            sample += levelOf(program_) * static_cast<float>(held_);
+        }
+    }
+    [[nodiscard]] std::size_t activeVoices() const noexcept override {
+        return static_cast<std::size_t>(held_);
+    }
+
+private:
+    int program_;
+    std::vector<std::string>& log_;
+    int held_ = 0;
+};
+
+// Makes a ProgramSound for each instrument's program, and lists the programs.
+class ProgramBank final : public SoundBank {
+public:
+    [[nodiscard]] std::unique_ptr<TrackSound> sound(const Instrument& instrument,
+                                                    double /*sampleRate*/) const override {
+        programs.push_back(instrument.midiProgram);
+        return std::make_unique<ProgramSound>(instrument.midiProgram, log);
+    }
+    [[nodiscard]] std::string soundName(const Instrument& instrument) const override {
+        return std::format("program {}", instrument.midiProgram);
+    }
+
+    mutable std::vector<int> programs; ///< of the sounds made, in order
+    mutable std::vector<std::string> log;
+};
+
+// One measure of 4/4 at quarter = 120 (two seconds): quarter notes C4, D4, E4
+// and F4 on a keyboard of program 0. The program becomes 30 an eighth into
+// the measure, while C4 sounds, and 50 on the third beat, as D4 ends and E4
+// starts.
+Song song() {
+    Song result;
+    result.addTrack(Track("Keys", Instrument{.name = "Keys", .midiProgram = 0}, {Staff{}}));
+    result.appendMeasures(1);
+    std::vector<Beat>& beats = result.track(0).staff(0).measure(0).voices[0].beats;
+    for (const int key : {60, 62, 64, 65}) {
+        beats.push_back(Beat{.duration = Duration(NoteValue::Quarter),
+                             .notes = {Note{.pitch = Pitch::fromMidi(key)}}});
+    }
+    result.setMixChanges(
+        0,
+        {{.measure = 0, .offset = Fraction(1, 8), .parameter = MixParameter::Program, .value = 30},
+         {.measure = 0,
+          .offset = Fraction(1, 2),
+          .parameter = MixParameter::Program,
+          .value = 50}});
+    return result;
+}
+
+std::size_t frame(double seconds) {
+    return static_cast<std::size_t>(std::llround(seconds * kRate));
+}
+
+// Plays `player` on for `seconds`.
+void play(Player& player, double seconds) {
+    std::vector<float> left(frame(seconds));
+    std::vector<float> right(left.size());
+    player.render(left, right);
+}
+
+// The notes struck in `log`, without the releases: a seek to where a note
+// ends releases it although it was not struck.
+std::vector<std::string> struck(const std::vector<std::string>& log) {
+    std::vector<std::string> result;
+    std::ranges::copy_if(log, std::back_inserter(result),
+                         [](const std::string& entry) { return entry.starts_with("on "); });
+    return result;
+}
+
+} // namespace
+
+TEST_CASE("Program changes: notes after a change sound on its program, those before ring on",
+          "[audio][program]") {
+    const auto bank = std::make_shared<ProgramBank>();
+    const Song keys = song();
+    const Sequence sequence(keys);
+    OfflineRenderer renderer(keys, sequence, {.sampleRate = kRate, .tail = 0.5, .bank = bank});
+    CHECK(bank->programs == std::vector<int>{0, 30, 50}); // the instrument's first
+
+    const std::vector<float> out = renderer.renderRest();
+    // C4 rings on its own program through the change, D4 sounds on 30 and
+    // E4, struck where the next change is, already on 50.
+    const auto at = [&](double seconds) {
+        return static_cast<double>(out[2 * frame(seconds)]);
+    };
+    const double before = at(0.1);
+    REQUIRE(before > 0.0);
+    CHECK_THAT(at(0.4), WithinAbs(before, 1e-6));
+    CHECK_THAT(at(0.75) / before, WithinAbs(static_cast<double>(levelOf(30) / levelOf(0)), 1e-3));
+    CHECK_THAT(at(1.25) / before, WithinAbs(static_cast<double>(levelOf(50) / levelOf(0)), 1e-3));
+    // A release goes to the sound that struck the key; at one time, the
+    // release before the change, the change before the attack.
+    CHECK(bank->log == std::vector<std::string>{"on 0 60", "off 0 60", "on 30 62", "off 30 62",
+                                                "on 50 64", "off 50 64", "on 50 65", "off 50 65"});
+}
+
+TEST_CASE("Program changes: a track without them plays the bank's own sound", "[audio][program]") {
+    const auto bank = std::make_shared<ProgramBank>();
+    Song keys = song();
+    keys.setMixChanges(0, {{.measure = 0, .parameter = MixParameter::Volume, .value = 0.5}});
+    OfflineRenderer renderer(keys, Sequence(keys), {.sampleRate = kRate, .bank = bank});
+    CHECK(bank->programs == std::vector<int>{0});
+    // A change to the program the track plays already needs no other sound.
+    keys.setMixChanges(0, {{.measure = 0, .parameter = MixParameter::Program, .value = 0}});
+    OfflineRenderer same(keys, Sequence(keys), {.sampleRate = kRate, .bank = bank});
+    CHECK(bank->programs == std::vector<int>{0, 0});
+}
+
+TEST_CASE("Program changes: the player starts where it lands on the program in force there",
+          "[audio][program]") {
+    const auto bank = std::make_shared<ProgramBank>();
+    const Song keys = song();
+    Player player(kRate);
+    player.setSoundBank(bank);
+    player.load(keys, Sequence(keys));
+    CHECK(bank->programs == std::vector<int>{0, 30, 50});
+    player.play();
+
+    player.seek(1.5); // F4, after both changes
+    play(player, 0.1);
+    CHECK(struck(bank->log) == std::vector<std::string>{"on 50 65"});
+    bank->log.clear();
+    player.seek(0.5); // D4, after the first change
+    play(player, 0.1);
+    CHECK(struck(bank->log) == std::vector<std::string>{"on 30 62"});
+    bank->log.clear();
+    player.seek(0.0);
+    play(player, 0.1);
+    CHECK(struck(bank->log) == std::vector<std::string>{"on 0 60"});
+
+    SECTION("a reload keeps the sounds while the programs stay the same") {
+        Song louder = keys;
+        louder.track(0).setMix({.volume = 0.5});
+        player.load(louder, Sequence(louder));
+        CHECK(bank->programs.size() == 3);
+        Song other = keys;
+        std::vector<MixChange> changes = other.track(0).mixChanges();
+        changes.back().value = 51;
+        other.setMixChanges(0, changes);
+        player.load(other, Sequence(other));
+        CHECK(bank->programs == std::vector<int>{0, 30, 50, 0, 30, 51});
+    }
+    SECTION("a loop starts again on the program of its start") {
+        player.setLoop(0.5, 1.5); // D4 and E4: 30, then 50
+        player.seek(0.5);
+        bank->log.clear();
+        play(player, 1.25); // D4, E4, then round to D4
+        CHECK(struck(bank->log) == std::vector<std::string>{"on 30 62", "on 50 64", "on 30 62"});
+    }
+}

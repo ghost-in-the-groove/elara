@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <elara/core/names.hpp>
 #include <elara/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -414,6 +415,46 @@ TEST_CASE("A track's mix changes are kept in order inside the song", "[core][son
         std::invalid_argument);
     CHECK_THROWS_AS(song.setMixChanges(1, {}), std::out_of_range);
     CHECK(song.track(0).mixChanges() == before); // unchanged by refused changes
+}
+
+TEST_CASE("A program change is a whole General MIDI program, at once, on a pitched track",
+          "[core][song]") {
+    using elara::core::Fraction;
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    Song song;
+    song.addTrack(presetTrack("electric-guitar"));
+    song.addTrack(presetTrack("drum-kit"));
+    song.appendMeasures(2);
+
+    song.setMixChanges(
+        0,
+        {{.measure = 1, .parameter = MixParameter::Program, .value = 29},
+         {.measure = 1, .parameter = MixParameter::Pan, .value = 0.5},
+         {.measure = 0, .offset = Fraction(1, 2), .parameter = MixParameter::Program, .value = 0}});
+    const std::vector<MixChange>& changes = song.track(0).mixChanges();
+    REQUIRE(changes.size() == 3);
+    CHECK(changes[0].value == 0);                     // sorted with the volume and pan changes
+    CHECK(changes[1].parameter == MixParameter::Pan); // pan before program at one place
+    CHECK(changes[2].parameter == MixParameter::Program);
+    CHECK(changes[2].value == 29);
+
+    const std::vector<MixChange> before = changes;
+    const auto refused = [&](double value, bool gradual = false, std::size_t track = 0) {
+        CHECK_THROWS_AS(
+            song.setMixChanges(
+                track, {{.parameter = MixParameter::Program, .value = value, .gradual = gradual}}),
+            std::invalid_argument);
+    };
+    refused(128);
+    refused(-1);
+    refused(29.5);
+    refused(std::numeric_limits<double>::quiet_NaN());
+    refused(29, true);     // a sound is changed at once
+    refused(29, false, 1); // a drum track plays the kit
+    CHECK(song.track(0).mixChanges() == before);
+    CHECK(song.track(1).mixChanges().empty());
+    CHECK(elara::core::nameOf(MixParameter::Program) == "program");
 }
 
 TEST_CASE("Mix changes move with their measures", "[core][song]") {

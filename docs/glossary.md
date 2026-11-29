@@ -140,4 +140,4 @@ base speaks one vocabulary. American terms follow MusicXML.
 | preset (de SoundFont) | preset | `SoundFontPreset`, `SoundFont::presetFor()` | One sound of a SoundFont, by bank and program; bank 128 holds drum kits |
 | mezclador | mixer | `Mixer` | |
 | mezcla de pista | track mix | `TrackMix` | Volume (fader position 0..1), pan (-1..1), mute, solo; `Song::audible()` (ADR-0020) |
-| cambio de mezcla (automatización) | mix change | `MixChange`, `Track::mixChanges()` | The volume or pan of a track changing at a place in the song, at once or gradually to the next change; `TrackMix` holds before the first one (ADR-0191) |
+| cambio de mezcla (automatización) | mix change | `MixChange`, `Track::mixChanges()` | The volume or pan of a track changing at a place in the song, at once or gradually to the next change; `TrackMix` holds before the first one (ADR-0191). Also its General MIDI program, at once: a sound change (ADR-0208) |

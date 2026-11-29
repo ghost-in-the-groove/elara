@@ -27,7 +27,9 @@ volume and pan back (ADR-0020). Guitar Pro's later volume and pan (GP6-8
 automations, GP3-5 mix tables), MIDI's (controllers 7 and 10 after a
 channel's first note) and MusicXML's (a `<sound>` setting a MIDI instrument's
 volume or pan after the part's start) become the track's mix changes, which
-the native format keeps under `"mixChanges"` (and the song's named loops under
+the native format keeps under `"mixChanges"`, its program changes apart under
+`"programChanges"` so that an older reader skips them (ADR-0208; MIDI and
+MusicXML export drop those and say so, for now) (and the song's named loops under
 `"loops"`, ADR-0197, which no other format has a place for), MIDI export writes back as those
 controllers and MusicXML export as such `<sound>`s (ADR-0191). A GP3-5 table
 that takes some beats is a gradual change from the value before it, reached

@@ -50,6 +50,11 @@ public:
         glide(key, cents, 0.0);
     }
 
+    /// Plays the notes struck from now on with General MIDI program
+    /// `program` (ADR-0208), when it holds a sound for it; the notes still
+    /// sounding keep theirs. A sound of one program has nothing to change.
+    virtual void changeProgram([[maybe_unused]] int program) noexcept {}
+
     /// Releases every note.
     virtual void releaseAll() noexcept = 0;
 

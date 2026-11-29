@@ -460,7 +460,31 @@ set_tests_properties(cli.edit_rejects_a_mix_change_outside_the_song PROPERTIES
 add_test(NAME cli.edit_rejects_a_mix_change_of_another_kind
   COMMAND elara-cli edit "add-track electric-bass" "append-measures 2" "mix-change 0 1 reverb 0.5")
 set_tests_properties(cli.edit_rejects_a_mix_change_of_another_kind PROPERTIES
-  PASS_REGULAR_EXPRESSION "not volume or pan: reverb")
+  PASS_REGULAR_EXPRESSION "not volume, pan or program: reverb")
+
+# A track's sound changing during the song (ADR-0208): a program change is a
+# mix change, played as a point of its own.
+set(ELARA_CLI_PROGRAMS "${CMAKE_CURRENT_BINARY_DIR}/cli-program-changes.elara")
+add_test(NAME cli.edit_sets_a_program_change
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_PROGRAMS}" "add-track electric-guitar"
+    "append-measures 2" "note 0 0 1 0 4" "note 0 1 1 0 4" "mix-change 0 1 program 29")
+set_tests_properties(cli.edit_sets_a_program_change PROPERTIES
+  FIXTURES_SETUP cli_program_changes
+  PASS_REGULAR_EXPRESSION "\"mixChanges\":1,.*\"undo\":{\"count\":5,\"next\":\"Change mix changes\"}")
+add_test(NAME cli.sequence_lists_program_points
+  COMMAND elara-cli --json sequence "${ELARA_CLI_PROGRAMS}")
+set_tests_properties(cli.sequence_lists_program_points PROPERTIES
+  FIXTURES_REQUIRED cli_program_changes
+  PASS_REGULAR_EXPRESSION "\"mixPoints\":\\[{\"track\":0,\"parameter\":\"program\",\"time\":2,\"value\":29}\\]")
+add_test(NAME cli.edit_rejects_a_gradual_program_change
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2"
+    "mix-change 0 1 program 29 gradual")
+set_tests_properties(cli.edit_rejects_a_gradual_program_change PROPERTIES
+  PASS_REGULAR_EXPRESSION "a program change is a General MIDI program from 0 to 127, at once")
+add_test(NAME cli.edit_rejects_a_program_change_on_drums
+  COMMAND elara-cli edit "add-track drum-kit" "append-measures 2" "mix-change 0 1 program 29")
+set_tests_properties(cli.edit_rejects_a_program_change_on_drums PROPERTIES
+  PASS_REGULAR_EXPRESSION "a drum track plays the kit, not a program")
 
 
 # Keyboard entry at a caret (ADR-0021).

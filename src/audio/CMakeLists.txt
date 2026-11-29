@@ -7,6 +7,7 @@ add_library(elara_audio STATIC
   src/pitch_detector.cpp
   src/pedal.cpp
   src/player.cpp
+  src/program_set.cpp
   src/sample_ring.cpp
   src/sequence.cpp
   src/sfz.cpp
