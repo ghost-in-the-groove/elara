@@ -62,7 +62,10 @@ Three targets with different rules:
   (`techniques()`, ADR-0068), or else are imitated. Hammer-ons and pull-offs
   play a keyswitch named for legato or the `trigger=legato` regions, and
   glide when the library has neither (ADR-0070); a fretted track's picked
-  notes are never legato;
+  notes are never legato. Overdriven and distortion guitars (programs 29
+  and 30) play through a `Drive` after the sampler, an amplifier's high-pass,
+  clipper and cabinet (`driveFor()`, `drivenSound()`, `SfzBank::drives()`,
+  ADR-0203), unless the library's name says it is driven already;
 - `SpeedTrainer`, `trainerSpeed()` and `trainerLength()`: the speed of each
   pass of a loop, stepping from one speed towards another every few passes
   (ADR-0195);
