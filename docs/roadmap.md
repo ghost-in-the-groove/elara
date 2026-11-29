@@ -415,6 +415,9 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
     - [x] The schedule, the next pass's song taken as the loop goes back to A,
           and `elara-cli trainer` (ADR-0195)
     - [x] In the app: the speed popup and the Sound menu; marking B goes back to A
+  - [ ] Named loops, saved with the song
+    - [x] The model, the native format, the edit steps `loop` and `unloop`, and
+          `--loop-named` for `play` and `trainer` (ADR-0197)
 
 ## Milestone 7 - Distribution
 

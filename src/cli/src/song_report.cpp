@@ -113,6 +113,18 @@ void writeTracks(JsonWriter& json, const core::Song& song) {
     json.endArray();
 }
 
+void writeLoops(JsonWriter& json, const core::Song& song) {
+    json.beginArray();
+    for (const core::NamedLoop& loop : song.loops()) {
+        json.beginObject()
+            .field("name", loop.name)
+            .field("first", loop.first)
+            .field("last", loop.last)
+            .endObject();
+    }
+    json.endArray();
+}
+
 void writeMeasures(JsonWriter& json, const core::Song& song) {
     json.beginArray();
     for (std::size_t m = 0; m < song.measureCount(); ++m) {
@@ -262,6 +274,10 @@ void printSongText(const core::Song& song) {
             std::cout << std::format(", {} mix {}", changes, changes == 1 ? "change" : "changes");
         }
         std::cout << '\n';
+    }
+    for (const core::NamedLoop& loop : song.loops()) {
+        std::cout << std::format("  loop {}: measures {} to {}\n", loop.name, loop.first,
+                                 loop.last);
     }
     const auto issues = core::validate(song);
     if (issues.empty()) {

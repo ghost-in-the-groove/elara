@@ -668,6 +668,35 @@ TEST_CASE("Native files are saved atomically and loaded back", "[io][native]") {
                     std::runtime_error);
 }
 
+TEST_CASE("Named loops are written with their names and measures", "[io][native]") {
+    core::Song song;
+    song.addTrack(preset("piano"));
+    song.appendMeasures(6);
+    song.setLoops(
+        {{.name = "Solo", .first = 3, .last = 5}, {.name = "Intro", .first = 0, .last = 1}});
+    const std::string json = songToJson(song);
+    CHECK(json.find(R"("loops":[{"name":"Intro","first":0,"last":1},)"
+                    R"({"name":"Solo","first":3,"last":5}])") != std::string::npos);
+    const auto loaded = songFromJson(json);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->loops() == song.loops());
+    CHECK(songToJson(core::Song{}).find("loops") == std::string::npos);
+
+    const auto error = [](std::string_view loops) {
+        const std::string text =
+            std::string(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"loops":)") +
+            std::string(loops) + "}";
+        const auto result = songFromJson(text);
+        REQUIRE_FALSE(result.has_value());
+        return result.error().message;
+    };
+    CHECK(error(R"([{"name":"A","first":0,"last":2}])").starts_with("loops[0].last:"));
+    CHECK(error(R"([{"first":0,"last":1}])").starts_with("loops[0]:"));
+    CHECK(error(R"([{"name":"A","first":1,"last":0}])").starts_with("loops:"));
+    CHECK(error(R"([{"name":"A","first":0,"last":0},{"name":"A","first":1,"last":1}])")
+              .starts_with("loops:"));
+}
+
 TEST_CASE("Mix changes are written by measure, offset and the key of what they set",
           "[io][native]") {
     core::Song song;

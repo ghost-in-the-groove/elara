@@ -13,6 +13,8 @@
 #include <limits>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -339,6 +341,10 @@ void Song::insertMeasures(std::size_t at, std::size_t count) {
         }
     }
     layouts_ = withInserted(layouts_, at, count);
+    for (NamedLoop& loop : loops_) {
+        loop.first += loop.first >= at ? count : 0;
+        loop.last += loop.last >= at ? count : 0;
+    }
 }
 
 void Song::removeMeasures(std::size_t at, std::size_t count) {
@@ -364,6 +370,42 @@ void Song::removeMeasures(std::size_t at, std::size_t count) {
         }
     }
     layouts_ = withRemoved(layouts_, at, count);
+    // A loop keeps what is left of it: its measures before the gap, then
+    // those after it; with none left it goes.
+    const std::size_t end = at + count;
+    std::erase_if(loops_,
+                  [&](const NamedLoop& loop) { return loop.first >= at && loop.last < end; });
+    for (NamedLoop& loop : loops_) {
+        if (loop.last < at) {
+            continue;
+        }
+        loop.first = loop.first < at ? loop.first : std::max(loop.first, end) - count;
+        loop.last = loop.last >= end ? loop.last - count : at - 1;
+    }
+}
+
+void Song::setLoops(std::vector<NamedLoop> loops) {
+    for (const NamedLoop& loop : loops) {
+        if (loop.name.empty()) {
+            throw std::invalid_argument("Song: a loop needs a name");
+        }
+        if (loop.first > loop.last || loop.last >= headers_.size()) {
+            throw std::invalid_argument(
+                std::format("Song: loop \"{}\" is not measures inside the song", loop.name));
+        }
+    }
+    std::ranges::sort(loops, [](const NamedLoop& a, const NamedLoop& b) {
+        return std::tie(a.first, a.last, a.name) < std::tie(b.first, b.last, b.name);
+    });
+    for (std::size_t i = 0; i < loops.size(); ++i) {
+        for (std::size_t j = i + 1; j < loops.size(); ++j) {
+            if (loops[i].name == loops[j].name) {
+                throw std::invalid_argument(
+                    std::format("Song: two loops are named \"{}\"", loops[i].name));
+            }
+        }
+    }
+    loops_ = std::move(loops);
 }
 
 void checkRepeatTimes(int times) {

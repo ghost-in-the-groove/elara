@@ -24,6 +24,10 @@ void writeTracks(JsonWriter& json, const core::Song& song);
 /// the model (core::EnumNames).
 void writeMeasures(JsonWriter& json, const core::Song& song);
 
+/// `[{"name":"Solo","first":12,"last":15}, ...]`: the song's named loops
+/// (ADR-0197), measures counted from 0.
+void writeLoops(JsonWriter& json, const core::Song& song);
+
 /// `[{"kind":"voice-incomplete","track":0,...,"beat":null,"note":null}, ...]`
 void writeIssues(JsonWriter& json, const core::Song& song, const std::vector<core::Issue>& issues);
 
