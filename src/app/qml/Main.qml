@@ -1243,9 +1243,8 @@ ApplicationWindow {
                         onTriggered: window.notesByClick = !window.notesByClick
                     }
                     AppMenu {
-                        // For whoever types slowly (the competitor study): a
-                        // longer time, or none, the digits making one fret
-                        // until another key.
+                        // For whoever types slowly: a longer time, or none,
+                        // the digits making one fret until another key.
                         objectName: "secondDigitMenu"
                         title: qsTr("Second digit of a fret")
 

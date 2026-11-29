@@ -9,8 +9,8 @@ Every command had its keys written twice in the window: once as a `Shortcut`
 and once as the text its menu item shows, and some (Ctrl+K, Ctrl+M, Ctrl+C,
 Ctrl+V...) a third time in the score view's key handler. Players coming from
 other tablature editors keep the keys their hands know, and keyboards that
-are not American put some keys out of reach. The competitor study lists keys
-the player chooses among the features players ask for most.
+are not American put some keys out of reach. Keys the player chooses are
+among the features players of other editors ask for most.
 
 The score view also types with the keyboard: letters, digits and signs put
 notes, effects and durations; the arrows, Delete and Insert move and edit;
