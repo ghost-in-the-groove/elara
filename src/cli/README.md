@@ -78,6 +78,14 @@ MusicXML (compressed for `.mxl`) or MIDI and prints `{"file", "out", "format",
 "compressed", "bytes", "warnings"}`, where `warnings` lists what the format
 could not hold (ADR-0008, ADR-0009).
 
+Every `issues` list of the song's validation (`edit`, `import`, `dump`) holds
+`{"kind", "track", "staff", "measure", "voice", "beat", "note"}`; a
+`voice-incomplete` or `voice-overfull` one adds `"gap"`, the time the voice is
+short (`"5/8"`) or long (`"-1/8"`), and `"rests"`, the rests that would fill a
+short voice (`["8", "2"]`), null for a long one or a gap no such rests write
+(after an unfinished 5:3 tuplet). The text output ends such a line with
+`: 5/8 short, rests 8 2` or `: 1/8 long`.
+
 `font` shows what the notation engine reads from the SMuFL font (ADR-0011),
 by default `fonts/Bravura.json` next to `elara-cli`: `--json` prints `{"name",
 "version", "metadata", "glyphs", "described", "missing", "defaults"}`, and

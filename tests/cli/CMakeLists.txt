@@ -230,7 +230,24 @@ set_tests_properties(cli.edit_signature_runs_to_next_change PROPERTIES
 add_test(NAME cli.edit_reports_incomplete_measure
   COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4")
 set_tests_properties(cli.edit_reports_incomplete_measure PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"notes\":1}.*\"issues\":\\[{\"kind\":\"voice-incomplete\",\"track\":0,\"staff\":0,\"measure\":0,\"voice\":0,\"beat\":null,\"note\":null}\\]")
+  PASS_REGULAR_EXPRESSION "\"notes\":1}.*\"issues\":\\[{\"kind\":\"voice-incomplete\",\"track\":0,\"staff\":0,\"measure\":0,\"voice\":0,\"beat\":null,\"note\":null,\"gap\":\"3/4\",\"rests\":\\[\"4\",\"2\"\\]}\\]")
+
+# How much a voice is short or long, and the rests that fill a short one; a
+# long voice has none, nor has a gap after an unfinished 5:3 tuplet.
+add_test(NAME cli.edit_reports_overfull_measure
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 1"
+    "note 0 0 6 5 4")
+set_tests_properties(cli.edit_reports_overfull_measure PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"issues\":\\[{\"kind\":\"voice-overfull\",[^}]*\"gap\":\"-1/4\",\"rests\":null}\\]")
+add_test(NAME cli.edit_reports_unfillable_gap
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 8*5:3")
+set_tests_properties(cli.edit_reports_unfillable_gap PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"kind\":\"voice-incomplete\",[^}]*\"gap\":\"37/40\",\"rests\":null}")
+add_test(NAME cli.edit_reports_gap_text
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "note 0 0 6 3 4"
+    "note 0 0 6 5 8" "note 0 1 6 3 1" "note 0 1 6 5 8")
+set_tests_properties(cli.edit_reports_gap_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "issue: voice-incomplete \\(track 0, staff 0, measure 0, voice 0\\): 5/8 short, rests 8 2[\r\n]+  issue: voice-overfull \\(track 0, staff 0, measure 1, voice 0\\): 1/8 long")
 
 add_test(NAME cli.edit_fill_completes_measure
   COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4" "fill 0 0")

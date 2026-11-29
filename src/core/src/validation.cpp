@@ -30,14 +30,10 @@ Fraction ceilToMultiple(const Fraction& value, const Fraction& step) {
     return step * Fraction(whole);
 }
 
-void appendRest(Voice& voice, const Duration& duration) {
-    voice.beats.push_back(Beat{.duration = duration, .notes = {}});
-}
-
 // Appends the largest rests from `candidates` (longest first) that fit before
 // `target` and start on a multiple of their own length counted from `origin`.
-bool fillAligned(Voice& voice, Fraction& position, const Fraction& target, const Fraction& origin,
-                 const std::vector<Duration>& candidates) {
+bool fillAligned(std::vector<Duration>& rests, Fraction& position, const Fraction& target,
+                 const Fraction& origin, const std::vector<Duration>& candidates) {
     while (position < target) {
         const auto chosen = std::ranges::find_if(candidates, [&](const Duration& candidate) {
             const Fraction length = candidate.length();
@@ -46,7 +42,7 @@ bool fillAligned(Voice& voice, Fraction& position, const Fraction& target, const
         if (chosen == candidates.end()) {
             return false;
         }
-        appendRest(voice, *chosen);
+        rests.push_back(*chosen);
         position += chosen->length();
     }
     return true;
@@ -236,13 +232,29 @@ VoiceFill voiceFill(const Voice& voice, const TimeSignature& time) {
     return length == measure ? VoiceFill::Complete : VoiceFill::Overfull;
 }
 
+Fraction voiceGap(const Voice& voice, const TimeSignature& time) {
+    return voice.isEmpty() ? Fraction(0) : time.measureLength() - voice.length();
+}
+
 bool fillWithRests(Voice& voice, const TimeSignature& time) {
+    const std::optional<std::vector<Duration>> rests = restsToFill(voice, time);
+    if (!rests) {
+        return false;
+    }
+    voice.beats.reserve(voice.beats.size() + rests->size());
+    for (const Duration& rest : *rests) {
+        voice.beats.push_back(Beat{.duration = rest, .notes = {}});
+    }
+    return true;
+}
+
+std::optional<std::vector<Duration>> restsToFill(const Voice& voice, const TimeSignature& time) {
     switch (voiceFill(voice, time)) {
     case VoiceFill::Empty:
     case VoiceFill::Complete:
-        return true;
+        return std::vector<Duration>{};
     case VoiceFill::Overfull:
-        return false;
+        return std::nullopt;
     case VoiceFill::Incomplete:
         break;
     }
@@ -261,13 +273,12 @@ bool fillWithRests(Voice& voice, const TimeSignature& time) {
     // 2. Whole beats, aligned to the start of the measure.
     const auto whole = time.isCompound() ? dottedBeatDurations(beat) : plainDurations();
 
-    const std::size_t written = voice.beats.size();
-    if (!fillAligned(voice, position, beatEnd, beatStart, partial) ||
-        !fillAligned(voice, position, end, Fraction(0), whole)) {
-        voice.beats.resize(written); // all or nothing
-        return false;
+    std::vector<Duration> rests;
+    if (!fillAligned(rests, position, beatEnd, beatStart, partial) ||
+        !fillAligned(rests, position, end, Fraction(0), whole)) {
+        return std::nullopt; // all or nothing
     }
-    return true;
+    return rests;
 }
 
 std::optional<BeatSplit> splitBeatAt(Voice& voice, const Fraction& onset) {
