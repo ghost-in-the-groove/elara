@@ -242,28 +242,39 @@ TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
     REQUIRE(bank.has_value());
     const elara::core::Instrument guitar{
         .name = "Guitar", .kind = elara::core::InstrumentKind::Fretted, .midiProgram = 25};
-    const auto sound = (*bank)->sound(guitar, kRate);
-    // One second at 48 kHz in 512-frame buffers, all 32 voices sounding.
-    const auto second = [&](bool bent) {
-        sound->reset();
-        for (int v = 0; v < 32; ++v) {
-            sound->noteOn(40 + v, 100, elara::audio::Touch::Normal);
+    const auto clean = (*bank)->sound(guitar, kRate);
+    // One second at 48 kHz in 512-frame buffers, `voices` voices sounding.
+    const auto second = [&](elara::audio::TrackSound& sound, int voices, bool bent) {
+        sound.reset();
+        for (int v = 0; v < voices; ++v) {
+            sound.noteOn(40 + v, 100, elara::audio::Touch::Normal);
             if (bent) {
-                sound->glide(40 + v, 200.0, 0.5);
+                sound.glide(40 + v, 200.0, 0.5);
             }
         }
         std::vector<float> buffer(512);
         for (int block = 0; block < 94; ++block) {
             std::ranges::fill(buffer, 0.0f);
-            sound->render(buffer);
+            sound.render(buffer);
         }
         return buffer[0];
     };
     BENCHMARK("1 s of 32 sampled voices (SFZ)") {
-        return second(false);
+        return second(*clean, 32, false);
     };
     BENCHMARK("1 s of 32 sampled voices, each bending a whole step") {
-        return second(true);
+        return second(*clean, 32, true);
+    };
+    // A strummed chord, clean and through the distortion a distortion
+    // guitar's track plays through (ADR-0203).
+    const elara::core::Instrument distortion{
+        .name = "Distortion", .kind = elara::core::InstrumentKind::Fretted, .midiProgram = 30};
+    const auto driven = (*bank)->sound(distortion, kRate);
+    BENCHMARK("1 s of 6 sampled voices (a chord)") {
+        return second(*clean, 6, false);
+    };
+    BENCHMARK("1 s of 6 sampled voices through a distortion") {
+        return second(*driven, 6, false);
     };
     std::filesystem::remove_all(folder);
 }
