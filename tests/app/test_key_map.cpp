@@ -94,6 +94,50 @@ TEST_CASE("key map: keys that type or move in the score are refused") {
     CHECK_FALSE(keys.refusal(QStringLiteral("Ctrl+K, Ctrl+C")).isEmpty());
 }
 
+TEST_CASE("key map: Ctrl and Alt with a character are AltGr on many keyboards") {
+    // Windows takes AltGr for Ctrl and Alt: Ctrl+Alt+0 is "}" on a German
+    // keyboard, Ctrl+Alt+E "€" on most European ones.
+    const KeyMap keys;
+    for (const char* key : {"Ctrl+Alt+0", "Ctrl+Alt+E", "Ctrl+Alt+Q", "Ctrl+Alt+Shift+7",
+                            "Ctrl+Alt+-", "Ctrl+Alt++", "Ctrl+Alt+\\"}) {
+        INFO(key);
+        CHECK_FALSE(keys.refusal(QString::fromLatin1(key)).isEmpty());
+    }
+    for (const char* key :
+         {"Ctrl+Alt+Right", "Ctrl+Alt+Home", "Ctrl+Alt+F5", "Ctrl+Shift+0", "Alt+0", "Alt+E"}) {
+        INFO(key);
+        CHECK(keys.refusal(QString::fromLatin1(key)).isEmpty());
+    }
+    // None of the keys by default is AltGr.
+    CHECK(keys.keys(QStringLiteral("layout.spacedAsOthers")) ==
+          QStringList{QStringLiteral("Ctrl+Alt+Home")});
+}
+
+TEST_CASE("key map: a digit or a sign that took Shift to type is kept without it") {
+    const KeyMap keys;
+    // Ctrl, Shift and the key of 1 on AZERTY: Qt matches it as Ctrl+1.
+    CHECK(keys.portable(Qt::Key_1, Qt::ControlModifier | Qt::ShiftModifier) ==
+          QStringLiteral("Ctrl+1"));
+    CHECK(keys.portable(Qt::Key_0, Qt::AltModifier | Qt::ShiftModifier) == QStringLiteral("Alt+0"));
+    // Ctrl, Shift and = on an American keyboard: Ctrl++, the zoom's key.
+    CHECK(keys.portable(Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier) ==
+          QStringLiteral("Ctrl++"));
+    CHECK(keys.owner(keys.portable(Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier)) ==
+          QStringLiteral("view.zoomIn"));
+    CHECK(keys.portable(Qt::Key_Exclam, Qt::ControlModifier | Qt::ShiftModifier) ==
+          QStringLiteral("Ctrl+!"));
+    // A letter keeps its Shift, and so do the keys that type nothing.
+    CHECK(keys.portable(Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier) ==
+          QStringLiteral("Ctrl+Shift+S"));
+    CHECK(keys.portable(Qt::Key_F5, Qt::ShiftModifier) == QStringLiteral("Shift+F5"));
+    CHECK(keys.portable(Qt::Key_Return, Qt::ControlModifier | Qt::ShiftModifier) ==
+          QStringLiteral("Ctrl+Shift+Return"));
+    CHECK(keys.portable(Qt::Key_Up, Qt::ControlModifier | Qt::ShiftModifier) ==
+          QStringLiteral("Ctrl+Shift+Up"));
+    // A shifted digit alone still types in the score.
+    CHECK_FALSE(keys.refusal(keys.portable(Qt::Key_1, Qt::ShiftModifier)).isEmpty());
+}
+
 TEST_CASE("key map: a tooltip names the keys when there are some") {
     const KeyMap keys;
     CHECK(keys.tip(QStringLiteral("Close song"), QString()) == QStringLiteral("Close song"));

@@ -58,5 +58,4 @@ a command takes it from the score.
 - A command added to a menu gets keys by naming its `command`; one with
   default keys also gets a row in `KeyMap`'s table.
 - The keys that type in the score are fixed, and so are the keys inside the
-  popups and the palette. On keyboards whose digits need Shift (AZERTY) the
-  digit keys are still to be checked.
+  popups and the palette. Keyboards that are not American: ADR-0204.
