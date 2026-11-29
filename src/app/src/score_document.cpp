@@ -3190,6 +3190,24 @@ QVariantList ScoreDocument::layoutMarks(int index) const {
     return marks;
 }
 
+QVariantList ScoreDocument::gapMarks(int index) const {
+    QVariantList marks;
+    const notation::EngravingFont* font = musicMetrics();
+    if (!pages_ || !pagesSong_ || !measureIssues_ || measureIssues_->empty() || font == nullptr ||
+        index < 0 || index >= static_cast<int>(pages_->size())) {
+        return marks;
+    }
+    for (const notation::GapMark& gap : notation::gapMarks(
+             (*pages_)[static_cast<std::size_t>(index)], *pagesSong_, *measureIssues_, *font)) {
+        marks.append(QVariantMap{{QStringLiteral("measure"), static_cast<int>(gap.measure)},
+                                 {QStringLiteral("x"), gap.box.x},
+                                 {QStringLiteral("y"), gap.box.y},
+                                 {QStringLiteral("width"), gap.box.width},
+                                 {QStringLiteral("height"), gap.box.height}});
+    }
+    return marks;
+}
+
 void ScoreDocument::selectionMoved() {
     ++selectionRevision_;
     emit selectionChanged();

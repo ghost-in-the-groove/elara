@@ -109,8 +109,9 @@ stays in the status bar for as long as the song is open, and what the layout
 could not keep (ADR-0150) for as long as the pages have it, and the
 measures whose voices do not add up for as long as the song has them: a
 click lists them, and choosing a line takes the caret there, after the last
-beat of a short voice. Edit ▸ Fill with rests (Ctrl+Shift+R) fills the short
-voices of the selected measures, or of the caret's.
+beat of a short voice, where a light band marks the gap up to the barline,
+over the page and never printed. Edit ▸ Fill with rests (Ctrl+Shift+R) fills
+the short voices of the selected measures, or of the caret's.
 
 ## Colours
 

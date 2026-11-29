@@ -2,6 +2,7 @@
 #include <elara/core/entry.hpp>
 #include <elara/core/instrument.hpp>
 #include <elara/core/song.hpp>
+#include <elara/core/validation.hpp>
 #include <elara/notation/caret.hpp>
 #include <elara/notation/display_list.hpp>
 #include <elara/notation/page_layout.hpp>
@@ -33,6 +34,7 @@ using elara::core::findInstrumentPreset;
 using elara::core::Fraction;
 using elara::core::FretPosition;
 using elara::core::Instrument;
+using elara::core::Issue;
 using elara::core::Note;
 using elara::core::NoteValue;
 using elara::core::Pitch;
@@ -40,12 +42,15 @@ using elara::core::Song;
 using elara::core::Staff;
 using elara::core::Track;
 using elara::core::Tuning;
+using elara::core::voiceLengthIssues;
 using elara::notation::caretAt;
 using elara::notation::caretBox;
 using elara::notation::caretColumn;
 using elara::notation::ColumnBox;
 using elara::notation::DisplayList;
 using elara::notation::EngravingFont;
+using elara::notation::GapMark;
+using elara::notation::gapMarks;
 using elara::notation::layoutPages;
 using elara::notation::layoutSystem;
 using elara::notation::PageLayoutOptions;
@@ -477,4 +482,43 @@ TEST_CASE("A click on a drum staff picks the nearest lane", "[notation][caret]")
     clicked = caretAt(list, song, {x, top - 2.5}, Caret{.string = lane(36)}, bravura());
     REQUIRE(clicked.has_value());
     CHECK(clicked->string == lane(49));
+}
+
+TEST_CASE("A short voice's gap shows from its free slot to the end of its measure",
+          "[notation][caret]") {
+    // Measure 1 short by a half, measure 2 full, measure 3 long, measure 4
+    // empty (a measure rest).
+    const Song song = guitar({{play(1, 0, NoteValue::Half)},
+                              {play(1, 0, NoteValue::Whole)},
+                              {play(1, 0, NoteValue::Whole), play(2, 0)},
+                              {}});
+    const std::array<std::size_t, 1> shown{0};
+    const std::vector<Issue> issues = voiceLengthIssues(song, shown);
+    REQUIRE(issues.size() == 2);
+
+    const DisplayList both = notationAndTab(song);
+    const std::vector<GapMark> marks = gapMarks(both, song, issues, bravura());
+    REQUIRE(marks.size() == 1); // a long voice has no gap
+    const GapMark& gap = marks.front();
+    CHECK((gap.track == 0 && gap.staff == 0 && gap.measure == 0 && gap.voice == 0));
+    // From the free slot's band, over both views, to the measure's barline.
+    const auto slot = caretColumn(both, song, Caret{.beat = 1}, bravura());
+    REQUIRE(slot.has_value());
+    CHECK_THAT(gap.box.x, WithinAbs(slot->x, kEpsilon));
+    CHECK_THAT(gap.box.y, WithinAbs(slot->y, kEpsilon));
+    CHECK_THAT(gap.box.height, WithinAbs(slot->height, kEpsilon));
+    const auto& first = both.measures[0];
+    CHECK_THAT(gap.box.x + gap.box.width, WithinAbs(first.x + first.width, kEpsilon));
+
+    // Nothing for a list that does not show the measure, or for issues of a
+    // track it does not show.
+    const Song longer = guitar({{play(1, 0, NoteValue::Whole)}, {play(1, 0, NoteValue::Half)}});
+    const std::vector<Issue> second = voiceLengthIssues(longer, shown);
+    REQUIRE(second.size() == 1);
+    const DisplayList one = tab(guitar({{play(1, 0, NoteValue::Whole)}}));
+    CHECK(gapMarks(one, longer, second, bravura()).empty());
+    CHECK(gapMarks(both, song, {}, bravura()).empty());
+    Issue elsewhere = issues.front();
+    elsewhere.track = 1;
+    CHECK(gapMarks(both, song, std::span(&elsewhere, 1), bravura()).empty());
 }
