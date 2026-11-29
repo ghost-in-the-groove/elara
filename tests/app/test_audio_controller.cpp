@@ -15,6 +15,7 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QThread>
+#include <QVariantList>
 #include <QVariantMap>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -583,6 +584,36 @@ TEST_CASE(
     audio.seek(2.0 * quarter);
     audio.markLoop();
     CHECK(audio.looping());
+}
+
+// ADR-0197: a named loop chosen in the window loops at once, from its A.
+TEST_CASE("transport: a loop set at once plays from its A, and one not forward is ignored") {
+    Paused paused("new");
+    ScoreDocument& score = paused.song.score;
+    AudioController& audio = paused.audio;
+    const double measure = score.duration() / score.measureCount();
+    audio.seek(5.0 * measure);
+
+    const QVariantList span = score.loopSpan(1, 2);
+    REQUIRE(span.size() == 2);
+    audio.setLoop(span[0].toDouble(), span[1].toDouble());
+    REQUIRE(audio.looping());
+    CHECK(samePlace(audio.loopFrom(), measure));
+    CHECK(samePlace(audio.loopTo(), 3.0 * measure));
+    CHECK(samePlace(audio.position(), measure));
+
+    // B not after A leaves the loop as it was.
+    audio.setLoop(4.0 * measure, 4.0 * measure);
+    CHECK(audio.looping());
+    CHECK(samePlace(audio.loopFrom(), measure));
+    CHECK(samePlace(audio.loopTo(), 3.0 * measure));
+
+    // Another one, chosen while looping, takes over; a mark then ends it.
+    audio.setLoop(4.0 * measure, 6.0 * measure);
+    CHECK(samePlace(audio.loopFrom(), 4.0 * measure));
+    CHECK(samePlace(audio.position(), 4.0 * measure));
+    audio.markLoop();
+    CHECK_FALSE(audio.looping());
 }
 
 TEST_CASE("transport: an edit keeps playback's place and the loop, and a new song starts afresh") {

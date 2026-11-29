@@ -877,6 +877,14 @@
         <translation>Abrir reciente</translation>
     </message>
     <message>
+        <source>The measures of the loop %1 are never played.</source>
+        <translation>Los compases del bucle %1 no suenan nunca.</translation>
+    </message>
+    <message>
+        <source>Measures %1 to %2</source>
+        <translation>Compases %1 a %2</translation>
+    </message>
+    <message>
         <source>Elara %1 is out.</source>
         <translation>Ha salido Elara %1.</translation>
     </message>
@@ -894,6 +902,18 @@
     <message>
         <source>Measures that do not add up</source>
         <translation>Compases que no cuadran</translation>
+    </message>
+    <message>
+        <source>Save the loop</source>
+        <translation>Guardar el bucle</translation>
+    </message>
+    <message>
+        <source>Measures %1 to %2, by the name:</source>
+        <translation>Compases %1 a %2, con el nombre:</translation>
+    </message>
+    <message>
+        <source>Solo, slow part…</source>
+        <translation>Solo, parte lenta…</translation>
     </message>
     <message>
         <source>What the layout could not keep</source>
@@ -1215,6 +1235,26 @@
     <message>
         <source>Mark A of the loop</source>
         <translation>Marcar el punto A del bucle</translation>
+    </message>
+    <message>
+        <source>Saved loops</source>
+        <translation>Bucles guardados</translation>
+    </message>
+    <message>
+        <source>%1 (measures %2 to %3)</source>
+        <translation>%1 (compases %2 a %3)</translation>
+    </message>
+    <message>
+        <source>Save the A-B loop…</source>
+        <translation>Guardar el bucle A-B…</translation>
+    </message>
+    <message>
+        <source>Save the selected measures as a loop…</source>
+        <translation>Guardar los compases seleccionados como bucle…</translation>
+    </message>
+    <message>
+        <source>Remove a saved loop</source>
+        <translation>Quitar un bucle guardado</translation>
     </message>
     <message>
         <source>Follow playback</source>
@@ -3415,6 +3455,18 @@
     <message>
         <source>A repeated section plays 2 to 255 times, not %1.</source>
         <translation>Una sección repetida se toca de 2 a 255 veces, no %1.</translation>
+    </message>
+    <message>
+        <source>A loop needs a name.</source>
+        <translation>Un bucle necesita un nombre.</translation>
+    </message>
+    <message>
+        <source>A loop is measures of the song.</source>
+        <translation>Un bucle son compases de la canción.</translation>
+    </message>
+    <message>
+        <source>Saved the loop %1: measures %2 to %3.</source>
+        <translation>Bucle %1 guardado: compases %2 a %3.</translation>
     </message>
     <message>
         <source>Could not save %1: %2</source>

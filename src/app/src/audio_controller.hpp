@@ -158,6 +158,10 @@ public:
     /// third time ends the loop. The loop keeps its place in the music when
     /// the speed or a tempo changes; another song ends it.
     Q_INVOKABLE void markLoop();
+    /// Loops from `from` to `to` seconds at once, playback going to A, as a
+    /// named loop chosen does (ADR-0197); nothing when `to` is not after
+    /// `from`.
+    Q_INVOKABLE void setLoop(double from, double to);
     Q_INVOKABLE void clearLoop();
 
     /// The speed trainer (ADR-0195): while it is on and the loop plays, the

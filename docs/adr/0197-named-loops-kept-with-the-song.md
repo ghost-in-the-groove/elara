@@ -51,4 +51,7 @@ opens the file: a teacher who saves "Solo, slow part" for a student.
 - Saving a loop marks the song modified, as any edit does.
 - A loop is whole measures; a passage that starts on a beat is looped from its
   measure. The A-B loop the transport marks keeps its exact times.
-- The app's way to save, choose and remove them is the next step.
+- The app lists them in Sound ▸ Saved loops: choosing one sets the transport's
+  loop to its seconds at once (`AudioController::setLoop`), and the speed
+  trainer starts over on it. Saving names the A-B loop by the measures its
+  band covers, or the selected measures.

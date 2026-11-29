@@ -2319,6 +2319,62 @@ void ScoreDocument::setSection(int measure, const QString& name) {
     }
 }
 
+QVariantList ScoreDocument::loops() const {
+    QVariantList out;
+    if (!document_) {
+        return out;
+    }
+    for (const core::NamedLoop& loop : document_->song().loops()) {
+        out.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(loop.name)},
+                               {QStringLiteral("first"), static_cast<int>(loop.first)},
+                               {QStringLiteral("last"), static_cast<int>(loop.last)}});
+    }
+    return out;
+}
+
+void ScoreDocument::saveLoop(const QString& name, int first, int last) {
+    if (!document_) {
+        return;
+    }
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        emit editFailed(tr("A loop needs a name."));
+        return;
+    }
+    if (first < 0 || last < first || last >= static_cast<int>(document_->song().measureCount())) {
+        emit editFailed(tr("A loop is measures of the song."));
+        return;
+    }
+    auto save = core::saveLoop(document_->song(), {.name = trimmed.toStdString(),
+                                                   .first = static_cast<std::size_t>(first),
+                                                   .last = static_cast<std::size_t>(last)});
+    if (save && execute(std::move(save))) {
+        emit notice(
+            tr("Saved the loop %1: measures %2 to %3.").arg(trimmed).arg(first + 1).arg(last + 1));
+    }
+}
+
+void ScoreDocument::removeLoop(const QString& name) {
+    if (!document_) {
+        return;
+    }
+    if (auto remove = core::removeLoop(document_->song(), name.toStdString())) {
+        execute(std::move(remove));
+    }
+}
+
+QVariantList ScoreDocument::loopSpan(int first, int last) const {
+    if (!sequence_ || first < 0 || last < first) {
+        return {};
+    }
+    const auto span =
+        sequence_->passage(static_cast<std::size_t>(first), static_cast<std::size_t>(last));
+    if (!span) {
+        return {};
+    }
+    return {span->first, span->second};
+}
+
 int ScoreDocument::caretTimeNumerator() const {
     return document_ && session_.caret().measure < document_->song().measureCount()
                ? document_->song().measureHeader(session_.caret().measure).timeSignature.numerator()

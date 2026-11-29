@@ -514,6 +514,22 @@ void AudioController::markLoop() {
     }
 }
 
+void AudioController::setLoop(double from, double to) {
+    if (!(to > from)) {
+        return;
+    }
+    dropNextPass();
+    loop_ = Loop::Looping;
+    loopFrom_ = from;
+    loopTo_ = to;
+    applyLoop();
+    emit loopChanged();
+    seek(loopFrom_);
+    if (training_) {
+        startTraining();
+    }
+}
+
 void AudioController::clearLoop() {
     if (loop_ == Loop::None) {
         return;
