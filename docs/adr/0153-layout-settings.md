@@ -51,8 +51,11 @@ places is a setting of the song.
 
 ## Consequences
 
-- The app and PDF export read the settings in a later change, with a dialog
-  to set them; until then the app keeps A4 at 1.75 mm.
+- The app and its PDF export lay out with the settings too: `paperFit()` gives
+  their paper, staff space and margin to `layoutFitted()` and `ViewLayout`,
+  which fit the staff space to the staves shown as before, and the rest go
+  through `pageOptions()`. A dialog (Layout ▸ Layout settings…) changes them
+  all as one undo step on OK and lays nothing out while it is edited.
 - Held by value, the settings add 80 bytes to every copy of a song and nothing
   to the history but what one change holds.
 - Settings that should be per part (staff size of a solo part) are out of

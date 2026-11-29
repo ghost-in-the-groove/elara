@@ -323,7 +323,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] The line breaker keeps the stored breaks; the cache follows them (ADR-0152)
   - [x] Lock the breaks of a range, and unlock them (ADR-0152)
   - [x] Layout settings of a song: staff size, margins, spacing, in the CLI (ADR-0153)
-  - [ ] The app and PDF export read the layout settings; a dialog sets them
+  - [x] The app and PDF export read the layout settings; a dialog sets them
   - [x] Room before a beat (ADR-0152)
   - [x] Room survives edits, copy and paste (ADR-0152)
   - [x] A measure looser or tighter (ADR-0152)

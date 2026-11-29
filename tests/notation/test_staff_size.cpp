@@ -36,12 +36,14 @@ using elara::notation::fittedStaffSpace;
 using elara::notation::kA4;
 using elara::notation::kLeastStaffShare;
 using elara::notation::kLeastStaffSpace;
+using elara::notation::kLetter;
 using elara::notation::layoutFitted;
 using elara::notation::layoutPages;
 using elara::notation::narrowedStaffSpace;
 using elara::notation::PageLayoutOptions;
 using elara::notation::pageOptions;
 using elara::notation::PaperFit;
+using elara::notation::paperFit;
 using elara::notation::selectTracks;
 using elara::notation::StaffSelection;
 using elara::notation::TrackView;
@@ -281,6 +283,18 @@ TEST_CASE("Fitted pages: the size comes from the paper, the other options are ke
     expected.height = 0.0;
     CHECK(fitted.options == expected);
     CHECK(fitted.pages.size() == 1);
+}
+
+TEST_CASE("Fitted pages: the paper of the song's layout settings", "[notation]") {
+    CHECK(paperFit(elara::core::LayoutSettings{}) == PaperFit{});
+    elara::core::LayoutSettings letter;
+    letter.paperWidth = kLetter.width;
+    letter.paperHeight = kLetter.height;
+    letter.staffSpace = 2.0;
+    letter.margin = 12.0;
+    letter.density = 120; // the other settings are page options
+    CHECK(paperFit(letter) ==
+          PaperFit{.paper = kLetter, .staffSpace = 2.0, .margin = 12.0, .fit = true});
 }
 
 TEST_CASE("View layout: an edit elsewhere keeps the narrowed staff space and lays out once",

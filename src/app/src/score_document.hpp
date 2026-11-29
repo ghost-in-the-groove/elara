@@ -101,6 +101,11 @@ class ScoreDocument : public QObject {
     // Editing.
     Q_PROPERTY(QString songTitle READ songTitle NOTIFY songChanged)
     Q_PROPERTY(int tempo READ tempo NOTIFY songChanged)
+    /// The song's layout settings (ADR-0153): "paperWidth", "paperHeight",
+    /// "staffSpace" and "margin" in millimetres, "density" in percent,
+    /// "staffDistance", "staffInkGap", "systemDistance" and "systemInkGap" in
+    /// staff spaces, and "lastSystemFill" from 0 to 1.
+    Q_PROPERTY(QVariantMap layoutSettings READ layoutSettings NOTIFY songChanged)
     Q_PROPERTY(int timeNumerator READ timeNumerator NOTIFY songChanged)
     Q_PROPERTY(int timeDenominator READ timeDenominator NOTIFY songChanged)
     Q_PROPERTY(int keyFifths READ keyFifths NOTIFY songChanged)
@@ -371,6 +376,12 @@ public:
     /// one edit; empty text clears it.
     Q_INVOKABLE void setCredit(int line, const QString& text);
     Q_INVOKABLE void setTempo(int bpm);
+    [[nodiscard]] QVariantMap layoutSettings() const;
+    /// Changes the layout settings named in `settings`, keyed as
+    /// layoutSettings() gives them, as one undo step ("Change layout
+    /// settings"); nothing when the song has them already. False, changing
+    /// nothing, for an unknown name or a value out of range.
+    Q_INVOKABLE bool setLayoutSettings(const QVariantMap& settings);
     /// Change the signature from the first measure until its next change.
     Q_INVOKABLE void setTimeSignature(int numerator, int denominator);
     Q_INVOKABLE void setKeySignature(int fifths, bool minor);

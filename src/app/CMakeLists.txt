@@ -109,6 +109,7 @@ qt_add_qml_module(elara
     qml/MusicSymbol.qml
     qml/TunerPane.qml
     qml/UpdatesDialog.qml
+    qml/LayoutSettingsDialog.qml
     qml/SongPane.qml
     qml/TuningFields.qml
     qml/PracticeControls.qml

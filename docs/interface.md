@@ -53,6 +53,11 @@ a long stretch. So:
 | Status bar | `StatusBar.qml` | Where the caret is, the page and the measures, what an import changed and what the layout could not keep (each a count to click, shown only when there is one); the layout and the zoom. |
 | Command palette | `CommandPalette.qml` | Every command by name, with its keys (Ctrl+E, ADR-0135): the menus' items, the entry tools, the note effects, the places to go and the tracks. It floats at the top of the window only while asked for, like a popup of the caret. |
 
+The menus are File, Edit, View, Layout, Sound and Help. Layout holds the
+song's layout settings (ADR-0153): a dialog with the paper, the staff space,
+the margins, the spacing, the least distances between staves and between
+systems and the last system's fill, changed as one undo step on OK.
+
 Narrow windows drop what is offered elsewhere, never overlap: the command bar
 gives up the file tools, then the tempo and the time readings, then the
 metronome and the count-in, which the Sound menu has, and the measure reading
@@ -186,6 +191,6 @@ python scripts/elara.py app -- song.gp --screenshot shot.png [--size 760x480]
                                               # the window as an image, at a size
 ```
 
-`--tuner`, `--song-pane`, `--measure`, `--lyrics`, `--mix`, `--effects`, `--commands` and `--tuning`
+`--tuner`, `--song-pane`, `--measure`, `--lyrics`, `--mix`, `--effects`, `--commands`, `--tuning` and `--layout-settings`
 open a panel at start, and `--menu view` a menu, for screenshots of each. Set
 `QT_QUICK_CONTROLS_MATERIAL_THEME=Dark` or `Light` to see a theme; look at both.

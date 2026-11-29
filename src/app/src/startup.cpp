@@ -29,6 +29,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QSize>
+#include <QSizeF>
 #include <QSslSocket>
 #include <QStringList>
 #include <QTemporaryDir>
@@ -242,6 +243,7 @@ void Startup::queueSteps() {
             queueLyricsPopup();
             queueEffectsPalette();
             queueCommands();
+            queueLayoutSettings();
             queueLayoutIssues();
         }
         return;
@@ -391,6 +393,52 @@ void Startup::queueSteps() {
     if (options_.seek) {
         seekTo(*options_.seek);
     }
+}
+
+// The layout settings dialog (ADR-0153) opens on the song's settings, and
+// Letter paper chosen there lays the pages out on Letter, A4 again on undo.
+// What the settings change in the layout is checked in
+// tests/app/test_layout_settings.cpp (ADR-0181).
+void Startup::queueLayoutSettings() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ =
+                QStringLiteral("layout settings check failed: %1").arg(QLatin1StringView(what));
+        }
+    };
+    // The page the score shows, in millimetres, is `width` by `height`.
+    const auto onPaper = [this](double width, double height) {
+        const QSizeF paper = score_->pageSize() * score_->staffSpace();
+        return std::abs(paper.width() - width) < 1e-6 && std::abs(paper.height() - height) < 1e-6;
+    };
+    steps_.emplace_back([this, check, onPaper] {
+        check(onPaper(210.0, 297.0), "a new song is not on A4");
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("layoutSettingsDialog"));
+        check(dialog != nullptr, "there is none");
+        if (dialog == nullptr) {
+            return false;
+        }
+        QMetaObject::invokeMethod(dialog, "open");
+        check(dialog->property("visible").toBool(), "it did not open");
+        check(mapOf(dialog->property("draft")) == score_->layoutSettings(),
+              "it does not show the song's settings");
+        QMetaObject::invokeMethod(dialog, "choosePaper", Q_ARG(int, 3)); // Letter
+        check(dialog->property("paper").toInt() == 3, "choosing Letter did not take");
+        check(score_->song()->layoutSettings().paperWidth == 210.0, "the song changed before OK");
+        QMetaObject::invokeMethod(dialog, "accept");
+        return true;
+    });
+    steps_.emplace_back([this, check, onPaper] {
+        const auto* dialog = window_->findChild<QObject*>(QStringLiteral("layoutSettingsDialog"));
+        check(dialog != nullptr && !dialog->property("opened").toBool(), "OK did not close it");
+        check(onPaper(215.9, 279.4), "the pages are not on Letter after OK");
+        score_->undo();
+        return true;
+    });
+    steps_.emplace_back([check, onPaper] {
+        check(onPaper(210.0, 297.0), "undo did not bring A4 back");
+        return false;
+    });
 }
 
 // The layout issues in the status bar (ADR-0150): a song with a measure wider

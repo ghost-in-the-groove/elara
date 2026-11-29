@@ -145,16 +145,28 @@ struct SequenceResult {
 
 namespace {
 
-// The score's pages: A4, staff spaces 1.75 mm apart, smaller as more staves are
-// shown at once (ADR-0171) and when a measure is wider than the page there
-// (ADR-0176).
-constexpr notation::PaperFit kPaper{
-    .paper = notation::kA4, .staffSpace = 1.75, .margin = 15.0, .fit = true};
-
-// A4 pages with staff spaces `staffSpace` mm apart.
-notation::PageLayoutOptions pageOptions(double staffSpace) {
-    return notation::pageOptions(notation::kA4, staffSpace);
+// The score's pages are laid out with the song's layout settings (ADR-0153):
+// on its paper, at its staff space made smaller as more staves are shown at
+// once (ADR-0171) and when a measure is wider than the page there (ADR-0176).
+// Its page options with staff spaces `staffSpace` mm apart.
+notation::PageLayoutOptions pageOptions(core::LayoutSettings settings, double staffSpace) {
+    settings.staffSpace = staffSpace;
+    return notation::pageOptions(settings);
 }
+
+// The layout settings by the names the document gives them, all but the
+// density, a whole percentage.
+constexpr std::array<std::pair<const char*, double core::LayoutSettings::*>, 9> kLayoutSettings{{
+    {"paperWidth", &core::LayoutSettings::paperWidth},
+    {"paperHeight", &core::LayoutSettings::paperHeight},
+    {"staffSpace", &core::LayoutSettings::staffSpace},
+    {"margin", &core::LayoutSettings::margin},
+    {"staffDistance", &core::LayoutSettings::staffDistance},
+    {"staffInkGap", &core::LayoutSettings::staffInkGap},
+    {"systemDistance", &core::LayoutSettings::systemDistance},
+    {"systemInkGap", &core::LayoutSettings::systemInkGap},
+    {"lastSystemFill", &core::LayoutSettings::lastSystemFill},
+}};
 
 // The music font's metrics, read once from the app's resources.
 const notation::EngravingFont* musicMetrics() {
@@ -311,21 +323,24 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.hasTablature = notation::hasTablature(*song, tracks);
         const auto staves = notation::selectTracks(*song, tracks, trackView(view));
         const auto start = std::chrono::steady_clock::now();
-        notation::PageLayoutOptions rest;
+        const core::LayoutSettings& settings = song->layoutSettings();
+        notation::PageLayoutOptions rest = notation::pageOptions(settings);
         if (continuous) {
             rest.height = 0.0;
         }
-        notation::FittedPages fitted = memory.layout.layout(song, staves, *font, kPaper, rest);
+        notation::FittedPages fitted =
+            memory.layout.layout(song, staves, *font, notation::paperFit(settings), rest);
         result.staffSpace = fitted.staffSpace;
+        const notation::PageLayoutOptions page = pageOptions(settings, result.staffSpace);
         std::vector<notation::DisplayList> pages = std::move(fitted.pages);
         if (continuous) {
-            pages = notation::cutIntoStrips(pages.front(), pageOptions(result.staffSpace).height);
+            pages = notation::cutIntoStrips(pages.front(), page.height);
         }
         const auto elapsed = std::chrono::steady_clock::now() - start;
         result.milliseconds = static_cast<int>(
             std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
         result.pages = std::make_shared<const std::vector<notation::DisplayList>>(std::move(pages));
-        findIssues(result, *font, pageOptions(result.staffSpace), memory);
+        findIssues(result, *font, page, memory);
         memory.staffSpace = result.staffSpace;
         memory.hasTablature = result.hasTablature;
         memory.song = std::move(song);
@@ -737,7 +752,9 @@ int ScoreDocument::pageCount() const {
 }
 
 QSizeF ScoreDocument::pageSize() const {
-    const notation::PageLayoutOptions options = pageOptions(staffSpace_);
+    // The paper of the song the pages show.
+    const notation::PageLayoutOptions options = pageOptions(
+        pagesSong_ ? pagesSong_->layoutSettings() : core::LayoutSettings{}, staffSpace_);
     return {options.width, options.height};
 }
 
@@ -1403,6 +1420,52 @@ void ScoreDocument::setTempo(int bpm) {
         core::Tempo(bpm, document_->song().startTempo().beatUnit())));
 }
 
+QVariantMap ScoreDocument::layoutSettings() const {
+    const core::LayoutSettings settings = song_ ? song_->layoutSettings() : core::LayoutSettings{};
+    QVariantMap values{{QStringLiteral("density"), static_cast<int>(settings.density)}};
+    for (const auto& [name, member] : kLayoutSettings) {
+        values.insert(QLatin1StringView(name), settings.*member);
+    }
+    return values;
+}
+
+bool ScoreDocument::setLayoutSettings(const QVariantMap& values) {
+    if (!document_) {
+        return false;
+    }
+    core::LayoutSettings settings = document_->song().layoutSettings();
+    for (auto value = values.begin(); value != values.end(); ++value) {
+        bool number = false;
+        const double given = value.value().toDouble(&number);
+        if (!number) {
+            return false;
+        }
+        if (value.key() == QLatin1StringView("density")) {
+            if (given != std::round(given) || given < core::LayoutSettings::kMinDensity ||
+                given > core::LayoutSettings::kMaxDensity) {
+                return false;
+            }
+            settings.density = static_cast<std::uint8_t>(given);
+            continue;
+        }
+        const auto setting = std::ranges::find_if(kLayoutSettings, [&value](const auto& entry) {
+            return value.key() == QLatin1StringView(entry.first);
+        });
+        if (setting == kLayoutSettings.end()) {
+            return false;
+        }
+        settings.*setting->second = given;
+    }
+    try {
+        core::checkLayoutSettings(settings);
+    } catch (const std::invalid_argument&) {
+        return false;
+    }
+    // Nothing to do when the song has them already.
+    execute(core::changeLayoutSettings(document_->song(), settings));
+    return true;
+}
+
 void ScoreDocument::setTimeSignature(int numerator, int denominator) {
     setTimeSignatureFrom(0, numerator, denominator);
 }
@@ -2019,8 +2082,10 @@ void ScoreDocument::exportPdf(const QUrl& file) {
                      std::string pdf;
                      try {
                          const auto staves = notation::selectTracks(*song, tracks, view);
-                         const notation::FittedPages fitted =
-                             notation::layoutFitted(*song, staves, *font, kPaper);
+                         const core::LayoutSettings& settings = song->layoutSettings();
+                         const notation::FittedPages fitted = notation::layoutFitted(
+                             *song, staves, *font, notation::paperFit(settings),
+                             notation::pageOptions(settings));
                          pdf = notation::toPdf(fitted.pages, *outlines,
                                                {.staffSpace = fitted.staffSpace * 72.0 / 25.4,
                                                 .title = song->info().title,
