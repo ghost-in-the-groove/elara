@@ -11,6 +11,7 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -295,6 +296,11 @@ void SetMixChanges::swapWith(Song& song) {
     std::vector<MixChange> previous = song.track(track_).mixChanges();
     song.setMixChanges(track_, std::move(changes_)); // sorts them, or throws untouched
     changes_ = std::move(previous);
+    const auto sound = [](const MixChange& change) {
+        return change.parameter == MixParameter::Program;
+    };
+    drawn_ = !std::ranges::equal(changes_ | std::views::filter(sound),
+                                 song.track(track_).mixChanges() | std::views::filter(sound));
 }
 
 void SetLoops::swapWith(Song& song) {

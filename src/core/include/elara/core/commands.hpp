@@ -193,8 +193,8 @@ private:
     TrackMix mix_;
 };
 
-/// Replaces how a track's volume and pan change during the song (ADR-0191;
-/// see Song::setMixChanges).
+/// Replaces how a track's volume, pan and sound change during the song
+/// (ADR-0191, ADR-0208; see Song::setMixChanges).
 class SetMixChanges final : public Command {
 public:
     SetMixChanges(std::size_t track, std::vector<MixChange> changes)
@@ -202,9 +202,10 @@ public:
     void apply(Song& song) override { swapWith(song); }
     void revert(Song& song) override { swapWith(song); }
     [[nodiscard]] std::string_view name() const noexcept override { return "Change mix changes"; }
-    /// Not drawn, but part of the sequence playback plays.
+    /// Part of the sequence playback plays. Volume and pan are not drawn; the
+    /// sound changes are, so changing them changes the pages.
     [[nodiscard]] Changes changes() const noexcept override {
-        return {.notation = false, .sound = true};
+        return {.notation = drawn_, .sound = true};
     }
     [[nodiscard]] std::size_t heldBytes() const noexcept override;
 
@@ -213,6 +214,7 @@ private:
 
     std::size_t track_;
     std::vector<MixChange> changes_;
+    bool drawn_ = false; // the last apply or revert changed the sound changes
 };
 
 /// Replaces the song's named loops (ADR-0197; see Song::setLoops), as an undo
