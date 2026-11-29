@@ -972,6 +972,52 @@ TEST_CASE("MusicXML: a later MIDI volume or pan in a part is a mix change of its
           std::vector<MixChange>{{.measure = 1, .parameter = MixParameter::Pan, .value = 0.5}});
 }
 
+TEST_CASE("MusicXML: a later MIDI program in a part is a sound change of its track", "[musicxml]") {
+    // ADR-0208: a <sound>'s program (1 to 128) at the very start is the
+    // instrument's, later it changes the sound; a drum part keeps its kit.
+    using core::MixChange;
+    using core::MixParameter;
+    const auto sound = [](std::string_view part, int program) {
+        return std::format(R"(<sound><midi-instrument id="{}-I1"><midi-program>{})"
+                           R"(</midi-program></midi-instrument></sound>)",
+                           part, program);
+    };
+    const std::string note = R"(<note><pitch><step>C</step><octave>4</octave></pitch>)"
+                             R"(<duration>2</duration></note>)";
+    const std::string drum = R"(<note><unpitched><display-step>C</display-step>)"
+                             R"(<display-octave>5</display-octave></unpitched>)"
+                             R"(<duration>2</duration></note>)";
+    const std::string attributes = R"(<attributes><divisions>1</divisions><time><beats>4</beats>)"
+                                   R"(<beat-type>4</beat-type></time></attributes>)";
+    const std::string xml =
+        std::string(R"(<score-partwise version="4.0"><part-list>)"
+                    R"(<score-part id="P1"><part-name>Guitar</part-name>)"
+                    R"(<midi-instrument id="P1-I1"><midi-program>25</midi-program>)"
+                    R"(</midi-instrument></score-part>)"
+                    R"(<score-part id="P2"><part-name>Drums</part-name>)"
+                    R"(<midi-instrument id="P2-I1"><midi-channel>10</midi-channel>)"
+                    R"(<midi-unpitched>39</midi-unpitched></midi-instrument>)"
+                    R"(</score-part></part-list>)"
+                    R"(<part id="P1"><measure number="1">)") +
+        attributes + sound("P1", 28) + note + note + R"(</measure><measure number="2">)" +
+        sound("P1", 28) + note + sound("P1", 30) + note +
+        R"(</measure></part><part id="P2"><measure number="1">)" + attributes +
+        R"(<clef><sign>percussion</sign></clef>)" + drum + drum +
+        R"(</measure><measure number="2">)" + sound("P2", 41) + drum + drum +
+        R"(</measure></part></score-partwise>)";
+    const ImportResult result = parse(xml);
+    CHECK(result.warnings ==
+          std::vector<std::string>{"Drums: instrument changes dropped (measure 2)"});
+    const core::Song& song = result.song;
+    REQUIRE(song.trackCount() == 2);
+    CHECK(song.track(0).instrument().midiProgram == 27); // the start's, not the part list's
+    CHECK(song.track(0).mixChanges() == std::vector<MixChange>{{.measure = 1,
+                                                                .offset = core::Fraction(1, 2),
+                                                                .parameter = MixParameter::Program,
+                                                                .value = 29}});
+    CHECK(song.track(1).mixChanges().empty());
+}
+
 TEST_CASE("MusicXML: drum notes use the General MIDI keys of their instruments", "[musicxml]") {
     const core::Song song = load("drums.musicxml").song;
     REQUIRE(song.trackCount() == 1);

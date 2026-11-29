@@ -1142,14 +1142,40 @@ TEST_CASE("MIDI import reads each channel's volume and pan into its track's mix 
 // ADR-0191: mix changes go out as channel volume and pan where they are
 // played, a gradual one as a step each time the controller's value moves on,
 // and come back as sudden changes.
-TEST_CASE("MIDI export drops a track's sound changes, and says so", "[io][midi]") {
-    Song song = pianoSong(3);
+TEST_CASE("MIDI export writes sound changes as program changes, and reads them back",
+          "[io][midi]") {
+    // ADR-0208: each before the notes struck with it, every time its measure
+    // is played.
+    using elara::core::MixChange;
     using elara::core::MixParameter;
-    song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4},
-                           {.measure = 2, .parameter = MixParameter::Program, .value = 0}});
-    CHECK(exportMidi(song).warnings ==
+    Song song = pianoSong(3);
+    for (std::size_t m = 0; m < 3; ++m) {
+        song.track(0).staff(0).measure(m).voices[0].beats = {
+            noteBeat(Duration(NoteValue::Whole), 60)};
+    }
+    const std::vector<MixChange> changes{
+        {.measure = 1, .parameter = MixParameter::Program, .value = 4},
+        {.measure = 2, .offset = Fraction(1, 2), .parameter = MixParameter::Program, .value = 0}};
+    song.setMixChanges(0, changes);
+    const auto exported = exportMidi(song);
+    CHECK(exported.warnings.empty());
+    const auto imported = importMidi(bytesOf(exported.data));
+    REQUIRE(imported.has_value());
+    CHECK(imported->warnings.empty());
+    REQUIRE(imported->song.trackCount() == 1);
+    CHECK(imported->song.track(0).instrument().midiProgram == 0);
+    CHECK(imported->song.track(0).mixChanges() == changes);
+
+    // One at the very start is read back as the instrument's.
+    song.setMixChanges(0, {{.parameter = MixParameter::Program, .value = 4}});
+    const auto atStart = exportMidi(song);
+    CHECK(atStart.warnings ==
           std::vector<std::string>{
-              "Piano: sound changes dropped (2 times, first in measure 2)"}); // ADR-0208
+              "Piano: a sound change at the start replaces the track's sound (measure 1)"});
+    const auto back = importMidi(bytesOf(atStart.data));
+    REQUIRE(back.has_value());
+    CHECK(back->song.track(0).instrument().midiProgram == 4);
+    CHECK(back->song.track(0).mixChanges().empty());
 }
 
 TEST_CASE("MIDI export writes mix changes as controllers, and reads them back", "[io][midi]") {
@@ -1229,15 +1255,40 @@ TEST_CASE("MIDI import rejects what is not a Standard MIDI File", "[io][midi]") 
 TEST_CASE("MIDI import lists what the model cannot hold", "[io][midi]") {
     const std::vector<Event> events{
         program(0, 0, 0),    {0, bytes({0xE0, 0, 0x50})}, // pitch bend up
-        on(0, 0, 60),        off(480, 0, 60),
-        program(480, 0, 40), // a second program on the channel
+        on(0, 0, 60),        on(0, 9, 38),
+        off(240, 9, 38),     off(480, 0, 60),
+        program(480, 9, 40), // a drum kit changing
         on(480, 0, 62),      // never released
     };
     const auto imported = importMidi(bytesOf(smf(1, 480, {events})));
     REQUIRE(imported.has_value());
     CHECK(imported->warnings ==
-          std::vector<std::string>{"pitch bends dropped", "program changes dropped",
-                                   "notes without a note-off end with their track"});
+          std::vector<std::string>{"pitch bends dropped",
+                                   "notes without a note-off end with their track",
+                                   "Drums: program changes dropped (measure 1)"});
+}
+
+TEST_CASE("MIDI import keeps a channel's later programs as its sound changes", "[io][midi]") {
+    // ADR-0208: the last program before the channel's first note is its
+    // instrument's; one after changes its sound from there, unless it keeps it.
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    const std::vector<Event> events{
+        program(0, 0, 24), program(0, 0, 25), // the second counts
+        on(0, 0, 60),      off(480, 0, 60),   program(480, 0, 29),
+        on(480, 0, 62),    off(960, 0, 62),   program(960, 0, 29), // no change
+        on(960, 0, 64),    off(1920, 0, 64),
+    };
+    const auto imported = importMidi(bytesOf(smf(1, 480, {events})));
+    REQUIRE(imported.has_value());
+    CHECK(imported->warnings.empty());
+    REQUIRE(imported->song.trackCount() == 1);
+    CHECK(imported->song.track(0).instrument().midiProgram == 25);
+    CHECK(imported->song.track(0).mixChanges() ==
+          std::vector<MixChange>{{.measure = 0,
+                                  .offset = Fraction(1, 4),
+                                  .parameter = MixParameter::Program,
+                                  .value = 29}});
 }
 
 TEST_CASE("MIDI import reads the sustain pedal into the beats it holds", "[io][midi]") {

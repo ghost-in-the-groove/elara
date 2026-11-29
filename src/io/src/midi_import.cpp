@@ -65,7 +65,8 @@ struct Pedalling {
     std::int64_t up = 0;
 };
 
-// A channel's volume (controller 7) or pan (10) set after its first note.
+// A channel's volume (controller 7), pan (10) or program set after its first
+// note (ADR-0191, ADR-0208).
 struct MixControl {
     std::int64_t tick = 0;
     core::MixParameter parameter = core::MixParameter::Volume;
@@ -83,15 +84,21 @@ struct Source {
     std::vector<RawNote> notes{};
     std::vector<SungSyllable> lyrics{}; // by start
     std::vector<Pedalling> pedals{};    // by tick
-    std::vector<MixControl> mix{};      // later volume and pan, by tick (ADR-0191)
+    std::vector<MixControl> mix{};      // later volume, pan and program, by tick
 };
 
 // A controller's value as TrackMix holds it: volume / 127; pan with 64 the
-// centre, 1 (or 0) hard left and 127 hard right.
+// centre, 1 (or 0) hard left and 127 hard right. A program is itself.
 double mixValueOf(core::MixParameter parameter, int value) {
-    return parameter == core::MixParameter::Volume
-               ? static_cast<double>(value) / 127.0
-               : std::clamp(static_cast<double>(value - 64) / 63.0, -1.0, 1.0);
+    switch (parameter) {
+    case core::MixParameter::Volume:
+        return static_cast<double>(value) / 127.0;
+    case core::MixParameter::Pan:
+        return std::clamp(static_cast<double>(value - 64) / 63.0, -1.0, 1.0);
+    case core::MixParameter::Program:
+        break;
+    }
+    return static_cast<double>(value);
 }
 
 template <typename T>
@@ -273,11 +280,15 @@ Gathered gather(const MidiFile& file, Warnings& warnings) {
                     queue.erase(queue.begin());
                 }
             } else if (kind == detail::kProgramChange) {
+                // The last program before the channel's first note is its
+                // instrument's; later ones change its sound (ADR-0208).
                 Source& s = source(channel);
-                if (!s.program && s.notes.empty()) {
+                if (!started[static_cast<std::size_t>(channel)]) {
                     s.program = event.data[0];
-                } else if (s.program != event.data[0]) {
-                    warnings.add("", "program changes dropped");
+                } else {
+                    s.mix.push_back({.tick = event.tick,
+                                     .parameter = core::MixParameter::Program,
+                                     .value = event.data[0]});
                 }
             } else if (kind == detail::kController && (event.data[0] == 7 || event.data[0] == 10)) {
                 auto& setting =
@@ -1422,14 +1433,18 @@ core::Track trackFor(const Source& source) {
     return track;
 }
 
-// A source's volume and pan set after its first note, where they happen in
-// the measures (ADR-0191): of several at one place the last counts, and one
-// that leaves the value as it was is no change. Past the song's end, they
-// change nothing.
-std::vector<core::MixChange> mixChangesOf(const Source& source, const core::TrackMix& start,
-                                          const std::vector<MeasureInfo>& measures, int division) {
+// A source's volume, pan and program set after its first note, where they
+// happen in the measures of `track`, the track made of it (ADR-0191,
+// ADR-0208): of several at one place the last counts, and one that leaves the
+// value as it was is no change. Past the song's end, they change nothing. A
+// drum track's programs are dropped.
+std::vector<core::MixChange> mixChangesOf(const Source& source, const core::Track& track,
+                                          const std::vector<MeasureInfo>& measures, int division,
+                                          Warnings& warnings) {
     std::vector<core::MixChange> changes;
-    std::array<double, 2> now{start.volume, start.pan}; // by parameter
+    std::array<double, 3> now{track.mix().volume, track.mix().pan,
+                              static_cast<double>(track.instrument().midiProgram)};
+    const bool drums = track.instrument().kind == core::InstrumentKind::Percussion;
     for (const MixControl& control : source.mix) {
         const Fraction at(control.tick, 4 * std::int64_t{division});
         const auto after = std::ranges::upper_bound(measures, at, {}, &MeasureInfo::start);
@@ -1439,6 +1454,10 @@ std::vector<core::MixChange> mixChangesOf(const Source& source, const core::Trac
         const auto m = static_cast<std::size_t>(std::distance(measures.begin(), after) - 1);
         const Fraction offset = at - measures[m].start;
         if (offset >= measures[m].length()) {
+            continue;
+        }
+        if (drums && control.parameter == core::MixParameter::Program) {
+            warnings.add(track.name(), "program changes dropped", m);
             continue;
         }
         const double value = mixValueOf(control.parameter, control.value);
@@ -1702,8 +1721,8 @@ std::expected<ImportResult, FormatError> importParsed(const MidiFile& file, Warn
     }
     for (std::size_t i = 0; i < sources; ++i) {
         if (!gathered.sources[i].mix.empty() && !measures.empty()) {
-            song.setMixChanges(
-                i, mixChangesOf(gathered.sources[i], song.track(i).mix(), measures, file.division));
+            song.setMixChanges(i, mixChangesOf(gathered.sources[i], song.track(i), measures,
+                                               file.division, warnings));
         }
     }
     result.warnings = warnings.lines();

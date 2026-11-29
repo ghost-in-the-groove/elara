@@ -677,7 +677,7 @@ struct TempoMark {
     bool gradual = false;         // "accel.", "rit." (ADR-0082)
 };
 
-/// A volume or pan a <sound> sets, and where (ADR-0191).
+/// A volume, pan or program a <sound> sets, and where (ADR-0191, ADR-0208).
 struct MixMark {
     Fraction onset{};
     MixParameter parameter = MixParameter::Volume;
@@ -1140,11 +1140,13 @@ public:
         return track;
     }
 
-    /// The track's mix changes (ADR-0191) in a song of `measureCount`
-    /// measures: one that leaves the value in force as it was is no change.
+    /// The track's mix changes (ADR-0191, ADR-0208) in a song of
+    /// `measureCount` measures: one that leaves the value in force as it was
+    /// is no change.
     [[nodiscard]] std::vector<MixChange> takeMixChanges(std::size_t measureCount) {
         std::vector<MixChange> changes;
-        std::array<double, 2> inForce{mix_.volume, mix_.pan}; // by parameter
+        std::array<double, 3> inForce{mix_.volume, mix_.pan,
+                                      static_cast<double>(layout_.instrument.midiProgram)};
         for (const MixChange& change : mixChanges_) {
             double& value = inForce[std::to_underlying(change.parameter)];
             if (change.measure < measureCount && change.value != value) {
@@ -1733,9 +1735,9 @@ private:
         return std::nullopt;
     }
 
-    /// The volumes and pans a <sound> sets for the part's MIDI instruments
-    /// (ADR-0191): at `onset`, or at the sound's own offset from `cursor`,
-    /// which counts over its direction's.
+    /// The volumes, pans and programs a <sound> sets for the part's MIDI
+    /// instruments (ADR-0191, ADR-0208): at `onset`, or at the sound's own
+    /// offset from `cursor`, which counts over its direction's.
     void readMix(pugi::xml_node sound, const Fraction& cursor, const Fraction& onset) {
         Fraction at = onset;
         if (const pugi::xml_node offset = sound.child("offset")) {
@@ -1750,22 +1752,42 @@ private:
                 mixMarks_.push_back(
                     MixMark{.onset = at, .parameter = MixParameter::Pan, .value = *pan});
             }
+            const int program = midi.child("midi-program").text().as_int(0); // 1 to 128
+            if (program >= 1 && program <= 128) {
+                mixMarks_.push_back(MixMark{.onset = at,
+                                            .parameter = MixParameter::Program,
+                                            .value = static_cast<double>(program - 1)});
+            }
         }
     }
 
     /// The mix marks of measure `index` into the track's mix changes: at the
-    /// very start they set its mix; at or past the end of the measure they are
-    /// at the start of the next; of several at one place the last counts.
+    /// very start they set its mix and its instrument's program; at or past
+    /// the end of the measure they are at the start of the next; of several at
+    /// one place the last counts. A drum part plays its kit, whatever program
+    /// it names.
     void placeMix(std::size_t index, const Fraction& measureLength) {
         std::ranges::stable_sort(mixMarks_, std::less<>{}, &MixMark::onset);
+        const bool drums = layout_.instrument.kind == InstrumentKind::Percussion;
         for (const MixMark& mark : mixMarks_) {
             const bool next = mark.onset >= measureLength;
             const MixChange change{.measure = next ? index + 1 : index,
                                    .offset = next ? Fraction(0) : mark.onset,
                                    .parameter = mark.parameter,
                                    .value = mark.value};
-            if (change.measure == 0 && change.offset.isZero()) {
-                (mark.parameter == MixParameter::Volume ? mix_.volume : mix_.pan) = mark.value;
+            const bool atStart = change.measure == 0 && change.offset.isZero();
+            if (drums && mark.parameter == MixParameter::Program) {
+                if (!atStart && static_cast<int>(mark.value) != layout_.instrument.midiProgram) {
+                    warn("instrument changes dropped", change.measure);
+                }
+                continue;
+            }
+            if (atStart) {
+                if (mark.parameter != MixParameter::Program) {
+                    (mark.parameter == MixParameter::Volume ? mix_.volume : mix_.pan) = mark.value;
+                } else {
+                    layout_.instrument.midiProgram = static_cast<int>(mark.value);
+                }
                 continue;
             }
             // The changes are in order of place, so one at this place is among
