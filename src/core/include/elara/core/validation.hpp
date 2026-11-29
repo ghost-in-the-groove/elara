@@ -38,8 +38,8 @@ struct BeatSplit {
 /// Makes a beat of `voice` start at `onset` by splitting the beat that sounds
 /// across it into beats of plain or dotted values, longest first, its notes
 /// tied from each part to the next (ADR-0096). It sounds the same. The first
-/// part keeps the notes' effects, the strum, grace notes, chord symbol, text
-/// and lyrics; the others tie the notes on and carry what spans beats: the
+/// part keeps the notes' effects, the strum, grace notes, chord symbol, text,
+/// lyrics and room (ADR-0152); the others tie the notes on and carry what spans beats: the
 /// hairpin, octave line, pedal (down, not changed again), slur and tremolo
 /// picking, and the notes' harmonics, trill, vibrato, palm muting, let ring,
 /// dead or ghost note and dynamic. Rests split into rests. A beat that starts
