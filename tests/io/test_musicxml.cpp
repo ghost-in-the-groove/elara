@@ -891,6 +891,87 @@ TEST_CASE("MusicXML: a part's MIDI volume and pan set its track's mix", "[musicx
     CHECK(song.track(3).mix() == core::TrackMix{});
 }
 
+// A <sound> in the music, on its own or in a direction, sets a MIDI
+// instrument's volume and pan from where it stands (ADR-0191): at the part's
+// very start it is the track's mix, later a sudden mix change.
+TEST_CASE("MusicXML: a later MIDI volume or pan in a part is a mix change of its track",
+          "[musicxml]") {
+    using core::MixChange;
+    using core::MixParameter;
+    const auto sound = [](std::string_view inside) {
+        return std::format(R"(<sound><midi-instrument id="P1-I1">{}</midi-instrument></sound>)",
+                           inside);
+    };
+    const auto note = [](int divisions) {
+        return std::format(R"(<note><pitch><step>C</step><octave>4</octave></pitch>)"
+                           R"(<duration>{}</duration></note>)",
+                           divisions);
+    };
+    const std::string xml =
+        std::string(R"(<score-partwise version="4.0"><part-list>)"
+                    R"(<score-part id="P1"><part-name>Strings</part-name>)"
+                    R"(<midi-instrument id="P1-I1"><volume>80</volume></midi-instrument>)"
+                    R"(</score-part><score-part id="P2"><part-name>Still</part-name>)"
+                    R"(</score-part></part-list><part id="P1"><measure number="1">)"
+                    R"(<attributes><divisions>2</divisions><time><beats>4</beats>)"
+                    R"(<beat-type>4</beat-type></time></attributes>)") +
+        // At the very start: the track's volume, in place of the part list's.
+        sound("<volume>50</volume>") + note(2) +
+        // A sound's own offset counts over its direction's.
+        R"(<direction><direction-type><words>Louder</words></direction-type>)"
+        R"(<offset>4</offset><sound><midi-instrument id="P1-I1"><volume>100</volume>)"
+        R"(</midi-instrument><offset>1</offset></sound></direction>)" +
+        // Of two at one place the last counts; 135 degrees is 45 to the right.
+        R"(<sound><midi-instrument id="P1-I1"><pan>-45</pan></midi-instrument>)"
+        R"(<midi-instrument id="P1-I1"><pan>135</pan></midi-instrument></sound>)" +
+        note(4) +
+        // The volume in force already: no change. A volume that is no number.
+        sound("<volume>100</volume>") + sound("<volume>loud</volume>") + note(2) +
+        // At the end of a measure: the start of the next.
+        sound("<pan>0</pan>") + R"(</measure><measure number="2">)" + note(8) +
+        R"(<backup><duration>8</duration></backup><forward><duration>4</duration>)"
+        R"(</forward>)" +
+        sound("<volume>25</volume><pan>-90</pan>") +
+        R"(<forward><duration>4</duration></forward></measure></part>)"
+        R"(<part id="P2"><measure number="1"><attributes><divisions>1</divisions>)"
+        R"(</attributes><note><rest measure="yes"/><duration>4</duration></note>)"
+        R"(</measure><measure number="2"><note><rest measure="yes"/>)"
+        R"(<duration>4</duration></note></measure></part></score-partwise>)";
+    const ImportResult result = parse(xml);
+    CHECK(result.warnings.empty());
+    const core::Song& song = result.song;
+    REQUIRE(song.trackCount() == 2);
+    CHECK(song.track(0).mix() == core::TrackMix{.volume = 0.5});
+    CHECK(song.track(0).mixChanges() ==
+          std::vector<MixChange>{
+              {.measure = 0,
+               .offset = core::Fraction(1, 4),
+               .parameter = MixParameter::Pan,
+               .value = 0.5},
+              {.measure = 0, .offset = core::Fraction(3, 8), .value = 1.0},
+              {.measure = 1, .parameter = MixParameter::Pan, .value = 0.0},
+              {.measure = 1, .offset = core::Fraction(1, 2), .value = 0.25},
+              {.measure = 1,
+               .offset = core::Fraction(1, 2),
+               .parameter = MixParameter::Pan,
+               .value = -1.0},
+          });
+    CHECK(song.track(1).mixChanges().empty());
+
+    // A pickup ends its measure: a sound before its first note stays the start
+    // mix, one after its last note moves with it to the end of the measure.
+    const ImportResult pickup = parse(
+        std::string(R"(<score-partwise version="4.0"><part-list><score-part id="P1">)"
+                    R"(<part-name>Strings</part-name></score-part></part-list><part id="P1">)"
+                    R"(<measure number="0" implicit="yes"><attributes><divisions>2</divisions>)"
+                    R"(<time><beats>4</beats><beat-type>4</beat-type></time></attributes>)") +
+        sound("<volume>40</volume>") + note(2) + sound("<pan>45</pan>") +
+        R"(</measure><measure number="1">)" + note(8) + "</measure></part></score-partwise>");
+    CHECK(pickup.song.track(0).mix() == core::TrackMix{.volume = 0.4});
+    CHECK(pickup.song.track(0).mixChanges() ==
+          std::vector<MixChange>{{.measure = 1, .parameter = MixParameter::Pan, .value = 0.5}});
+}
+
 TEST_CASE("MusicXML: drum notes use the General MIDI keys of their instruments", "[musicxml]") {
     const core::Song song = load("drums.musicxml").song;
     REQUIRE(song.trackCount() == 1);
