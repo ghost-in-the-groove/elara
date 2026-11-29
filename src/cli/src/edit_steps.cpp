@@ -94,6 +94,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "down",
     "next-measure",
     "previous-measure",
+    "typing <insert|overwrite>",
     "fret <n>",
     "pitch <C..B> [add]",
     "shift <semitones>",
@@ -553,14 +554,25 @@ bool runEntryStep(Document& doc, const Step& step, core::EditSession& session) {
         requireCaret();
         session.setVoice(song, static_cast<std::size_t>(voice - 1));
         return true;
+    } else if (verb == "typing") { // typing <insert|overwrite>: what typing a note does on a beat
+        const std::string_view mode = step.word(1);
+        if (mode != "insert" && mode != "overwrite") {
+            throw StepSyntaxError(
+                std::format("typing: expected insert or overwrite, got {}", mode));
+        }
+        session.setTyping(mode == "insert" ? core::TypingMode::Insert
+                                           : core::TypingMode::Overwrite);
+        return true;
     } else if (verb == "fret") {
-        edit = enterFret(song, session.caret(), step.number<int>(1), session.input());
+        edit = enterFret(song, session.caret(), step.number<int>(1), session.input(),
+                         session.typing());
     } else if (verb == "pitch") { // pitch <C..B> [add]
         if (step.has(2) && step.word(2) != "add") {
             throw StepSyntaxError(std::format("pitch: expected add, got {}", step.word(2)));
         }
-        edit = enterPitch(song, session.caret(), step.noteName(1), session.input(),
-                          step.has(2) ? PitchMode::AddToChord : PitchMode::Replace);
+        edit =
+            enterPitch(song, session.caret(), step.noteName(1), session.input(),
+                       step.has(2) ? PitchMode::AddToChord : PitchMode::Replace, session.typing());
     } else if (verb == "shift") { // shift <semitones>
         edit = shiftPitch(song, session.caret(), step.number<int>(1));
     } else if (verb == "duration") {

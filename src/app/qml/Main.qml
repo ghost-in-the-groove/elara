@@ -1075,6 +1075,14 @@ ApplicationWindow {
                         onTriggered: window.edit(() => score.removeMeasure())
                     }
                     AppMenuItem {
+                        objectName: "insertModeItem"
+                        text: qsTr("Insert mode")
+                        keys: KeyNames.native("Ctrl+Shift+I")
+                        enabled: window.hasScore
+                        chosen: window.hasScore && score.insertMode
+                        onTriggered: score.insertMode = !score.insertMode
+                    }
+                    AppMenuItem {
                         objectName: "fillRestsItem"
                         text: qsTr("Fill with rests")
                         keys: KeyNames.native("Ctrl+Shift+R")
@@ -2030,6 +2038,11 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+Q"
         onActivated: window.close()
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+I"
+        enabled: window.hasScore
+        onActivated: score.insertMode = !score.insertMode
     }
     Shortcut {
         sequence: "Ctrl+Shift+R"

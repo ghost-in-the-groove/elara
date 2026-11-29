@@ -78,3 +78,10 @@ input duration follows the beat the caret moves to.
 - Short and overfull measures stay visible as validation issues until the user
   fixes them; a later "fill with rests" or "split across the barline" command
   can work on them.
+- Since a voice is a sequence of beats, not a grid, every edit that changes a
+  beat's length moves what follows. Insert mode (`TypingMode::Insert`, added
+  later) puts a typed note on a new beat before the caret's; beats pushed past
+  the barline stay in their measure, which runs long and is listed like any
+  other. Carrying them into the next measure would rewrite every later
+  measure of the staff, each a copy where the songs shared it (ADR-0051), and
+  cross repeats and ties: not done unless users ask.

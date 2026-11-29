@@ -90,6 +90,15 @@ Rectangle {
             elide: Text.ElideRight
             Layout.maximumWidth: root.width * 0.4
         }
+        // Typing inserts beats instead of changing them.
+        Label {
+            objectName: "insertModeLabel"
+            visible: root.document.insertMode
+            text: qsTr("Insert")
+            font.pixelSize: Theme.fontSmall
+            font.weight: Font.DemiBold
+            color: Theme.accentInk
+        }
         Dot {
             visible: root.document.caretPage >= 0
         }

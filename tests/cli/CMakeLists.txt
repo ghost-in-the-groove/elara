@@ -269,6 +269,23 @@ set_tests_properties(cli.edit_fill_rests_text PROPERTIES
 add_test(NAME cli.edit_fill_rests_outside
   COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "fill-rests 0 1 2")
 set_tests_properties(cli.edit_fill_rests_outside PROPERTIES WILL_FAIL TRUE)
+# Insert mode: a fret typed on the second of two quarters goes on a new beat
+# before it, which the measure's third beat now is.
+add_test(NAME cli.edit_insert_mode
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4"
+    "note 0 0 5 2 4" "caret 0 0 1" "typing insert" "fret 5")
+set_tests_properties(cli.edit_insert_mode PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"beats\":3,\"notes\":3}.*\"caret\":{\"track\":0,\"staff\":0,\"measure\":0,\"voice\":0,\"beat\":1,.*\"undo\":{\"count\":[0-9]+,\"next\":\"Insert note\"}.*\"typing\":\"insert\",\"historyBytes\"")
+add_test(NAME cli.edit_insert_mode_text
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4"
+    "caret 0 0 0" "typing insert" "fret 5" "typing overwrite" "fret 7")
+set_tests_properties(cli.edit_insert_mode_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "undo: Enter note \\([0-9]+ step\\(s\\)\\)")
+set_tests_properties(cli.edit_insert_mode_text PROPERTIES
+  FAIL_REGULAR_EXPRESSION "typing: insert")
+add_test(NAME cli.edit_typing_unknown
+  COMMAND elara-cli edit "add-track electric-guitar" "typing sideways")
+set_tests_properties(cli.edit_typing_unknown PROPERTIES WILL_FAIL TRUE)
 
 add_test(NAME cli.edit_save_point_survives_undo_redo
   COMMAND elara-cli --json edit "title Etude" "append-measures 2" save undo redo)
