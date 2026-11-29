@@ -396,6 +396,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] The default keys checked on AZERTY, QWERTZ and Spanish layouts: no
         AltGr key, shifted digits and signs kept as Qt matches them
         (ADR-0204)
+- [x] Help ▸ Keyboard guide… (F1): the score's own keys with what they do, the
+      note effects with theirs and the commands used most while typing with
+      the keys the player gave them, held by tests to the keys the score keeps
+      (ADR-0205)
 
 ## The interface
 

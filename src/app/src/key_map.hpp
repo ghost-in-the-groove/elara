@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QVariantMap>
 
 namespace elara::app {
@@ -74,6 +75,11 @@ public:
     /// A tooltip: `text`, then `keys` (a label) in brackets when there are
     /// some: `KeyMap.tip(qsTr("Close song"), KeyMap.labels["file.close"])`.
     Q_INVOKABLE [[nodiscard]] QString tip(const QString& text, const QString& keys) const;
+    /// The keyboard guide (keyboardGuide(), ADR-0205) as Help ▸ Keyboard
+    /// guide shows it: [{title, effects, lines: [{keys, through, what}]}],
+    /// each key as the platform writes it, a command's line with the keys the
+    /// player gives it now (none: no keys).
+    Q_INVOKABLE [[nodiscard]] QVariantList guide() const;
 
     /// Gives `key` to `command`, after its other keys, taking it from the
     /// command that had it. Nothing for a key refusal() refuses.
