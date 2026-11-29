@@ -7,7 +7,9 @@
 #include <elara/core/entry.hpp>
 #include <elara/core/instrument.hpp>
 #include <elara/core/measure.hpp>
+#include <elara/core/pitch.hpp>
 #include <elara/core/song.hpp>
+#include <elara/core/tuning.hpp>
 #include <elara/io/native_format.hpp>
 #include <elara/notation/display_list.hpp>
 
@@ -32,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 namespace {
@@ -43,6 +46,9 @@ using elara::app::testing::SongToEdit;
 using elara::core::Beat;
 using elara::core::Caret;
 using elara::core::NoteValue;
+using elara::core::Pitch;
+using elara::core::SpellingPreference;
+using elara::core::Tuning;
 using Move = ScoreDocument::CaretMove;
 
 template <typename Done>
@@ -838,6 +844,59 @@ TEST_CASE("editing: a capo a fret higher keeps the frets, and taking it off keep
     score.undo();
     REQUIRE(song.laidOut());
     CHECK(score.trackTuning(0) == before);
+    CHECK(song.unchanged());
+}
+
+TEST_CASE("editing: a tuning from the second measure on, and the change taken away again") {
+    const char* source = GENERATE(from_range(kSongsToEdit));
+    INFO(source);
+    SongToEdit song(source);
+    ScoreDocument& score = song.score;
+    REQUIRE(score.measureCount() >= 2);
+    QStringList failures;
+    QObject::connect(&score, &ScoreDocument::editFailed,
+                     [&failures](const QString& message) { failures.append(message); });
+
+    // From the measure popup (ADR-0201): every string a semitone lower from
+    // the caret's measure on, the frets kept.
+    score.caretToMeasure(1);
+    const QVariantMap before = score.caretTuning();
+    REQUIRE(before.value(QStringLiteral("fretted")).toBool());
+    CHECK_FALSE(before.value(QStringLiteral("own")).toBool());
+    CHECK_FALSE(before.value(QStringLiteral("first")).toBool());
+    const QString notes = before.value(QStringLiteral("notes")).toString();
+    const std::optional<Tuning> tuning = Tuning::parse(notes.toStdString());
+    REQUIRE(tuning);
+    CHECK(before.value(QStringLiteral("strings")).toInt() == tuning->stringCount());
+    QStringList lower;
+    for (int string = tuning->stringCount(); string >= 1; --string) {
+        lower << QString::fromStdString(
+            Pitch::fromMidi(tuning->openString(string).midiNumber() - 1, SpellingPreference::Flats)
+                .toString());
+    }
+    const Caret caret = score.caret();
+    const QVariantMap first =
+        score.tuningAt(static_cast<int>(caret.track), static_cast<int>(caret.staff), 0);
+    score.setCaretTuning(lower.join(QLatin1Char(' ')), true);
+    CHECK(failures.isEmpty());
+    const QVariantMap lowered = score.caretTuning();
+    CHECK(lowered.value(QStringLiteral("notes")).toString() == lower.join(QLatin1Char(' ')));
+    CHECK(lowered.value(QStringLiteral("own")).toBool());
+    CHECK(score.undoName() == ScoreDocument::tr("Change tuning"));
+    CHECK(score.tuningAt(static_cast<int>(caret.track), static_cast<int>(caret.staff), 0) == first);
+    REQUIRE(song.laidOut());
+
+    // Another number of strings is refused; the song stays.
+    score.setCaretTuning(QStringLiteral("E1 A1 D2 G2 B2 E3 A3 D4 G4"), false);
+    CHECK(failures.size() == 1);
+    CHECK(score.caretTuning() == lowered);
+
+    // The cross takes the change away: the measures go back to the tuning
+    // before, their frets kept again.
+    score.setCaretTuning(QString(), true);
+    CHECK(score.caretTuning() == before);
+    REQUIRE(song.laidOut());
+    REQUIRE(song.undoAll());
     CHECK(song.unchanged());
 }
 

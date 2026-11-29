@@ -1449,6 +1449,27 @@ QVariantList ScoreDocument::tuningPresets() {
     return list;
 }
 
+namespace {
+
+// The id of the preset that is `tuning`, else empty (ADR-0046).
+QString presetOf(const core::Tuning& tuning) {
+    for (const std::string_view id : core::Tuning::presetNames()) {
+        if (core::Tuning::preset(id) == tuning) {
+            return qstring(id);
+        }
+    }
+    return {};
+}
+
+// A preset id or open strings from the lowest.
+std::optional<core::Tuning> readTuning(const QString& text) {
+    const std::string simplified = text.simplified().toStdString();
+    std::optional<core::Tuning> chosen = core::Tuning::preset(simplified);
+    return chosen ? chosen : core::Tuning::parse(simplified);
+}
+
+} // namespace
+
 QVariantMap ScoreDocument::trackTuning(int track) const {
     if (!song_ || track < 0 || static_cast<std::size_t>(track) >= song_->trackCount()) {
         return {{QStringLiteral("fretted"), false}};
@@ -1457,17 +1478,39 @@ QVariantMap ScoreDocument::trackTuning(int track) const {
     if (!staff.tuning()) {
         return {{QStringLiteral("fretted"), false}};
     }
-    QString preset;
-    for (const std::string_view id : core::Tuning::presetNames()) {
-        if (core::Tuning::preset(id) == staff.tuning()) {
-            preset = qstring(id);
-            break;
-        }
-    }
     return {{QStringLiteral("fretted"), true},
             {QStringLiteral("notes"), qstring(staff.tuning()->toString())},
-            {QStringLiteral("preset"), preset},
+            {QStringLiteral("preset"), presetOf(*staff.tuning())},
             {QStringLiteral("capo"), staff.capo()}};
+}
+
+QVariantMap ScoreDocument::tuningAt(int track, int staff, int measure) const {
+    const QVariantMap none{{QStringLiteral("fretted"), false}};
+    if (!song_ || track < 0 || staff < 0 || measure < 0 ||
+        std::cmp_greater_equal(track, song_->trackCount()) ||
+        std::cmp_greater_equal(measure, song_->measureCount()) ||
+        std::cmp_greater_equal(staff, song_->track(static_cast<std::size_t>(track)).staffCount())) {
+        return none;
+    }
+    const core::Staff& on =
+        song_->track(static_cast<std::size_t>(track)).staff(static_cast<std::size_t>(staff));
+    const auto m = static_cast<std::size_t>(measure);
+    const core::Tuning* tuning = on.tuningAt(m);
+    if (tuning == nullptr) {
+        return none;
+    }
+    return {{QStringLiteral("fretted"), true},
+            {QStringLiteral("notes"), qstring(tuning->toString())},
+            {QStringLiteral("preset"), presetOf(*tuning)},
+            {QStringLiteral("strings"), tuning->stringCount()},
+            {QStringLiteral("own"), m > 0 && static_cast<bool>(on.measure(m).tuning)},
+            {QStringLiteral("first"), m == 0}};
+}
+
+QVariantMap ScoreDocument::caretTuning() const {
+    const core::Caret caret = session_.caret();
+    return tuningAt(static_cast<int>(caret.track), static_cast<int>(caret.staff),
+                    static_cast<int>(caret.measure));
 }
 
 QString ScoreDocument::undoName() const {
@@ -2782,11 +2825,7 @@ void ScoreDocument::setTrackTuning(int track, const QString& tuning, int capo, b
         emit editFailed(tr("Only a track with strings has a tuning."));
         return;
     }
-    const std::string text = tuning.simplified().toStdString();
-    std::optional<core::Tuning> chosen = core::Tuning::preset(text);
-    if (!chosen) {
-        chosen = core::Tuning::parse(text);
-    }
+    const std::optional<core::Tuning> chosen = readTuning(tuning);
     if (!chosen) {
         emit editFailed(tr("%1 is not a tuning: give open strings from the lowest, such as "
                            "D2 A2 D3 G3 B3 E4.")
@@ -2803,6 +2842,56 @@ void ScoreDocument::setTrackTuning(int track, const QString& tuning, int capo, b
         command = core::makeRetune(document_->song(), what);
     } catch (const std::invalid_argument&) {
         const QString name = trackNames().value(track);
+        emit editFailed(keepFrets
+                            ? tr("Some frets of %1 do not fit that tuning and capo.").arg(name)
+                            : tr("That tuning cannot play every note of %1.").arg(name));
+        return;
+    }
+    if (command) {
+        execute(std::move(command));
+    }
+}
+
+void ScoreDocument::setCaretTuning(const QString& tuning, bool keepFrets) {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    const core::Caret caret = session_.caret();
+    if (caret.track >= song.trackCount() || caret.measure >= song.measureCount() ||
+        caret.staff >= song.track(caret.track).staffCount()) {
+        return;
+    }
+    const core::Staff& staff = song.track(caret.track).staff(caret.staff);
+    if (!staff.tuning()) {
+        emit editFailed(tr("Only a track with strings has a tuning."));
+        return;
+    }
+    std::optional<core::Tuning> chosen;
+    if (!tuning.trimmed().isEmpty()) {
+        chosen = readTuning(tuning);
+        if (!chosen) {
+            emit editFailed(tr("%1 is not a tuning: give open strings from the lowest, such as "
+                               "D2 A2 D3 G3 B3 E4.")
+                                .arg(tuning));
+            return;
+        }
+        if (chosen->stringCount() != staff.tuning()->stringCount()) {
+            emit editFailed(tr("A tuning that changes within a track keeps its %n strings.", "",
+                               staff.tuning()->stringCount()));
+            return;
+        }
+    }
+    const core::TuningChange what{.track = caret.track,
+                                  .staff = caret.staff,
+                                  .measure = caret.measure,
+                                  .tuning = chosen,
+                                  .keep = keepFrets ? core::Retune::Frets : core::Retune::Pitches};
+    std::unique_ptr<core::Command> command;
+    try {
+        command = core::makeTuningChange(song, what);
+    } catch (const std::invalid_argument&) {
+        const QString name = trackNames().value(static_cast<int>(caret.track));
         emit editFailed(keepFrets
                             ? tr("Some frets of %1 do not fit that tuning and capo.").arg(name)
                             : tr("That tuning cannot play every note of %1.").arg(name));

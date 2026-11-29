@@ -180,6 +180,8 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(QVariantMap caretTempo READ caretTempo NOTIFY caretChanged)
     Q_PROPERTY(int caretTripletFeel READ caretTripletFeel NOTIFY caretChanged)
     Q_PROPERTY(QString caretSection READ caretSection NOTIFY caretChanged)
+    /// The tuning in force at the caret's measure (ADR-0201); see tuningAt().
+    Q_PROPERTY(QVariantMap caretTuning READ caretTuning NOTIFY caretChanged)
     /// The volume and pan at the caret's beat (ADR-0193); see caretMix().
     Q_PROPERTY(QVariantMap caretMix READ caretMix NOTIFY caretChanged)
     // Selected measures (ADR-0036).
@@ -607,6 +609,20 @@ public:
     /// "Change tuning". A tuning that cannot play every note is refused through
     /// editFailed().
     Q_INVOKABLE void setTrackTuning(int track, const QString& tuning, int capo, bool keepFrets);
+    /// The tuning in force on a staff at a measure (ADR-0201): "fretted"
+    /// (false without strings), "notes" (its open strings from the lowest),
+    /// "preset" (the id of the preset it matches, else empty), "strings",
+    /// "own" (the measure changes the tuning; never the first) and "first"
+    /// (the first measure, where it is the staff's own).
+    Q_INVOKABLE [[nodiscard]] QVariantMap tuningAt(int track, int staff, int measure) const;
+    [[nodiscard]] QVariantMap caretTuning() const;
+    /// Retunes the caret's staff from the caret's measure until the next
+    /// change (ADR-0201) to `tuning`, a preset id or open strings from the
+    /// lowest, keeping its pitches or, with `keepFrets`, its frets; an empty
+    /// `tuning` takes the measure's change away. On the first measure it is
+    /// the staff's own tuning, the capo kept. One undo step, "Change tuning";
+    /// a tuning that cannot be refused through editFailed().
+    Q_INVOKABLE void setCaretTuning(const QString& tuning, bool keepFrets);
     /// The mixes previewTrackMix() last made, one per track.
     [[nodiscard]] std::span<const core::TrackMix> previewMixes() const { return previewMixes_; }
 
