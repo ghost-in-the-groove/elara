@@ -18,6 +18,7 @@ base speaks one vocabulary. American terms follow MusicXML.
 | salto de página | page break | `Break::Page` | A page, and so a system, that starts at a measure because the writer said so (ADR-0152) |
 | mantener con el anterior | keep with previous | `Break::Keep` | No system starts at the measure while it fits beside the one before (ADR-0152) |
 | ajuste de maquetación | layout adjustment | `MeasureLayout` | What a writer asks of the layout where its rules are not enough, stored on what it adjusts: a measure's break and spacing (ADR-0152) |
+| ajustes de la partitura | layout settings | `LayoutSettings` | The song's paper, staff size, margins, spacing density and least distances between staves and systems (ADR-0153); defaults are what the layout used before |
 | ámbito de maquetación | layout scope | `LayoutScope` | Whose measure layouts a view reads: a track's own when it is shown alone, the song's when staves of several tracks are (ADR-0152) |
 | justificar | justify | stretch | Stretch or tighten a system's spacing so that it fills the width (ADR-0014) |
 | incidencia de maquetación | layout issue | `LayoutIssue`, `layoutIssues()` | What a laid-out page could not keep: ink that must never touch overlapping (noteheads, fret numbers, syllables...), or a measure wider than the page (ADR-0150). Not an `Issue` of `validate()`, which is about the song |

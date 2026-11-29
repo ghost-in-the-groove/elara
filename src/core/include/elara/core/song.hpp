@@ -2,6 +2,7 @@
 #pragma once
 
 #include <elara/core/instrument.hpp>
+#include <elara/core/layout_settings.hpp>
 #include <elara/core/measure.hpp>
 #include <elara/core/measure_layout.hpp>
 #include <elara/core/names.hpp>
@@ -513,6 +514,11 @@ public:
     /// and std::invalid_argument when they are not one per measure.
     void setMeasureLayouts(LayoutScope scope, MeasureLayouts layouts);
 
+    /// Paper, staff size, margins, spacing and least distances (ADR-0153).
+    [[nodiscard]] const LayoutSettings& layoutSettings() const noexcept { return settings_; }
+    /// Throws std::invalid_argument as checkLayoutSettings() does.
+    void setLayoutSettings(const LayoutSettings& settings);
+
     // ---- Timeline ----------------------------------------------------------
     // Positions are (measure, offset in whole notes); measure == measureCount()
     // with offset 0 is the end of the song. Positions and times count measures
@@ -574,6 +580,7 @@ private:
     std::vector<MeasureHeader> headers_;
     std::vector<Track> tracks_;
     MeasureLayouts layouts_; // used when staves of several tracks are shown
+    LayoutSettings settings_;
 };
 
 /// The measure whose music measure `measure` of `staff`, a staff of `song`,

@@ -53,11 +53,12 @@ struct RenderOptions {
     std::size_t count = notation::kAllMeasures;
     std::string view = "standard";
     std::string layout = "line";
-    std::string paper = "a4";
-    double staffSpace = 1.75; // mm
-    bool fitStaves = false;   // a smaller staff space for many staves (ADR-0171) or a
-                              // measure wider than the page (ADR-0176)
-    double margin = 15.0;     // mm
+    // The song's layout settings unless given (ADR-0153).
+    std::optional<std::string> paper;
+    std::optional<double> staffSpace; // mm
+    bool fitStaves = false;           // a smaller staff space for many staves (ADR-0171) or a
+                                      // measure wider than the page (ADR-0176)
+    std::optional<double> margin;     // mm
     double width = 0.0;       // staff spaces, for the scroll and strips layouts; 0: the paper's
     double stripHeight = 0.0; // staff spaces, for the strips layout; 0: the paper's height
     std::size_t measuresPerSystem = 0;
@@ -475,10 +476,23 @@ selectStaves(const core::Song& song, const RenderOptions& options) {
     return notation::selectTracks(song, tracks, view);
 }
 
-notation::PageLayoutOptions pageLayoutOptions(const RenderOptions& options) {
-    notation::PageLayoutOptions page =
-        notation::pageOptions(options.paper == "letter" ? notation::kLetter : notation::kA4,
-                              options.staffSpace, options.margin);
+// The song's layout settings, with what the options give instead (ADR-0153).
+core::LayoutSettings layoutSettings(const RenderOptions& options, const core::Song& song) {
+    core::LayoutSettings settings = song.layoutSettings();
+    if (options.paper) {
+        const notation::Paper paper =
+            *options.paper == "letter" ? notation::kLetter : notation::kA4;
+        settings.paperWidth = paper.width;
+        settings.paperHeight = paper.height;
+    }
+    settings.staffSpace = options.staffSpace.value_or(settings.staffSpace);
+    settings.margin = options.margin.value_or(settings.margin);
+    return settings;
+}
+
+notation::PageLayoutOptions pageLayoutOptions(const RenderOptions& options,
+                                              const core::LayoutSettings& settings) {
+    notation::PageLayoutOptions page = notation::pageOptions(settings);
     page.firstMeasure = options.first;
     page.measureCount = options.count;
     page.measuresPerSystem = options.measuresPerSystem;
@@ -509,10 +523,12 @@ int runRender(bool json, RenderOptions options) {
             std::format("no measure {}: the song has {}", options.first, song->measureCount()));
     }
     const bool paged = options.layout != "line";
-    const notation::Paper paper = options.paper == "letter" ? notation::kLetter : notation::kA4;
+    const core::LayoutSettings settings = layoutSettings(options, *song);
+    const notation::Paper paper{.width = settings.paperWidth, .height = settings.paperHeight};
+    double staffSpace = settings.staffSpace; // mm, smaller where it is fitted
+    const double margin = settings.margin;
     if (options.fitStaves && !paged) {
-        options.staffSpace = notation::fittedStaffSpace(*song, *selection, paper,
-                                                        options.staffSpace, options.margin);
+        staffSpace = notation::fittedStaffSpace(*song, *selection, paper, staffSpace, margin);
     }
     const std::filesystem::path metadata =
         options.metadata.empty() ? defaultFontMetadata() : std::filesystem::path(options.metadata);
@@ -523,28 +539,25 @@ int runRender(bool json, RenderOptions options) {
     std::vector<notation::DisplayList> pages;
     std::optional<notation::PageLayoutOptions> laidOut;
     if (paged) {
-        const notation::PageLayoutOptions page = pageLayoutOptions(options);
+        const notation::PageLayoutOptions page = pageLayoutOptions(options, settings);
         if (page.width <= 2 * page.margin) {
             return usageError("the margins leave no room on the page");
         }
         // The staff space that fits the staves and the widest measure, as the
         // app lays it out (ADR-0171, ADR-0176). A scroll as wide as asked is
         // paper that wide.
-        notation::PaperFit fit{.paper = paper,
-                               .staffSpace = options.staffSpace,
-                               .margin = options.margin,
-                               .fit = options.fitStaves};
+        notation::PaperFit fit{
+            .paper = paper, .staffSpace = staffSpace, .margin = margin, .fit = options.fitStaves};
         if (page.height == 0.0 && options.width > 0.0) {
-            fit.paper.width = options.width * options.staffSpace;
+            fit.paper.width = options.width * staffSpace;
         }
         notation::FittedPages fitted = notation::layoutFitted(*song, *selection, *font, fit, page);
-        options.staffSpace = fitted.staffSpace;
+        staffSpace = fitted.staffSpace;
         laidOut = fitted.options;
         if (options.layout == "strips") {
-            const double height =
-                options.stripHeight > 0.0
-                    ? options.stripHeight
-                    : notation::pageOptions(paper, options.staffSpace, options.margin).height;
+            const double height = options.stripHeight > 0.0
+                                      ? options.stripHeight
+                                      : notation::pageOptions(paper, staffSpace, margin).height;
             pages = notation::cutIntoStrips(fitted.pages.front(), height);
         } else {
             pages = std::move(fitted.pages);
@@ -586,7 +599,7 @@ int runRender(bool json, RenderOptions options) {
         if (!outlines) {
             return fail(outlines.error());
         }
-        const notation::PdfOptions pdf{.staffSpace = options.staffSpace * 72.0 / 25.4,
+        const notation::PdfOptions pdf{.staffSpace = staffSpace * 72.0 / 25.4,
                                        .margin = paged ? 0.0 : 2.0, // pages have their own
                                        .title = song->info().title,
                                        .compress = io::zlibCompress};
@@ -645,7 +658,7 @@ int runRender(bool json, RenderOptions options) {
         }
         out.field("view", options.view).field("layout", options.layout);
         if (options.fitStaves) {
-            out.field("staffSpace", options.staffSpace);
+            out.field("staffSpace", staffSpace);
         }
         if (options.cursorAt >= 0.0) {
             out.key("cursor").raw(cursorReport(*song, pages, options.cursorAt).json);
@@ -692,7 +705,7 @@ int runRender(bool json, RenderOptions options) {
                                  jsonNumber(list.width), jsonNumber(list.bottom - list.top));
     }
     if (options.fitStaves) {
-        std::cout << std::format("  staff space {} mm\n", jsonNumber(options.staffSpace));
+        std::cout << std::format("  staff space {} mm\n", jsonNumber(staffSpace));
     }
     std::array<std::size_t, kRoleCount> counts{};
     for (const notation::DisplayList& page : pages) {
@@ -760,19 +773,22 @@ void addRenderCommands(CLI::App& app, Context& context) {
                      "on one endless page) or strips (that page cut between systems)")
         ->check(CLI::IsMember({"line", "page", "scroll", "strips"}))
         ->capture_default_str();
-    render->add_option("--paper", options->paper, "Page size: a4 or letter")
-        ->check(CLI::IsMember({"a4", "letter"}))
-        ->capture_default_str();
-    render->add_option("--staff-space", options->staffSpace, "Staff space in mm")
-        ->check(CLI::Range(0.5, 10.0))
-        ->capture_default_str();
+    render
+        ->add_option("--paper", options->paper,
+                     "Page size: a4 or letter (default: the song's layout settings, A4 unless set)")
+        ->check(CLI::IsMember({"a4", "letter"}));
+    render
+        ->add_option("--staff-space", options->staffSpace,
+                     "Staff space in mm (default: the song's, 1.75 unless set)")
+        ->check(CLI::Range(0.5, 10.0));
     render->add_flag("--fit-staves", options->fitStaves,
                      "Make the staff space smaller when the staves shown would not leave two "
                      "systems a page, or a measure would not fit the page's width, as the app "
                      "does");
-    render->add_option("--margin", options->margin, "Page margins in mm")
-        ->check(CLI::Range(0.0, 100.0))
-        ->capture_default_str();
+    render
+        ->add_option("--margin", options->margin,
+                     "Page margins in mm (default: the song's, 15 unless set)")
+        ->check(CLI::Range(0.0, 100.0));
     render
         ->add_option("--width", options->width,
                      "Width of the scroll and strips layouts in staff spaces (default: the "

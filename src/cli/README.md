@@ -91,8 +91,9 @@ as the notation engine does (ADR-0012, ADR-0013), from measure `--first`
 `--tracks` takes whole tracks instead (every staff of each, tablature only where
 a staff has a tuning). `--layout line` (the default) puts the measures on one
 line at their natural spacing; `--layout page` breaks them into systems on
-pages of `--paper` with staff spaces `--staff-space` mm apart and `--margin` mm
-margins, with the title and credits on the first page (unless `--no-credits`);
+pages of the song's layout settings (ADR-0153), or of `--paper` with staff
+spaces `--staff-space` mm apart and `--margin` mm margins where those are
+given, with the title and credits on the first page (unless `--no-credits`);
 `--fit-staves` makes the staff space smaller when the staves shown would not
 leave two systems a page, as the app does for every track at once (ADR-0171),
 or when a measure would be wider than the page (ADR-0176), and reports it as
@@ -175,7 +176,11 @@ or `sign <m> none`, `jump <m> <da-capo|dal-segno|dal-segno-segno|none>
 `section <m> [name]`, `break <m> system|page|keep|auto [track <t>]` (a system
 or page break before the measure, or keeping it beside the one before, in the
 measure layouts of the track when it is shown alone or of the song when several
-tracks are, ADR-0152), `undo`, `redo`,
+tracks are, ADR-0152), `layout-settings <key> <value>` (the song's layout
+settings, ADR-0153: `paper a4|letter|<width>x<height>` in mm, `staff-space`
+and `margin` in mm, `density` 70 to 150 %, `staff-distance`, `staff-gap`,
+`system-distance` and `system-gap` in staff spaces, `last-system-fill` 0 to
+1), `undo`, `redo`,
 `save`. A malformed step exits with 2, a step the song rejects
 (missing track, nothing to undo) with 1. `time` and `key` change the signature
 from measure `m` until the next change of it, as the app does; a step that

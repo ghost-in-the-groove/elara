@@ -257,6 +257,22 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
     };
     relayout(both, "lay out one track on A4 pages again after an edit");
     relayout(score, "lay out all 20 staves on A4 pages again after an edit");
+
+    // Layout settings (ADR-0153): each call lays out with the other of two
+    // densities, which starts the cache again, as a change of settings does.
+    elara::notation::PageLayoutOptions looser = pages;
+    looser.density = 1.2;
+    const auto resettle = [&](std::span<const StaffSelection> staves, const char* what) {
+        elara::notation::PageLayoutCache cache;
+        bool flip = false;
+        (void)cache.layout(before, staves, font, pages);
+        BENCHMARK(what) {
+            flip = !flip;
+            return cache.layout(before, staves, font, flip ? looser : pages);
+        };
+    };
+    resettle(both, "lay out one track on A4 pages again after a change of layout settings");
+    resettle(score, "lay out all 20 staves on A4 pages again after a change of layout settings");
 }
 
 // PDF (ADR-0074): the font's outlines read once, then the A4 pages of one

@@ -185,6 +185,9 @@ core::Song richSong() {
     song.track(2).staff(0).measure(4).repeat = MeasureRepeat::TwoSecond;
     song.track(3).staff(0).measure(4).voices[0].beats = {
         beat("breve", {Note{.pitch = Pitch::fromMidi(36)}, Note{.pitch = Pitch::fromMidi(42)}})};
+    // Layout settings (ADR-0153): US letter, looser, the last system stretched sooner.
+    song.setLayoutSettings(LayoutSettings{
+        .paperWidth = 215.9, .paperHeight = 279.4, .density = 120, .lastSystemFill = 0.8});
     // Layout adjustments (ADR-0152): the song's, and the bass's own.
     std::vector<MeasureLayout> layouts(5);
     layouts[2].breakBefore = Break::System;
@@ -477,6 +480,41 @@ TEST_CASE("Measure layouts are checked as they are read", "[io][native]") {
         "staves":[{"clef":"treble"}]}]})");
     REQUIRE_FALSE(track.has_value());
     CHECK(track.error().message.starts_with("tracks[0].layout[0].measure:"));
+}
+
+TEST_CASE("Layout settings are written as the ones that differ", "[io][native]") {
+    // A11.
+    const auto json = songToJson(richSong());
+    CHECK(
+        json.find(
+            R"("layoutSettings":{"paperWidth":215.9,"paperHeight":279.4,"density":120,"lastSystemFill":0.8},"measures":[)") !=
+        std::string::npos);
+    const auto loaded = songFromJson(json);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->layoutSettings() == richSong().layoutSettings());
+
+    // None differs: no "layoutSettings", and a file without it reads the defaults.
+    core::Song song = richSong();
+    song.setLayoutSettings({});
+    CHECK(songToJson(song).find("layoutSettings") == std::string::npos);
+    const auto plain = songFromJson(R"({"format":"elara","formatVersion":1})");
+    REQUIRE(plain.has_value());
+    CHECK(plain->layoutSettings() == core::LayoutSettings{});
+}
+
+TEST_CASE("Layout settings are checked as they are read", "[io][native]") {
+    const auto error = [](std::string_view settings) {
+        const auto result = songFromJson(
+            std::format(R"({{"format":"elara","formatVersion":1,"layoutSettings":{}}})", settings));
+        REQUIRE_FALSE(result.has_value());
+        return result.error().message;
+    };
+    CHECK(error(R"({"density":200})").starts_with("layoutSettings.density:"));
+    CHECK(error(R"({"staffSpace":"big"})").starts_with("layoutSettings.staffSpace:"));
+    CHECK(error(R"({"lastSystemFill":2})").starts_with("layoutSettings.lastSystemFill:"));
+    // A margin over a third of A4's width: wrong only against the paper.
+    CHECK(error(R"({"margin":90})").starts_with("layoutSettings: layout settings: the margin"));
+    CHECK(error("[]").starts_with("layoutSettings:"));
 }
 
 TEST_CASE("Unknown keys are ignored for forward compatibility", "[io][native]") {

@@ -5,7 +5,7 @@
 # of their own so that tests run them without the executable.
 add_library(elara_cli_steps STATIC src/edit_steps.cpp)
 target_include_directories(elara_cli_steps PUBLIC src)
-target_link_libraries(elara_cli_steps PUBLIC elara::core)
+target_link_libraries(elara_cli_steps PUBLIC elara::core elara::notation)
 elara_target_warnings(elara_cli_steps)
 
 # The --json output's writer (escaping, commas, numbers), tested on its own.

@@ -322,7 +322,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] System and page breaks stored per measure, in files and the CLI (ADR-0152)
   - [ ] The line breaker keeps the stored breaks; the cache follows them
   - [ ] Lock the breaks of a range, and unlock them
-  - [ ] Layout settings of a song: staff size, margins, spacing, in the CLI
+  - [x] Layout settings of a song: staff size, margins, spacing, in the CLI (ADR-0153)
   - [ ] The app and PDF export read the layout settings; a dialog sets them
   - [ ] Room before a beat
   - [ ] Room survives edits, copy and paste
