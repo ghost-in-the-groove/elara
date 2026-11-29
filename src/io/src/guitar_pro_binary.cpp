@@ -297,6 +297,26 @@ struct ChannelData {
     int balance = 8; // 0 (left) to 16 (right)
 };
 
+// A mix table's volume or balance: the value it sets at its beat and how many
+// of the voice's beats it takes to get there (0 at once).
+struct MixTableRead {
+    std::size_t measure = 0;
+    Fraction offset{};
+    std::size_t voice = 0;
+    core::MixParameter parameter = core::MixParameter::Volume;
+    double value = 0.0;
+    int beats = 0;
+};
+
+// A place in the song: a measure and whole notes into it.
+struct Place {
+    std::size_t measure = 0;
+    Fraction offset{};
+
+    friend bool operator==(const Place&, const Place&) = default;
+    friend auto operator<=>(const Place&, const Place&) = default;
+};
+
 struct TrackData {
     std::string name;
     bool percussion = false;
@@ -305,7 +325,7 @@ struct TrackData {
     std::vector<int> strings; // open strings as MIDI numbers, string 1 (highest) first
     int capo = 0;
     int program = 0;
-    std::vector<core::MixChange> mixChanges; // from its mix tables (ADR-0191)
+    std::vector<MixTableRead> mixTables; // volume and balance (ADR-0191, ADR-0194)
     std::vector<Measure> measures;
     std::array<std::array<StringState, kStrings>, 2> voices{};
     long long pitchSum = 0;
@@ -752,7 +772,7 @@ private:
             readBeatEffects(beat.effects, defaults, track.name, m);
         }
         if ((flags & 0x10U) != 0) {
-            readMixTable(track, offset, m);
+            readMixTable(track, offset, v, m);
         }
         // The beat before, in this measure or at the end of the previous one.
         const Beat* previous = nullptr;
@@ -957,7 +977,7 @@ private:
     // from there on, each -1 when it does not change, and how many beats each
     // change takes. Volume and balance count sixteenths, as the channel
     // table's do; they are the track's mix changes (ADR-0191).
-    void readMixTable(TrackData& track, const Fraction& offset, std::size_t m) {
+    void readMixTable(TrackData& track, const Fraction& offset, std::size_t v, std::size_t m) {
         const std::string& who = track.name;
         const int instrument = in_.i8();
         if (version_ >= 500) {
@@ -997,29 +1017,30 @@ private:
         if (instrument >= 0) {
             warnings_.add(who, "instrument changes dropped", m);
         }
-        const auto change = [&](core::MixParameter parameter, double value) {
-            const core::MixChange made{
-                .measure = m, .offset = offset, .parameter = parameter, .value = value};
+        const auto change = [&](core::MixParameter parameter, double value, int beats) {
+            const MixTableRead made{.measure = m,
+                                    .offset = offset,
+                                    .voice = v,
+                                    .parameter = parameter,
+                                    .value = value,
+                                    .beats = std::max(beats, 0)};
             // One change of a parameter at a place: the last voice's.
-            const auto same = std::ranges::find_if(track.mixChanges, [&](const core::MixChange& c) {
+            const auto same = std::ranges::find_if(track.mixTables, [&](const MixTableRead& c) {
                 return c.measure == m && c.offset == offset && c.parameter == parameter;
             });
-            if (same != track.mixChanges.end()) {
+            if (same != track.mixTables.end()) {
                 *same = made;
             } else {
-                track.mixChanges.push_back(made);
+                track.mixTables.push_back(made);
             }
         };
         if (values[0] >= 0) {
             change(core::MixParameter::Volume,
-                   static_cast<double>(std::clamp(values[0], 0, 16)) / 16.0);
+                   static_cast<double>(std::clamp(values[0], 0, 16)) / 16.0, transitions[0]);
         }
         if (values[1] >= 0) {
             change(core::MixParameter::Pan,
-                   static_cast<double>(std::clamp(values[1], 0, 16) - 8) / 8.0);
-        }
-        if ((values[0] >= 0 && transitions[0] > 0) || (values[1] >= 0 && transitions[1] > 0)) {
-            warnings_.add(who, "gradual volume and pan changes written as sudden ones", m);
+                   static_cast<double>(std::clamp(values[1], 0, 16) - 8) / 8.0, transitions[1]);
         }
         if (bpm < 0) {
             return;
@@ -1360,6 +1381,97 @@ private:
 
     // ---- The song ------------------------------------------------------------------
 
+    // Where a mix table that takes some beats gets to its value: the start of
+    // the beat that many of its voice's beats after the table's own. One that
+    // runs past the song's last beat gets there at the start of that beat.
+    [[nodiscard]] Place endOfTransition(const TrackData& track, const MixTableRead& table) const {
+        Place last{.measure = table.measure, .offset = table.offset};
+        int left = table.beats;
+        for (std::size_t m = table.measure; m < track.measures.size(); ++m) {
+            Fraction at{};
+            for (const Beat& beat : track.measures[m].voices[table.voice].beats) {
+                if (m == table.measure && at < table.offset) {
+                    at += beat.duration.length();
+                    continue;
+                }
+                if (left == 0) {
+                    return {.measure = m, .offset = at};
+                }
+                last = {.measure = m, .offset = at};
+                at += beat.duration.length();
+                --left;
+            }
+            if (left == 0 && m + 1 < headers_.size()) {
+                return {.measure = m + 1, .offset = Fraction{}};
+            }
+        }
+        return last;
+    }
+
+    // A track's mix changes from its mix tables (ADR-0191). A table that takes
+    // some beats moves the value in a straight line from what it was at the
+    // table to its own, reached at the end of the transition (ADR-0194); cut
+    // short by the parameter's next table, it moves on to that table's value.
+    std::vector<core::MixChange> mixChangesOf(TrackData& track, const Song& song) {
+        // A mix table past the end of an overfull measure has no place.
+        std::erase_if(track.mixTables, [&](const MixTableRead& table) {
+            return table.measure >= song.measureCount() ||
+                   table.offset >= song.measureHeader(table.measure).timeSignature.measureLength();
+        });
+        std::ranges::stable_sort(track.mixTables, [](const MixTableRead& a, const MixTableRead& b) {
+            return Place{.measure = a.measure, .offset = a.offset} <
+                   Place{.measure = b.measure, .offset = b.offset};
+        });
+        std::vector<core::MixChange> changes;
+        for (const core::MixParameter parameter :
+             {core::MixParameter::Volume, core::MixParameter::Pan}) {
+            std::vector<const MixTableRead*> tables;
+            for (const MixTableRead& table : track.mixTables) {
+                if (table.parameter == parameter) {
+                    tables.push_back(&table);
+                }
+            }
+            double current =
+                parameter == core::MixParameter::Volume ? track.mix.volume : track.mix.pan;
+            for (std::size_t i = 0; i < tables.size(); ++i) {
+                const MixTableRead& table = *tables[i];
+                const Place at{.measure = table.measure, .offset = table.offset};
+                const core::MixChange sudden{.measure = table.measure,
+                                             .offset = table.offset,
+                                             .parameter = parameter,
+                                             .value = table.value};
+                const double from = current;
+                current = table.value;
+                if (table.beats == 0 || table.value == from) {
+                    changes.push_back(sudden);
+                    continue;
+                }
+                const Place end = endOfTransition(track, table);
+                if (end == at) {
+                    warnings_.add(track.name,
+                                  "gradual volume and pan changes written as sudden ones",
+                                  table.measure);
+                    changes.push_back(sudden);
+                    continue;
+                }
+                core::MixChange start = sudden;
+                start.value = from;
+                start.gradual = true;
+                changes.push_back(start);
+                const bool cutShort =
+                    i + 1 < tables.size() && end >= Place{.measure = tables[i + 1]->measure,
+                                                          .offset = tables[i + 1]->offset};
+                if (!cutShort) {
+                    core::MixChange reached = sudden;
+                    reached.measure = end.measure;
+                    reached.offset = end.offset;
+                    changes.push_back(reached);
+                }
+            }
+        }
+        return changes;
+    }
+
     Song build() {
         Song song;
         song.info() = std::move(info_);
@@ -1390,13 +1502,7 @@ private:
         for (std::size_t t = 0; t < tracks_.size(); ++t) {
             TrackData& track = tracks_[t];
             core::Track& written = song.track(t);
-            // A mix table past the end of an overfull measure has no place.
-            std::erase_if(track.mixChanges, [&](const core::MixChange& change) {
-                return change.measure >= song.measureCount() ||
-                       change.offset >=
-                           song.measureHeader(change.measure).timeSignature.measureLength();
-            });
-            song.setMixChanges(t, std::move(track.mixChanges));
+            song.setMixChanges(t, mixChangesOf(track, song));
             if (!written.staff(0).tuning().has_value()) {
                 for (Measure& measure : track.measures) {
                     for (Voice& voice : measure.voices) {

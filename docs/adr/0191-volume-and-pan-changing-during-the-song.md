@@ -66,8 +66,9 @@ the player take the level of each track from them:
 - Guitar Pro 3 to 5: a mix table's volume and balance (in sixteenths, as the
   track's own, ADR-0020) at its beat. A table that reaches them over some beats
   is written as a sudden change, with the warning "gradual volume and pan
-  changes written as sudden ones"; a table's instrument change is dropped with
-  "instrument changes dropped".
+  changes written as sudden ones" (since ADR-0194, a gradual change that
+  reaches the value over those beats); a table's instrument change is dropped
+  with "instrument changes dropped".
 - MIDI: channel volume (controller 7) and pan (10) sent after the channel's
   first note, at their tick in the measures, valued as at the start (ADR-0020).
   Of several at one place the last counts, one that leaves the value as it was
@@ -110,8 +111,8 @@ sets or removes one (ADR-0003).
   output that does not depend on the block size.
 - The song panel's faders set the values at the start. The app shows a
   track's changes in the song panel and edits them at the caret (ADR-0193).
-- Guitar Pro 3 to 5 transitions are the next step and can write gradual
-  changes into the same list. MusicXML files keep sudden changes both ways;
+- Guitar Pro 3 to 5 transitions write gradual changes into the same list
+  (ADR-0194). MusicXML files keep sudden changes both ways;
   gradual ones come back from them sudden.
 - A gradual change moves linearly in time when played and linearly in the
   score's time when exported to MIDI; they part only where the tempo changes
