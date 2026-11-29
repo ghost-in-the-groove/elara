@@ -23,6 +23,9 @@
 
 using elara::core::Beat;
 using elara::core::Duration;
+using elara::core::Fraction;
+using elara::core::MixChange;
+using elara::core::MixParameter;
 using elara::core::Note;
 using elara::core::NoteValue;
 using elara::core::Pitch;
@@ -74,6 +77,21 @@ std::shared_ptr<const Song> open(const std::string& name, std::size_t measures) 
         }
     }
     return std::make_shared<const Song>(std::move(song));
+}
+
+// One track of `measures` measures of four quarter notes, C4 up.
+Song quarters(std::size_t measures) {
+    Song song;
+    song.addTrack(Track("Lead", {}, {elara::core::Staff{}}));
+    song.appendMeasures(measures);
+    for (std::size_t m = 0; m < song.measureCount(); ++m) {
+        auto& voice = song.track(0).staff(0).measure(m).voices[0];
+        for (int beat = 0; beat < 4; ++beat) {
+            voice.beats.push_back(Beat{.duration = Duration(NoteValue::Quarter),
+                                       .notes = {Note{.pitch = Pitch::fromMidi(60 + beat)}}});
+        }
+    }
+    return song;
 }
 
 std::vector<StaffSelection> everyStaff(const Song& song) {
@@ -163,6 +181,64 @@ TEST_CASE("An edit lays out again only the measures and systems around it",
     CHECK(cache.layout(longer, staves, bravura(), options) ==
           layoutPages(*longer, staves, bravura(), options));
     CHECK(cache.lastReuse().measured == 97);
+}
+
+TEST_CASE("A repeat start after a double barline measures the measure before it again",
+          "[notation][pages][incremental]") {
+    // The double barline closing measure 49 gives way to the repeat start
+    // opening measure 50, so the width of 49 depends on it.
+    Song song = quarters(96);
+    song.measureHeader(49).doubleBar = true;
+    const std::vector<StaffSelection> staves = everyStaff(song);
+    const PageLayoutOptions options;
+    PageLayoutCache cache;
+    (void)cache.layout(std::make_shared<const Song>(song), staves, bravura(), options);
+
+    for (const bool start : {true, false}) {
+        song.measureHeader(50).repeatStart = start;
+        auto edited = std::make_shared<const Song>(song);
+        CHECK(cache.layout(edited, staves, bravura(), options) ==
+              layoutPages(*edited, staves, bravura(), options));
+        CHECK(cache.lastReuse().measured == 3); // 49, 50 and 51
+    }
+}
+
+TEST_CASE("A sound change lays out again only the measures around it",
+          "[notation][pages][incremental]") {
+    // ADR-0208: drawn above the staff, it is not in the measure's notes.
+    Song song = quarters(96);
+    const std::vector<StaffSelection> staves = everyStaff(song);
+    const PageLayoutOptions options;
+    PageLayoutCache cache;
+    (void)cache.layout(std::make_shared<const Song>(song), staves, bravura(), options);
+    const std::size_t systems = cache.lastReuse().systems;
+
+    const auto change = [](int program) {
+        return MixChange{.measure = 50,
+                         .offset = Fraction(1, 4),
+                         .parameter = MixParameter::Program,
+                         .value = static_cast<double>(program)};
+    };
+    const MixChange volume{.measure = 20, .parameter = MixParameter::Volume, .value = 0.5};
+    for (const std::vector<MixChange>& changes :
+         {std::vector<MixChange>{change(29)}, std::vector<MixChange>{change(30)},
+          std::vector<MixChange>{volume, change(30)}, std::vector<MixChange>{volume}}) {
+        CAPTURE(changes.size());
+        song.setMixChanges(0, changes);
+        auto edited = std::make_shared<const Song>(song);
+        CHECK(cache.layout(edited, staves, bravura(), options) ==
+              layoutPages(*edited, staves, bravura(), options));
+        const PageLayoutCache::Reuse reuse = cache.lastReuse();
+        if (changes.size() == 2) {
+            CHECK(reuse.measured == 0); // a volume change is not drawn
+            CHECK(reuse.laidOut == 0);
+        } else {
+            CHECK(reuse.measured == 2); // 50 and 51
+            CHECK(reuse.laidOut >= 1);
+            CHECK(reuse.laidOut <= 3);
+        }
+        CHECK(reuse.systems == systems);
+    }
 }
 
 TEST_CASE("An edit to the tempo a gradual change goes to lays out the ramp's systems again",

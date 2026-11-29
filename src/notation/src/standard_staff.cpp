@@ -459,7 +459,9 @@ public:
                       track.instrument().kind == core::InstrumentKind::Percussion),
           offset_(percussion_ ? 0 : track.instrument().writtenOffset), techniques_(techniques),
           rolls_(!percussion_ && track.instrument().kind != core::InstrumentKind::Fretted),
-          lanes_(font), dynamics_(font), aboveRow_(font, staff.isFretted() && !percussion_),
+          lanes_(font), dynamics_(font),
+          aboveRow_(font, staff.isFretted() && !percussion_,
+                    lowerStaff ? std::span<const core::MixChange>() : track.mixChanges()),
           lyrics_(staff) {}
 
     double header(std::size_t first) override;
@@ -2980,7 +2982,7 @@ private:
     bool rolls_; // strums are arpeggio lines (ADR-0076), not arrows above the staff
     TechniqueLanes lanes_;
     DynamicMarks dynamics_;
-    AboveRow aboveRow_; // chord symbols and beat text (ADR-0080, ADR-0081)
+    AboveRow aboveRow_; // chord symbols, beat text, tuning and sound changes
     LyricsRow lyrics_;  // ADR-0084
     std::size_t measureIndex_ = 0;
     core::MeasureRepeat repeat_ = core::MeasureRepeat::None; // the sign of the measure read

@@ -39,6 +39,14 @@ undone as one step, saved, sequenced as points in seconds and played.
   where it lands. The set is stereo when all its sounds are (ADR-0207).
 - The player keeps a track's sounds when the programs it plays are the same
   (ADR-0120).
+- The score names the sound a change brings above the track's first staff:
+  the program's General MIDI name ("Overdriven Guitar"), upright where a
+  beat's text is in italics, starting at the column where the change is,
+  which gets a column of its own between notes. It shares the rows of the
+  beat texts and tuning changes (ADR-0081, ADR-0201), lower than a text on
+  the same column, and is drawn once, over the standard notation when the
+  system shows it, otherwise over the tablature. The display list's role for
+  it is `sound`. Volume and pan changes are not drawn.
 - In files, a program at the very start of the song is the instrument's (in
   MIDI, a channel's last program before its first note) and a later one is a
   sound change; one that keeps the program in force is none. MIDI export
@@ -53,4 +61,6 @@ undone as one step, saved, sequenced as points in seconds and played.
   guitars (ADR-0203): the set holds one sound with the drive and one without.
 - A track with program changes holds one sound per program; a SoundFont shares
   its samples among them (ADR-0146), so each costs a synthesizer, not a copy.
-- The score's marks and the app's editing follow in their own changes.
+- The app's editing follows in its own change.
+- A sound change lays out again only the measure it is in and the one after,
+  as an edit of the measure's notes does (ADR-0052).

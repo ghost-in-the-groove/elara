@@ -73,8 +73,8 @@ inline std::optional<core::Note> stepBelow(const core::Staff& staff, const core:
 
 /// One edit of the kinds an editor makes, at a random place: a measure's
 /// notes, a note's or beat's effects, lyrics, chord symbols, a second voice, a
-/// measure's header or a staff's clef. Returns what it did, to name it when a
-/// check fails.
+/// measure's header, a staff's clef or a track's sound changes. Returns what it did, to name it
+/// when a check fails.
 inline std::string edit(core::Song& song, std::mt19937& random) {
     using namespace elara::core;
     const std::size_t m = pick(random, song.measureCount());
@@ -83,7 +83,7 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
     const std::size_t s = pick(random, track.staffCount());
     Staff& staff = track.staff(s);
     MeasureHeader& header = song.measureHeader(m);
-    const std::size_t which = pick(random, 20);
+    const std::size_t which = pick(random, 21);
     // What the edit did, at measure m of track t, staff s (from 0).
     const auto did = [&](std::string_view what) {
         return std::format("{} at measure {} of track {}, staff {}", what, m, t, s);
@@ -262,6 +262,32 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
                                whose);
         }
         song.setMeasureLayouts(scope, MeasureLayouts(std::move(layouts)));
+        return did(what);
+    }
+    case 19: { // a sound change on a beat of the measure, or none (ADR-0208)
+        std::vector<MixChange> changes = track.mixChanges();
+        std::erase_if(changes, [m](const MixChange& change) {
+            return change.measure == m && change.parameter == MixParameter::Program;
+        });
+        std::string what = "no sound change";
+        const std::vector<Beat>& beats = track.staff(0).measure(m).voices[0].beats;
+        if (track.instrument().kind != InstrumentKind::Percussion && pick(random, 3) != 0) {
+            const std::size_t b = beats.empty() ? 0 : pick(random, beats.size());
+            Fraction at;
+            for (std::size_t i = 0; i < b; ++i) {
+                at += beats[i].duration.length();
+            }
+            if (at >= header.timeSignature.measureLength()) {
+                at = Fraction();
+            }
+            const auto program = static_cast<int>(pick(random, 128));
+            changes.push_back(MixChange{.measure = m,
+                                        .offset = at,
+                                        .parameter = MixParameter::Program,
+                                        .value = static_cast<double>(program)});
+            what = std::format("a sound change to program {} at beat {}", program, b);
+        }
+        song.setMixChanges(t, std::move(changes));
         return did(what);
     }
     default:

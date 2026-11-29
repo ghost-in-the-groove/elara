@@ -63,9 +63,11 @@ enum class Role : std::uint8_t {
     Parenthesis,   ///< the parentheses round the notehead of a ghost note (ADR-0099)
     Tuning,        ///< a tuning change above a staff: each retuned string's circled number
                    ///< and new note, "(6) = D" (ADR-0201)
+    Sound,         ///< a sound change above a track's first staff: the General MIDI name of
+                   ///< the program it plays from there, "Overdriven Guitar" (ADR-0208)
 };
 
-inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Tuning) + 1;
+inline constexpr std::size_t kRoleCount = static_cast<std::size_t>(Role::Sound) + 1;
 
 /// The role's name in JSON and SVG output ("staffLine", "fretNumber").
 [[nodiscard]] std::string_view roleName(Role role) noexcept;

@@ -923,6 +923,26 @@ TEST_CASE("Edits say whether they change what the pages show and what plays", "[
     CHECK(Document(original).lastChanges() == Changes{});
     doc.execute(std::make_unique<InsertMeasures>(0, 1));
     CHECK(last() == Changes{});
+
+    // Volume and pan during the song are not drawn; a sound change is
+    // (ADR-0208), and so is taking it away, undone or redone.
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    using elara::core::SetMixChanges;
+    const MixChange volume{.measure = 1, .value = 0.5};
+    const MixChange sound{.measure = 2, .parameter = MixParameter::Program, .value = 29};
+    doc.execute(std::make_unique<SetMixChanges>(0, std::vector{volume}));
+    CHECK(last() == Changes{.notation = false, .sound = true});
+    doc.execute(std::make_unique<SetMixChanges>(0, std::vector{volume, sound}));
+    CHECK(last() == Changes{});
+    doc.undo();
+    CHECK(last() == Changes{});
+    doc.redo();
+    CHECK(last() == Changes{});
+    doc.execute(std::make_unique<SetMixChanges>(0, std::vector{sound}));
+    CHECK(last() == Changes{.notation = false, .sound = true});
+    doc.execute(std::make_unique<SetMixChanges>(0, std::vector<MixChange>{}));
+    CHECK(last() == Changes{});
 }
 
 TEST_CASE("Mix changes are one undoable edit and come back with removed measures",

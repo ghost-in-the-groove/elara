@@ -600,12 +600,50 @@ bool sameTracks(const core::Song& before, const core::Song& now,
 
 constexpr std::size_t kNone = std::numeric_limits<std::size_t>::max();
 
+// Marks in `measures` those where the sound changes of two versions of a
+// track differ (ADR-0208): one added, taken away or to another program. The
+// lists are in order of place, so one walk compares them.
+void markSoundChanges(const core::Track& was, const core::Track& is, std::vector<bool>& measures) {
+    const std::vector<core::MixChange>& a = was.mixChanges();
+    const std::vector<core::MixChange>& b = is.mixChanges();
+    if (a == b) {
+        return;
+    }
+    const auto next = [](auto it, auto end) {
+        return std::ranges::find(it, end, core::MixParameter::Program, &core::MixChange::parameter);
+    };
+    const auto mark = [&measures](std::size_t m) {
+        if (m < measures.size()) {
+            measures[m] = true;
+        }
+    };
+    auto i = next(a.begin(), a.end());
+    auto j = next(b.begin(), b.end());
+    while (i != a.end() || j != b.end()) {
+        if (j == b.end() || (i != a.end() && core::mixChangeBefore(*i, *j))) {
+            mark(i->measure);
+            i = next(i + 1, a.end());
+        } else if (i == a.end() || core::mixChangeBefore(*j, *i)) {
+            mark(j->measure);
+            j = next(j + 1, b.end());
+        } else {
+            if (i->value != j->value) {
+                mark(i->measure);
+            }
+            i = next(i + 1, a.end());
+            j = next(j + 1, b.end());
+        }
+    }
+}
+
 // What differs between two versions of a song with as many measures.
 struct Changes {
     std::vector<bool> measures;       // a header or a staff's content
     std::size_t firstHeader = kNone;  // the first measure whose header differs
     std::vector<std::size_t> firstOn; // per staff, the first measure whose content differs
-    std::vector<bool> clefs;          // a staff's clef change (ADR-0087)
+    // What the measure before reads of a measure to close: a staff's clef
+    // change (ADR-0087), a repeat start that a double barline gives way to.
+    std::vector<bool> closing;
 
     // Whether any of measures [from, to) differs, clipped to the song.
     [[nodiscard]] bool any(std::size_t from, std::size_t to) const {
@@ -625,7 +663,7 @@ Changes changesBetween(const core::Song& before, const core::Song& now,
     Changes changes;
     changes.measures.assign(now.measureCount(), false);
     changes.firstOn.assign(staves.size(), kNone);
-    changes.clefs.assign(now.measureCount(), false);
+    changes.closing.assign(now.measureCount(), false);
     if (&before == &now) {
         return changes;
     }
@@ -638,6 +676,8 @@ Changes changesBetween(const core::Song& before, const core::Song& now,
         if (before.measureHeader(m) != now.measureHeader(m)) {
             changes.measures[m] = true;
             changes.firstHeader = std::min(changes.firstHeader, m);
+            changes.closing[m] =
+                before.measureHeader(m).repeatStart != now.measureHeader(m).repeatStart;
         }
         for (std::size_t i = 0; i < staves.size(); ++i) {
             const StaffSelection& selection = staves[i];
@@ -647,8 +687,16 @@ Changes changesBetween(const core::Song& before, const core::Song& now,
             if (&a != &b && a != b) {
                 changes.measures[m] = true;
                 changes.firstOn[i] = std::min(changes.firstOn[i], m);
-                changes.clefs[m] = changes.clefs[m] || a.clef != b.clef;
+                changes.closing[m] = changes.closing[m] || a.clef != b.clef;
             }
+        }
+    }
+    // A track's sound changes are drawn above its first staff, not held in
+    // its measures (ADR-0208). The staves of a track come together.
+    for (std::size_t i = 0; i < staves.size(); ++i) {
+        if (i == 0 || staves[i].track != staves[i - 1].track) {
+            markSoundChanges(before.track(staves[i].track), now.track(staves[i].track),
+                             changes.measures);
         }
     }
     // A gradual tempo change draws its word and dashed line on to the next
@@ -791,10 +839,11 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
     } else {
         state->widths = std::move(before->widths);
         // A measure's width depends on the one before (signature changes) and
-        // on the clef the one after changes to (ADR-0087).
+        // on how the one after makes it close: the clef it changes to
+        // (ADR-0087), a repeat start it opens with.
         const auto stale = [&changes](std::size_t m) {
             return changes.measures[m] || (m > 0 && changes.measures[m - 1]) ||
-                   (m + 1 < changes.clefs.size() && changes.clefs[m + 1]);
+                   (m + 1 < changes.closing.size() && changes.closing[m + 1]);
         };
         for (std::size_t m = span.first; m < span.last;) {
             if (!stale(m)) {
