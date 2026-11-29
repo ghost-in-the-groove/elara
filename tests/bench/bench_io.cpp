@@ -109,11 +109,8 @@ TEST_CASE("native format benchmarks", "[benchmark][io]") {
     // Room before every beat (ADR-0152).
     const elara::core::Song roomy = elara::bench::withRoomEverywhere(song);
     const std::vector<std::uint8_t> roomyFile = elara::io::encodeNative(roomy);
-    std::printf("with room before every beat: song.json %zu bytes, .elara file %zu bytes
-                ",
-                elara::io::songToJson(roomy)
-                    .size(),
-                roomyFile.size());
+    std::printf("with room before every beat: song.json %zu bytes, .elara file %zu bytes\n",
+                elara::io::songToJson(roomy).size(), roomyFile.size());
     BENCHMARK("encode the large song, room before every beat") {
         return elara::io::encodeNative(roomy).size();
     };

@@ -332,7 +332,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Marks on the score where the layout is adjusted (ADR-0152)
   - [x] Layout issues found on the worker and shown in the status bar (ADR-0150)
   - [x] The caret's system keeps its place on screen after an edit
-  - [ ] Handles to drag breaks, room and spacing on the score
+  - [x] Grips to drag room and spacing on the score; breaks stay with the
+        keys and the Layout menu (ADR-0152)
 - [x] Several songs open at once, in tabs, with measures copied between them
       (ADR-0160)
   - [x] One clipboard for every song open: measures copied in one song are

@@ -1015,7 +1015,7 @@ const ScorePainter& ScoreDocument::painter() {
     return painter;
 }
 
-void ScoreDocument::apply(const ScoreLayout& layout, bool edit) {
+void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     // An edit's layout keeps the caret's staff where it was on screen: where
     // its box was is noted before the pages change (placeCaretBox()).
     anchor_.reset();
@@ -1026,48 +1026,52 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit) {
                               .measure = caretBoxMeasure_};
     }
     reshaped_ = false;
-    if (layout.opened) {
-        // An edit's sequence still being built belongs to the song before.
-        sequences_->drop();
-        sequencing_.reset();
-        document_.emplace(*layout.song);
-        ++documentsMade_;
-        startSession(static_cast<std::size_t>(std::max(0, layout.track)));
-        emit historyChanged();
-    }
-    // The song and its sequence change together, so whoever hears songChanged
-    // sees them as a pair.
-    const bool newSong = layout.song != song_;
-    song_ = layout.song;
-    bool newSequence = false;
-    if (layout.sequence) {
-        sequenceSong_ = layout.song;
-        newSequence = layout.sequence != sequence_;
-        sequence_ = layout.sequence;
-    }
-    // The speed or the metronome changed while the song was opening.
-    const bool practiceMoved = sequence_ && (sequence_->speed() != practice_.speed ||
-                                             sequence_->metronome() != practice_.metronome);
-    if (layout.opened) {
-        emit songReplaced();
-    }
-    if (newSong) {
-        if (!layout.source.isEmpty() && layout.source != source_) {
-            source_ = layout.source;
-            emit sourceChanged();
+    bool practiceMoved = false;
+    if (!preview) {
+        if (layout.opened) {
+            // An edit's sequence still being built belongs to the song before.
+            sequences_->drop();
+            sequencing_.reset();
+            document_.emplace(*layout.song);
+            ++documentsMade_;
+            startSession(static_cast<std::size_t>(std::max(0, layout.track)));
+            emit historyChanged();
         }
-        emit songChanged();
-    }
-    if (newSequence) {
-        emit sequenceChanged();
-    }
-    if (layout.track != track_) {
-        track_ = layout.track;
-        emit trackChanged();
-    }
-    if (layout.view != view_) {
-        view_ = layout.view;
-        emit viewChanged();
+        // The song and its sequence change together, so whoever hears songChanged
+        // sees them as a pair.
+        const bool newSong = layout.song != song_;
+        song_ = layout.song;
+        bool newSequence = false;
+        if (layout.sequence) {
+            sequenceSong_ = layout.song;
+            newSequence = layout.sequence != sequence_;
+            sequence_ = layout.sequence;
+        }
+        // The speed or the metronome changed while the song was opening.
+        practiceMoved = sequence_ && (sequence_->speed() != practice_.speed ||
+                                      sequence_->metronome() != practice_.metronome);
+        if (layout.opened) {
+            preview_.reset();
+            emit songReplaced();
+        }
+        if (newSong) {
+            if (!layout.source.isEmpty() && layout.source != source_) {
+                source_ = layout.source;
+                emit sourceChanged();
+            }
+            emit songChanged();
+        }
+        if (newSequence) {
+            emit sequenceChanged();
+        }
+        if (layout.track != track_) {
+            track_ = layout.track;
+            emit trackChanged();
+        }
+        if (layout.view != view_) {
+            view_ = layout.view;
+            emit viewChanged();
+        }
     }
     pages_ = layout.pages;
     pagesSong_ = layout.song;
@@ -1373,6 +1377,7 @@ void ScoreDocument::newSong(const QString& presetId) {
     clampCaret(); // the session hears which track is shown
     const std::array<std::size_t, 1> first{0};
     view_ = notation::hasTablature(*song_, first) ? View::Both : View::Standard;
+    preview_.reset();
     emit songReplaced();
     emit sourceChanged();
     emit songChanged();
@@ -1544,6 +1549,184 @@ void ScoreDocument::resetMeasureSpacing() {
         spacings.emplace_back(m, core::MeasureLayout::kDefaultSpacing);
     }
     execute(core::changeMeasureSpacing(document_->song(), shownScope(), spacings));
+}
+
+QVariantList ScoreDocument::caretGrips() const {
+    QVariantList grips;
+    if (!pages_ || !pagesSong_ || caretPage_ < 0 ||
+        caretPage_ >= static_cast<int>(pages_->size()) || !core::hasCaret(*pagesSong_)) {
+        return grips;
+    }
+    const notation::DisplayList& page = (*pages_)[static_cast<std::size_t>(caretPage_)];
+    const std::size_t measure = session_.caret().measure;
+    const auto box = std::ranges::find(page.measures, measure, &notation::MeasureBox::index);
+    const auto system = std::ranges::find_if(page.systems, [&](const notation::SystemBox& s) {
+        return measure >= s.firstMeasure && measure < s.firstMeasure + s.measureCount;
+    });
+    if (box == page.measures.end() || system == page.systems.end() ||
+        measure >= pagesSong_->measureCount()) {
+        return grips;
+    }
+    const std::vector<std::size_t> tracks = shownTracks(*pagesSong_, track_);
+    int column = 0;
+    for (const notation::ColumnBox& at : page.columns) {
+        if (at.measure != measure) {
+            continue;
+        }
+        grips.append(
+            QVariantMap{{QStringLiteral("kind"), QStringLiteral("room")},
+                        {QStringLiteral("column"), column++},
+                        {QStringLiteral("x"), at.x},
+                        {QStringLiteral("top"), system->top},
+                        {QStringLiteral("bandY"), system->y},
+                        {QStringLiteral("bandHeight"), system->height},
+                        {QStringLiteral("value"),
+                         core::columnRoomAt(*pagesSong_, session_.caret(), at.start, tracks)}});
+    }
+    grips.append(QVariantMap{
+        {QStringLiteral("kind"), QStringLiteral("spacing")},
+        {QStringLiteral("x"), box->x + box->width},
+        {QStringLiteral("left"), box->x},
+        {QStringLiteral("top"), system->top},
+        {QStringLiteral("bandY"), system->y},
+        {QStringLiteral("bandHeight"), system->height},
+        {QStringLiteral("value"),
+         static_cast<int>(pagesSong_
+                              ->measureLayout(notation::layoutScope(notation::selectTracks(
+                                                  *pagesSong_, tracks, trackView(view_))),
+                                              measure)
+                              .spacing)}});
+    return grips;
+}
+
+std::optional<core::Fraction> ScoreDocument::gripStart(int column) const {
+    if (!pages_ || caretPage_ < 0 || caretPage_ >= static_cast<int>(pages_->size()) || column < 0) {
+        return std::nullopt;
+    }
+    const std::size_t measure = session_.caret().measure;
+    int found = 0;
+    for (const notation::ColumnBox& at : (*pages_)[static_cast<std::size_t>(caretPage_)].columns) {
+        if (at.measure == measure && found++ == column) {
+            return at.start;
+        }
+    }
+    return std::nullopt;
+}
+
+void ScoreDocument::setColumnRoom(int column, int quarters) {
+    const std::optional<core::Fraction> start = gripStart(column);
+    if (!document_ || !core::hasCaret(document_->song()) || !start) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    execute(core::setColumnRoom(
+                song, session_.caret(), *start, shownTracks(song, track_),
+                std::clamp(quarters, int{core::Beat::kMinRoom}, int{core::Beat::kMaxRoom}))
+                .command);
+}
+
+void ScoreDocument::setMeasureSpacing(int percent) {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const auto spacing = static_cast<std::uint8_t>(std::clamp(
+        percent, int{core::MeasureLayout::kMinSpacing}, int{core::MeasureLayout::kMaxSpacing}));
+    const std::array spacings{std::pair{session_.caret().measure, spacing}};
+    execute(core::changeMeasureSpacing(document_->song(), shownScope(), spacings));
+}
+
+std::unique_ptr<core::Command> ScoreDocument::previewCommand() const {
+    if (!preview_ || !document_ || !core::hasCaret(document_->song())) {
+        return nullptr;
+    }
+    const core::Song& song = document_->song();
+    if (preview_->spacing) {
+        const std::array spacings{
+            std::pair{session_.caret().measure, static_cast<std::uint8_t>(preview_->value)}};
+        return core::changeMeasureSpacing(song, shownScope(), spacings);
+    }
+    return core::setColumnRoom(song, session_.caret(), preview_->start, shownTracks(song, track_),
+                               preview_->value)
+        .command;
+}
+
+void ScoreDocument::previewRoom(int column, int quarters) {
+    const std::optional<core::Fraction> start = gripStart(column);
+    if (!document_ || !core::hasCaret(document_->song()) || !start) {
+        return;
+    }
+    const LayoutPreview wanted{
+        .spacing = false,
+        .start = *start,
+        .value = std::clamp(quarters, int{core::Beat::kMinRoom}, int{core::Beat::kMaxRoom})};
+    if (preview_ && !preview_->spacing && preview_->start == wanted.start &&
+        preview_->value == wanted.value) {
+        return;
+    }
+    preview_ = wanted;
+    preview(previewCommand());
+}
+
+void ScoreDocument::previewSpacing(int percent) {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const LayoutPreview wanted{.spacing = true,
+                               .value = std::clamp(percent, int{core::MeasureLayout::kMinSpacing},
+                                                   int{core::MeasureLayout::kMaxSpacing})};
+    if (preview_ && preview_->spacing && preview_->value == wanted.value) {
+        return;
+    }
+    preview_ = wanted;
+    preview(previewCommand());
+}
+
+void ScoreDocument::preview(std::unique_ptr<core::Command> command) {
+    if (!command) {
+        requestPreview(song_); // the song as it is
+        return;
+    }
+    // A copy shares every measure (ADR-0051): the command replaces one.
+    auto copy = std::make_shared<core::Song>(*song_);
+    command->apply(*copy);
+    requestPreview(std::move(copy));
+}
+
+void ScoreDocument::requestPreview(std::shared_ptr<const core::Song> song) {
+    if (!song) {
+        return;
+    }
+    layouts_->request(
+        [song = std::move(song), track = track_, view = view_, continuous = continuous_,
+         memories = layoutMemories_] { return layOut(song, track, view, continuous, *memories); },
+        [this](const ScoreLayout& result) {
+            if (!result.error.isEmpty()) {
+                fail(result.error);
+                return;
+            }
+            apply(result, true, true);
+        });
+}
+
+void ScoreDocument::commitPreview() {
+    if (!preview_) {
+        return;
+    }
+    std::unique_ptr<core::Command> command = previewCommand();
+    preview_.reset();
+    if (command) {
+        execute(std::move(command));
+    } else {
+        requestLayout(true); // the value the song has: shown as it is
+    }
+}
+
+void ScoreDocument::cancelPreview() {
+    if (!preview_) {
+        return;
+    }
+    preview_.reset();
+    requestLayout(true);
 }
 
 void ScoreDocument::setCaretBreak(int kind) {

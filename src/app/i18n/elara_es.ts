@@ -551,6 +551,21 @@
     </message>
 </context>
 <context>
+    <name>GripCard</name>
+    <message>
+        <source>Room before the beat</source>
+        <translation>Espacio antes del tiempo</translation>
+    </message>
+    <message>
+        <source>Measure spacing</source>
+        <translation>Espaciado del compás</translation>
+    </message>
+    <message>
+        <source>%1 %</source>
+        <translation>%1 %</translation>
+    </message>
+</context>
+<context>
     <name>LayoutSettingsDialog</name>
     <message>
         <source>A4, 210 × 297 mm</source>
@@ -1663,6 +1678,14 @@
 </context>
 <context>
     <name>ScoreView</name>
+    <message>
+        <source>Room before the beat</source>
+        <translation>Espacio antes del tiempo</translation>
+    </message>
+    <message>
+        <source>Measure spacing</source>
+        <translation>Espaciado del compás</translation>
+    </message>
     <message>
         <source>Chord symbol</source>
         <translation>Cifrado</translation>

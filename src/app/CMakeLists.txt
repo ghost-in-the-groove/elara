@@ -96,6 +96,7 @@ qt_add_qml_module(elara
     qml/CommandPalette.qml
     qml/MeasurePopup.qml
     qml/MixPopup.qml
+    qml/GripCard.qml
     qml/RecoveryDialog.qml
     qml/WordsPopup.qml
     qml/LyricsPopup.qml

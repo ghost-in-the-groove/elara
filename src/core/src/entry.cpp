@@ -1134,17 +1134,16 @@ struct ColumnBeat {
     int room = 0;
 };
 
-// The beats of the column `caret` is in among the staves of `tracks`: those
-// starting in its measure where its beat or free slot does, the caret's staff
-// first, then the staves of `tracks` in order, voices in order in each.
-std::vector<ColumnBeat> columnBeats(const Song& song, const Caret& caret,
+// The beats of the column starting `start` into the caret's measure among the
+// staves of `tracks`, the caret's staff first, then the staves of `tracks` in
+// order, voices in order in each.
+std::vector<ColumnBeat> columnBeats(const Song& song, const Caret& caret, const Fraction& start,
                                     std::span<const std::size_t> tracks) {
     for (const std::size_t track : tracks) {
         if (track >= song.trackCount()) {
             throw std::out_of_range(std::format("column room: no track {}", track));
         }
     }
-    const Fraction start = caretStart(song, caret);
     std::vector<ColumnBeat> column;
     const auto search = [&](std::size_t track, std::size_t staff) {
         const Measure& measure = song.track(track).staff(staff).measure(caret.measure);
@@ -1179,19 +1178,25 @@ std::vector<ColumnBeat> columnBeats(const Song& song, const Caret& caret,
 
 Entry setColumnRoom(const Song& song, const Caret& at, std::span<const std::size_t> tracks,
                     int quarters) {
+    const Caret caret = clampCaret(song, at);
+    return setColumnRoom(song, caret, caretStart(song, caret), tracks, quarters);
+}
+
+Entry setColumnRoom(const Song& song, const Caret& at, const Fraction& start,
+                    std::span<const std::size_t> tracks, int quarters) {
     if (quarters < Beat::kMinRoom || quarters > Beat::kMaxRoom) {
         throw std::out_of_range(
             std::format("setColumnRoom: room from {} to {} quarter staff spaces, not {}",
                         Beat::kMinRoom, Beat::kMaxRoom, quarters));
     }
     const Caret caret = clampCaret(song, at);
-    const std::vector<ColumnBeat> column = columnBeats(song, caret, tracks);
+    const std::vector<ColumnBeat> column = columnBeats(song, caret, start, tracks);
     if (column.empty()) {
         return unchanged(caret);
     }
-    // On a beat the caret's beat holds it, which starts the column.
+    // The caret's beat holds it when it starts the column.
     ColumnBeat chosen = column.front();
-    if (!onFreeSlot(song, caret)) {
+    if (!onFreeSlot(song, caret) && caretStart(song, caret) == start) {
         chosen = ColumnBeat{
             .track = caret.track, .staff = caret.staff, .voice = caret.voice, .beat = caret.beat};
     }
@@ -1241,9 +1246,15 @@ Entry setColumnRoom(const Song& song, const Caret& at, std::span<const std::size
 
 int columnRoomAt(const Song& song, const Caret& at, std::span<const std::size_t> tracks) {
     const Caret caret = clampCaret(song, at);
+    return columnRoomAt(song, caret, caretStart(song, caret), tracks);
+}
+
+int columnRoomAt(const Song& song, const Caret& at, const Fraction& start,
+                 std::span<const std::size_t> tracks) {
+    const Caret caret = clampCaret(song, at);
     int most = 0;
     int least = 0;
-    for (const ColumnBeat& beat : columnBeats(song, caret, tracks)) {
+    for (const ColumnBeat& beat : columnBeats(song, caret, start, tracks)) {
         most = std::max(most, beat.room);
         least = std::min(least, beat.room);
     }

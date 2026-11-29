@@ -226,3 +226,30 @@ TEST_CASE("Room: none clears the column; tracks not shown keep theirs", "[core][
     CHECK_THROWS_AS(setColumnRoom(doc.song(), on(0, 0, 0), std::vector<std::size_t>{2}, 1),
                     std::out_of_range);
 }
+
+TEST_CASE("Room: any column of the caret's measure, the caret staying", "[core][room]") {
+    Document doc(bandSong());
+    // The caret on the guitar's first beat; the column at three quarters has
+    // the bass's fourth beat only.
+    const Fraction threeQuarters(3, 4);
+    Entry entry = setColumnRoom(doc.song(), on(0, 0, 0), threeQuarters, kBoth, 4);
+    REQUIRE(entry.command != nullptr);
+    CHECK(entry.caret == on(0, 0, 0));
+    doc.execute(std::move(entry.command));
+    CHECK(beatOf(doc.song(), 1, 0, 3).room == 4);
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 0), threeQuarters, kBoth) == 4);
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 0), kBoth) == 0);
+
+    // At a half the guitar's second voice starts a beat, before the bass's;
+    // the caret's own beat wins only where it starts.
+    doc.execute(setRoom(doc.song(), on(1, 0, 2), 2).command);
+    doc.execute(setColumnRoom(doc.song(), on(0, 0, 0), Fraction(1, 2), kBoth, -2).command);
+    CHECK(beatOf(doc.song(), 0, 1, 1).room == -2);
+    CHECK(beatOf(doc.song(), 1, 0, 2).room == 0);
+    doc.execute(setColumnRoom(doc.song(), on(0, 0, 1), Fraction(1, 4), kBoth, 3).command);
+    CHECK(beatOf(doc.song(), 0, 0, 1).room == 3);
+
+    // Where no beat starts, nothing changes.
+    CHECK(setColumnRoom(doc.song(), on(0, 0, 0), Fraction(1, 8), kBoth, 4).command == nullptr);
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 0), Fraction(1, 8), kBoth) == 0);
+}
