@@ -42,7 +42,11 @@ Three targets with different rules:
   `builtinBank()` wraps the built-in `Synth`; `RenderOptions::bank` and
   `Player::setSoundBank()` choose another, such as a SoundFont. The player
   keeps a track's sound across loads while its instrument stays the same,
-  and across banks that make it the same (`SoundBank::source()`, ADR-0120);
+  and across banks that make it the same (`SoundBank::source()`, ADR-0120).
+  A sound with two channels of its own (`TrackSound::stereo()`, a SoundFont's)
+  renders them with `renderStereo()` into a right buffer the song is loaded
+  with; the mix takes each at twice its side's level, so that the track's pan
+  balances them and the middle is as loud as a mono sound's (ADR-0207);
 - SFZ instruments (ADR-0066): `parseSfz()`/`readSfz()` read the text format
   into regions (`SfzProgram`, `SfzRegion`), listing the opcodes not played,
   and `SfzBank` plays them through a sampler of Elara's own: WAV and FLAC
@@ -120,7 +124,8 @@ lists them, and `presetFor()` picks each instrument's General MIDI preset. A
 track's sound is a FluidSynth synth of its own that plays the SoundFont's one
 loaded copy (ADR-0146) on the track's presets only, sixteen MIDI channels so
 each note takes one (a glide bends only its key), and a guitar's muted and
-harmonics presets for palm mutes, dead notes and harmonics. FluidSynth comes
+harmonics presets for palm mutes, dead notes and harmonics. It renders in
+stereo, as the SoundFont pans its zones (ADR-0207). FluidSynth comes
 from the overlay port in `cmake/vcpkg-ports/fluidsynth`, built without audio
 drivers and patched so that synths on different threads can share a font.
 

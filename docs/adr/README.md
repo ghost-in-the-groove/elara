@@ -175,6 +175,7 @@ one that replaces them.
 | [0206](0206-a-tracks-sound-by-its-general-midi-program.md) | A track's sound, by its General MIDI program | Accepted |
 | [0204](0204-keys-on-keyboards-that-are-not-american.md) | Keys on keyboards that are not American | Accepted |
 | [0205](0205-a-keyboard-guide-in-the-app.md) | A keyboard guide in the app | Accepted |
+| [0207](0207-the-soundfont-plays-in-stereo.md) | The SoundFont plays in stereo | Accepted |
 
 ## Template
 
