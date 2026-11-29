@@ -331,6 +331,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
     - [x] One undo step, "Change repeats", and the CLI `repeat` and `ending`
           steps (ADR-0016)
 - [x] Spanish and English translations (Qt Linguist, ADR-0030)
+- [ ] More languages: at least German, French, Italian, Portuguese
+      (Brazil), Russian, Japanese, Simplified Chinese and Korean, each
+      musical term checked against the words Guitar Pro, MuseScore and Dorico
+      use in that language, so players find the names they already know
 - [x] Unsaved changes kept through a crash: a copy written a few seconds after
       each change, offered back at the next start (ADR-0106)
 - [x] Saving and PDF export on workers: the window goes on while they are
@@ -416,6 +420,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       note effects with theirs and the commands used most while typing with
       the keys the player gave them, held by tests to the keys the score keeps
       (ADR-0205)
+- [ ] Keys from other programs: Edit ▸ Keys… offers sets of default keys
+      like Guitar Pro's, MuseScore's and Dorico's for the commands Elara
+      shares with them, taken from their published shortcut lists; the keys
+      the player chose always win over the set's
 
 ## The interface
 
