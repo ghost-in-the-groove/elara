@@ -239,6 +239,48 @@ std::optional<Rect> caretColumn(const DisplayList& list, const core::Song& song,
     return Rect{.x = box->x, .y = top, .width = box->width, .height = bottom - top};
 }
 
+std::vector<GapMark> gapMarks(const DisplayList& list, const core::Song& song,
+                              std::span<const core::Issue> issues, const EngravingFont& font) {
+    std::vector<GapMark> marks;
+    if (list.measures.empty()) {
+        return marks;
+    }
+    // The measures the list shows, to pass over the issues of the others
+    // without looking for their boxes.
+    const auto [low, high] = std::ranges::minmax_element(list.measures, {}, &MeasureBox::index);
+    for (const core::Issue& issue : issues) {
+        if (issue.kind != core::IssueKind::VoiceIncomplete || issue.measure < low->index ||
+            issue.measure > high->index ||
+            !exists(song, issue.track, issue.staff, issue.measure, issue.voice)) {
+            continue;
+        }
+        const MeasureBox* box = measureBox(list, issue.measure);
+        const core::Voice& voice =
+            song.track(issue.track).staff(issue.staff).measure(issue.measure).voices[issue.voice];
+        const std::optional<Rect> slot = caretColumn(list, song,
+                                                     core::Caret{.track = issue.track,
+                                                                 .staff = issue.staff,
+                                                                 .measure = issue.measure,
+                                                                 .voice = issue.voice,
+                                                                 .beat = voice.beats.size()},
+                                                     font);
+        if (box == nullptr || !slot) {
+            continue;
+        }
+        const double end = box->x + box->width;
+        if (end > slot->x) {
+            marks.push_back(GapMark{
+                .track = issue.track,
+                .staff = issue.staff,
+                .measure = issue.measure,
+                .voice = issue.voice,
+                .box = Rect{
+                    .x = slot->x, .y = slot->y, .width = end - slot->x, .height = slot->height}});
+        }
+    }
+    return marks;
+}
+
 std::optional<core::Caret> caretAt(const DisplayList& list, const core::Song& song, Point point,
                                    const core::Caret& current, const EngravingFont& font) {
     // The measure under the point: nearest across, then up and down.

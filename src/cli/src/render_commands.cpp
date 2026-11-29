@@ -3,7 +3,9 @@
 // notation engine lays them out on one line (ADR-0012) or on pages (ADR-0014),
 // printed as display lists or written as SVG.
 #include <elara/audio/sequence.hpp>
+#include <elara/core/validation.hpp>
 #include <elara/io/compression.hpp>
+#include <elara/notation/caret.hpp>
 #include <elara/notation/cursor.hpp>
 #include <elara/notation/display_list.hpp>
 #include <elara/notation/font_outlines.hpp>
@@ -66,6 +68,7 @@ struct RenderOptions {
     bool noCredits = false;
     bool issues = false; // report what the layout could not keep (ADR-0150)
     bool marks = false;  // report where the layout is adjusted (ADR-0152)
+    bool gaps = false;   // report where the short voices' gaps show (ADR-0021)
     std::string svg;
     std::string pdf;
     std::string metadata;
@@ -217,6 +220,44 @@ CursorReport marksReport(std::span<const notation::DisplayList> pages, const cor
     report.json += ']';
     if (first) {
         report.text = "marks: none\n";
+    }
+    return report;
+}
+
+/// Where the gaps of the short voices of the tracks `staves` show on `pages`
+/// (ADR-0021): the marks an editor shows over them, as a JSON array and a line
+/// each.
+CursorReport gapsReport(std::span<const notation::DisplayList> pages, const core::Song& song,
+                        std::span<const notation::StaffSelection> staves,
+                        const notation::EngravingFont& font) {
+    std::vector<std::size_t> tracks;
+    for (const notation::StaffSelection& staff : staves) {
+        if (std::ranges::find(tracks, staff.track) == tracks.end()) {
+            tracks.push_back(staff.track);
+        }
+    }
+    const std::vector<core::Issue> issues = core::voiceLengthIssues(song, tracks);
+    CursorReport report{.json = "[", .text = {}};
+    bool first = true;
+    for (std::size_t p = 0; p < pages.size(); ++p) {
+        for (const notation::GapMark& gap : notation::gapMarks(pages[p], song, issues, font)) {
+            report.json += std::format(
+                R"({}{{"page":{},"track":{},"staff":{},"measure":{},"voice":{},"x":{},"y":{},"width":{},"height":{}}})",
+                first ? "" : ",", p, gap.track, gap.staff, gap.measure, gap.voice,
+                jsonNumber(gap.box.x), jsonNumber(gap.box.y), jsonNumber(gap.box.width),
+                jsonNumber(gap.box.height));
+            first = false;
+            report.text += std::format(
+                "gap: measure {}, track {}, staff {}, voice {} on page {}, x {}, y {}, width {}, "
+                "height {}\n",
+                gap.measure + 1, gap.track + 1, gap.staff + 1, gap.voice + 1, p + 1,
+                jsonNumber(gap.box.x), jsonNumber(gap.box.y), jsonNumber(gap.box.width),
+                jsonNumber(gap.box.height));
+        }
+    }
+    report.json += ']';
+    if (first) {
+        report.text = "gaps: none\n";
     }
     return report;
 }
@@ -724,6 +765,9 @@ int runRender(bool json, RenderOptions options) {
         if (options.marks) {
             out.key("marks").raw(marksReport(pages, *song, *selection).json);
         }
+        if (options.gaps) {
+            out.key("gaps").raw(gapsReport(pages, *song, *selection, *font).json);
+        }
         if (paged) {
             out.key("pages").beginArray();
             for (const notation::DisplayList& page : pages) {
@@ -792,6 +836,9 @@ int runRender(bool json, RenderOptions options) {
     }
     if (options.marks) {
         std::cout << marksReport(pages, *song, *selection).text;
+    }
+    if (options.gaps) {
+        std::cout << gapsReport(pages, *song, *selection, *font).text;
     }
     return kExitOk;
 }
@@ -880,6 +927,10 @@ void addRenderCommands(CLI::App& app, Context& context) {
                      "Report where the layout is adjusted, as an editor marks it over the pages: "
                      "room before a beat, a measure's spacing, a system or page break, a measure "
                      "kept with the one before");
+    render->add_flag("--gaps", options->gaps,
+                     "Report where the short voices of the tracks shown leave a gap, as an "
+                     "editor marks it over the pages: from after the last beat to the end of "
+                     "the measure");
     render->add_option("--svg", options->svg,
                        "Also write SVG; with --layout page or strips and several pages or "
                        "strips, one file each (name-1.svg, ...)");

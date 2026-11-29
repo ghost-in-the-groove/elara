@@ -3,6 +3,7 @@
 #include <elara/core/commands.hpp>
 #include <elara/core/entry.hpp>
 #include <elara/core/measure_layout.hpp>
+#include <elara/core/validation.hpp>
 #include <elara/io/compression.hpp>
 #include <elara/notation/caret.hpp>
 #include <elara/notation/font_outlines.hpp>
@@ -228,6 +229,32 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
                 }
             }
             return same;
+        };
+
+        // The gaps of short voices (ADR-0021), which the app marks over each
+        // page it shows after a layout: the worst case, every voice of every
+        // track a beat short, so that each of a page's measures has one per
+        // staff and the issues of the whole song are passed over.
+        elara::core::Song gappy = song;
+        for (std::size_t t = 0; t < gappy.trackCount(); ++t) {
+            for (std::size_t m = 0; m < gappy.measureCount(); ++m) {
+                auto& beats = gappy.track(t).staff(0).measure(m).voices[0].beats;
+                if (beats.size() > 1) {
+                    beats.pop_back();
+                }
+            }
+        }
+        std::vector<std::size_t> tracks(gappy.trackCount());
+        for (std::size_t t = 0; t < tracks.size(); ++t) {
+            tracks[t] = t;
+        }
+        const auto issues = elara::core::voiceLengthIssues(gappy, tracks);
+        const auto gappyPages = layoutPages(gappy, score, font, pages);
+        std::printf("short voices of all 20 staves: %zu, on the first A4 page: %zu\n",
+                    issues.size(),
+                    elara::notation::gapMarks(gappyPages.front(), gappy, issues, font).size());
+        BENCHMARK("mark the gaps of a page of all 20 staves, every voice short") {
+            return elara::notation::gapMarks(gappyPages.front(), gappy, issues, font);
         };
     }
     pages.threads = 0;

@@ -352,7 +352,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] The app counts and lists the short and long measures of the tracks
         shown, found again only where an edit changed them; Fill with rests in
         the Edit menu
-  - [ ] A mark at a short measure's gap on the page, never printed
+  - [x] A mark at a short measure's gap on the page, never printed
   - [ ] Insert mode: typing pushes what follows on (to be decided)
 
 ## The interface

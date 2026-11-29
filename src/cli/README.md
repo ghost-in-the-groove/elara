@@ -44,7 +44,7 @@ elara-cli [--json] render <FILE> [--track 0] [--staff 0 | --tracks all|0,2] [--f
                            [--paper a4|letter] [--staff-space 1.75] [--fit-staves] [--margin 15]
                            [--width W] [--measures-per-system N] [--no-credits] [--svg OUT] [--pdf OUT]
                            [--cursor-at SECONDS] [--time-at PAGE X Y]
-                           [--symbol-at PAGE X Y] [--issues] [--marks]
+                           [--symbol-at PAGE X Y] [--issues] [--marks] [--gaps]
 ```
 
 `pitch` accepts text (`F#3`, `Bb2`, `Cx4`) or a MIDI number and prints the
@@ -160,6 +160,12 @@ A `room` stands at its column with its quarter staff spaces as `value`, a
 `spacing` at the end of its measure with its percent, a `systemBreak`,
 `pageBreak` or `keep` at the start of its measure; each on the top of its
 system's ink. The text output prints one line per mark, or `marks: none`.
+`--gaps` adds `"gaps": [{"page", "track", "staff", "measure", "voice", "x",
+"y", "width", "height"}]`: where the short voices of the tracks shown leave a
+gap, as the app marks it over the pages (ADR-0021), from the free slot after
+the last beat to the barline, across every view of the staff. A long voice
+has none. The text output prints one line per gap, tracks, staves, voices,
+measures and pages from 1, or `gaps: none`.
 
 `edit` applies quoted steps to a new song, or to `--in FILE`, through the undo
 history, saves the result to `--out FILE` if given, and prints the song, its

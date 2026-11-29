@@ -5,10 +5,14 @@
 
 #include <elara/core/entry.hpp>
 #include <elara/core/song.hpp>
+#include <elara/core/validation.hpp>
 #include <elara/notation/display_list.hpp>
 #include <elara/notation/smufl.hpp>
 
+#include <cstddef>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace elara::notation {
 
@@ -51,5 +55,26 @@ struct Rect {
 [[nodiscard]] std::optional<core::Caret> caretAt(const DisplayList& list, const core::Song& song,
                                                  Point point, const core::Caret& current,
                                                  const EngravingFont& font);
+
+/// Where a short voice's gap shows (ADR-0021): from the free slot after its
+/// last beat, as caretColumn() places it, to the end of its measure, across
+/// every view of its staff in the system. An editor marks it over the page;
+/// it is never drawn into it.
+struct GapMark {
+    std::size_t track = 0;
+    std::size_t staff = 0;
+    std::size_t measure = 0;
+    std::size_t voice = 0;
+    Rect box;
+    friend bool operator==(const GapMark&, const GapMark&) = default;
+};
+
+/// The gaps of the short voices among `issues` (core::IssueKind::
+/// VoiceIncomplete, as core::voiceLengthIssues() finds them) whose measure
+/// `list` shows on their staff, in the order of `issues`. A long voice has no
+/// gap, nor has an issue the song has no voice for.
+[[nodiscard]] std::vector<GapMark> gapMarks(const DisplayList& list, const core::Song& song,
+                                            std::span<const core::Issue> issues,
+                                            const EngravingFont& font);
 
 } // namespace elara::notation
