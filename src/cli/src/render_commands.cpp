@@ -565,8 +565,8 @@ int runRender(bool json, RenderOptions options) {
         // The staff space that fits the staves and the widest measure, as the
         // app lays it out (ADR-0171, ADR-0176). A scroll as wide as asked is
         // paper that wide.
-        notation::PaperFit fit{
-            .paper = paper, .staffSpace = staffSpace, .margin = margin, .fit = options.fitStaves};
+        notation::PaperFit fit = notation::paperFit(settings);
+        fit.fit = options.fitStaves;
         if (page.height == 0.0 && options.width > 0.0) {
             fit.paper.width = options.width * staffSpace;
         }

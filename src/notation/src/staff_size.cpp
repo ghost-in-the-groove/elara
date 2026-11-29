@@ -159,6 +159,13 @@ bool sameMeasure(const core::Song& before, const core::Song& now,
 
 } // namespace
 
+PaperFit paperFit(const core::LayoutSettings& settings) {
+    return {.paper = {.width = settings.paperWidth, .height = settings.paperHeight},
+            .staffSpace = settings.staffSpace,
+            .margin = settings.margin,
+            .fit = true};
+}
+
 FittedPages layoutFitted(const core::Song& song, std::span<const StaffSelection> staves,
                          const EngravingFont& font, const PaperFit& fit,
                          const PageLayoutOptions& rest) {

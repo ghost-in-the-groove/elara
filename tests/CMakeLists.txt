@@ -149,6 +149,7 @@ if(TARGET elara)
     app/test_score_saving.cpp
     app/test_score_exporting.cpp
     app/test_staff_size.cpp
+    app/test_layout_settings.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/score_document.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"
@@ -260,9 +261,10 @@ if(TARGET elara)
       ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
       TIMEOUT 60)
   # The new song's edits end in a song with a measure wider than the page: the
-  # status bar counts the layout issue (ADR-0150).
+  # status bar counts the layout issue (ADR-0150). Two of the layouts are the
+  # Letter paper chosen in the layout settings and its undo.
   set_tests_properties(app.smoke PROPERTIES
-    PASS_REGULAR_EXPRESSION "layout issues: 1 \\(measureTooWide in measure 2\\)[\r\n]+.*smoke-test: ok \\(1 pages, [0-9]+ painted, 12 layouts\\)")
+    PASS_REGULAR_EXPRESSION "layout issues: 1 \\(measureTooWide in measure 2\\)[\r\n]+.*smoke-test: ok \\(1 pages, [0-9]+ painted, 14 layouts\\)")
   # Two more than quartet.gp4 lays out alone: the tuning fields follow a capo
   # moved and undone.
   set_tests_properties(app.smoke_song_pane PROPERTIES

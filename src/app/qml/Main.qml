@@ -24,13 +24,16 @@ ApplicationWindow {
     /// Open the volume and pan of the caret's beat once there is a caret
     /// (`--mix`, ADR-0193).
     property bool showMix: false
+    /// Open the song's layout settings once there is a caret
+    /// (`--layout-settings`, ADR-0153).
+    property bool showLayoutSettings: false
     // Open the note effects palette once there is a caret (`--effects`).
     property bool showEffects: false
     /// Open the command palette once the window shows, or once there is a
     /// caret when a file is opened (`--commands`).
     property bool showCommands: false
     /// Open this menu once the window shows (`--menu`): file, edit, view,
-    /// sound or help.
+    /// layout, sound or help.
     property string showMenu
     /// Open the first track's tuning in the song panel once there is a score
     /// (from the command line).
@@ -460,7 +463,7 @@ ApplicationWindow {
     Connections {
         target: score
         enabled: window.showMeasure || window.showLyrics || window.showEffects
-                 || window.showCommands || window.showMix
+                 || window.showCommands || window.showMix || window.showLayoutSettings
 
         function onCaretChanged() {
             if (score.caretPage < 0) {
@@ -477,6 +480,10 @@ ApplicationWindow {
             if (window.showMix) {
                 window.showMix = false;
                 scoreView.openMixPopupAtCaret();
+            }
+            if (window.showLayoutSettings) {
+                window.showLayoutSettings = false;
+                layoutSettingsDialog.open();
             }
             if (window.showEffects) {
                 window.showEffects = false;
@@ -741,6 +748,13 @@ ApplicationWindow {
         }
     }
 
+    LayoutSettingsDialog {
+        id: layoutSettingsDialog
+
+        anchors.centerIn: parent
+        document: score
+    }
+
     UpdatesDialog {
         id: updatesDialog
 
@@ -770,9 +784,9 @@ ApplicationWindow {
             onTunerRequested: window.toggleTuner()
             onCommandsRequested: commandPalette.show("")
 
-            /// Opens the menu named `name` (file, edit, view, sound, help).
+            /// Opens the menu named `name` (file, edit, view, layout, sound, help).
             function openMenu(name: string) {
-                const at = ["file", "edit", "view", "sound", "help"].indexOf(name);
+                const at = ["file", "edit", "view", "layout", "sound", "help"].indexOf(name);
                 if (at >= 0)
                     menuBar.itemAt(at).triggered();
             }
@@ -1046,6 +1060,17 @@ ApplicationWindow {
                         keys: KeyNames.native("Ctrl+Shift+Tab")
                         enabled: documents.count > 1
                         onTriggered: window.previousSong()
+                    }
+                }
+
+                AppMenu {
+                    objectName: "layoutMenu"
+                    title: qsTr("&Layout")
+
+                    AppMenuItem {
+                        text: qsTr("Layout settings…")
+                        enabled: window.hasScore
+                        onTriggered: layoutSettingsDialog.open()
                     }
                 }
 

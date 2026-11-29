@@ -551,6 +551,125 @@
     </message>
 </context>
 <context>
+    <name>LayoutSettingsDialog</name>
+    <message>
+        <source>A4, 210 × 297 mm</source>
+        <translation>A4, 210 × 297 mm</translation>
+    </message>
+    <message>
+        <source>A3, 297 × 420 mm</source>
+        <translation>A3, 297 × 420 mm</translation>
+    </message>
+    <message>
+        <source>A5, 148 × 210 mm</source>
+        <translation>A5, 148 × 210 mm</translation>
+    </message>
+    <message>
+        <source>Letter, 8.5 × 11 in</source>
+        <translation>Carta, 8,5 × 11 in</translation>
+    </message>
+    <message>
+        <source>Legal, 8.5 × 14 in</source>
+        <translation>Legal, 8,5 × 14 in</translation>
+    </message>
+    <message>
+        <source>Layout settings</source>
+        <translation>Ajustes de maquetación</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>Papel</translation>
+    </message>
+    <message>
+        <source>%1 × %2 mm</source>
+        <translation>%1 × %2 mm</translation>
+    </message>
+    <message>
+        <source>Staff space (mm)</source>
+        <translation>Espacio entre líneas (mm)</translation>
+    </message>
+    <message>
+        <source>Staff space</source>
+        <translation>Espacio entre líneas</translation>
+    </message>
+    <message>
+        <source>Between two lines of a staff; smaller when many staves are shown at once</source>
+        <translation>Entre dos líneas de un pentagrama; menor cuando se muestran muchos pentagramas a la vez</translation>
+    </message>
+    <message>
+        <source>Margins (mm)</source>
+        <translation>Márgenes (mm)</translation>
+    </message>
+    <message>
+        <source>Margins</source>
+        <translation>Márgenes</translation>
+    </message>
+    <message>
+        <source>White on every side of the page</source>
+        <translation>Blanco a cada lado de la página</translation>
+    </message>
+    <message>
+        <source>Spacing (%)</source>
+        <translation>Espaciado (%)</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation>Espaciado</translation>
+    </message>
+    <message>
+        <source>Looser above 100 and tighter below: fewer or more measures in a system</source>
+        <translation>Más holgado por encima de 100 y más apretado por debajo: menos o más compases por sistema</translation>
+    </message>
+    <message>
+        <source>At least, in staff spaces</source>
+        <translation>Como mínimo, en espacios entre líneas</translation>
+    </message>
+    <message>
+        <source>Between staves</source>
+        <translation>Entre pentagramas</translation>
+    </message>
+    <message>
+        <source>From the lowest line of a staff to the top line of the next</source>
+        <translation>De la línea inferior de un pentagrama a la superior del siguiente</translation>
+    </message>
+    <message>
+        <source>Between the marks of staves</source>
+        <translation>Entre los signos de los pentagramas</translation>
+    </message>
+    <message>
+        <source>From the lowest mark of a staff to the highest of the next</source>
+        <translation>Del signo más bajo de un pentagrama al más alto del siguiente</translation>
+    </message>
+    <message>
+        <source>Between systems</source>
+        <translation>Entre sistemas</translation>
+    </message>
+    <message>
+        <source>From the lowest line of a system to the top line of the next</source>
+        <translation>De la línea inferior de un sistema a la superior del siguiente</translation>
+    </message>
+    <message>
+        <source>Between the marks of systems</source>
+        <translation>Entre los signos de los sistemas</translation>
+    </message>
+    <message>
+        <source>From the lowest mark of a system to the highest of the next</source>
+        <translation>Del signo más bajo de un sistema al más alto del siguiente</translation>
+    </message>
+    <message>
+        <source>Fill the last system from (%)</source>
+        <translation>Llenar el último sistema desde (%)</translation>
+    </message>
+    <message>
+        <source>Fill the last system from</source>
+        <translation>Llenar el último sistema desde</translation>
+    </message>
+    <message>
+        <source>The last system is stretched to the full width only when it is at least this full</source>
+        <translation>El último sistema se estira a todo el ancho solo cuando está al menos así de lleno</translation>
+    </message>
+</context>
+<context>
     <name>LyricsPopup</name>
     <message>
         <source>Lyrics</source>
@@ -889,6 +1008,14 @@
     <message>
         <source>Previous song</source>
         <translation>Canción anterior</translation>
+    </message>
+    <message>
+        <source>&amp;Layout</source>
+        <translation>&amp;Maquetación</translation>
+    </message>
+    <message>
+        <source>Layout settings…</source>
+        <translation>Ajustes de maquetación…</translation>
     </message>
     <message>
         <source>&amp;Sound</source>
@@ -3121,6 +3248,10 @@
         <translation>Abrir el volumen y el panorama del tiempo del cursor al iniciar.</translation>
     </message>
     <message>
+        <source>Open the song&apos;s layout settings at start.</source>
+        <translation>Abrir los ajustes de maquetación de la canción al iniciar.</translation>
+    </message>
+    <message>
         <source>Open the first track&apos;s tuning in the song panel at start.</source>
         <translation>Abrir la afinación de la primera pista en el panel de canción al iniciar.</translation>
     </message>
@@ -3149,8 +3280,8 @@
         <translation>Mostrar la partitura como un desplazamiento continuo.</translation>
     </message>
     <message>
-        <source>Open a menu at start: file, edit, view, sound or help.</source>
-        <translation>Abrir un menú al iniciar: file, edit, view, sound o help.</translation>
+        <source>Open a menu at start: file, edit, view, layout, sound or help.</source>
+        <translation>Abrir un menú al iniciar: file, edit, view, layout, sound o help.</translation>
     </message>
     <message>
         <source>Open the window at this size, as WIDTHxHEIGHT.</source>
