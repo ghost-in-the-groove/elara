@@ -74,6 +74,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "lock-breaks [<first> <last>] [track <t>]",
     "unlock-breaks [<first> <last>] [track <t>]",
     "measure-spacing <m> <percent 50..200|none> [track <t>]",
+    "reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]",
     "layout-settings <key> <value>",
     "title <text>",
     "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
@@ -890,13 +891,15 @@ std::unique_ptr<core::Command> markStep(const Song& song, const Step& step) {
     return changeBarline(song, measure, kind == "double");
 }
 
-// `clipboard` holds what the last copy step copied, from the song edited or
-// one of `sources`; `fontMetadata` is the music font the steps that lay the
-// song out use.
-void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard,
-                   core::EditSession& session, std::span<const core::Song> sources,
-                   const std::filesystem::path& fontMetadata) {
+// `state` carries the caret, what the last copy step copied, the songs open
+// beside it (copied from with `from`), the music font the steps that lay
+// the song out use and what reset-layout cleared.
+void runParsedStep(Document& doc, const Step& step, StepState& state) {
     using namespace core;
+    MeasureClip& clipboard = state.clipboard;
+    EditSession& session = state.session;
+    const std::filesystem::path& fontMetadata = state.fontMetadata;
+    const std::span<const core::Song> sources = state.sources;
     const Song& song = doc.song();
     const std::string_view verb = step.verb();
     if (!knownVerb(verb)) {
@@ -1077,6 +1080,32 @@ void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard
         if (auto change = core::changeMeasureSpacing(song, scope, std::span(&one, 1))) {
             doc.execute(std::move(change));
         }
+    } else if (verb == "reset-layout") {
+        // reset-layout <first> <last> <room|spacing|breaks|all> [track <t>] (ADR-0152)
+        const std::size_t first = step.index(1);
+        const std::size_t last = step.index(2);
+        const std::string_view what = step.word(3);
+        core::LayoutParts parts;
+        if (what == "room") {
+            parts.room = true;
+        } else if (what == "spacing") {
+            parts.spacing = true;
+        } else if (what == "breaks") {
+            parts.breaks = true;
+        } else if (what == "all") {
+            parts = core::LayoutParts::all();
+        } else {
+            throw StepSyntaxError(
+                std::format("reset-layout: room, spacing, breaks or all, not {}", what));
+        }
+        const core::LayoutScope scope = scopeAt(step, 4);
+        if (first > last || last >= song.measureCount()) {
+            throw std::out_of_range(std::format("reset-layout: no measures {} to {}", first, last));
+        }
+        state.cleared = core::layoutAdjustmentCount(song, scope, first, last + 1, parts);
+        if (auto change = core::resetLayout(song, scope, first, last + 1, parts)) {
+            doc.execute(std::move(change));
+        }
     } else if (verb == "lock-breaks" || verb == "unlock-breaks") { // (ADR-0152)
         if (auto change = lockStep(song, step, verb == "lock-breaks", fontMetadata)) {
             doc.execute(std::move(change));
@@ -1234,8 +1263,7 @@ std::span<const std::string_view> stepForms() noexcept {
 }
 
 void runStep(core::Document& doc, std::string_view text, StepState& state) {
-    runParsedStep(doc, Step(text), state.clipboard, state.session, state.sources,
-                  state.fontMetadata);
+    runParsedStep(doc, Step(text), state);
     // Undo, removals and other edits can take the caret's beat away.
     state.session.songChanged(doc.song());
 }

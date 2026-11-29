@@ -2122,6 +2122,25 @@ add_test(NAME cli.edit_rejects_measure_spacing
   COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "measure-spacing 1 300")
 set_tests_properties(cli.edit_rejects_measure_spacing PROPERTIES
   PASS_REGULAR_EXPRESSION "measure-spacing: 50 to 200 percent, not 300")
+# Clearing the layout adjustments of a range (ADR-0152), which edit counts:
+# room before a beat of measure 0, the track's spacing of measure 1 and its
+# break at 2; measure 3 keeps its spacing, outside the range.
+add_test(NAME cli.edit_reset_layout
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 4"
+    "caret 0 0 0 5" "fret 2" "room 1" "measure-spacing 1 150 track 0"
+    "measure-spacing 3 80 track 0" "break 2 system track 0" "reset-layout 0 2 all track 0")
+set_tests_properties(cli.edit_reset_layout PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"spacing\":\\[{\"measure\":3,\"spacing\":80}\\]}\\],.*\"next\":\"Clear layout adjustments\"},.*\"cleared\":{\"room\":1,\"spacing\":1,\"breaks\":1}"
+  FAIL_REGULAR_EXPRESSION "\"breaks\":\\[")
+add_test(NAME cli.edit_reset_layout_text
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 4"
+    "break 2 page" "reset-layout 0 3 breaks")
+set_tests_properties(cli.edit_reset_layout_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "cleared: room before 0 beat\\(s\\), the spacing of 0 measure\\(s\\), 1 break\\(s\\)")
+add_test(NAME cli.edit_rejects_reset_layout
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "reset-layout 0 1 notes")
+set_tests_properties(cli.edit_rejects_reset_layout PROPERTIES
+  PASS_REGULAR_EXPRESSION "reset-layout: room, spacing, breaks or all, not notes")
 # Looser measures take fewer to a system: of 16 empty measures the first
 # system holds 11, and 10 once the first four are at 200 percent in the
 # track's layouts, which a track shown alone reads.

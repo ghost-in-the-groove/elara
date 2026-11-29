@@ -745,6 +745,123 @@ changeMeasureSpacing(const Song& song, LayoutScope scope,
         });
 }
 
+namespace {
+
+// Checks a scope and a range of its measures [first, last).
+void checkRange(const Song& song, LayoutScope scope, std::size_t first, std::size_t last) {
+    (void)song.measureLayouts(scope); // throws for a missing track
+    if (first > last || last > song.measureCount()) {
+        throw std::out_of_range("Song: no such measure");
+    }
+}
+
+// The tracks whose beats hold a scope's room, [first, second): its own, or
+// every track for the song's.
+std::pair<std::size_t, std::size_t> tracksOf(const Song& song, LayoutScope scope) {
+    return scope.track ? std::pair{*scope.track, *scope.track + 1}
+                       : std::pair{std::size_t{0}, song.trackCount()};
+}
+
+std::size_t beatsWithRoom(const Measure& measure) {
+    std::size_t count = 0;
+    for (const Voice& voice : measure.voices) {
+        for (const Beat& beat : voice.beats) {
+            count += beat.room != 0 ? 1 : 0;
+        }
+    }
+    return count;
+}
+
+// Calls `visit(track, staff, measure index, measure)` for each measure
+// [first, last) of every staff of the scope's tracks.
+template <typename Visit>
+void forEachMeasureOf(const Song& song, LayoutScope scope, std::size_t first, std::size_t last,
+                      Visit visit) {
+    const auto [from, to] = tracksOf(song, scope);
+    for (std::size_t t = from; t < to; ++t) {
+        const Track& track = song.track(t);
+        for (std::size_t s = 0; s < track.staffCount(); ++s) {
+            for (std::size_t m = first; m < last; ++m) {
+                visit(t, s, m, track.staff(s).measure(m));
+            }
+        }
+    }
+}
+
+bool clears(const MeasureLayout& layout, LayoutParts parts) {
+    return (parts.spacing && layout.spacing != MeasureLayout::kDefaultSpacing) ||
+           (parts.breaks && layout.breakBefore != Break::Auto);
+}
+
+} // namespace
+
+LayoutAdjustmentCount layoutAdjustmentCount(const Song& song, LayoutScope scope, std::size_t first,
+                                            std::size_t last, LayoutParts parts) {
+    checkRange(song, scope, first, last);
+    LayoutAdjustmentCount count;
+    if (parts.room) {
+        forEachMeasureOf(song, scope, first, last,
+                         [&](std::size_t, std::size_t, std::size_t, const Measure& measure) {
+                             count.room += beatsWithRoom(measure);
+                         });
+    }
+    if (const MeasureLayouts& held = song.measureLayouts(scope); held) {
+        for (std::size_t m = first; m < last; ++m) {
+            const MeasureLayout& layout = (*held)[m];
+            count.spacing += parts.spacing && layout.spacing != MeasureLayout::kDefaultSpacing;
+            count.breaks += parts.breaks && layout.breakBefore != Break::Auto;
+        }
+    }
+    return count;
+}
+
+std::unique_ptr<Command> resetLayout(const Song& song, LayoutScope scope, std::size_t first,
+                                     std::size_t last, LayoutParts parts) {
+    checkRange(song, scope, first, last);
+    std::vector<std::unique_ptr<Command>> commands;
+    if (parts.room) {
+        forEachMeasureOf(song, scope, first, last,
+                         [&](std::size_t t, std::size_t s, std::size_t m, const Measure& measure) {
+                             if (beatsWithRoom(measure) == 0) {
+                                 return; // not copied: it stays shared (ADR-0051)
+                             }
+                             Measure cleared = measure;
+                             for (Voice& voice : cleared.voices) {
+                                 for (Beat& beat : voice.beats) {
+                                     beat.room = 0;
+                                 }
+                             }
+                             commands.push_back(
+                                 std::make_unique<ReplaceMeasure>(t, s, m, std::move(cleared)));
+                         });
+    }
+    if (const MeasureLayouts& held = song.measureLayouts(scope); held) {
+        std::vector<std::pair<std::size_t, LayoutParts>> measures;
+        for (std::size_t m = first; m < last; ++m) {
+            if (clears((*held)[m], parts)) {
+                measures.emplace_back(m, parts);
+            }
+        }
+        auto layouts = changeLayouts(
+            song, scope, std::span<const std::pair<std::size_t, LayoutParts>>(measures),
+            "Clear layout adjustments", [](MeasureLayout& layout, LayoutParts cleared) {
+                if (cleared.spacing) {
+                    layout.spacing = MeasureLayout::kDefaultSpacing;
+                }
+                if (cleared.breaks) {
+                    layout.breakBefore = Break::Auto;
+                }
+            });
+        if (layouts) {
+            commands.push_back(std::move(layouts));
+        }
+    }
+    if (commands.empty()) {
+        return nullptr;
+    }
+    return std::make_unique<CommandGroup>("Clear layout adjustments", std::move(commands));
+}
+
 void SetLayoutSettings::swapWith(Song& song) {
     const LayoutSettings current = song.layoutSettings();
     song.setLayoutSettings(settings_); // checks before anything changes
