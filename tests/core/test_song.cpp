@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <limits>
 #include <stdexcept>
 #include <string_view>
@@ -14,6 +15,8 @@ using elara::core::Clef;
 using elara::core::Duration;
 using elara::core::findInstrumentPreset;
 using elara::core::FretPosition;
+using elara::core::generalMidiFamily;
+using elara::core::generalMidiName;
 using elara::core::InstrumentKind;
 using elara::core::instrumentPresets;
 using elara::core::MeasureRepeat;
@@ -67,6 +70,45 @@ TEST_CASE("Instrument presets describe each family", "[core][song]") {
     for (const auto& preset : instrumentPresets()) {
         CHECK_NOTHROW(Track::fromPreset(preset));
     }
+}
+
+TEST_CASE("General MIDI names every program and its family of eight", "[core][song]") {
+    CHECK(generalMidiName(0) == "Acoustic Grand Piano");
+    CHECK(generalMidiName(27) == "Electric Guitar (clean)");
+    CHECK(generalMidiName(29) == "Overdriven Guitar");
+    CHECK(generalMidiName(30) == "Distortion Guitar");
+    CHECK(generalMidiName(33) == "Electric Bass (finger)");
+    CHECK(generalMidiName(127) == "Gunshot");
+    CHECK(generalMidiName(-1).empty());
+    CHECK(generalMidiName(128).empty());
+    CHECK(generalMidiFamily(0) == "Piano");
+    CHECK(generalMidiFamily(31) == "Guitar");
+    CHECK(generalMidiFamily(32) == "Bass");
+    CHECK(generalMidiFamily(127) == "Sound Effects");
+    CHECK(generalMidiFamily(128).empty());
+    std::vector<std::string_view> names;
+    for (int program = 0; program < 128; ++program) {
+        INFO(program);
+        CHECK_FALSE(generalMidiName(program).empty());
+        CHECK(generalMidiFamily(program) == generalMidiFamily(program / 8 * 8));
+        names.push_back(generalMidiName(program));
+    }
+    std::ranges::sort(names);
+    CHECK(std::ranges::adjacent_find(names) == names.end()); // no name twice
+}
+
+TEST_CASE("A track takes another General MIDI program, not on drums", "[core][song]") {
+    Track guitar = presetTrack("electric-guitar");
+    guitar.setMidiProgram(29);
+    CHECK(guitar.instrument().midiProgram == 29);
+    guitar.setMidiProgram(0);
+    CHECK(guitar.instrument().midiProgram == 0);
+    CHECK_THROWS_AS(guitar.setMidiProgram(128), std::invalid_argument);
+    CHECK_THROWS_AS(guitar.setMidiProgram(-1), std::invalid_argument);
+    CHECK(guitar.instrument().midiProgram == 0);
+    Track drums = presetTrack("drum-kit");
+    CHECK_THROWS_AS(drums.setMidiProgram(1), std::invalid_argument);
+    CHECK(drums.instrument().midiProgram == 0);
 }
 
 TEST_CASE("A new song is empty", "[core][song]") {

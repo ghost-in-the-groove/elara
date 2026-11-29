@@ -310,6 +310,13 @@ void SetTrackName::swapWith(Song& song) {
     name_ = std::move(previous);
 }
 
+void SetTrackProgram::swapWith(Song& song) {
+    Track& track = song.track(track_);
+    const int previous = track.instrument().midiProgram;
+    track.setMidiProgram(program_);
+    program_ = previous;
+}
+
 void SetStaffTuning::swapWith(Song& song) {
     Staff& staff = song.track(track_).staff(staff_);
     std::optional<Tuning> previous = staff.tuning();

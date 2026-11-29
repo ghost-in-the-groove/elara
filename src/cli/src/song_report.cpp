@@ -87,9 +87,15 @@ void writeTracks(JsonWriter& json, const core::Song& song) {
         }
         const core::TrackMix& mix = track.mix();
         const core::Staff& first = track.staff(0);
-        json.beginObject()
-            .field("name", track.name())
-            .key("mix")
+        const core::Instrument& instrument = track.instrument();
+        json.beginObject().field("name", track.name()).field("kind", core::nameOf(instrument.kind));
+        if (instrument.kind == core::InstrumentKind::Percussion) {
+            json.key("program").null().key("sound").null(); // the kit, whatever the program
+        } else {
+            json.field("program", instrument.midiProgram)
+                .field("sound", core::generalMidiName(instrument.midiProgram)); // ADR-0206
+        }
+        json.key("mix")
             .beginObject()
             .field("volume", mix.volume)
             .field("pan", mix.pan)
