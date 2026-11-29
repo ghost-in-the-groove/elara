@@ -2124,6 +2124,51 @@ add_test(NAME cli.render_issues_keep_broken_text
 set_tests_properties(cli.render_issues_keep_broken_text PROPERTIES
   FIXTURES_REQUIRED cli_breaks
   PASS_REGULAR_EXPRESSION "issue: measure 5 on page 1 starts a system, though kept with the one before")
+# Locking (ADR-0152) keeps each system where it is as breaks: a system break at
+# its first measure, a keep at the others, measure 0 left alone; one undo step.
+# A fret entered afterwards fits, and the systems stay where they were.
+set(ELARA_CLI_LOCKED "${CMAKE_CURRENT_BINARY_DIR}/cli-locked.elara")
+add_test(NAME cli.edit_lock_breaks
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_LOCKED}" "add-track electric-guitar"
+    "append-measures 23" "lock-breaks" "caret 0 9 0 5" "fret 3")
+set_tests_properties(cli.edit_lock_breaks PROPERTIES
+  FIXTURES_SETUP cli_locked
+  PASS_REGULAR_EXPRESSION "\"measures\":\\[{[^}]*},{[^}]*\"break\":\"keep\"},.*\"break\":\"system\"}.*\"undo\":{\"count\":4,\"next\":\"Enter note\"}"
+  FAIL_REGULAR_EXPRESSION "\"measures\":\\[{[^}]*\"break\"")
+add_test(NAME cli.render_locked
+  COMMAND elara-cli --json render "${ELARA_CLI_LOCKED}" --layout page --issues)
+set_tests_properties(cli.render_locked PROPERTIES
+  FIXTURES_REQUIRED cli_locked
+  PASS_REGULAR_EXPRESSION "\"issues\":\\[\\]"
+  FAIL_REGULAR_EXPRESSION "keepBroken")
+add_test(NAME cli.edit_lock_breaks_undo
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 7" "lock-breaks"
+    undo)
+set_tests_properties(cli.edit_lock_breaks_undo PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"undo\":{\"count\":2,\"next\":\"Insert measures\"}"
+  FAIL_REGULAR_EXPRESSION "\"break\"")
+# A range of a track: the track's own breaks, measures 2 to 5 only.
+add_test(NAME cli.edit_lock_breaks_track
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 7"
+    "lock-breaks 2 5 track 0")
+set_tests_properties(cli.edit_lock_breaks_track PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"breaks\":\\[{\"measure\":2,\"break\":\"[a-z]+\"},{\"measure\":3,\"break\":\"[a-z]+\"},{\"measure\":4,\"break\":\"[a-z]+\"},{\"measure\":5,\"break\":\"[a-z]+\"}\\]}")
+# Unlocking takes system breaks and keeps back to auto; a page break stays.
+add_test(NAME cli.edit_unlock_breaks
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 7" "lock-breaks"
+    "break 3 page" "unlock-breaks")
+set_tests_properties(cli.edit_unlock_breaks PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"measures\":\\[{[^}]*},{[^}]*},{[^}]*},{[^}]*\"break\":\"page\"}.*\"next\":\"Unlock system breaks\"}"
+  FAIL_REGULAR_EXPRESSION "\"break\":\"(system|keep)\"")
+add_test(NAME cli.edit_rejects_lock_range
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 3" "lock-breaks 2 9")
+set_tests_properties(cli.edit_rejects_lock_range PROPERTIES
+  PASS_REGULAR_EXPRESSION "lock-breaks: no measures 2 to 9")
+add_test(NAME cli.edit_rejects_lock_word
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 3"
+    "unlock-breaks 1 2 tracks 0")
+set_tests_properties(cli.edit_rejects_lock_word PROPERTIES
+  PASS_REGULAR_EXPRESSION "unlock-breaks: expected track: tracks")
 
 # The clarinet of band.gp gets louder halfway through measure 2 (ADR-0191).
 add_test(NAME cli.sequence_lists_mix_points

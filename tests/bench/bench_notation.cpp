@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Benchmarks for elara_notation: laying out staves and writing them as SVG.
+#include <elara/core/commands.hpp>
 #include <elara/core/entry.hpp>
 #include <elara/core/measure_layout.hpp>
 #include <elara/io/compression.hpp>
@@ -318,6 +319,15 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
     };
     after = std::make_shared<const elara::core::Song>(tenths);
     relayout(both, "lay out one track on A4 pages again after a change of breaks");
+
+    // Locking the breaks of every system reads the system boxes of pages
+    // already laid out and makes one command; it lays nothing out itself.
+    const auto shown = layoutPages(song, both, font, pages);
+    BENCHMARK("lock the breaks of every measure of one track's A4 pages") {
+        return elara::core::changeBreaks(
+            song, elara::core::LayoutScope::ofTrack(0),
+            elara::notation::lockedBreaks(shown, 0, song.measureCount()), "Lock system breaks");
+    };
 }
 
 // PDF (ADR-0074): the font's outlines read once, then the A4 pages of one

@@ -127,6 +127,16 @@ adjustment on.
   layout needs nothing new: breaks change no measure's width, so a change of
   breaks measures nothing again; the line breaks are found again, as on every
   call, and systems with the same measures and stretch are reused.
+- Locking is breaks, not a state: `lockedBreaks()` reads the system boxes of
+  laid-out pages, with no layout of its own, and gives a system break at the
+  first measure of each system of a range and a keep at every other measure;
+  measure 0 and page breaks stay as they are. One `changeBreaks()` sets them,
+  one undo step. After it an edit that fits changes no system, and the cache
+  lays out again only the edited measure's system; an edit that overfills one
+  breaks a keep, which `layoutIssues()` reports. Each system of a lock ends at
+  a stored break, so one that fills less than the last system's fill is then
+  left at its natural width. Unlocking sets the range's system breaks and
+  keeps back to auto, page breaks staying.
 - Two scopes mean a writer who shows one track alone and then the whole band
   sees two sets of breaks. That is what the widths call for; a later command
   may copy one scope's into the other.

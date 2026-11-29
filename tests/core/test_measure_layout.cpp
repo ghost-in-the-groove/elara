@@ -26,6 +26,7 @@ using elara::core::RemoveMeasures;
 using elara::core::RemoveTrack;
 using elara::core::Song;
 using elara::core::Track;
+using elara::core::unlockBreaks;
 
 namespace {
 
@@ -124,6 +125,40 @@ TEST_CASE("Breaks are checked before anything changes", "[core][measure_layout]"
                     std::out_of_range);
     CHECK_THROWS_AS(changeBreaks(song, kSong, Breaks{{0, static_cast<Break>(9)}}),
                     std::invalid_argument);
+}
+
+TEST_CASE("Unlocking takes the system breaks and keeps of a range back to auto, as one step",
+          "[core][measure_layout]") {
+    Document doc(songOf(10));
+    setBreaks(doc, kFirst,
+              {{1, Break::Keep},
+               {3, Break::System},
+               {4, Break::Page},
+               {6, Break::Keep},
+               {8, Break::System}});
+    auto unlock = unlockBreaks(doc.song(), kFirst, 2, 7);
+    REQUIRE(unlock);
+    CHECK(unlock->name() == "Unlock system breaks");
+    doc.execute(std::move(unlock));
+    // The page break stays, and so does what lies outside the range.
+    CHECK(breaksOf(doc.song(), kFirst) ==
+          Breaks{{1, Break::Keep}, {4, Break::Page}, {8, Break::System}});
+    CHECK_FALSE(doc.lastChanges().sound);
+    doc.undo();
+    CHECK(breaksOf(doc.song(), kFirst).size() == 5);
+
+    CHECK_FALSE(unlockBreaks(doc.song(), kSong, 0, 10)); // nothing there
+    CHECK_FALSE(unlockBreaks(doc.song(), kFirst, 4, 5)); // a page break only
+    CHECK_THROWS_AS(unlockBreaks(doc.song(), kFirst, 0, 11), std::out_of_range);
+    CHECK_THROWS_AS(unlockBreaks(doc.song(), kFirst, 5, 4), std::out_of_range);
+    CHECK_THROWS_AS(unlockBreaks(doc.song(), LayoutScope::ofTrack(2), 0, 1), std::out_of_range);
+}
+
+TEST_CASE("A change of breaks takes the name it is given", "[core][measure_layout]") {
+    const Song song = songOf(4);
+    const auto lock = changeBreaks(song, kSong, Breaks{{1, Break::Keep}}, "Lock system breaks");
+    REQUIRE(lock);
+    CHECK(lock->name() == "Lock system breaks");
 }
 
 TEST_CASE("A scope whose breaks are all back to auto holds none", "[core][measure_layout]") {

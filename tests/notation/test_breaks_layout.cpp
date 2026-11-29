@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Stored system and page breaks in the page layout (ADR-0152).
+// Stored system and page breaks in the page layout, and locking them (ADR-0152).
+#include <elara/core/commands.hpp>
 #include <elara/core/measure_layout.hpp>
 #include <elara/core/song.hpp>
 #include <elara/notation/display_list.hpp>
@@ -22,6 +23,7 @@
 
 using elara::core::Beat;
 using elara::core::Break;
+using elara::core::changeBreaks;
 using elara::core::Clef;
 using elara::core::Duration;
 using elara::core::Instrument;
@@ -34,12 +36,14 @@ using elara::core::Pitch;
 using elara::core::Song;
 using elara::core::Staff;
 using elara::core::Track;
+using elara::core::unlockBreaks;
 using elara::notation::DisplayList;
 using elara::notation::EngravingFont;
 using elara::notation::LayoutIssueKind;
 using elara::notation::layoutIssues;
 using elara::notation::layoutPages;
 using elara::notation::layoutScope;
+using elara::notation::lockedBreaks;
 using elara::notation::PageLayoutCache;
 using elara::notation::PageLayoutOptions;
 using elara::notation::StaffSelection;
@@ -139,6 +143,32 @@ std::size_t notAStart(const std::vector<DisplayList>& pages, std::size_t from = 
 std::vector<DisplayList> laidOut(const Song& song, std::span<const StaffSelection> staves,
                                  const PageLayoutOptions& options = plainOptions()) {
     return layoutPages(song, staves, bravura(), options);
+}
+
+// `song` with the breaks of its first track's systems locked in the track's
+// measure layouts.
+Song locked(const Song& song) {
+    const LayoutScope scope = LayoutScope::ofTrack(0);
+    const MeasureLayouts& current = song.measureLayouts(scope);
+    const auto breaks =
+        lockedBreaks(laidOut(song, firstTrack()), 0, song.measureCount(),
+                     current ? std::span(*current) : std::span<const MeasureLayout>{});
+    auto lock = changeBreaks(song, scope, breaks, "Lock system breaks");
+    REQUIRE(lock);
+    Song result = song;
+    lock->apply(result);
+    return result;
+}
+
+// `song` with measure `m` of its first track holding `count` notes of `value`.
+Song withNotes(Song song, std::size_t m, int count, NoteValue value) {
+    auto& beats = song.track(0).staff(0).measure(m).voices[0].beats;
+    beats.clear();
+    for (int i = 0; i < count; ++i) {
+        beats.push_back(Beat{.duration = Duration(value),
+                             .notes = {Note{.pitch = Pitch::fromMidi(60 + i % 12)}}});
+    }
+    return song;
 }
 
 } // namespace
@@ -316,4 +346,110 @@ TEST_CASE("A change of breaks measures nothing again", "[notation][breaks][incre
     CHECK(cache.layout(plain, staves, bravura(), options) ==
           layoutPages(*plain, staves, bravura(), options));
     CHECK(cache.lastReuse().measured == 0);
+}
+
+TEST_CASE("Locked breaks start each system where it starts and keep every other measure",
+          "[notation][breaks][lock]") {
+    const Song plain = song(40);
+    const auto pages = laidOut(plain, firstTrack());
+    const auto breaks = lockedBreaks(pages, 0, 40);
+    REQUIRE(breaks.size() == 39); // all but measure 0
+    for (const auto& [m, kind] : breaks) {
+        CAPTURE(m);
+        CHECK(m > 0);
+        CHECK(kind == (startsAt(pages, m) ? Break::System : Break::Keep));
+    }
+    // A range locks only its own measures.
+    const auto range = lockedBreaks(pages, 10, 20);
+    CHECK(range.size() == 10);
+    for (const auto& [m, kind] : range) {
+        CHECK(m >= 10);
+        CHECK(m < 20);
+    }
+    // A page break stays a page break.
+    std::vector<MeasureLayout> current(40);
+    current[12].breakBefore = Break::Page;
+    const auto paged = lockedBreaks(pages, 0, 40, current);
+    CHECK(paged.size() == 38);
+    for (const auto& [m, kind] : paged) {
+        CHECK(m != 12);
+    }
+}
+
+TEST_CASE("Locked systems stay as they are through edits that fit", "[notation][breaks][lock]") {
+    // A7, locked.
+    const Song plain = song(40);
+    const Song fixed = locked(plain);
+    // Locking changes nothing while every system fills more than the last
+    // system's fill.
+    CHECK(laidOut(fixed, firstTrack()) == laidOut(plain, firstTrack()));
+    const auto before = startsOf(laidOut(fixed, firstTrack()));
+    const std::size_t inside = systemsOf(laidOut(plain, firstTrack()))[1].firstMeasure + 1;
+    // A whole note in place of four quarters makes a measure narrower: with the
+    // lock no system takes a measure from the next.
+    const Song narrower = withNotes(fixed, inside, 1, NoteValue::Whole);
+    const auto after = laidOut(narrower, firstTrack());
+    CHECK(startsOf(after) == before);
+    const auto& layouts = *narrower.measureLayouts(LayoutScope::ofTrack(0));
+    for (const auto& issue : layoutIssues(after, bravura(), plainOptions(), layouts)) {
+        CHECK(issue.kind != LayoutIssueKind::KeepBroken);
+    }
+}
+
+TEST_CASE("An edit that overfills a locked system breaks a keep, and the issues say where",
+          "[notation][breaks][lock]") {
+    const Song plain = song(40);
+    const Song fixed = locked(plain);
+    const SystemBox second = systemsOf(laidOut(plain, firstTrack()))[1];
+    REQUIRE(second.measureCount >= 2);
+    const std::size_t end = second.firstMeasure + second.measureCount;
+    Song crowded = fixed;
+    for (std::size_t m = second.firstMeasure; m < end; ++m) {
+        crowded = withNotes(std::move(crowded), m, 32, NoteValue::ThirtySecond);
+    }
+    const auto after = laidOut(crowded, firstTrack());
+    const auto& layouts = *crowded.measureLayouts(LayoutScope::ofTrack(0));
+    std::size_t broken = 0;
+    for (const auto& issue : layoutIssues(after, bravura(), plainOptions(), layouts)) {
+        if (issue.kind == LayoutIssueKind::KeepBroken) {
+            ++broken;
+            CHECK(issue.measure > second.firstMeasure);
+            CHECK(issue.measure < end);
+        }
+    }
+    CHECK(broken >= 1);
+    // The system before it stays as it was, and the one after starts where it did.
+    const auto lockedSystems = systemsOf(laidOut(fixed, firstTrack()));
+    CHECK(systemsOf(after)[0].measureCount == lockedSystems[0].measureCount);
+    CHECK(systemsOf(after)[0].width == lockedSystems[0].width);
+    CHECK(startsAt(after, end));
+}
+
+TEST_CASE("Unlocking gives back the layout the breaks were locked from",
+          "[notation][breaks][lock]") {
+    const Song plain = withBreaks(song(40), LayoutScope::ofTrack(0), {25}, Break::Page);
+    Song fixed = locked(plain);
+    CHECK(fixed.measureLayout(LayoutScope::ofTrack(0), 25).breakBefore == Break::Page);
+    auto unlock = unlockBreaks(fixed, LayoutScope::ofTrack(0), 0, 40);
+    REQUIRE(unlock);
+    unlock->apply(fixed);
+    CHECK(laidOut(fixed, firstTrack()) == laidOut(plain, firstTrack()));
+    CHECK(fixed.measureLayout(LayoutScope::ofTrack(0), 25).breakBefore == Break::Page);
+}
+
+TEST_CASE("After a lock an edit that fits lays out one system again",
+          "[notation][breaks][lock][incremental]") {
+    const auto fixed = std::make_shared<const Song>(locked(song(60)));
+    const std::vector<StaffSelection> staves = firstTrack();
+    const PageLayoutOptions options = plainOptions();
+    PageLayoutCache cache;
+    (void)cache.layout(fixed, staves, bravura(), options);
+    const std::size_t inside =
+        systemsOf(layoutPages(*fixed, staves, bravura(), options))[2].firstMeasure + 1;
+    const auto narrower =
+        std::make_shared<const Song>(withNotes(*fixed, inside, 1, NoteValue::Whole));
+    CHECK(cache.layout(narrower, staves, bravura(), options) ==
+          layoutPages(*narrower, staves, bravura(), options));
+    CHECK(cache.lastReuse().measured == 2); // the edited measure and the one after
+    CHECK(cache.lastReuse().laidOut == 1);
 }
