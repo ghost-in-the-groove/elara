@@ -33,7 +33,11 @@ MusicXML export drop those and say so, for now) (and the song's named loops unde
 `"loops"`, ADR-0197, which no other format has a place for), MIDI export writes back as those
 controllers and MusicXML export as such `<sound>`s (ADR-0191). A GP3-5 table
 that takes some beats is a gradual change from the value before it, reached
-that many of the voice's beats later (ADR-0194).
+that many of the voice's beats later (ADR-0194). A GP3-5 table's instrument and
+a GP6-8 Sound automation after the start, which names one of the track's
+sounds by path, name and role, are the track's sound changes, at once; one
+that keeps the program is none, and a drum track's are dropped with a warning
+(ADR-0208).
 
 Signs and jumps (ADR-0049) come from Guitar Pro's directions (`src/gp_directions.hpp`
 maps all nineteen for both Guitar Pro readers) and from MusicXML's `<sound>`
