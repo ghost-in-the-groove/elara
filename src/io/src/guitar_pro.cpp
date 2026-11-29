@@ -1604,13 +1604,13 @@ private:
                                 std::clamp(intOf(sound.child("MIDI").child("Program"), 0), 0, 127));
         }
         std::vector<core::MixChange> found;
-        for (const pugi::xml_node automation :
-             track.child("Automations").children("Automation")) {
+        for (const pugi::xml_node automation : track.child("Automations").children("Automation")) {
             if (trimmed(textOf(automation.child("Type"))) != "Sound" || atStart(automation)) {
                 continue;
             }
             const std::string named = trimmed(textOf(automation.child("Value")));
-            const auto sound = std::ranges::find(sounds, named, &std::pair<std::string, int>::first);
+            const auto sound =
+                std::ranges::find(sounds, named, &std::pair<std::string, int>::first);
             const std::optional<Place> place = placeOf(automation, song);
             if (sound == sounds.end() || !place) {
                 continue;
