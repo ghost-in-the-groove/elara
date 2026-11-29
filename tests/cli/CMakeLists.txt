@@ -2129,6 +2129,60 @@ add_test(NAME cli.trainer_passes
           --passes 2 --metronome)
 set_tests_properties(cli.trainer_passes PROPERTIES
   PASS_REGULAR_EXPRESSION "\"length\":0},\"metronome\":true,.*\"seconds\":3,.*{\"pass\":2,\"speed\":60,\"from\":0,\"to\":1\\.5,\"handedOver\":false,\"played\":1\\.5,")
+# Named loops (ADR-0197): saved with the song, one of a name it has
+# replacing it; the trainer and play loop one by name from the first time its
+# first measure plays. |: 0 :| 1 2 at 120 bpm, two seconds a measure: "Lick"
+# (measures 0 to 1) holds the repeat, 0 to 6 s; "Last" is 6 to 8 s.
+set(ELARA_CLI_LOOPS "${CMAKE_CURRENT_BINARY_DIR}/cli-named-loops.elara")
+add_test(NAME cli.edit_saves_loops
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_LOOPS}" "add-track piano" "append-measures 3"
+    "repeat 0 start end 2" "loop 1 2 Lick" "loop 2 2 Last" "loop 0 1 Lick")
+set_tests_properties(cli.edit_saves_loops PROPERTIES
+  FIXTURES_SETUP cli_named_loops
+  PASS_REGULAR_EXPRESSION "\"loops\":\\[{\"name\":\"Lick\",\"first\":0,\"last\":1},{\"name\":\"Last\",\"first\":2,\"last\":2}\\],.*\"undo\":{\"count\":[0-9]+,\"next\":\"Save loop\"}")
+add_test(NAME cli.dump_loops COMMAND elara-cli dump "${ELARA_CLI_LOOPS}")
+set_tests_properties(cli.dump_loops PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "loop Lick: measures 0 to 1.*loop Last: measures 2 to 2")
+add_test(NAME cli.trainer_named_loop
+  COMMAND elara-cli --json trainer "${ELARA_CLI_LOOPS}" --loop-named Lick --speeds 100 100
+          --passes 1)
+set_tests_properties(cli.trainer_named_loop PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "\"passes\":\\[{\"pass\":1,\"speed\":100,\"from\":0,\"to\":6,")
+add_test(NAME cli.trainer_named_loop_slower
+  COMMAND elara-cli --json trainer "${ELARA_CLI_LOOPS}" --loop-named Last --speeds 50 50
+          --passes 1)
+set_tests_properties(cli.trainer_named_loop_slower PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "\"passes\":\\[{\"pass\":1,\"speed\":50,\"from\":12,\"to\":16,")
+add_test(NAME cli.trainer_rejects_missing_loop_name
+  COMMAND elara-cli trainer "${ELARA_CLI_LOOPS}" --loop-named Coda)
+set_tests_properties(cli.trainer_rejects_missing_loop_name PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "error: the song has no loop named \"Coda\"")
+add_test(NAME cli.trainer_needs_a_loop
+  COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml")
+set_tests_properties(cli.trainer_needs_a_loop PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: trainer needs --loop or --loop-named")
+add_test(NAME cli.play_rejects_loop_and_name
+  COMMAND elara-cli play "${ELARA_CORPUS}/musicxml/melody.musicxml" --loop 0 1 --loop-named A)
+set_tests_properties(cli.play_rejects_loop_and_name PROPERTIES
+  PASS_REGULAR_EXPRESSION "excludes")
+add_test(NAME cli.edit_unloop
+  COMMAND elara-cli edit "add-track piano" "append-measures 2" "loop 0 1 Riff" "unloop Riff")
+set_tests_properties(cli.edit_unloop PROPERTIES
+  PASS_REGULAR_EXPRESSION "undo: Remove loop")
+set_tests_properties(cli.edit_unloop PROPERTIES
+  FAIL_REGULAR_EXPRESSION "loop Riff")
+add_test(NAME cli.edit_unloop_rejects_missing
+  COMMAND elara-cli edit "add-track piano" "append-measures 2" "unloop Riff")
+set_tests_properties(cli.edit_unloop_rejects_missing PROPERTIES
+  PASS_REGULAR_EXPRESSION "unloop: no loop named Riff")
+add_test(NAME cli.edit_loop_rejects_measures
+  COMMAND elara-cli edit "add-track piano" "append-measures 2" "loop 1 2 Riff")
+set_tests_properties(cli.edit_loop_rejects_measures PROPERTIES
+  PASS_REGULAR_EXPRESSION "loop: no measures 1 to 2")
 add_test(NAME cli.trainer_rejects_reversed_loop
   COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml" --loop 2 1)
 set_tests_properties(cli.trainer_rejects_reversed_loop PROPERTIES

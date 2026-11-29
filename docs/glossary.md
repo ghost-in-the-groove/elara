@@ -130,6 +130,7 @@ base speaks one vocabulary. American terms follow MusicXML.
 | velocidad de reproducción | playback speed | `SequenceOptions::speed` | 0.25 to 2 times every written tempo (ADR-0024) |
 | bucle A-B | A-B loop | `Player::setLoop()` | Playback that reaches B goes on from A (ADR-0024) |
 | pasada | pass | `Player::loopPasses()` | Once through the loop, from A to B |
+| bucle con nombre | named loop | `NamedLoop`, `Song::loops()` | A passage saved with the song to practise, by name: measures `first` to `last`, played from the first time `first` plays (ADR-0197) |
 | entrenador de velocidad | speed trainer | `audio::SpeedTrainer`, `trainerSpeed()` | The loop played pass after pass at a speed that steps towards another, every few passes (ADR-0195) |
 | claqueta (cuenta previa) | count-in | `CountIn`, `Sequence::countInAt()` | One measure of beats before playback starts, at the tempo there (ADR-0024) |
 | afinador | tuner | `Tuner`, `PitchDetector`, `tunerReading()` | YIN pitch detection; the nearest note, its cents and the nearest open string (ADR-0028); smoothed readings from the audio input (ADR-0029) |

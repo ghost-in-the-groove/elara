@@ -71,6 +71,8 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "ending <m> none",
     "barline <m> <double|single>",
     "section <m> [name]",
+    "loop <first> <last> <name>",
+    "unloop <name>",
     "break <m> <system|page|keep|auto> [track <t>]",
     "lock-breaks [<first> <last>] [track <t>]",
     "unlock-breaks [<first> <last>] [track <t>]",
@@ -1093,6 +1095,23 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
         if (auto change = core::changeSection(song, measure, step.has(2) ? step.rest(2) : "")) {
             doc.execute(std::move(change));
         }
+    } else if (verb == "loop") { // loop <first> <last> <name>: a named loop (ADR-0197)
+        const std::size_t first = step.index(1);
+        const std::size_t last = step.index(2);
+        if (first > last || last >= song.measureCount()) {
+            throw std::out_of_range(std::format("loop: no measures {} to {}", first, last));
+        }
+        if (auto save =
+                core::saveLoop(song, {.name = step.rest(3), .first = first, .last = last})) {
+            doc.execute(std::move(save));
+        }
+    } else if (verb == "unloop") { // unloop <name>
+        const std::string name = step.rest(1);
+        auto remove = core::removeLoop(song, name);
+        if (!remove) {
+            throw std::out_of_range(std::format("unloop: no loop named {}", name));
+        }
+        doc.execute(std::move(remove));
     } else if (verb == "break") { // break <m> <system|page|keep|auto> [track <t>] (ADR-0152)
         const std::size_t measure = step.index(1);
         const std::string_view name = step.word(2);

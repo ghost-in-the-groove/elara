@@ -165,6 +165,7 @@ one that replaces them.
 | [0194](0194-guitar-pro-3-to-5-mix-transitions-as-gradual-changes.md) | Guitar Pro 3 to 5 mix transitions as gradual changes | Accepted |
 | [0195](0195-a-speed-trainer-that-changes-the-speed-at-each-pass.md) | A speed trainer that changes the speed at each pass of the loop | Accepted |
 | [0196](0196-strings-and-frets-chosen-so-the-hand-moves-little.md) | Strings and frets chosen so the hand moves little | Accepted |
+| [0197](0197-named-loops-kept-with-the-song.md) | Named loops kept with the song | Accepted |
 | [0200](0200-notes-put-where-a-click-on-the-staff-writes-them.md) | Notes put where a click on the staff writes them | Accepted |
 
 ## Template

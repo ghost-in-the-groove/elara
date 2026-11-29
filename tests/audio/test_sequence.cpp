@@ -277,6 +277,27 @@ TEST_CASE("Sequence: a time in a measure the first time it is played", "[audio][
     CHECK_FALSE(sequence.secondsAt(2, 0.0).has_value());               // never played
 }
 
+TEST_CASE("Sequence: a passage plays from the first time its first measure does",
+          "[audio][sequence]") {
+    // |: 0 :| 1 2, two seconds each: played 0 (0-2 s), 0 (2-4 s), 1 (4-6 s), 2 (6-8 s).
+    Song song = pianoSong(3);
+    song.measureHeader(0).repeatStart = true;
+    song.measureHeader(0).repeatTimes = 2;
+    const Sequence sequence(song);
+    const auto passage = [&sequence](std::size_t first, std::size_t last) {
+        const auto span = sequence.passage(first, last);
+        REQUIRE(span.has_value());
+        return *span;
+    };
+    CHECK_THAT(passage(0, 0).first, WithinAbs(0.0, kEpsilon));
+    CHECK_THAT(passage(0, 0).second, WithinAbs(2.0, kEpsilon)); // the first time through
+    CHECK_THAT(passage(0, 1).second, WithinAbs(6.0, kEpsilon)); // the repeat inside it
+    CHECK_THAT(passage(1, 2).first, WithinAbs(4.0, kEpsilon));
+    CHECK_THAT(passage(1, 2).second, WithinAbs(8.0, kEpsilon));
+    CHECK_FALSE(sequence.passage(3, 3).has_value()); // never played
+    CHECK_FALSE(sequence.passage(2, 1).has_value()); // 1 never plays after 2
+}
+
 TEST_CASE("Sequence: every measure keeps the tempo written there", "[audio][sequence]") {
     // |: 0 | 1 (quarter = 60) :|: back at the start, quarter = 120 again.
     Song song = pianoSong(2);
