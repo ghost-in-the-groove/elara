@@ -666,6 +666,13 @@ public:
     /// rectangle per system, from the first of them on it to the last, as
     /// high as the system (the A-B loop, ADR-0172).
     Q_INVOKABLE [[nodiscard]] QVariantList measureSpans(int index, int first, int last) const;
+    /// Where page `index` holds layout adjustments (notation::layoutMarks(),
+    /// ADR-0152), for the marks the view draws over it: a map per mark with
+    /// its `kind` ("room", "spacing", "systemBreak", "pageBreak", "keep"),
+    /// `measure`, `x` and `y` in staff spaces from the page's top-left corner,
+    /// and `value` (a room's quarter staff spaces, a spacing's percent). Read
+    /// from the page's boxes and the song it shows: nothing is laid out.
+    Q_INVOKABLE [[nodiscard]] QVariantList layoutMarks(int index) const;
     /// Moves the caret `measures` measures on (back when negative), selecting
     /// from where it was.
     Q_INVOKABLE void extendSelection(int measures);

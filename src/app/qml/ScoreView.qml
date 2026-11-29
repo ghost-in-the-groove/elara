@@ -53,6 +53,10 @@ Item {
     /// cursor: the accent, lighter on the dark page, where the accent itself
     /// is too dim to read as a line.
     readonly property color markColor: darkPage ? Theme.accentInk : Theme.accent
+    /// Marks where the layout is adjusted (ADR-0152) over the pages shown,
+    /// read from their boxes: turning them on or off lays nothing out and
+    /// paints no page again.
+    property bool layoutMarks: false
     property color cursorColor: markColor
     /// A click on the score asks to move playback there.
     signal seekRequested(real seconds)
@@ -963,6 +967,41 @@ Item {
                                         to: 1
                                         duration: 120
                                     }
+                                }
+                            }
+
+                            // The layout adjustments (ADR-0152), while they are shown:
+                            // a sign above the system for each, its shape the kind's,
+                            // over the page and never in it, so never printed. A
+                            // room stands over its column, a spacing ends at its
+                            // measure's barline, a break or a keep starts at its
+                            // measure.
+                            Repeater {
+                                model: root.layoutMarks && root.document.pageCount > 0
+                                       ? root.document.layoutMarks(sheet.index) : []
+
+                                delegate: Icon {
+                                    required property var modelData
+                                    readonly property real scale: root.unit * root.shownZoom
+                                    readonly property string kind: modelData.kind
+                                    readonly property real at: modelData.x * scale
+
+                                    objectName: "layoutMark"
+                                    width: Math.max(14, Math.min(24, 2 * scale))
+                                    height: width
+                                    x: kind === "room" ? at - width / 2
+                                                       : kind === "spacing" ? at - width : at
+                                    y: modelData.y * scale - height - 2
+                                    lineWidth: 2
+                                    color: root.markColor
+                                    path: kind === "room"
+                                          ? (modelData.value > 0 ? Icons.roomMore : Icons.roomLess)
+                                          : kind === "spacing"
+                                            ? (modelData.value > 100 ? Icons.looser : Icons.tighter)
+                                            : kind === "systemBreak" ? Icons.systemBreak
+                                                                     : kind === "pageBreak"
+                                                                       ? Icons.pageBreak
+                                                                       : Icons.keepWith
                                 }
                             }
 

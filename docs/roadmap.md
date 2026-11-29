@@ -329,7 +329,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] A measure looser or tighter (ADR-0152)
   - [x] Clear the layout adjustments of a range (ADR-0152)
   - [x] A Layout menu: the commands at the caret, with their keys (ADR-0152)
-  - [ ] Marks on the score where the layout is adjusted
+  - [x] Marks on the score where the layout is adjusted (ADR-0152)
   - [x] Layout issues found on the worker and shown in the status bar (ADR-0150)
   - [x] The caret's system keeps its place on screen after an edit
   - [ ] Handles to drag breaks, room and spacing on the score

@@ -521,6 +521,29 @@ void Startup::queueLayoutMenu() {
             return false;
         });
     }
+    // The marks of the spacing left on measure 1: shown and hidden again,
+    // neither laying out nor painting a page.
+    steps_.emplace_back([this, check] {
+        auto* item = window_->findChild<QObject*>(QStringLiteral("layoutMarksItem"));
+        check(item != nullptr, QStringLiteral("there is no layoutMarksItem"));
+        if (item == nullptr) {
+            return false;
+        }
+        const auto asked = score_->layoutWork().asked;
+        const int painted = pagesUpdated();
+        QMetaObject::invokeMethod(item, "triggered");
+        QList<QQuickItem*> marks;
+        shownItems(window_->contentItem(), QLatin1StringView("layoutMark"), marks);
+        check(marks.size() == 1 && item->property("chosen").toBool(),
+              QStringLiteral("%1 layout marks shown, not 1").arg(marks.size()));
+        QMetaObject::invokeMethod(item, "triggered");
+        marks.clear();
+        shownItems(window_->contentItem(), QLatin1StringView("layoutMark"), marks);
+        check(marks.isEmpty(), QStringLiteral("the layout marks stay when hidden"));
+        check(score_->layoutWork().asked == asked && pagesUpdated() == painted,
+              QStringLiteral("showing the layout marks laid out or painted a page"));
+        return false;
+    });
     steps_.emplace_back([this, check] {
         auto* item = window_->findChild<QObject*>(QStringLiteral("clearLayoutItem"));
         auto* dialog = window_->findChild<QObject*>(QStringLiteral("clearLayoutDialog"));

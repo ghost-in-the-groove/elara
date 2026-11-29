@@ -8,6 +8,7 @@
 #include <elara/notation/display_list.hpp>
 #include <elara/notation/font_outlines.hpp>
 #include <elara/notation/layout_issues.hpp>
+#include <elara/notation/layout_marks.hpp>
 #include <elara/notation/page_layout.hpp>
 #include <elara/notation/pdf.hpp>
 #include <elara/notation/smufl.hpp>
@@ -64,6 +65,7 @@ struct RenderOptions {
     std::size_t measuresPerSystem = 0;
     bool noCredits = false;
     bool issues = false; // report what the layout could not keep (ADR-0150)
+    bool marks = false;  // report where the layout is adjusted (ADR-0152)
     std::string svg;
     std::string pdf;
     std::string metadata;
@@ -187,6 +189,34 @@ CursorReport issuesReport(std::span<const notation::DisplayList> pages,
     report.json += ']';
     if (issues.empty()) {
         report.text = "issues: none\n";
+    }
+    return report;
+}
+
+/// Where `pages`, laid out from `song` with `staves`, hold layout adjustments
+/// (ADR-0152): the marks an editor shows over them, as a JSON array and a line
+/// each.
+CursorReport marksReport(std::span<const notation::DisplayList> pages, const core::Song& song,
+                         std::span<const notation::StaffSelection> staves) {
+    CursorReport report{.json = "[", .text = {}};
+    bool first = true;
+    for (std::size_t p = 0; p < pages.size(); ++p) {
+        for (const notation::LayoutMark& mark : notation::layoutMarks(pages[p], song, staves)) {
+            const std::string_view kind = notation::markKindName(mark.kind);
+            report.json +=
+                std::format(R"({}{{"kind":"{}","page":{},"measure":{},"x":{},"y":{},"value":{}}})",
+                            first ? "" : ",", kind, p, mark.measure, jsonNumber(mark.x),
+                            jsonNumber(mark.y), mark.value);
+            first = false;
+            report.text +=
+                std::format("mark: {} at measure {} on page {}, x {}, y {}{}\n", kind,
+                            mark.measure + 1, p + 1, jsonNumber(mark.x), jsonNumber(mark.y),
+                            mark.value != 0 ? std::format(" ({})", mark.value) : std::string());
+        }
+    }
+    report.json += ']';
+    if (first) {
+        report.text = "marks: none\n";
     }
     return report;
 }
@@ -691,6 +721,9 @@ int runRender(bool json, RenderOptions options) {
         if (options.issues) {
             out.key("issues").raw(issuesReport(pages, *font, laidOut, layouts).json);
         }
+        if (options.marks) {
+            out.key("marks").raw(marksReport(pages, *song, *selection).json);
+        }
         if (paged) {
             out.key("pages").beginArray();
             for (const notation::DisplayList& page : pages) {
@@ -756,6 +789,9 @@ int runRender(bool json, RenderOptions options) {
     }
     if (options.issues) {
         std::cout << issuesReport(pages, *font, laidOut, layouts).text;
+    }
+    if (options.marks) {
+        std::cout << marksReport(pages, *song, *selection).text;
     }
     return kExitOk;
 }
@@ -840,6 +876,10 @@ void addRenderCommands(CLI::App& app, Context& context) {
                      "Report what the layout could not keep: noteheads, accidentals, fret "
                      "numbers, syllables or chord names whose ink overlaps, and measures wider "
                      "than the page");
+    render->add_flag("--marks", options->marks,
+                     "Report where the layout is adjusted, as an editor marks it over the pages: "
+                     "room before a beat, a measure's spacing, a system or page break, a measure "
+                     "kept with the one before");
     render->add_option("--svg", options->svg,
                        "Also write SVG; with --layout page or strips and several pages or "
                        "strips, one file each (name-1.svg, ...)");
