@@ -74,10 +74,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       telling what the format leaves out
 - [x] Import warnings in the app: what opening a file approximated or dropped,
       told when it opens and listed from the status bar while it is open
-- [ ] Guitar Pro files checked against the losses players report in other
+- [x] Guitar Pro files checked against the losses players report in other
       editors' importers, a corpus file and a test for each: consecutive bends
       kept apart, a harmonic with vibrato, accented titles and names from
-      Guitar Pro 3-5, tenutos from Guitar Pro 6-8
+      Guitar Pro 3-5, tenutos from Guitar Pro 6-8 (`reported-losses.gp`,
+      `reported-losses-v5.gp5`, `reported-losses-v4.gp4`)
 
 ## Milestone 3 - Notation engine (`elara_notation`)  -> usable as a viewer
 
