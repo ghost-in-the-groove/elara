@@ -170,6 +170,7 @@ one that replaces them.
 | [0199](0199-a-midi-pedal-plays-pauses-and-turns-pages.md) | A MIDI pedal plays, pauses and turns pages | Accepted |
 | [0200](0200-notes-put-where-a-click-on-the-staff-writes-them.md) | Notes put where a click on the staff writes them | Accepted |
 | [0201](0201-tuning-changes-within-a-track.md) | Tuning changes within a track | Accepted |
+| [0202](0202-keys-the-player-chooses.md) | Keys the player chooses | Accepted |
 | [0203](0203-a-drive-for-overdriven-guitars-on-a-clean-library.md) | A drive for overdriven guitars on a clean library | Accepted |
 
 ## Template

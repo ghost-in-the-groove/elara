@@ -4,8 +4,10 @@
 #pragma once
 
 #include <QObject>
+#include <QtQml/qqmlengine.h>
 #include <QtQml/qqmlregistration.h>
 #include <command_search.hpp>
+#include <key_map.hpp>
 #include <recent_scores.hpp>
 #include <updates.hpp>
 #include <window_state.hpp>
@@ -17,6 +19,18 @@ struct CommandSearchForeign {
     Q_GADGET
     QML_FOREIGN(CommandSearch)
     QML_NAMED_ELEMENT(CommandSearch)
+};
+
+/// KeyMap, as the singleton `KeyMap` in Elara.App (ADR-0202): one map of
+/// keys for every window and dialog.
+struct KeyMapForeign {
+    Q_GADGET
+    QML_FOREIGN(KeyMap)
+    QML_NAMED_ELEMENT(KeyMap)
+    QML_SINGLETON
+
+public:
+    static KeyMap* create(QQmlEngine*, QJSEngine*) { return new KeyMap; }
 };
 
 /// RecentScores, as `RecentScores` in Elara.App.

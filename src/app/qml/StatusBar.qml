@@ -229,7 +229,7 @@ Rectangle {
                 enabled: root.view.zoom > root.view.minZoom
                 iconPath: Icons.zoomOut
                 tip: qsTr("Zoom out")
-                keys: KeyNames.native("Ctrl+-")
+                keys: KeyMap.labels["view.zoomOut"] ?? ""
                 onClicked: root.view.zoomOut()
             }
 
@@ -244,7 +244,7 @@ Rectangle {
                 Accessible.name: qsTr("Zoom: %1").arg(text)
                 ToolTip.visible: hovered
                 ToolTip.delay: 600
-                ToolTip.text: qsTr("Fit the page width (%1)").arg(KeyNames.native("Ctrl+0"))
+                ToolTip.text: KeyMap.tip(qsTr("Fit the page width"), KeyMap.labels["view.fitWidth"] ?? "")
                 onClicked: root.view.fitWidth()
 
                 background: Rectangle {
@@ -268,7 +268,7 @@ Rectangle {
                 enabled: root.view.zoom < root.view.maxZoom
                 iconPath: Icons.zoomIn
                 tip: qsTr("Zoom in")
-                keys: KeyNames.native("Ctrl++")
+                keys: KeyMap.labels["view.zoomIn"] ?? ""
                 onClicked: root.view.zoomIn()
             }
         }
