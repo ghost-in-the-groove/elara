@@ -1123,6 +1123,133 @@ int roomAt(const Song& song, const Caret& at) {
     return voiceAt(song, caret).beats[caret.beat].room;
 }
 
+namespace {
+
+// A beat of the column a caret is in, and its room.
+struct ColumnBeat {
+    std::size_t track = 0;
+    std::size_t staff = 0;
+    std::size_t voice = 0;
+    std::size_t beat = 0;
+    int room = 0;
+};
+
+// The beats of the column `caret` is in among the staves of `tracks`: those
+// starting in its measure where its beat or free slot does, the caret's staff
+// first, then the staves of `tracks` in order, voices in order in each.
+std::vector<ColumnBeat> columnBeats(const Song& song, const Caret& caret,
+                                    std::span<const std::size_t> tracks) {
+    for (const std::size_t track : tracks) {
+        if (track >= song.trackCount()) {
+            throw std::out_of_range(std::format("column room: no track {}", track));
+        }
+    }
+    const Fraction start = caretStart(song, caret);
+    std::vector<ColumnBeat> column;
+    const auto search = [&](std::size_t track, std::size_t staff) {
+        const Measure& measure = song.track(track).staff(staff).measure(caret.measure);
+        for (std::size_t v = 0; v < measure.voices.size(); ++v) {
+            const std::vector<Beat>& beats = measure.voices[v].beats;
+            Fraction at;
+            for (std::size_t b = 0; b < beats.size() && at <= start; ++b) {
+                if (at == start) {
+                    column.push_back(ColumnBeat{.track = track,
+                                                .staff = staff,
+                                                .voice = v,
+                                                .beat = b,
+                                                .room = beats[b].room});
+                    break;
+                }
+                at += beats[b].duration.length();
+            }
+        }
+    };
+    search(caret.track, caret.staff);
+    for (const std::size_t track : tracks) {
+        for (std::size_t staff = 0; staff < song.track(track).staffCount(); ++staff) {
+            if (track != caret.track || staff != caret.staff) {
+                search(track, staff);
+            }
+        }
+    }
+    return column;
+}
+
+} // namespace
+
+Entry setColumnRoom(const Song& song, const Caret& at, std::span<const std::size_t> tracks,
+                    int quarters) {
+    if (quarters < Beat::kMinRoom || quarters > Beat::kMaxRoom) {
+        throw std::out_of_range(
+            std::format("setColumnRoom: room from {} to {} quarter staff spaces, not {}",
+                        Beat::kMinRoom, Beat::kMaxRoom, quarters));
+    }
+    const Caret caret = clampCaret(song, at);
+    const std::vector<ColumnBeat> column = columnBeats(song, caret, tracks);
+    if (column.empty()) {
+        return unchanged(caret);
+    }
+    // On a beat the caret's beat holds it, which starts the column.
+    ColumnBeat chosen = column.front();
+    if (!onFreeSlot(song, caret)) {
+        chosen = ColumnBeat{
+            .track = caret.track, .staff = caret.staff, .voice = caret.voice, .beat = caret.beat};
+    }
+    const auto wanted = [&](const ColumnBeat& beat) {
+        const bool isChosen = beat.track == chosen.track && beat.staff == chosen.staff &&
+                              beat.voice == chosen.voice && beat.beat == chosen.beat;
+        return isChosen ? quarters : 0;
+    };
+    // A measure for each staff whose beats change, in the column's order.
+    std::vector<std::unique_ptr<Command>> commands;
+    const std::string name = quarters == 0 ? "Remove room" : "Set room";
+    for (std::size_t i = 0; i < column.size(); ++i) {
+        const ColumnBeat& first = column[i];
+        const bool seen = std::ranges::any_of(std::span(column).first(i), [&](const ColumnBeat& b) {
+            return b.track == first.track && b.staff == first.staff;
+        });
+        if (seen) {
+            continue;
+        }
+        std::optional<Measure> content;
+        for (std::size_t j = i; j < column.size(); ++j) {
+            const ColumnBeat& beat = column[j];
+            if (beat.track != first.track || beat.staff != first.staff ||
+                beat.room == wanted(beat)) {
+                continue;
+            }
+            if (!content) {
+                content = song.track(beat.track).staff(beat.staff).measure(caret.measure);
+            }
+            content->voices[beat.voice].beats[beat.beat].room =
+                static_cast<std::int8_t>(wanted(beat));
+        }
+        if (content) {
+            commands.push_back(std::make_unique<ReplaceMeasure>(
+                first.track, first.staff, caret.measure, std::move(*content), name));
+        }
+    }
+    if (commands.empty()) {
+        return unchanged(caret);
+    }
+    if (commands.size() == 1) {
+        return Entry{.command = std::move(commands.front()), .caret = caret};
+    }
+    return Entry{.command = std::make_unique<CommandGroup>(name, std::move(commands)),
+                 .caret = caret};
+}
+
+int columnRoomAt(const Song& song, const Caret& at, std::span<const std::size_t> tracks) {
+    const Caret caret = clampCaret(song, at);
+    int most = 0;
+    int least = 0;
+    for (const ColumnBeat& beat : columnBeats(song, caret, tracks)) {
+        most = std::max(most, beat.room);
+        least = std::min(least, beat.room);
+    }
+    return most > 0 ? most : least;
+}
+
 Entry setClef(const Song& song, const Caret& at, Clef clef) {
     if (clef == Clef::Percussion) {
         throw std::invalid_argument("a staff changes to a pitched clef only");

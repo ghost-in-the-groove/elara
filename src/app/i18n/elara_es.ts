@@ -862,6 +862,51 @@
         <translation>Lo que la maquetación no pudo respetar</translation>
     </message>
     <message>
+        <source>Clear layout adjustments</source>
+        <translation>Quitar los ajustes de maquetación</translation>
+    </message>
+    <message>
+        <source>Selected measures</source>
+        <translation>Compases seleccionados</translation>
+    </message>
+    <message>
+        <source>Every track</source>
+        <translation>Todas las pistas</translation>
+    </message>
+    <message>
+        <source>This track</source>
+        <translation>Esta pista</translation>
+    </message>
+    <message>
+        <source>There are no layout adjustments to clear here.</source>
+        <translation>Aquí no hay ajustes de maquetación que quitar.</translation>
+    </message>
+    <message numerus="yes">
+        <source>room before %n beat(s)</source>
+        <translation>
+            <numerusform>el espacio antes de %n tiempo</numerusform>
+            <numerusform>el espacio antes de %n tiempos</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>the spacing of %n measure(s)</source>
+        <translation>
+            <numerusform>el espaciado de %n compás</numerusform>
+            <numerusform>el espaciado de %n compases</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n break(s)</source>
+        <translation>
+            <numerusform>%n salto</numerusform>
+            <numerusform>%n saltos</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>This clears %1.</source>
+        <translation>Se quitará %1.</translation>
+    </message>
+    <message>
         <source>&amp;File</source>
         <translation>&amp;Archivo</translation>
     </message>
@@ -1012,6 +1057,66 @@
     <message>
         <source>&amp;Layout</source>
         <translation>&amp;Maquetación</translation>
+    </message>
+    <message>
+        <source>More room before the beat</source>
+        <translation>Más espacio antes del tiempo</translation>
+    </message>
+    <message>
+        <source>Less room before the beat</source>
+        <translation>Menos espacio antes del tiempo</translation>
+    </message>
+    <message>
+        <source>No room before the beat</source>
+        <translation>Sin espacio antes del tiempo</translation>
+    </message>
+    <message>
+        <source>Looser measure</source>
+        <translation>Compás más holgado</translation>
+    </message>
+    <message>
+        <source>Tighter measure</source>
+        <translation>Compás más apretado</translation>
+    </message>
+    <message>
+        <source>Measure spaced as the others</source>
+        <translation>Compás espaciado como los demás</translation>
+    </message>
+    <message>
+        <source>Start a system here</source>
+        <translation>Empezar un sistema aquí</translation>
+    </message>
+    <message>
+        <source>Start a page here</source>
+        <translation>Empezar una página aquí</translation>
+    </message>
+    <message>
+        <source>Keep with the measure before</source>
+        <translation>Mantener con el compás anterior</translation>
+    </message>
+    <message>
+        <source>Break as it falls</source>
+        <translation>Salto donde caiga</translation>
+    </message>
+    <message>
+        <source>Lock the system breaks of the selection</source>
+        <translation>Fijar los saltos de sistema de la selección</translation>
+    </message>
+    <message>
+        <source>Lock the system breaks</source>
+        <translation>Fijar los saltos de sistema</translation>
+    </message>
+    <message>
+        <source>Unlock the system breaks of the selection</source>
+        <translation>Soltar los saltos de sistema de la selección</translation>
+    </message>
+    <message>
+        <source>Unlock the system breaks</source>
+        <translation>Soltar los saltos de sistema</translation>
+    </message>
+    <message>
+        <source>Clear layout adjustments…</source>
+        <translation>Quitar ajustes de maquetación…</translation>
     </message>
     <message>
         <source>Layout settings…</source>

@@ -1466,6 +1466,148 @@ bool ScoreDocument::setLayoutSettings(const QVariantMap& values) {
     return true;
 }
 
+static_assert(static_cast<int>(ScoreDocument::Break::Keep) == static_cast<int>(core::Break::Keep));
+
+core::LayoutScope ScoreDocument::shownScope() const {
+    return notation::layoutScope(
+        notation::selectTracks(*song_, shownTracks(*song_, track_), trackView(view_)));
+}
+
+int ScoreDocument::caretRoom() const {
+    if (!song_ || !core::hasCaret(*song_)) {
+        return 0;
+    }
+    return core::columnRoomAt(*song_, session_.caret(), shownTracks(*song_, track_));
+}
+
+int ScoreDocument::caretSpacing() const {
+    if (!song_ || !core::hasCaret(*song_)) {
+        return core::MeasureLayout::kDefaultSpacing;
+    }
+    return song_->measureLayout(shownScope(), session_.caret().measure).spacing;
+}
+
+int ScoreDocument::caretBreak() const {
+    if (!song_ || !core::hasCaret(*song_) || session_.caret().measure == 0) {
+        return static_cast<int>(Break::Auto);
+    }
+    return static_cast<int>(
+        song_->measureLayout(shownScope(), session_.caret().measure).breakBefore);
+}
+
+void ScoreDocument::changeRoom(int quarters) {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    const std::vector<std::size_t> tracks = shownTracks(song, track_);
+    const int room = std::clamp(core::columnRoomAt(song, session_.caret(), tracks) + quarters,
+                                int{core::Beat::kMinRoom}, int{core::Beat::kMaxRoom});
+    execute(core::setColumnRoom(song, session_.caret(), tracks, room).command);
+}
+
+void ScoreDocument::removeRoom() {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    execute(core::setColumnRoom(song, session_.caret(), shownTracks(song, track_), 0).command);
+}
+
+void ScoreDocument::changeMeasureSpacing(int percent) {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    const core::LayoutScope scope = shownScope();
+    const core::EditSession::Measures measures = session_.selection();
+    std::vector<std::pair<std::size_t, std::uint8_t>> spacings;
+    spacings.reserve(measures.count);
+    for (std::size_t m = measures.first; m < measures.first + measures.count; ++m) {
+        const int spacing = std::clamp(song.measureLayout(scope, m).spacing + percent,
+                                       int{core::MeasureLayout::kMinSpacing},
+                                       int{core::MeasureLayout::kMaxSpacing});
+        spacings.emplace_back(m, static_cast<std::uint8_t>(spacing));
+    }
+    execute(core::changeMeasureSpacing(song, scope, spacings));
+}
+
+void ScoreDocument::resetMeasureSpacing() {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const core::EditSession::Measures measures = session_.selection();
+    std::vector<std::pair<std::size_t, std::uint8_t>> spacings;
+    spacings.reserve(measures.count);
+    for (std::size_t m = measures.first; m < measures.first + measures.count; ++m) {
+        spacings.emplace_back(m, core::MeasureLayout::kDefaultSpacing);
+    }
+    execute(core::changeMeasureSpacing(document_->song(), shownScope(), spacings));
+}
+
+void ScoreDocument::setCaretBreak(int kind) {
+    if (!document_ || !core::hasCaret(document_->song()) || session_.caret().measure == 0 ||
+        kind < static_cast<int>(Break::Auto) || kind > static_cast<int>(Break::Keep)) {
+        return;
+    }
+    const std::pair<std::size_t, core::Break> change{session_.caret().measure,
+                                                     static_cast<core::Break>(kind)};
+    execute(core::changeBreaks(document_->song(), shownScope(), std::span(&change, 1)));
+}
+
+std::pair<std::size_t, std::size_t> ScoreDocument::adjustedMeasures(bool selected) const {
+    if (!selected) {
+        return {0, document_->song().measureCount()};
+    }
+    const core::EditSession::Measures measures = session_.selection();
+    return {measures.first, measures.first + measures.count};
+}
+
+void ScoreDocument::lockBreaks() {
+    // The systems the pages show are those of the song as it is.
+    if (!document_ || !core::hasCaret(document_->song()) || !pages_ || pagesSong_ != song_) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    const core::LayoutScope scope = shownScope();
+    const auto [first, last] = adjustedMeasures(session_.hasSelection());
+    const core::MeasureLayouts& current = song.measureLayouts(scope);
+    const auto breaks = notation::lockedBreaks(*pages_, first, last,
+                                               current ? std::span(*current)
+                                                       : std::span<const core::MeasureLayout>{});
+    execute(core::changeBreaks(song, scope, breaks, "Lock system breaks"));
+}
+
+void ScoreDocument::unlockBreaks() {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const auto [first, last] = adjustedMeasures(session_.hasSelection());
+    execute(core::unlockBreaks(document_->song(), shownScope(), first, last));
+}
+
+QVariantMap ScoreDocument::layoutAdjustmentCount(bool selected) const {
+    core::LayoutAdjustmentCount found;
+    if (document_ && core::hasCaret(document_->song())) {
+        const auto [first, last] = adjustedMeasures(selected);
+        found = core::layoutAdjustmentCount(document_->song(), shownScope(), first, last,
+                                            core::LayoutParts::all());
+    }
+    return {{QStringLiteral("room"), static_cast<int>(found.room)},
+            {QStringLiteral("spacing"), static_cast<int>(found.spacing)},
+            {QStringLiteral("breaks"), static_cast<int>(found.breaks)},
+            {QStringLiteral("total"), static_cast<int>(found.total())}};
+}
+
+void ScoreDocument::clearLayoutAdjustments(bool selected) {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const auto [first, last] = adjustedMeasures(selected);
+    execute(
+        core::resetLayout(document_->song(), shownScope(), first, last, core::LayoutParts::all()));
+}
+
 void ScoreDocument::setTimeSignature(int numerator, int denominator) {
     setTimeSignatureFrom(0, numerator, denominator);
 }
