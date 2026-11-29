@@ -1219,6 +1219,17 @@ std::size_t Sequence::playedMeasureAt(double seconds) const noexcept {
     return std::min(static_cast<std::size_t>(after - measures_.begin()), measures_.size() - 1);
 }
 
+std::optional<std::size_t> Sequence::jumpAfter(std::size_t played) const noexcept {
+    if (played + 1 >= measures_.size()) {
+        return std::nullopt;
+    }
+    const std::size_t next = measures_[played + 1].measure;
+    if (next == measures_[played].measure + 1) {
+        return std::nullopt;
+    }
+    return next;
+}
+
 double carriedPosition(const Sequence& from, double seconds, const Sequence& to) noexcept {
     const std::vector<PlayedMeasure>& before = from.measures();
     const std::vector<PlayedMeasure>& after = to.measures();

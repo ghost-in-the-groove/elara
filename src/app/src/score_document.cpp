@@ -722,6 +722,15 @@ int ScoreDocument::measureAt(double seconds) const {
                : -1;
 }
 
+int ScoreDocument::jumpAt(double seconds) const {
+    if (!sequence_) {
+        return -1;
+    }
+    const std::optional<std::size_t> jump =
+        sequence_->jumpAfter(sequence_->playedMeasureAt(seconds));
+    return jump ? static_cast<int>(*jump) : -1;
+}
+
 double ScoreDocument::measureStart(int measure) const {
     if (!sequence_ || measure < 0) {
         return -1.0;
