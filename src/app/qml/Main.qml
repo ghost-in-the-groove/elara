@@ -1417,6 +1417,13 @@ ApplicationWindow {
                         onTriggered: audio.countIn = !audio.countIn
                     }
                     AppMenuItem {
+                        objectName: "trainerItem"
+                        text: qsTr("Speed trainer")
+                        enabled: window.hasScore
+                        chosen: audio.trainer
+                        onTriggered: audio.trainer = !audio.trainer
+                    }
+                    AppMenuItem {
                         objectName: "slowerItem"
                         text: qsTr("Slower by 1 %")
                         keys: KeyNames.native("Ctrl+Shift+Down")

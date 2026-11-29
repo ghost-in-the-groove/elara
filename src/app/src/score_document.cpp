@@ -1325,6 +1325,27 @@ void ScoreDocument::setSpeed(int percent) {
     }
 }
 
+void ScoreDocument::takeSequence(const std::shared_ptr<const core::Song>& song,
+                                 std::shared_ptr<const audio::Sequence> sequence) {
+    if (!sequence) {
+        return;
+    }
+    if (song != song_ || song != sequenceSong_ || sequencing_ ||
+        sequence->metronome() != practice_.metronome) {
+        setSpeed(static_cast<int>(std::lround(sequence->speed() * 100.0)));
+        return;
+    }
+    const bool otherSpeed = sequence->speed() != practice_.speed;
+    practice_.speed = sequence->speed();
+    if (otherSpeed) {
+        emit practiceChanged();
+    }
+    if (sequence != sequence_) {
+        sequence_ = std::move(sequence);
+        emit sequenceChanged();
+    }
+}
+
 void ScoreDocument::setMetronome(bool on) {
     if (on == practice_.metronome) {
         return;

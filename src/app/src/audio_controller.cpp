@@ -18,6 +18,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <optional>
 
 AudioController::AudioController(QObject* parent)
@@ -268,6 +270,9 @@ void AudioController::loadSequence() {
 
 void AudioController::publishSequence(const std::shared_ptr<const elara::audio::Sequence>& sequence,
                                       elara::audio::PreparedSong prepared) {
+    // The trainer's next pass was made for the song playing: it gives way,
+    // unless the player has taken it already.
+    dropNextPass();
     // Another speed or a tempo edit moves the time of every note: playback
     // goes on from the same place in the music. A player without the
     // document's song yet starts where the transport was put meanwhile.
@@ -413,6 +418,7 @@ void AudioController::pollTransport() {
         countingIn_ = counting;
         emit countingInChanged();
     }
+    followTrainer();
     if (!playing) {
         transportTimer_.stop();
     }
@@ -443,6 +449,7 @@ void AudioController::followDeviceRate() {
             if (!player_ || !next || !document_ || !document_->song()) {
                 return;
             }
+            dropNextPass(); // made for the old player's rate
             // The device, the song or its sound changed while it was
             // prepared: a player for what is current now, if any.
             if (!deviceReady() || audio_->sampleRate() != next->sampleRate() ||
@@ -453,6 +460,8 @@ void AudioController::followDeviceRate() {
             next->publish(std::move(*prepared));
             next->updateMix(*document_->song());
             next->takeOver(*player_);
+            // The trainer goes on counting passes in the new player.
+            trainerBase_ = next->loopPasses() - (player_->loopPasses() - trainerBase_);
             // Once the device plays the new player, the old one is no longer
             // called.
             audio_->setSource(next.get());
@@ -474,6 +483,7 @@ void AudioController::setCountIn(bool countIn) {
 }
 
 void AudioController::markLoop() {
+    dropNextPass();
     switch (loop_) {
     case Loop::None:
         loop_ = Loop::Marked;
@@ -493,17 +503,206 @@ void AudioController::markLoop() {
     }
     applyLoop();
     emit loopChanged();
+    if (loop_ == Loop::Looping) {
+        // B is where playback is: it goes back to A, as reaching B does. By
+        // the time the mark arrives the audio thread is past B, and a loop
+        // that playback starts after would run on to the end.
+        seek(loopFrom_);
+        if (training_) {
+            startTraining();
+        }
+    }
 }
 
 void AudioController::clearLoop() {
     if (loop_ == Loop::None) {
         return;
     }
+    dropNextPass();
     loop_ = Loop::None;
     loopFrom_ = 0.0;
     loopTo_ = 0.0;
     applyLoop();
     emit loopChanged();
+    setTrainerPass(0);
+}
+
+// ---- The speed trainer (ADR-0195) ---------------------------------------------
+
+namespace {
+
+int percentOf(const elara::audio::Sequence& sequence) {
+    return static_cast<int>(std::lround(sequence.speed() * 100.0));
+}
+
+} // namespace
+
+// The song of the trainer's next pass, sequenced and prepared on a worker.
+struct AudioController::PreparedPass {
+    std::shared_ptr<const elara::audio::Sequence> sequence;
+    elara::audio::PreparedSong song;
+};
+
+void AudioController::setTrainer(bool on) {
+    if (on == training_) {
+        return;
+    }
+    training_ = on;
+    emit trainerChanged();
+    if (!on) {
+        dropNextPass();
+        setTrainerPass(0);
+    } else if (loop_ == Loop::Looping) {
+        startTraining();
+    }
+}
+
+void AudioController::setTrainerFrom(int percent) {
+    elara::audio::SpeedTrainer trainer = trainer_;
+    trainer.from = std::clamp(percent, 25, 200);
+    changeTrainer(trainer);
+}
+
+void AudioController::setTrainerTo(int percent) {
+    elara::audio::SpeedTrainer trainer = trainer_;
+    trainer.to = std::clamp(percent, 25, 200);
+    changeTrainer(trainer);
+}
+
+void AudioController::setTrainerStep(int percent) {
+    elara::audio::SpeedTrainer trainer = trainer_;
+    trainer.step = std::clamp(percent, 1, 175);
+    changeTrainer(trainer);
+}
+
+void AudioController::setTrainerEvery(int passes) {
+    elara::audio::SpeedTrainer trainer = trainer_;
+    trainer.every = std::clamp(passes, 1, 100);
+    changeTrainer(trainer);
+}
+
+int AudioController::trainerPasses() const {
+    return static_cast<int>(elara::audio::trainerLength(trainer_)) + 1;
+}
+
+// Another trainer starts over while the loop plays.
+void AudioController::changeTrainer(elara::audio::SpeedTrainer trainer) {
+    if (trainer == trainer_) {
+        return;
+    }
+    trainer_ = trainer;
+    emit trainerChanged();
+    if (training_ && loop_ == Loop::Looping) {
+        startTraining();
+    }
+}
+
+// The pass under way is the trainer's first, at its first speed.
+void AudioController::startTraining() {
+    dropNextPass();
+    trainerBase_ = player_ ? player_->loopPasses() : 0;
+    setTrainerPass(1);
+    if (document_) {
+        document_->setSpeed(elara::audio::trainerSpeed(trainer_, 0));
+    }
+}
+
+// On each tick of the transport: the pass under way, the next pass's song
+// taken by the player as the loop went back to A, and the one after that
+// handed over when it plays at another speed.
+void AudioController::followTrainer() {
+    if (!training_ || loop_ != Loop::Looping || !player_ || !loaded_ || !document_) {
+        return;
+    }
+    if (nextPass_ && player_->atLoop() == elara::audio::Player::AtLoop::Taken) {
+        takeNextPass();
+    }
+    const std::uint64_t pass = player_->loopPasses() - trainerBase_;
+    setTrainerPass(static_cast<int>(std::min<std::uint64_t>(pass, 1'000'000'000)) + 1);
+    if (loaded_ != document_->sequence() || !document_->sequenceSong()) {
+        return; // another sequence is on its way to the player
+    }
+    const int next = elara::audio::trainerSpeed(trainer_, pass + 1);
+    if (next == percentOf(*loaded_)) {
+        dropNextPass(); // the next pass plays on in this song
+        return;
+    }
+    if ((nextPass_ && nextPass_->speed == next) || preparingSpeed_ == next) {
+        return;
+    }
+    prepareNextPass(next);
+}
+
+// The song of the next pass at `speed`, made on a worker and handed to the
+// player with its loop at the same place in the music.
+void AudioController::prepareNextPass(int speed) {
+    preparingSpeed_ = speed;
+    const std::shared_ptr<const elara::core::Song> song = document_->sequenceSong();
+    const elara::audio::SequenceOptions options{.speed = speed / 100.0,
+                                                .metronome = loaded_->metronome()};
+    nextPassLane_.request(
+        [prepare = player_->preparer(), song, options] {
+            auto sequence = std::make_shared<const elara::audio::Sequence>(*song, options);
+            elara::audio::PreparedSong prepared = prepare(*song, *sequence);
+            return std::make_shared<PreparedPass>(
+                PreparedPass{.sequence = std::move(sequence), .song = std::move(prepared)});
+        },
+        [this, song, from = loaded_, speed](const std::shared_ptr<PreparedPass>& made) {
+            preparingSpeed_ = 0;
+            // The loop, the song or the speed playing changed meanwhile: the
+            // next tick makes another.
+            if (!training_ || loop_ != Loop::Looping || !player_ || loaded_ != from || !document_ ||
+                document_->sequenceSong() != song) {
+                return;
+            }
+            const double a = elara::audio::carriedPosition(*from, loopFrom_, *made->sequence);
+            const double b = elara::audio::carriedPosition(*from, loopTo_, *made->sequence);
+            if (player_->publishAtLoop(std::move(made->song), a, b)) {
+                nextPass_ = NextPass{
+                    .sequence = made->sequence, .song = song, .speed = speed, .from = a, .to = b};
+            }
+        });
+}
+
+// The player plays the next pass's song: so do the transport, the loop and
+// the document, whose speed and sequence it now is.
+void AudioController::takeNextPass() {
+    NextPass pass = std::move(*nextPass_);
+    nextPass_.reset();
+    loaded_ = pass.sequence;
+    placed_ = pass.sequence;
+    if (pass.from != loopFrom_ || pass.to != loopTo_) {
+        loopFrom_ = pass.from;
+        loopTo_ = pass.to;
+        emit loopChanged();
+    }
+    if (document_) {
+        document_->takeSequence(pass.song, pass.sequence);
+    }
+}
+
+// The next pass's song no longer fits what plays: dropped, or, when the
+// player took it first, taken.
+void AudioController::dropNextPass() {
+    if (preparingSpeed_ != 0) {
+        nextPassLane_.drop();
+        preparingSpeed_ = 0;
+    }
+    if (!nextPass_) {
+        return;
+    }
+    if (player_ && player_->dropAtLoop() == elara::audio::Player::AtLoop::Taken) {
+        takeNextPass();
+    } else {
+        nextPass_.reset();
+    }
+}
+
+void AudioController::setTrainerPass(int pass) {
+    if (pass != trainerPass_) {
+        trainerPass_ = pass;
+        emit trainerPassChanged();
+    }
 }
 
 // A and B keep their places in the music, as the position does.
