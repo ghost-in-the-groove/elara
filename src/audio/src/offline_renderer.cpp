@@ -20,16 +20,22 @@ constexpr std::size_t kParallelFrames = 8192; // frames x tracks worth starting 
 // counted from the start of the song.
 constexpr std::int64_t kMixFrames = 256;
 
-// Adds `track` to `left` and `right` at a level moving from `from` to `to`
-// over the block of kMixFrames that starts `into` frames before `track`:
-// each frame's level depends on its place in the block alone.
-void rampInto(std::span<const float> track, detail::TrackLevel from, detail::TrackLevel to,
-              std::int64_t into, std::span<float> left, std::span<float> right) noexcept {
+// Adds `track` (and `trackRight`, as detail::mixInto()) to `left` and
+// `right` at a level moving from `from` to `to` over the block of kMixFrames
+// that starts `into` frames before `track`: each frame's level depends on its
+// place in the block alone.
+void rampInto(std::span<const float> track, std::span<const float> trackRight,
+              detail::TrackLevel from, detail::TrackLevel to, std::int64_t into,
+              std::span<float> left, std::span<float> right) noexcept {
+    const bool stereo = !trackRight.empty();
+    const std::span<const float> onRight = stereo ? trackRight : track;
+    from = detail::framesLevel(from, stereo);
+    to = detail::framesLevel(to, stereo);
     for (std::size_t i = 0; i < track.size(); ++i) {
         const float t = static_cast<float>(into + static_cast<std::int64_t>(i) + 1) /
                         static_cast<float>(kMixFrames);
         left[i] += track[i] * (from.left + ((to.left - from.left) * t));
-        right[i] += track[i] * (from.right + ((to.right - from.right) * t));
+        right[i] += onRight[i] * (from.right + ((to.right - from.right) * t));
     }
 }
 
@@ -40,6 +46,7 @@ struct OfflineRenderer::TrackPlayer {
     std::vector<detail::FrameEvent> events{};
     std::size_t next = 0;
     std::vector<float> buffer{};
+    std::vector<float> right{}; // a stereo sound's right channel (ADR-0207), empty for mono
     std::vector<LoggedEvent> dispatched{};
     // How the track's volume and pan change (ADR-0191), from its mix.
     detail::MixCurve curve{};
@@ -53,18 +60,22 @@ struct OfflineRenderer::TrackPlayer {
 
     void render(std::int64_t from, std::size_t count, std::size_t track, bool log) {
         buffer.assign(count, 0.0f);
-        detail::playTrack(*sound, events, next, from, buffer, [&](const detail::FrameEvent& event) {
-            if (log) {
-                dispatched.push_back({.frame = event.frame,
-                                      .kind = event.kind,
-                                      .touch = event.touch,
-                                      .cents = event.cents,
-                                      .glide = event.glide,
-                                      .track = track,
-                                      .key = event.key,
-                                      .velocity = event.velocity});
-            }
-        });
+        if (sound->stereo()) {
+            right.assign(count, 0.0f);
+        }
+        detail::playTrack(*sound, events, next, from, buffer, right,
+                          [&](const detail::FrameEvent& event) {
+                              if (log) {
+                                  dispatched.push_back({.frame = event.frame,
+                                                        .kind = event.kind,
+                                                        .touch = event.touch,
+                                                        .cents = event.cents,
+                                                        .glide = event.glide,
+                                                        .track = track,
+                                                        .key = event.key,
+                                                        .velocity = event.velocity});
+                              }
+                          });
     }
 };
 
@@ -132,7 +143,7 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
         const TrackPlayer& player = players_[t];
         if (player.curve.empty()) {
             const detail::TrackLevel level{.left = levels_[2 * t], .right = levels_[(2 * t) + 1]};
-            detail::mixInto(player.buffer, level, level, left, right);
+            detail::mixInto(player.buffer, player.right, level, level, left, right);
             continue;
         }
         // Along its mix changes, in straight lines between the levels at the
@@ -146,11 +157,14 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
             const detail::TrackLevel from = player.levelAt(start, rate);
             const detail::TrackLevel to = player.levelAt(start + kMixFrames, rate);
             const std::span<const float> part = std::span(player.buffer).subspan(done, piece);
+            const std::span<const float> partRight =
+                player.right.empty() ? std::span<const float>()
+                                     : std::span(player.right).subspan(done, piece);
             if (from == to) {
-                detail::mixInto(part, from, to, left.subspan(done, piece),
+                detail::mixInto(part, partRight, from, to, left.subspan(done, piece),
                                 right.subspan(done, piece));
             } else {
-                rampInto(part, from, to, frame - start, left.subspan(done, piece),
+                rampInto(part, partRight, from, to, frame - start, left.subspan(done, piece),
                          right.subspan(done, piece));
             }
             done += piece;

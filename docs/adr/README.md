@@ -174,6 +174,7 @@ one that replaces them.
 | [0203](0203-a-drive-for-overdriven-guitars-on-a-clean-library.md) | A drive for overdriven guitars on a clean library | Accepted |
 | [0204](0204-keys-on-keyboards-that-are-not-american.md) | Keys on keyboards that are not American | Accepted |
 | [0205](0205-a-keyboard-guide-in-the-app.md) | A keyboard guide in the app | Accepted |
+| [0207](0207-the-soundfont-plays-in-stereo.md) | The SoundFont plays in stereo | Accepted |
 
 ## Template
 

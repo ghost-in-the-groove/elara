@@ -127,26 +127,47 @@ struct MixCurve {
     }
 };
 
-/// Adds `track` at its level to `left` and `right`. The level moves in a
-/// straight line from `from` to `to` over the block, so a change never clicks.
-inline void mixInto(std::span<const float> track, TrackLevel from, TrackLevel to,
-                    std::span<float> left, std::span<float> right) noexcept {
+/// The level a track's frames go in at: its own for mono frames; twice its
+/// own for the two channels of a stereo sound (ADR-0207), which add up to its
+/// mono frames, so that what sounds in the middle is as loud either way and
+/// the track's pan balances the two sides.
+[[nodiscard]] constexpr TrackLevel framesLevel(TrackLevel level, bool stereo) noexcept {
+    return stereo ? TrackLevel{.left = 2.0f * level.left, .right = 2.0f * level.right} : level;
+}
+
+/// Adds a track at its level to `left` and `right`: mono frames (`track`,
+/// with `trackRight` empty) on both sides, or a stereo sound's channels each
+/// on its own side (framesLevel()). The level moves in a straight line from
+/// `from` to `to` over the block, so a change never clicks.
+inline void mixInto(std::span<const float> track, std::span<const float> trackRight,
+                    TrackLevel from, TrackLevel to, std::span<float> left,
+                    std::span<float> right) noexcept {
     const std::size_t n = track.size();
+    const bool stereo = !trackRight.empty();
+    const std::span<const float> onRight = stereo ? trackRight : track;
+    from = framesLevel(from, stereo);
+    to = framesLevel(to, stereo);
     if (from == to) {
         if (to.left == 0.0f && to.right == 0.0f) {
             return;
         }
         for (std::size_t i = 0; i < n; ++i) {
             left[i] += track[i] * to.left;
-            right[i] += track[i] * to.right;
+            right[i] += onRight[i] * to.right;
         }
         return;
     }
     for (std::size_t i = 0; i < n; ++i) {
         const float t = static_cast<float>(i + 1) / static_cast<float>(n);
         left[i] += track[i] * (from.left + ((to.left - from.left) * t));
-        right[i] += track[i] * (from.right + ((to.right - from.right) * t));
+        right[i] += onRight[i] * (from.right + ((to.right - from.right) * t));
     }
+}
+
+/// Adds mono `track` at its level to `left` and `right`, as above.
+inline void mixInto(std::span<const float> track, TrackLevel from, TrackLevel to,
+                    std::span<float> left, std::span<float> right) noexcept {
+    mixInto(track, {}, from, to, left, right);
 }
 
 /// The first event at or after `frame`.
@@ -157,19 +178,28 @@ inline void mixInto(std::span<const float> track, TrackLevel from, TrackLevel to
 }
 
 /// Renders frames [from, from + out.size()) of one track, adding them to
-/// `out` and dispatching each event from `next` on at its frame. Calls
-/// `dispatched(event)` for every event dispatched. `Sound` has the calls of
-/// Synth: a Synth or a TrackSound.
+/// `out` and dispatching each event from `next` on at its frame. A stereo
+/// sound renders its right channel into `outRight`, as long as `out`; a mono
+/// one is given none (ADR-0207). Calls `dispatched(event)` for every event
+/// dispatched. `Sound` has the calls of a TrackSound.
 template <typename Sound, typename Dispatched>
 void playTrack(Sound& synth, std::span<const FrameEvent> events, std::size_t& next,
-               std::int64_t from, std::span<float> out, Dispatched&& dispatched) {
+               std::int64_t from, std::span<float> out, std::span<float> outRight,
+               Dispatched&& dispatched) {
+    const auto render = [&](std::size_t at, std::size_t count) {
+        if (outRight.empty()) {
+            synth.render(out.subspan(at, count));
+        } else {
+            synth.renderStereo(out.subspan(at, count), outRight.subspan(at, count));
+        }
+    };
     const std::int64_t end = from + static_cast<std::int64_t>(out.size());
     std::size_t done = 0;
     for (; next < events.size() && events[next].frame < end; ++next) {
         const FrameEvent& event = events[next];
         const auto at = static_cast<std::size_t>(std::max<std::int64_t>(event.frame - from, 0));
         if (at > done) {
-            synth.render(out.subspan(done, at - done));
+            render(done, at - done);
             done = at;
         }
         switch (event.kind) {
@@ -188,7 +218,7 @@ void playTrack(Sound& synth, std::span<const FrameEvent> events, std::size_t& ne
         }
         dispatched(event);
     }
-    synth.render(out.subspan(done));
+    render(done, out.size() - done);
 }
 
 /// Soft knee: linear up to 0.75, then bending smoothly toward full scale.

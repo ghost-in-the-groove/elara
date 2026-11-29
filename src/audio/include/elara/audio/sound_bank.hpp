@@ -59,6 +59,22 @@ public:
     /// Adds the next `out.size()` mono frames to `out`.
     virtual void render(std::span<float> out) noexcept = 0;
 
+    /// Whether it has two channels of its own (ADR-0207): a SoundFont places
+    /// the notes of a preset left or right, a drum kit each of its drums, and
+    /// some samples are recorded in stereo. Players render such a sound with
+    /// renderStereo() and the track's pan balances its two sides; a mono
+    /// sound is placed by the pan alone.
+    [[nodiscard]] virtual bool stereo() const noexcept { return false; }
+
+    /// Adds the next `left.size()` frames of each channel to `left` and
+    /// `right`, which are as long as each other. The two add up to the frames
+    /// render() would give: what sounds in the middle is half in each. A
+    /// mono sound adds its frames to `left` alone, as render() does.
+    virtual void renderStereo(std::span<float> left,
+                              [[maybe_unused]] std::span<float> right) noexcept {
+        render(left);
+    }
+
     /// Voices still sounding, released ones included, and anything else
     /// render() would still add: a paused player stops running a sound once
     /// it has none.
