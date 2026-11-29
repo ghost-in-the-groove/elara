@@ -61,10 +61,13 @@ public:
     /// The command whose keys include `key` (portable text), else empty.
     Q_INVOKABLE [[nodiscard]] QString owner(const QString& key) const;
     /// Why `key` cannot be given to a command, empty when it can: it types
-    /// in the score, or it is no key.
+    /// in the score, it is AltGr and a character (Ctrl+Alt+0 types "}" on a
+    /// German keyboard), or it is no key.
     Q_INVOKABLE [[nodiscard]] QString refusal(const QString& key) const;
     /// The key a key event pressed, as portable text: Enter as Return, the
-    /// keypad as the keys it types; empty while only modifiers are down.
+    /// keypad as the keys it types, a digit or a sign without the Shift it
+    /// took to type ("Ctrl+1" for Ctrl, Shift and 1 on AZERTY), as Qt matches
+    /// shortcuts; empty while only modifiers are down.
     Q_INVOKABLE [[nodiscard]] QString portable(int key, int modifiers) const;
     /// `key` (portable text) as the platform writes it ("⌘O" on macOS).
     Q_INVOKABLE [[nodiscard]] QString label(const QString& key) const;
