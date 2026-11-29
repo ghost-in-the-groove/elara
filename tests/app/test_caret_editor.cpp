@@ -364,6 +364,42 @@ TEST_CASE("caret editor: a note name types its note, and the status names it") {
     CHECK(song.unchanged());
 }
 
+TEST_CASE("caret editor: a note goes to the string above or below, and the caret with it") {
+    ScoreDocument score;
+    CaretEditor editor;
+    editor.setDocument(&score);
+    score.newSong(QStringLiteral("electric-guitar"));
+    QStringList failures;
+    QObject::connect(&score, &ScoreDocument::editFailed,
+                     [&failures](const QString& message) { failures.append(message); });
+
+    // E3 at the 7th fret of the A string goes to the 2nd fret of the D string.
+    for (int i = 0; i < 4; ++i) {
+        score.moveCaret(Move::StringDown);
+    }
+    REQUIRE(score.caret().string == 5);
+    score.typeDigit(7);
+    const std::vector<elara::core::Pitch> pitches = editor.pitchesAtCaret();
+    REQUIRE(pitches.size() == 1);
+    editor.moveToString(true);
+    CHECK(score.caret().string == 4);
+    CHECK(editor.fretAtCaret() == 2);
+    CHECK(editor.pitchesAtCaret() == pitches);
+    CHECK(score.undoName().toStdString() == "Change string");
+    editor.moveToString(false);
+    editor.moveToString(false);
+    CHECK(score.caret().string == 6);
+    CHECK(editor.fretAtCaret() == 12);
+    CHECK(failures.isEmpty());
+
+    // No string below the low E: the window says why.
+    editor.moveToString(false);
+    REQUIRE(failures.size() == 1);
+    CHECK(failures.front().toStdString() ==
+          ScoreDocument::refusalText(elara::core::Refusal::NoString).toStdString());
+    CHECK(score.caret().string == 6);
+}
+
 TEST_CASE("caret editor: a note typed in voice 2 goes into it, which the status names") {
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);

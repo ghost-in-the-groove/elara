@@ -551,6 +551,151 @@ Entry shiftPitch(const Song& song, const Caret& at, int semitones) {
     return replace(caret, std::move(content), "Change pitch");
 }
 
+namespace {
+
+// A beat of a staff's voice, by measure and index.
+struct BeatAt {
+    std::size_t measure = 0;
+    std::size_t beat = 0;
+};
+
+const Note* noteOnString(const Beat& beat, int string) {
+    const auto found = std::ranges::find_if(
+        beat.notes, [string](const Note& note) { return isOnString(note, string); });
+    return found == beat.notes.end() ? nullptr : &*found;
+}
+
+// The beats of the note on `string` at `from` and of the notes of its pitch
+// tied to it, in the order they are played. On a fretted staff a tie
+// continues the note on its string of the beat before, across the barline.
+std::vector<BeatAt> tiedBeats(const Staff& staff, std::size_t voice, BeatAt from, int string) {
+    const auto beats = [&staff, voice](std::size_t measure) -> const std::vector<Beat>& {
+        return staff.measure(measure).voices.at(voice).beats;
+    };
+    const auto noteAt = [&](BeatAt at) {
+        return noteOnString(beats(at.measure)[at.beat], string);
+    };
+    const int midi = noteAt(from)->pitch.midiNumber();
+    const auto joins = [midi](const Note* note) {
+        return note != nullptr && note->pitch.midiNumber() == midi;
+    };
+    std::vector<BeatAt> out;
+    for (BeatAt at = from; noteAt(at)->effects.tiedFromPrevious;) {
+        if (at.beat > 0) {
+            --at.beat;
+        } else if (at.measure > 0 && !beats(at.measure - 1).empty()) {
+            --at.measure;
+            at.beat = beats(at.measure).size() - 1;
+        } else {
+            break;
+        }
+        if (!joins(noteAt(at))) {
+            break;
+        }
+        out.push_back(at);
+    }
+    std::ranges::reverse(out);
+    out.push_back(from);
+    for (BeatAt at = from;;) {
+        if (at.beat + 1 < beats(at.measure).size()) {
+            ++at.beat;
+        } else if (at.measure + 1 < staff.measureCount() && !beats(at.measure + 1).empty()) {
+            ++at.measure;
+            at.beat = 0;
+        } else {
+            break;
+        }
+        const Note* next = noteAt(at);
+        if (!joins(next) || !next->effects.tiedFromPrevious) {
+            break;
+        }
+        out.push_back(at);
+    }
+    return out;
+}
+
+} // namespace
+
+Entry moveToString(const Song& song, const Caret& at, CaretMove side) {
+    if (side != CaretMove::StringUp && side != CaretMove::StringDown) {
+        throw std::invalid_argument("moveToString: side must be StringUp or StringDown");
+    }
+    const Caret caret = clampCaret(song, at);
+    const Staff& staff = song.track(caret.track).staff(caret.staff);
+    if (!staff.isFretted()) {
+        return refuse(caret, Refusal::NeedsStrings);
+    }
+    if (onFreeSlot(song, caret)) {
+        return missed(caret);
+    }
+    const Note* note = noteOnString(voiceAt(song, caret).beats[caret.beat], caret.string);
+    if (note == nullptr) {
+        return missed(caret);
+    }
+    const std::vector<BeatAt> beats =
+        tiedBeats(staff, caret.voice, BeatAt{caret.measure, caret.beat}, caret.string);
+    const Tuning& tuning = *staff.tuning();
+    const int midi = note->pitch.midiNumber();
+    const int step = side == CaretMove::StringUp ? -1 : 1;
+    // The nearest string that way that reaches the note and is free on every
+    // beat the tie holds; a re-entrant tuning may skip one that does not.
+    int string = 0;
+    int fret = 0;
+    for (int s = caret.string + step; s >= 1 && s <= tuning.stringCount(); s += step) {
+        const int f = midi - tuning.openString(s).midiNumber() - staff.capo();
+        const bool free = std::ranges::none_of(beats, [&](const BeatAt& b) {
+            return noteOnString(staff.measure(b.measure).voices.at(caret.voice).beats[b.beat], s) !=
+                   nullptr;
+        });
+        if (f >= 0 && staff.capo() + f <= Tuning::kMaxFret && free) {
+            string = s;
+            fret = f;
+            break;
+        }
+    }
+    if (string == 0) {
+        return refuse(caret, Refusal::NoString);
+    }
+    constexpr int kTenths = 10;
+    const int frets = fret - note->position->fret;
+    Harmonic harmonic = note->effects.harmonic;
+    if (harmonic.kind == HarmonicKind::Natural) {
+        harmonic.fretTenths = static_cast<std::int16_t>(harmonic.fretTenths + frets * kTenths);
+        if (!naturalHarmonicSemitones(harmonic.fretTenths / static_cast<double>(kTenths))) {
+            return refuse(caret, Refusal::NoNaturalHarmonic);
+        }
+    }
+    const FretPosition place{.string = static_cast<std::int8_t>(string),
+                             .fret = static_cast<std::int8_t>(fret)};
+    std::vector<std::unique_ptr<Command>> commands;
+    for (std::size_t first = 0; first < beats.size();) {
+        const std::size_t measure = beats[first].measure;
+        Measure content = staff.measure(measure);
+        std::size_t next = first;
+        for (; next < beats.size() && beats[next].measure == measure; ++next) {
+            Beat& beat = content.voices.at(caret.voice).beats[beats[next].beat];
+            for (Note& moved : beat.notes) {
+                if (isOnString(moved, caret.string)) {
+                    moved.position = place;
+                    if (moved.effects.harmonic.kind == HarmonicKind::Natural) {
+                        moved.effects.harmonic.fretTenths = harmonic.fretTenths;
+                    }
+                }
+            }
+        }
+        commands.push_back(std::make_unique<ReplaceMeasure>(caret.track, caret.staff, measure,
+                                                            std::move(content), "Change string"));
+        first = next;
+    }
+    Caret moved = caret;
+    moved.string = string;
+    if (commands.size() == 1) {
+        return Entry{.command = std::move(commands.front()), .caret = moved};
+    }
+    return Entry{.command = std::make_unique<CommandGroup>("Change string", std::move(commands)),
+                 .caret = moved};
+}
+
 Entry setBeatDuration(const Song& song, const Caret& at, Duration duration) {
     const Caret caret = clampCaret(song, at);
     if (onFreeSlot(song, caret)) {
