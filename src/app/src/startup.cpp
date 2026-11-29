@@ -2028,6 +2028,49 @@ void Startup::queueHoldStill() {
         }
         return false;
     });
+    // Saving the new song, scrolled down its first pages, gives it its file
+    // and leaves the view where it was: only a song opened or made goes to
+    // its top.
+    steps_.emplace_back([this, view, scroll] {
+        if (view()->property("settling").toBool() || score_->busy()) {
+            again_ = true;
+            return false;
+        }
+        auto* pages = view()->findChild<QQuickItem*>(QStringLiteral("pages"));
+        const double top =
+            pages->property("originY").toDouble() - pages->property("topMargin").toDouble();
+        if (scroll() < top + 100.0) {
+            pages->setProperty("contentY", top + 200.0);
+            again_ = true;
+            return false;
+        }
+        if (!scratch_) {
+            scratch_.emplace();
+        }
+        heldScroll_ = scroll();
+        heldZoom_ = view()->property("shownZoom").toDouble();
+        saved_.reset();
+        score_->save(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("held.elara"))));
+        return false;
+    });
+    steps_.emplace_back([this, view, scroll, problem] {
+        if (!saved_ || view()->property("settling").toBool() || score_->busy()) {
+            again_ = true;
+            return false;
+        }
+        if (!*saved_ || score_->source().fileName() != QStringLiteral("held.elara")) {
+            problem(QStringLiteral("the new song was not saved to its file"));
+        } else if (std::abs(scroll() - heldScroll_) > 1.0 ||
+                   std::abs(view()->property("shownZoom").toDouble() - heldZoom_) > 1e-9) {
+            problem(QStringLiteral("saving the new song moved the view from %1 to %2 px, zoom "
+                                   "from %3 to %4")
+                        .arg(heldScroll_)
+                        .arg(scroll())
+                        .arg(heldZoom_)
+                        .arg(view()->property("shownZoom").toDouble()));
+        }
+        return false;
+    });
     // A measure inserted after the last of the caret's system, the caret in
     // it, until the caret goes on to another system: it is shown there, as the
     // keys show it, instead of held where it was.
