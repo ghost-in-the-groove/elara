@@ -10,6 +10,7 @@
 #include <elara/update/check.hpp>
 
 #include "audio_controller.hpp"
+#include "key_map.hpp"
 #include "quit_as_crash.hpp"
 #include "recent_scores.hpp"
 #include "score_page.hpp"
@@ -26,6 +27,8 @@
 #include <QMetaType>
 #include <QMouseEvent>
 #include <QPointF>
+#include <QQmlEngine>
+#include <QQmlListReference>
 #include <QQuickItem>
 #include <QRect>
 #include <QRectF>
@@ -248,6 +251,7 @@ void Startup::queueSteps() {
             queueLayoutSettings();
             queueLayoutMenu();
             queueLayoutIssues();
+            queueChosenKeys();
         }
         return;
     }
@@ -703,6 +707,123 @@ void Startup::queueLayoutMenu() {
 // The layout issues in the status bar (ADR-0150): a song with a measure wider
 // than the page counts one there, its list names the measure, and choosing it
 // puts the caret on it. Opens the song in place of the one edited.
+// The keys of the window's commands (ADR-0202): a menu's command runs from
+// its keys, from the keys given to it, and no longer from those taken from
+// it, its menu item showing them. In the Keys dialog the keys pressed go to
+// the command listening, a clash named before the key moves and the keys that
+// type in the score refused. What the key map keeps, refuses and remembers is
+// checked in tests/app/test_key_map.cpp.
+void Startup::queueChosenKeys() {
+    const auto check = [this](bool ok, const QString& what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ = QStringLiteral("keys check failed: %1").arg(what);
+        }
+    };
+    const auto keyMap = [this] {
+        QQmlEngine* engine = qmlEngine(window_);
+        return engine != nullptr ? engine->singletonInstance<KeyMap*>(QStringLiteral("Elara.App"),
+                                                                      QStringLiteral("KeyMap"))
+                                 : nullptr;
+    };
+    // The menu item that runs `command`.
+    const auto itemOf = [this](const QString& command) -> QObject* {
+        const QQmlListReference items(window_, "commandItems");
+        for (qsizetype at = 0; at < items.count(); ++at) {
+            if (items.at(at)->property("command").toString() == command) {
+                return items.at(at);
+            }
+        }
+        return nullptr;
+    };
+    // A popup holds the window's keys while it shows, fading out included.
+    const auto popupShows = [this] {
+        const auto objects = window_->findChildren<QObject*>();
+        return std::ranges::any_of(objects, [](const QObject* object) {
+            return object->inherits("QQuickPopup") && !object->inherits("QQuickToolTip") &&
+                   object->property("visible").toBool();
+        });
+    };
+    steps_.emplace_back([this, check, keyMap, itemOf, popupShows] {
+        if (popupShows()) {
+            again_ = true;
+            return false;
+        }
+        KeyMap* keys = keyMap();
+        const QQmlListReference items(window_, "commandItems");
+        const auto* shortcuts = window_->findChild<QObject*>(QStringLiteral("commandKeys"));
+        check(keys != nullptr && items.count() >= KeyMap::defaultCommands().size() &&
+                  shortcuts != nullptr && shortcuts->property("count").toInt() == items.count(),
+              QStringLiteral("%1 menu items name a command, with %2 shortcuts")
+                  .arg(items.count())
+                  .arg(shortcuts != nullptr ? shortcuts->property("count").toInt() : -1));
+        QObject* songPane = itemOf(QStringLiteral("view.songAndTracks"));
+        if (keys == nullptr || songPane == nullptr) {
+            check(false, QStringLiteral("no key map or no Song and tracks item"));
+            return false;
+        }
+        const auto shown = [this] {
+            return window_->property("showSongPane").toBool();
+        };
+        const bool before = shown();
+        pressKey(Qt::Key_I, Qt::ControlModifier);
+        check(shown() != before, QStringLiteral("Ctrl+I did not show the song panel"));
+        keys->addKey(QStringLiteral("view.songAndTracks"), QStringLiteral("F8"));
+        keys->removeKey(QStringLiteral("view.songAndTracks"), QStringLiteral("Ctrl+I"));
+        check(songPane->property("keys").toString() == keys->label(QStringLiteral("F8")),
+              QStringLiteral("its menu item shows %1, not F8")
+                  .arg(songPane->property("keys").toString()));
+        pressKey(Qt::Key_I, Qt::ControlModifier);
+        check(shown() != before, QStringLiteral("Ctrl+I still runs it once taken from it"));
+        pressKey(Qt::Key_F8);
+        check(shown() == before, QStringLiteral("F8 did not run it once given to it"));
+        keys->restoreAll();
+        check(songPane->property("keys").toString() == keys->label(QStringLiteral("Ctrl+I")),
+              QStringLiteral("restoring the keys did not show Ctrl+I"));
+        return false;
+    });
+    steps_.emplace_back([this, check, keyMap] {
+        KeyMap* keys = keyMap();
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
+        if (keys == nullptr || dialog == nullptr) {
+            check(false, QStringLiteral("no Keys dialog"));
+            return false;
+        }
+        QMetaObject::invokeMethod(dialog, "open");
+        QMetaObject::invokeMethod(dialog, "catchKeys",
+                                  Q_ARG(QString, QStringLiteral("edit.chord")));
+        // Ctrl+M is the Measure command's: named, it stays there until given.
+        pressKey(Qt::Key_M, Qt::ControlModifier);
+        check(dialog->property("clash").toString() == QStringLiteral("edit.measure") &&
+                  keys->owner(QStringLiteral("Ctrl+M")) == QStringLiteral("edit.measure"),
+              QStringLiteral("Ctrl+M pressed for the chord symbol named %1")
+                  .arg(dialog->property("clash").toString()));
+        QMetaObject::invokeMethod(dialog, "give");
+        check(keys->owner(QStringLiteral("Ctrl+M")) == QStringLiteral("edit.chord") &&
+                  keys->keys(QStringLiteral("edit.measure")).isEmpty(),
+              QStringLiteral("giving Ctrl+M left it with %1")
+                  .arg(keys->owner(QStringLiteral("Ctrl+M"))));
+        // A letter types in the score: refused, and Escape stops listening.
+        QMetaObject::invokeMethod(dialog, "catchKeys", Q_ARG(QString, QStringLiteral("edit.text")));
+        pressKey(Qt::Key_H, Qt::NoModifier, QStringLiteral("h"));
+        check(!dialog->property("refusal").toString().isEmpty() &&
+                  !keys->keys(QStringLiteral("edit.text")).contains(QStringLiteral("H")),
+              QStringLiteral("H was not refused"));
+        pressKey(Qt::Key_Escape);
+        check(dialog->property("catching").toString().isEmpty() &&
+                  dialog->property("visible").toBool(),
+              QStringLiteral("Escape did not stop listening, or closed the dialog"));
+        // F6, which nothing has, is given at once.
+        QMetaObject::invokeMethod(dialog, "catchKeys", Q_ARG(QString, QStringLiteral("edit.text")));
+        pressKey(Qt::Key_F6);
+        check(keys->owner(QStringLiteral("F6")) == QStringLiteral("edit.text") &&
+                  dialog->property("catching").toString().isEmpty(),
+              QStringLiteral("F6 was not given to the text command"));
+        QMetaObject::invokeMethod(dialog, "close");
+        keys->restoreAll();
+        return false;
+    });
+}
+
 void Startup::queueLayoutIssues() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {

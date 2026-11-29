@@ -291,7 +291,7 @@ Rectangle {
                 padding: 6
                 iconPath: Icons.close
                 tip: qsTr("Close")
-                keys: KeyNames.native("Ctrl+I")
+                keys: KeyMap.labels["view.songAndTracks"] ?? ""
                 onClicked: root.closeRequested()
             }
         }
