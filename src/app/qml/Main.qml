@@ -294,6 +294,19 @@ ApplicationWindow {
         edit(() => score.showLayoutIssue(index));
     }
 
+    /// Lists the voices of the tracks shown that do not fill their measure.
+    function showMeasureIssues() {
+        measureIssuesDialog.lines = score.measureIssueList();
+        measureIssuesDialog.open();
+    }
+
+    /// Takes the caret to measure issue `index`: after the last beat of a
+    /// short voice, where typing goes on.
+    function showMeasureIssue(index: int) {
+        measureIssuesDialog.close();
+        edit(() => score.showMeasureIssue(index));
+    }
+
     /// Saves, then runs `action` once the song is on the disk.
     function saveThen(action) {
         savedAction = action;
@@ -599,6 +612,70 @@ ApplicationWindow {
                 text: "• " + modelData
                 wrapMode: Text.Wrap
                 color: Theme.ink
+            }
+        }
+    }
+
+    // The voices that do not fill their measure, one line each: choosing one
+    // takes the caret there; Fill with rests fills the short ones of the
+    // measure the caret goes to.
+    AppDialog {
+        id: measureIssuesDialog
+
+        property var lines: []
+
+        objectName: "measureIssuesDialog"
+        anchors.centerIn: parent
+        width: Math.min(560, window.width - 48)
+        modal: true
+        title: qsTr("Measures that do not add up")
+        standardButtons: Dialog.Close
+
+        ListView {
+            implicitHeight: Math.min(contentHeight, window.height * 0.5)
+            width: measureIssuesDialog.availableWidth
+            clip: true
+            model: measureIssuesDialog.lines
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: Scroll {}
+            delegate: Item {
+                id: measureIssueRow
+
+                required property string modelData
+                required property int index
+
+                width: ListView.view.width
+                implicitHeight: measureIssueLabel.implicitHeight + 12
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData
+
+                HoverHandler {
+                    id: measureIssueHover
+
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                TapHandler {
+                    onTapped: window.showMeasureIssue(measureIssueRow.index)
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radiusSmall
+                    color: measureIssueHover.hovered ? Theme.hover : "transparent"
+                }
+
+                Label {
+                    id: measureIssueLabel
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 8
+                    width: parent.width - 16
+                    text: measureIssueRow.modelData
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontBody
+                    color: Theme.ink
+                }
             }
         }
     }
@@ -996,6 +1073,18 @@ ApplicationWindow {
                         keys: KeyNames.native("Ctrl+Shift+Del")
                         enabled: score.caretPage >= 0
                         onTriggered: window.edit(() => score.removeMeasure())
+                    }
+                    AppMenuItem {
+                        objectName: "fillRestsItem"
+                        text: qsTr("Fill with rests")
+                        keys: KeyNames.native("Ctrl+Shift+R")
+                        enabled: score.caretPage >= 0
+                        onTriggered: window.edit(() => score.fillWithRests())
+                    }
+                    AppMenuItem {
+                        text: qsTr("Measures that do not add up…")
+                        enabled: window.hasScore && score.measureIssueCount > 0
+                        onTriggered: window.showMeasureIssues()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
@@ -1903,6 +1992,7 @@ ApplicationWindow {
             detailsDialog.open();
         }
         onLayoutIssuesRequested: window.showLayoutIssues()
+        onMeasureIssuesRequested: window.showMeasureIssues()
     }
 
     Shortcut {
@@ -1926,6 +2016,11 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+Q"
         onActivated: window.close()
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+R"
+        enabled: window.atCaret
+        onActivated: window.edit(() => score.fillWithRests())
     }
     // The Layout menu's keys (ADR-0152); held down, they repeat through the
     // layout lane, which lays out only the newest request (ADR-0110).

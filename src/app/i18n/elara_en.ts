@@ -79,6 +79,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n measure(s) do not add up</source>
+        <translation>
+            <numerusform>%n measure does not add up</numerusform>
+            <numerusform>%n measures do not add up</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n layout issue(s)</source>
         <translation>
             <numerusform>%n layout issue</numerusform>
@@ -110,6 +117,13 @@
         <translation>
             <numerusform>%n staff</numerusform>
             <numerusform>%n staves</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n voice(s) could not be filled: no rests add up to what they lack.</source>
+        <translation>
+            <numerusform>%n voice could not be filled: no rests add up to what it lacks.</numerusform>
+            <numerusform>%n voices could not be filled: no rests add up to what they lack.</numerusform>
         </translation>
     </message>
     <message numerus="yes">

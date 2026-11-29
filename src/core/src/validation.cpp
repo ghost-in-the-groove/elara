@@ -349,4 +349,80 @@ std::vector<Issue> validate(const Song& song) {
     return issues;
 }
 
+namespace {
+
+// Whether `before` has the shape of `song` where `tracks` are: as many
+// measures, and the same staves in each track shown.
+bool linesUp(const Song& song, const Song& before, std::span<const std::size_t> tracks) {
+    if (song.measureCount() != before.measureCount()) {
+        return false;
+    }
+    return std::ranges::all_of(tracks, [&](std::size_t t) {
+        return t < before.trackCount() &&
+               before.track(t).staffCount() == song.track(t).staffCount();
+    });
+}
+
+// Appends the length issues of measure `m` of staff `s` of track `t`.
+void lengthsOf(const Staff& staff, std::size_t t, std::size_t s, std::size_t m,
+               const TimeSignature& time, std::vector<Issue>& issues) {
+    const Measure& measure = staff.measure(m);
+    for (std::size_t v = 0; v < Measure::kMaxVoices; ++v) {
+        const VoiceFill fill = voiceFill(measure.voices[v], time);
+        if (fill == VoiceFill::Incomplete || fill == VoiceFill::Overfull) {
+            issues.push_back(Issue{.kind = fill == VoiceFill::Incomplete
+                                               ? IssueKind::VoiceIncomplete
+                                               : IssueKind::VoiceOverfull,
+                                   .track = t,
+                                   .staff = s,
+                                   .measure = m,
+                                   .voice = v});
+        }
+    }
+}
+
+} // namespace
+
+std::vector<Issue> voiceLengthIssues(const Song& song, std::span<const std::size_t> tracks,
+                                     const Song* before, std::span<const Issue> found) {
+    if (before != nullptr && !linesUp(song, *before, tracks)) {
+        before = nullptr;
+    }
+    std::vector<Issue> issues;
+    // Whether the time signature of each measure is what it was.
+    std::vector<bool> sameTime;
+    if (before != nullptr) {
+        sameTime.resize(song.measureCount());
+        for (std::size_t m = 0; m < song.measureCount(); ++m) {
+            sameTime[m] =
+                song.measureHeader(m).timeSignature == before->measureHeader(m).timeSignature;
+        }
+    }
+    const auto key = [](const Issue& issue) {
+        return std::pair{issue.track, issue.staff};
+    };
+    for (const std::size_t t : tracks) {
+        const Track& track = song.track(t);
+        for (std::size_t s = 0; s < track.staffCount(); ++s) {
+            const Staff& staff = track.staff(s);
+            // What was found in this staff, measure by measure.
+            auto [kept, keptEnd] = std::ranges::equal_range(found, std::pair{t, s}, {}, key);
+            for (std::size_t m = 0; m < staff.measureCount(); ++m) {
+                while (kept != keptEnd && kept->measure < m) {
+                    ++kept;
+                }
+                if (before != nullptr && sameTime[m] &&
+                    &before->track(t).staff(s).measure(m) == &staff.measure(m)) {
+                    for (; kept != keptEnd && kept->measure == m; ++kept) {
+                        issues.push_back(*kept);
+                    }
+                    continue;
+                }
+                lengthsOf(staff, t, s, m, song.measureHeader(m).timeSignature, issues);
+            }
+        }
+    }
+    return issues;
+}
+
 } // namespace elara::core

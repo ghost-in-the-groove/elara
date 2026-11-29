@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -90,5 +91,17 @@ struct Issue {
 /// Every inconsistency in the song, ordered by track, staff, measure, voice and
 /// beat. An empty result means the song is well formed.
 [[nodiscard]] std::vector<Issue> validate(const Song& song);
+
+/// The voices of the staves of `tracks` (in ascending order) that do not fill
+/// their measure: validate()'s VoiceIncomplete and VoiceOverfull issues of
+/// those tracks, in its order. Given the song this was asked for before and
+/// what it gave then, a measure both songs hold (the same object, ADR-0051)
+/// under the same time signature keeps what was found in it, so after an edit
+/// only the measures it replaced are summed again; `before` must be alive.
+/// Songs whose tracks, staves or measures do not line up are checked whole.
+[[nodiscard]] std::vector<Issue> voiceLengthIssues(const Song& song,
+                                                   std::span<const std::size_t> tracks,
+                                                   const Song* before = nullptr,
+                                                   std::span<const Issue> found = {});
 
 } // namespace elara::core

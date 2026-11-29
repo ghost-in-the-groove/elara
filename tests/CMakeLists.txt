@@ -49,6 +49,7 @@ elara_add_unit_tests(core
     core/test_room.cpp
     core/test_room_survives.cpp
     core/test_fill_rests.cpp
+    core/test_voice_lengths.cpp
   LIBRARIES elara::core)
 target_compile_definitions(elara_core_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
 
@@ -152,6 +153,7 @@ if(TARGET elara)
     app/test_staff_size.cpp
     app/test_layout_settings.cpp
     app/test_layout_adjustments.cpp
+    app/test_short_measures.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/score_document.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"

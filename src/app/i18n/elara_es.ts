@@ -873,6 +873,10 @@
         <translation>Abrir partituras</translation>
     </message>
     <message>
+        <source>Measures that do not add up</source>
+        <translation>Compases que no cuadran</translation>
+    </message>
+    <message>
         <source>What the layout could not keep</source>
         <translation>Lo que la maquetación no pudo respetar</translation>
     </message>
@@ -1008,6 +1012,14 @@
     <message>
         <source>Delete the measure</source>
         <translation>Borrar el compás</translation>
+    </message>
+    <message>
+        <source>Fill with rests</source>
+        <translation>Rellenar con silencios</translation>
+    </message>
+    <message>
+        <source>Measures that do not add up…</source>
+        <translation>Compases que no cuadran…</translation>
     </message>
     <message>
         <source>Measure…</source>
@@ -1970,6 +1982,13 @@
         <translation>
             <numerusform>%n cambio al importar</numerusform>
             <numerusform>%n cambios al importar</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n measure(s) do not add up</source>
+        <translation>
+            <numerusform>%n compás no cuadra</numerusform>
+            <numerusform>%n compases no cuadran</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -3135,8 +3154,31 @@
         <translation>Compás %1: %2 y %3 se solapan</translation>
     </message>
     <message>
+        <source>%1, staff %2</source>
+        <translation>%1, pentagrama %2</translation>
+    </message>
+    <message>
+        <source>%1, voice %2</source>
+        <translation>%1, voz %2</translation>
+    </message>
+    <message>
+        <source>Measure %1, %2: %3 short</source>
+        <translation>Compás %1, %2: faltan %3</translation>
+    </message>
+    <message>
+        <source>Measure %1, %2: %3 long</source>
+        <translation>Compás %1, %2: sobran %3</translation>
+    </message>
+    <message>
         <source>Unknown instrument: %1</source>
         <translation>Instrumento desconocido: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n voice(s) could not be filled: no rests add up to what they lack.</source>
+        <translation>
+            <numerusform>%n voz no se pudo rellenar: ningún silencio suma lo que le falta.</numerusform>
+            <numerusform>%n voces no se pudieron rellenar: ningún silencio suma lo que les falta.</numerusform>
+        </translation>
     </message>
     <message>
         <source>%1/%2 is not a time signature.</source>
