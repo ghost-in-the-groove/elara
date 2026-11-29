@@ -167,6 +167,7 @@ one that replaces them.
 | [0196](0196-strings-and-frets-chosen-so-the-hand-moves-little.md) | Strings and frets chosen so the hand moves little | Accepted |
 | [0197](0197-named-loops-kept-with-the-song.md) | Named loops kept with the song | Accepted |
 | [0199](0199-a-midi-pedal-plays-pauses-and-turns-pages.md) | A MIDI pedal plays, pauses and turns pages | Accepted |
+| [0201](0201-tuning-changes-within-a-track.md) | Tuning changes within a track | Accepted |
 
 ## Template
 

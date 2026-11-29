@@ -86,6 +86,7 @@ base speaks one vocabulary. American terms follow MusicXML.
 | transposición | transposition | `Transposition`, `makeTranspose()` | Moving notes by an interval; keys follow when every pitched track moves (ADR-0026) |
 | afinación | tuning | `Tuning` | |
 | reafinar | retune | `Retuning`, `makeRetune()` | A new tuning or capo for a fretted staff, keeping the pitches or the frets (ADR-0046) |
+| cambio de afinación | tuning change | `Measure::tuning`, `TuningChange`, `makeTuningChange()` | The strings retuned from a measure until the next change, within a track (ADR-0201) |
 | cuerda | string | `string` (index) | 1 = highest |
 | traste | fret | `fret` | Relative to the capo |
 | posición (cuerda/traste) | fret position | `FretPosition` | |

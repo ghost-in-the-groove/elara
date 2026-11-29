@@ -149,6 +149,25 @@ void Staff::swapMeasure(std::size_t index, SharedValue<Measure>& other) {
     std::swap(checkedAt(measures_, index, "Staff: no such measure"), other);
 }
 
+void Staff::keepTuningAfter(std::size_t at, std::size_t count) {
+    if (!tuning_ || at + count >= measures_.size()) {
+        return;
+    }
+    const SharedOptional<Tuning>* last = nullptr;
+    for (std::size_t m = at; m < at + count; ++m) {
+        if (const SharedOptional<Tuning>& tuning = measures_[m].get().tuning) {
+            last = &tuning;
+        }
+    }
+    if (last == nullptr || measures_[at + count].get().tuning) {
+        return;
+    }
+    const Tuning& before = at == 0 ? *tuning_ : *tuningAt(at - 1);
+    if (**last != before) {
+        measures_[at + count].edit().tuning = *last;
+    }
+}
+
 Clef Staff::clefAt(std::size_t m) const {
     checkedAt(measures_, m, "Staff: no such measure");
     for (std::size_t at = m + 1; at-- > 0;) {
@@ -159,14 +178,40 @@ Clef Staff::clefAt(std::size_t m) const {
     return clef_;
 }
 
-Note Staff::frettedNote(int string, int fret, SpellingPreference preference) const {
+const Tuning* Staff::tuningAt(std::size_t m) const {
+    checkedAt(measures_, m, "Staff: no such measure");
     if (!tuning_) {
+        return nullptr;
+    }
+    for (std::size_t at = m + 1; at-- > 0;) {
+        if (const SharedOptional<Tuning>& tuning = measures_[at].get().tuning) {
+            return &*tuning;
+        }
+    }
+    return &*tuning_;
+}
+
+namespace {
+
+Note fretted(const Tuning* tuning, int capo, int string, int fret, SpellingPreference preference) {
+    if (tuning == nullptr) {
         throw std::logic_error("Staff: not a fretted staff");
     }
-    const int midi = tuning_->midiAt(string, fret, capo_);
+    const int midi = tuning->midiAt(string, fret, capo);
     return Note{.pitch = Pitch::fromMidi(midi, preference),
                 .position = FretPosition{.string = static_cast<std::int8_t>(string),
                                          .fret = static_cast<std::int8_t>(fret)}};
+}
+
+} // namespace
+
+Note Staff::frettedNote(int string, int fret, SpellingPreference preference) const {
+    return fretted(tuning_ ? &*tuning_ : nullptr, capo_, string, fret, preference);
+}
+
+Note Staff::frettedNoteAt(std::size_t m, int string, int fret,
+                          SpellingPreference preference) const {
+    return fretted(tuningAt(m), capo_, string, fret, preference);
 }
 
 // ---- Track ----------------------------------------------------------------
@@ -356,6 +401,7 @@ void Song::removeMeasures(std::size_t at, std::size_t count) {
     headers_.erase(headers_.begin() + first, headers_.begin() + last);
     for (auto& track : tracks_) {
         for (auto& staff : track.staves_) {
+            staff.keepTuningAfter(at, count);
             staff.measures_.erase(staff.measures_.begin() + first, staff.measures_.begin() + last);
         }
         track.layouts_ = withRemoved(track.layouts_, at, count);

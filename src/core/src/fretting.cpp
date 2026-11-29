@@ -179,8 +179,8 @@ class StaffFretting {
 public:
     StaffFretting(const Song& song, std::size_t track, std::size_t staff, std::size_t first,
                   std::size_t last)
-        : song_(song), staff_(song.track(track).staff(staff)), tuning_(*staff_.tuning()),
-          capo_(staff_.capo()), track_(track), staffIndex_(staff), first_(first), last_(last) {}
+        : song_(song), staff_(song.track(track).staff(staff)), capo_(staff_.capo()), track_(track),
+          staffIndex_(staff), first_(first), last_(last) {}
 
     void run(FrettingResult& result, std::vector<std::unique_ptr<Command>>& commands) {
         gather();
@@ -215,6 +215,16 @@ private:
                 rangeStart_ = start;
             }
             const Measure& content = staff_.measure(m);
+            // The tuning in force in the measure (ADR-0201). A note tied over
+            // a change starts anew: its fret plays another pitch there.
+            if (m == lo) {
+                tuning_ = staff_.tuningAt(m);
+            } else if (content.tuning) {
+                tuning_ = &*content.tuning;
+                for (std::vector<Previous>& notes : previous) {
+                    notes.clear();
+                }
+            }
             const bool inside = m >= first_ && m <= last_;
             Fraction length = song_.measureHeader(m).timeSignature.measureLength();
             for (std::size_t v = 0; v < Measure::kMaxVoices; ++v) {
@@ -297,8 +307,8 @@ private:
         const bool keeps = !inside || note.effects.harmonic.kind == HarmonicKind::Natural ||
                            note.effects.fingering != Finger::None;
         if (!keeps) {
-            for (int s = 1; s <= tuning_.stringCount(); ++s) {
-                const int fret = midi - tuning_.openString(s).midiNumber() - capo_;
+            for (int s = 1; s <= tuning_->stringCount(); ++s) {
+                const int fret = midi - tuning_->openString(s).midiNumber() - capo_;
                 if (fret >= 0 && capo_ + fret <= Tuning::kMaxFret) {
                     item.domain[item.ways++] = FretPosition{.string = static_cast<std::int8_t>(s),
                                                             .fret = static_cast<std::int8_t>(fret)};
@@ -749,7 +759,7 @@ private:
 
     const Song& song_;
     const Staff& staff_;
-    const Tuning& tuning_;
+    const Tuning* tuning_ = nullptr; // in force in the measure gathered
     int capo_ = 0;
     std::size_t track_ = 0;
     std::size_t staffIndex_ = 0;

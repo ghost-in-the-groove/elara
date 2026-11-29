@@ -91,7 +91,7 @@ std::size_t heapBytes(const Beat& beat) noexcept {
 } // namespace
 
 std::size_t approximateBytes(const Measure& measure) noexcept {
-    std::size_t bytes = sizeof(Measure);
+    std::size_t bytes = sizeof(Measure) + (measure.tuning ? sharedBytes<Tuning>() : 0);
     for (const Voice& voice : measure.voices) {
         bytes += heapBytes(voice.beats);
         for (const Beat& beat : voice.beats) {

@@ -49,7 +49,10 @@ MeasureClip copyMeasures(const Song& song, std::size_t first, std::size_t count,
         ClipTrack part{.kind = from.instrument().kind};
         for (std::size_t s = 0; s < from.staffCount(); ++s) {
             const Staff& staff = from.staff(s);
-            ClipStaff copied{.tuning = staff.tuning(), .capo = staff.capo()};
+            ClipStaff copied{.capo = staff.capo()};
+            if (const Tuning* tuning = staff.tuningAt(first)) {
+                copied.tuning = *tuning;
+            }
             copied.measures.reserve(count);
             for (std::size_t m = first; m < first + count; ++m) {
                 copied.measures.push_back(staff.sharedMeasure(m)); // a reference count
@@ -94,21 +97,46 @@ std::unique_ptr<Command> makePaste(const Song& song, const MeasureClip& clip, st
         for (std::size_t s = 0; s < std::min(part.staves.size(), target.staffCount()); ++s) {
             const ClipStaff& from = part.staves[s];
             const Staff& to = target.staff(s);
-            // Frets mean nothing without a tuning, and something else on
-            // another tuning or capo: there the notes find strings again.
-            const bool place =
-                to.tuning() && (to.tuning() != from.tuning || to.capo() != from.capo);
+            // The tunings in force (ADR-0201): the copied music's, as its
+            // measures change it, and the target's where it lands, whose
+            // changes stay on their measures.
+            const Tuning* source = from.tuning ? &*from.tuning : nullptr;
+            const Tuning* landing = nullptr;
+            if (to.tuning()) {
+                landing = mode == PasteMode::Insert
+                              ? (at == 0 ? &*to.tuning() : to.tuningAt(at - 1))
+                          : at < song.measureCount() ? to.tuningAt(at)
+                          : song.measureCount() == 0 ? &*to.tuning()
+                                                     : to.tuningAt(song.measureCount() - 1);
+            }
             detail::FollowedByVoice followed{};
             for (std::size_t m = 0; m < count; ++m) {
                 const SharedValue<Measure>& copied = from.measures[m];
-                if (!place && (to.tuning() || !hasFrets(copied.get()))) {
+                const bool over = mode == PasteMode::Replace && at + m < song.measureCount();
+                const SharedOptional<Tuning> change = over && landing != nullptr
+                                                          ? to.measure(at + m).tuning
+                                                          : SharedOptional<Tuning>{};
+                if (m > 0 && copied.get().tuning && source != nullptr) {
+                    source = &*copied.get().tuning;
+                }
+                if (m > 0 && change) {
+                    landing = &*change;
+                }
+                // Frets mean nothing without a tuning, and something else on
+                // another tuning or capo: there the notes find strings again.
+                const bool place =
+                    landing != nullptr &&
+                    (source == nullptr || *landing != *source || to.capo() != from.capo);
+                if (!place && (landing != nullptr || !hasFrets(copied.get())) &&
+                    copied.get().tuning == change) {
                     // Its frets stay as they are: the measure is shared, not copied.
                     commands.push_back(
                         std::make_unique<ReplaceMeasure>(track + i, s, at + m, copied));
                     continue;
                 }
                 Measure content = copied.get();
-                if (!to.tuning()) {
+                content.tuning = change;
+                if (landing == nullptr) {
                     for (Voice& voice : content.voices) {
                         for (Beat& beat : voice.beats) {
                             for (Note& note : beat.notes) {
@@ -122,7 +150,7 @@ std::unique_ptr<Command> makePaste(const Song& song, const MeasureClip& clip, st
                         }
                     }
                 } else if (place) {
-                    detail::placeOnStrings(content, *to.tuning(), to.capo(), followed, at + m);
+                    detail::placeOnStrings(content, *landing, to.capo(), followed, at + m);
                 }
                 commands.push_back(
                     std::make_unique<ReplaceMeasure>(track + i, s, at + m, std::move(content)));
