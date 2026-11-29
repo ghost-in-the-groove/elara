@@ -36,6 +36,10 @@ MusicXML and MIDI already carry it.
   and their 16 families of eight, as the General MIDI Level 1 sound set does.
 - `elara-cli edit` takes `program <track> <0..127>`, and its tracks say their
   `kind`, `program` and `sound` (null on drums).
+- In the app, a track's row in the song panel and Sound > Track sound offer
+  the programs in sixteen submenus by family, named in the interface's
+  language. A menu makes its 16 submenus and 128 items the first time it
+  opens, so the window does not make them at start.
 
 ## Consequences
 

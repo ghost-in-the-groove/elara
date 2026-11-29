@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The sound of a track (ADR-0206): the General MIDI programs by family, a
+// submenu each, with the track's own marked. Choosing one is one undo step,
+// "Change sound"; a drum track has none to choose.
+import QtQuick
+import QtQuick.Controls
+import Elara.App
+
+AppMenu {
+    id: root
+
+    /// The song's document.
+    property ScoreDocument document
+    /// The track whose sound it changes.
+    property int track: -1
+    /// The track's row in the document's list, empty for none.
+    readonly property var row: {
+        const tracks = document ? document.tracks : [];
+        return track >= 0 && track < tracks.length ? tracks[track] : ({});
+    }
+    /// The track's program, from 0; -1 for a drum track or no track.
+    readonly property int program: row.program ?? -1
+    /// The track's sound as the menus name it, empty for a drum track.
+    readonly property string sound: row.sound ?? ""
+    /// Its 16 submenus and 128 items are made the first time it opens, not
+    /// with the window.
+    property bool wanted: false
+
+    /// The item of `program`, null until the menu has opened.
+    function itemOf(program) {
+        const family = menuAt(Math.floor(program / 8));
+        return family ? family.itemAt(program % 8) : null;
+    }
+
+    title: sound.length > 0 ? qsTr("Track sound: %1").arg(sound) : qsTr("Track sound")
+    enabled: program >= 0
+    onAboutToShow: {
+        if (!wanted) {
+            wanted = true;
+            fitWidth();
+        }
+    }
+
+    Instantiator {
+        model: root.wanted && root.document ? root.document.generalMidiSounds : []
+        delegate: AppMenu {
+            id: family
+
+            required property var modelData
+
+            title: modelData.name
+
+            Instantiator {
+                model: family.modelData.programs
+                delegate: AppMenuItem {
+                    required property var modelData
+
+                    text: modelData.name
+                    chosen: modelData.program === root.program
+                    onTriggered: root.document.setTrackProgram(root.track, modelData.program)
+                }
+                onObjectAdded: (index, object) => family.insertItem(index, object)
+                onObjectRemoved: (index, object) => family.removeItem(object)
+            }
+        }
+        onObjectAdded: (index, object) => root.insertMenu(index, object)
+        onObjectRemoved: (index, object) => root.removeMenu(object)
+    }
+}

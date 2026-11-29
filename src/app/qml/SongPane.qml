@@ -640,6 +640,26 @@ Rectangle {
                                 }
                             }
 
+                            // The General MIDI program it plays (ADR-0206); a
+                            // drum track plays the kit.
+                            IconButton {
+                                id: soundButton
+
+                                objectName: "trackSoundButton"
+                                implicitWidth: 28
+                                implicitHeight: 28
+                                padding: 5
+                                visible: row.modelData.program >= 0
+                                opacity: hover.hovered || row.shown || programMenu.opened
+                                         && programMenu.track === row.index ? 1.0 : 0.0
+                                iconPath: Icons.sound
+                                tip: qsTr("Sound: %1").arg(row.modelData.sound)
+                                onClicked: {
+                                    programMenu.track = row.index;
+                                    programMenu.popup(soundButton, 0, soundButton.height + 4);
+                                }
+                            }
+
                             // Strings and a capo bar: the tuning under the row.
                             IconButton {
                                 implicitWidth: 28
@@ -790,6 +810,14 @@ Rectangle {
                             }
                         }
                     }
+                }
+
+                // One menu of sounds for every row: the button sets its track.
+                ProgramMenu {
+                    id: programMenu
+
+                    objectName: "programMenu"
+                    document: root.document
                 }
 
                 TextButton {
