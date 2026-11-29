@@ -114,6 +114,7 @@ qt_add_qml_module(elara
     qml/SongPane.qml
     qml/TuningFields.qml
     qml/PracticeControls.qml
+    qml/PedalDialog.qml
     qml/SongTabs.qml
   SOURCES
     src/audio_controller.hpp
@@ -134,7 +135,9 @@ qt_add_qml_module(elara
     src/startup.hpp
     src/startup.cpp
     src/tuner_controller.hpp
-    src/tuner_controller.cpp)
+    src/tuner_controller.cpp
+    src/pedal_controller.hpp
+    src/pedal_controller.cpp)
 
 # Translations of the UI strings (qsTr/tr), compiled into the executable under
 # :/i18n. The `update_translations` target runs lupdate to refresh the .ts
@@ -200,7 +203,7 @@ target_link_libraries(elara PRIVATE
 # Strict warnings for our sources only, not for moc/qmlcache output.
 elara_source_warnings(src/main.cpp src/audio_controller.cpp src/caret_editor.cpp
   src/quit_as_crash.cpp src/score_document.cpp
-  src/score_page.cpp src/startup.cpp src/tuner_controller.cpp)
+  src/score_page.cpp src/startup.cpp src/tuner_controller.cpp src/pedal_controller.cpp)
 
 # Installing (ADR-0048): the app, then the Qt libraries, plugins and QML modules
 # it uses, found by Qt's deployment (windeployqt, macdeployqt, or Qt's own on
