@@ -10,6 +10,7 @@ add_library(elara_audio STATIC
   src/sfz.cpp
   src/sfz_bank.cpp
   src/sound_bank.cpp
+  src/speed_trainer.cpp
   src/synth.cpp
   src/tone_generator.cpp
   src/tuner.cpp

@@ -103,8 +103,40 @@ public:
     /// Loops from `from` to `to` seconds (clamped to the song): playback that
     /// reaches `to` goes on from `from`, silencing what sounds as a seek does.
     /// Playback that starts after `to` runs on to the end. `to <= from` ends
-    /// the loop.
+    /// the loop. A song handed over with publishAtLoop() brings a loop of its
+    /// own: settle it first (atLoop(), dropAtLoop()).
     void setLoop(double from, double to) noexcept;
+
+    /// What became of a song handed over with publishAtLoop().
+    enum class AtLoop : std::uint8_t {
+        None,    ///< none was handed over, or it was dropped
+        Waiting, ///< playback has not gone back to the loop's start since
+        Taken,   ///< it plays now, from its loop's start; duration() is its
+    };
+
+    /// Another speed for the next pass of the loop (ADR-0195): hands `song` to
+    /// the audio thread to take when playback next goes back to the start of
+    /// the loop, which then loops from `from` to `to` seconds of it (clamped
+    /// to it). The pass under way plays to its end; the new one starts in the
+    /// new song with no break but the one going back always makes. Replaces a
+    /// song handed over so and not taken yet; publish() and load() drop one.
+    /// Returns false, handing nothing over, for a song prepared for a player
+    /// at another sample rate or an empty loop.
+    bool publishAtLoop(PreparedSong song, double from, double to);
+
+    /// Control thread: what became of the song handed over with
+    /// publishAtLoop(). Taken once, at the first call after the audio thread
+    /// took it; None after that.
+    [[nodiscard]] AtLoop atLoop() noexcept;
+
+    /// Drops a song handed over with publishAtLoop() that the audio thread has
+    /// not taken. Returns Taken when it had taken it first, else None: after
+    /// it, the song playing is the one the caller knows of.
+    AtLoop dropAtLoop() noexcept;
+
+    /// How many times playback has gone back to the start of a loop since the
+    /// player was made: the passes of loops played.
+    [[nodiscard]] std::uint64_t loopPasses() const noexcept;
 
     /// Holds the position; sounding notes are released and ring out.
     void pause() noexcept;
@@ -148,8 +180,15 @@ public:
     struct KeptSound;
 
 private:
-    void renderBlock(std::span<float> left, std::span<float> right) noexcept;
+    /// Renders up to the size of `left`, stopping early at the start of a
+    /// pass that takes a song handed over with publishAtLoop(); returns the
+    /// frames rendered, at least one.
+    std::size_t renderBlock(std::span<float> left, std::span<float> right) noexcept;
     void start(int clicks, std::int64_t interval) noexcept;
+    /// The song handed over with publishAtLoop(), dropped when `drop` and the
+    /// audio thread has not taken it; when it has, the control thread's song
+    /// is that one from now on.
+    void settleAtLoop(bool drop) noexcept;
 
     double sampleRate_;
     std::size_t maxBlockFrames_;
@@ -158,8 +197,13 @@ private:
     std::vector<KeptSound> kept_;           // control thread: each track's sound
 
     Loaded* latest_ = nullptr;              // control thread: the song last loaded
+    Loaded* atLoopLatest_ = nullptr;        // control thread: handed over for the loop
+    double atLoopDuration_ = 0.0;           // control thread: its duration
+    bool tookAtLoop_ = false;               // control thread: taken, not yet told
     std::atomic<Loaded*> pending_{nullptr}; // control -> audio
     std::atomic<Loaded*> retired_{nullptr}; // audio -> control, for tidy()
+    std::atomic<Loaded*> atLoop_{nullptr};  // control -> audio, at the loop's start
+    std::atomic<std::uint64_t> loopPasses_{0};
     std::atomic<bool> playing_{false};
     std::atomic<std::int64_t> seekTo_{-1}; // frame, -1 for none
     std::atomic<std::int64_t> position_{0};
