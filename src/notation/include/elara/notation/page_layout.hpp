@@ -59,6 +59,10 @@ inline constexpr Paper kLetter{.width = 215.9, .height = 279.4};
 /// space and margin, density, least distances and last system's fill.
 [[nodiscard]] PageLayoutOptions pageOptions(const core::LayoutSettings& settings);
 
+/// Whose measure layouts the staves shown read (ADR-0152): the track's when
+/// every staff is of one track, the song's otherwise.
+[[nodiscard]] core::LayoutScope layoutScope(std::span<const StaffSelection> staves);
+
 /// Lays out the selected staves on pages: the measures are broken into systems
 /// as wide as the page between its margins and stacked from the top margin to
 /// the bottom one. Notes keep the spacing of layoutSystem(), stretched or
@@ -67,6 +71,14 @@ inline constexpr Paper kLetter{.width = 215.9, .height = 279.4};
 /// signature (and the time signature where it changes) and, after the first,
 /// the number of its first measure. Ties that cross from one system to the next
 /// are drawn in two halves.
+///
+/// The breaks stored in the measure layouts of layoutScope() (ADR-0152) are
+/// kept: a system or page break starts a system there (a page break a page too,
+/// unless the page is as long as the music), and a system ending at one is left
+/// at its natural width as a short last system is. A measure kept with the one
+/// before starts a system only when keeping it would overfill one. Between
+/// stored breaks the systems depend only on the measures between them.
+/// `measuresPerSystem` wins over stored breaks.
 ///
 /// Each page's display list has its origin at the page's top-left corner, its
 /// width and bottom are the page's, and it holds a SystemBox per system. A page

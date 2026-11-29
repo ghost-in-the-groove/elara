@@ -141,7 +141,10 @@ the layout could not keep (ADR-0150). An `overlap` names the two roles whose
 ink goes into each other (noteheads, accidentals, fret numbers, syllables,
 chord names, dynamics) from the left, and the box they share; a
 `measureTooWide` (only on pages) has no roles and the part of its system past
-the right margin as its box. Measures count from 0 in JSON; the text output
+the right margin as its box; a `keepBroken` (only on pages) is a system that
+starts at a measure kept with the one before (ADR-0152), its box the system's
+left edge. Stored breaks are kept by the page layout: those of the track when
+one track is shown, the song's otherwise. Measures count from 0 in JSON; the text output
 prints one line per issue, measures and pages from 1, or `issues: none`.
 
 `edit` applies quoted steps to a new song, or to `--in FILE`, through the undo

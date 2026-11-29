@@ -111,8 +111,22 @@ adjustment on.
 
 - Breaks are the first adjustment; room before a beat, the spacing of a
   measure and the song's layout settings follow under the same rules.
-- The layout reads the breaks of the scope its staves call for (ADR-0014's
-  line breaker gains them); until then they are stored and saved only.
+- The page layout reads the breaks of the scope its staves call for,
+  `layoutScope()`: the track's when every staff shown is of one track, the
+  song's otherwise. In ADR-0014's line breaker a system or page break starts a
+  system: no candidate system runs over it, so the problem splits there and
+  the systems between two breaks depend only on the measures between them. A
+  system that ends at a stored break is justified as the last system is (left
+  at its natural width when it fills less than the last system's fill). A
+  system starting at a kept measure costs a penalty (1e5) above any cost of
+  spacing and below an overfull system, so a keep is broken only when keeping
+  it would overfill a system. A page break starts a page, not spread to the
+  bottom margin; on a page as long as the music it is a system break.
+  `measuresPerSystem` wins over stored breaks. `layoutIssues()` reports a
+  system that starts at a kept measure as `keepBroken`. The incremental
+  layout needs nothing new: breaks change no measure's width, so a change of
+  breaks measures nothing again; the line breaks are found again, as on every
+  call, and systems with the same measures and stretch are reused.
 - Two scopes mean a writer who shows one track alone and then the whole band
   sees two sets of breaks. That is what the widths call for; a later command
   may copy one scope's into the other.

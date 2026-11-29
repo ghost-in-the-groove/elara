@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Benchmarks for elara_notation: laying out staves and writing them as SVG.
 #include <elara/core/entry.hpp>
+#include <elara/core/measure_layout.hpp>
 #include <elara/io/compression.hpp>
 #include <elara/notation/caret.hpp>
 #include <elara/notation/font_outlines.hpp>
@@ -289,6 +290,34 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
     after = std::make_shared<const elara::core::Song>(std::move(moved));
     relayout(both, "lay out one track on A4 pages again after a change of room");
     relayout(score, "lay out all 20 staves on A4 pages again after a change of room");
+
+    // Stored breaks (ADR-0152) in the first track's measure layouts, which
+    // its staves read when shown alone: a system break every 10 measures
+    // splits the line breaking; a keep on every measure is the most the line
+    // breaker weighs.
+    const auto everyMeasure = [&](auto kindAt) {
+        elara::core::Song broken = song;
+        std::vector<elara::core::MeasureLayout> layouts(song.measureCount());
+        for (std::size_t m = 0; m < layouts.size(); ++m) {
+            layouts[m].breakBefore = kindAt(m);
+        }
+        broken.setMeasureLayouts(elara::core::LayoutScope::ofTrack(0),
+                                 elara::core::MeasureLayouts(std::move(layouts)));
+        return broken;
+    };
+    const elara::core::Song tenths = everyMeasure([](std::size_t m) {
+        return m % 10 == 0 ? elara::core::Break::System : elara::core::Break::Auto;
+    });
+    const elara::core::Song kept =
+        everyMeasure([](std::size_t) { return elara::core::Break::Keep; });
+    BENCHMARK("lay out one track on A4 pages, a system break every 10 measures") {
+        return layoutPages(tenths, both, font, pages);
+    };
+    BENCHMARK("lay out one track on A4 pages, every measure kept with the one before") {
+        return layoutPages(kept, both, font, pages);
+    };
+    after = std::make_shared<const elara::core::Song>(tenths);
+    relayout(both, "lay out one track on A4 pages again after a change of breaks");
 }
 
 // PDF (ADR-0074): the font's outlines read once, then the A4 pages of one

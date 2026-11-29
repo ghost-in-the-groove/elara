@@ -2103,6 +2103,27 @@ add_test(NAME cli.edit_rejects_break_measure
   COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "break 2 system")
 set_tests_properties(cli.edit_rejects_break_measure PROPERTIES
   PASS_REGULAR_EXPRESSION "break: no measure 2")
+# The page layout keeps them: the second track alone reads its own, a page
+# break at measure 5 and measure 4 kept with the one before.
+add_test(NAME cli.render_breaks
+  COMMAND elara-cli --json render "${ELARA_CLI_BREAKS}" --track 1 --layout page)
+set_tests_properties(cli.render_breaks PROPERTIES
+  FIXTURES_REQUIRED cli_breaks
+  PASS_REGULAR_EXPRESSION "\"systems\":\\[{\"firstMeasure\":0,\"measureCount\":5,.*\"systems\":\\[{\"firstMeasure\":5,\"measureCount\":2,")
+# Measures per system win over stored breaks, and the kept measure that starts
+# a system is reported.
+add_test(NAME cli.render_issues_keep_broken
+  COMMAND elara-cli --json render "${ELARA_CLI_BREAKS}" --track 1 --layout page
+          --measures-per-system 2 --issues)
+set_tests_properties(cli.render_issues_keep_broken PROPERTIES
+  FIXTURES_REQUIRED cli_breaks
+  PASS_REGULAR_EXPRESSION "\"issues\":\\[{\"kind\":\"keepBroken\",\"page\":0,\"measure\":4,\"roles\":\\[\\],")
+add_test(NAME cli.render_issues_keep_broken_text
+  COMMAND elara-cli render "${ELARA_CLI_BREAKS}" --track 1 --layout page
+          --measures-per-system 2 --issues)
+set_tests_properties(cli.render_issues_keep_broken_text PROPERTIES
+  FIXTURES_REQUIRED cli_breaks
+  PASS_REGULAR_EXPRESSION "issue: measure 5 on page 1 starts a system, though kept with the one before")
 
 # The clarinet of band.gp gets louder halfway through measure 2 (ADR-0191).
 add_test(NAME cli.sequence_lists_mix_points
