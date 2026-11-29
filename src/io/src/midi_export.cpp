@@ -751,6 +751,29 @@ void addMixChanges(MidiTrack& track, int channelNumber, const Song& song, std::s
     }
 }
 
+// Track t's sound changes as program changes, every time their measure is
+// played (ADR-0208), in order of time.
+void addProgramChanges(MidiTrack& track, int channelNumber, const Song& song, std::size_t t,
+                       const PlayedMeasures& played, const Timing& timing) {
+    const std::vector<core::MixChange>& changes = song.track(t).mixChanges();
+    if (std::ranges::none_of(changes, [](const core::MixChange& change) {
+            return change.parameter == core::MixParameter::Program;
+        })) {
+        return;
+    }
+    for (std::size_t k = 0; k < played.order.size(); ++k) {
+        const auto [first, last] =
+            std::ranges::equal_range(changes, played.order[k], {}, &core::MixChange::measure);
+        for (auto change = first; change != last; ++change) {
+            if (change->parameter == core::MixParameter::Program) {
+                track.events.push_back(channel(timing.ticks(played.at(song, k, change->offset)),
+                                               detail::kProgramChange, channelNumber,
+                                               static_cast<int>(change->value)));
+            }
+        }
+    }
+}
+
 } // namespace
 
 ExportResult exportMidi(const Song& song, const MidiOptions& options) {
@@ -821,10 +844,13 @@ ExportResult exportMidi(const Song& song, const MidiOptions& options) {
         if (mix.mute || mix.solo) {
             trackWarnings[t].add(track.name(), "mute and solo dropped");
         }
-        for (const core::MixChange& change : track.mixChanges()) {
-            if (change.parameter == core::MixParameter::Program) {
-                trackWarnings[t].add(track.name(), "sound changes dropped", change.measure);
-            }
+        // A program change at the very start reads back as the instrument's.
+        if (std::ranges::any_of(track.mixChanges(), [](const core::MixChange& change) {
+                return change.parameter == core::MixParameter::Program && change.measure == 0 &&
+                       change.offset.isZero();
+            })) {
+            trackWarnings[t].add(track.name(),
+                                 "a sound change at the start replaces the track's sound", 0);
         }
         if (const core::InstrumentKind back = detail::kindForProgram(program, percussion);
             back != instrument.kind) {
@@ -835,13 +861,18 @@ ExportResult exportMidi(const Song& song, const MidiOptions& options) {
         // Lyric events go before the notes they start with.
         const std::vector<MidiEvent> lyrics =
             lyricEvents(song, track, played, timing, trackWarnings[t]);
-        const auto header = static_cast<std::ptrdiff_t>(out.events.size());
-        out.events.insert(out.events.end(), lyrics.begin(), lyrics.end());
-        const auto notesFrom = static_cast<std::ptrdiff_t>(out.events.size());
-        addNotes(out, channelNumber, byTrack[t], timing);
         const auto byTick = [](const MidiEvent& a, const MidiEvent& b) {
             return a.tick < b.tick;
         };
+        const auto header = static_cast<std::ptrdiff_t>(out.events.size());
+        out.events.insert(out.events.end(), lyrics.begin(), lyrics.end());
+        // Sound changes before the notes struck with them (ADR-0208).
+        const auto programsFrom = static_cast<std::ptrdiff_t>(out.events.size());
+        addProgramChanges(out, channelNumber, song, t, played, timing);
+        std::inplace_merge(out.events.begin() + header, out.events.begin() + programsFrom,
+                           out.events.end(), byTick);
+        const auto notesFrom = static_cast<std::ptrdiff_t>(out.events.size());
+        addNotes(out, channelNumber, byTrack[t], timing);
         std::inplace_merge(out.events.begin() + header, out.events.begin() + notesFrom,
                            out.events.end(), byTick);
         // The pedal after the notes struck with it.

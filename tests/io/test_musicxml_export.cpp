@@ -1541,22 +1541,38 @@ TEST_CASE("MusicXML export: gradual mix changes become sudden, one at the start 
                                  {.measure = 1, .value = 0.9}});
 }
 
-TEST_CASE("MusicXML export: a track's sound changes are dropped, not written as its pan",
+TEST_CASE("MusicXML export: a track's sound changes are its MIDI instrument's program",
           "[musicxml][export]") {
+    // ADR-0208: a <sound> sets the part's MIDI instrument's program, one at
+    // the very start reads back as the instrument's.
     using namespace elara::core;
     Song song;
-    song.appendMeasures(2);
+    song.appendMeasures(3);
     song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
     fillVoices(song);
-    song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4},
-                           {.measure = 1, .offset = Fraction(1, 2), .value = 0.5}});
+    const std::vector<MixChange> changes{
+        {.measure = 1, .parameter = MixParameter::Volume, .value = 0.5},
+        {.measure = 1, .parameter = MixParameter::Program, .value = 4},
+        {.measure = 2, .offset = Fraction(1, 2), .parameter = MixParameter::Program, .value = 0}};
+    song.setMixChanges(0, changes);
 
     const ExportResult exported = exportMusicXml(song);
-    CHECK(exported.warnings ==
-          std::vector<std::string>{"Piano: sound changes dropped (measure 2)"}); // ADR-0208
+    CHECK(exported.warnings.empty());
+    const std::string xml(exported.data.begin(), exported.data.end());
+    CHECK(xml.contains("<midi-instrument id=\"P1-I1\">\n          <midi-program>5</midi-program>\n"
+                       "          <volume>50</volume>"));
     const ImportResult back = reimport(exported);
-    CHECK(back.song.track(0).mixChanges() ==
-          std::vector<MixChange>{{.measure = 1, .offset = Fraction(1, 2), .value = 0.5}});
+    CHECK(back.warnings.empty());
+    CHECK(back.song.track(0).mixChanges() == changes);
+
+    song.setMixChanges(0, {{.parameter = MixParameter::Program, .value = 4}});
+    const ExportResult atStart = exportMusicXml(song);
+    CHECK(atStart.warnings ==
+          std::vector<std::string>{
+              "Piano: a sound change at the start replaces the track's sound (measure 1)"});
+    const ImportResult started = reimport(atStart);
+    CHECK(started.song.track(0).instrument().midiProgram == 4);
+    CHECK(started.song.track(0).mixChanges().empty());
 }
 
 TEST_CASE("MusicXML export: what MusicXML cannot hold is reported and changed predictably",
