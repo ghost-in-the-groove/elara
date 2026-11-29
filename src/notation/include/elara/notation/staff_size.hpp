@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The staff size that lets the staves shown fit a page (ADR-0171), and its
-// widest measure fit the page's width (ADR-0176).
+// widest measure fit the page's width (ADR-0176), and the pages laid out at it.
 #pragma once
 
 #include <elara/core/song.hpp>
+#include <elara/notation/display_list.hpp>
 #include <elara/notation/page_layout.hpp>
+#include <elara/notation/smufl.hpp>
 #include <elara/notation/staff_layout.hpp>
 
+#include <cstddef>
+#include <memory>
 #include <span>
+#include <vector>
 
 namespace elara::notation {
 
@@ -61,5 +66,62 @@ struct WidthOverflow {
 /// not positive.
 [[nodiscard]] double narrowedStaffSpace(const Paper& paper, double asked, double laidOut,
                                         double overflow, double margin = 15.0);
+
+/// The paper pages are laid out on, and whether their staff space is fitted.
+struct PaperFit {
+    Paper paper = kA4;
+    double staffSpace = 1.75; ///< mm asked for: a part's
+    double margin = 15.0;     ///< mm on every side
+    /// The staff space fitted to the staves shown (fittedStaffSpace()) and
+    /// narrowed for a measure wider than the page (narrowedStaffSpace());
+    /// otherwise `staffSpace`.
+    bool fit = true;
+
+    friend bool operator==(const PaperFit&, const PaperFit&) = default;
+};
+
+/// Pages laid out at the staff space that fits them.
+struct FittedPages {
+    std::vector<DisplayList> pages;
+    double staffSpace = 0.0;   ///< mm the pages have
+    PageLayoutOptions options; ///< they were laid out with
+};
+
+/// `staves` laid out on pages of `fit.paper` at the staff space that fits
+/// them: the staves' (ADR-0171), and when a measure is wider than the page
+/// there, laid out again once at the narrowed one (ADR-0176). `rest` gives
+/// the other layout options; the page's width, height and margin are the
+/// paper's at that staff space, but a height of 0 keeps one endless page.
+/// Throws like fittedStaffSpace() and layoutPages().
+[[nodiscard]] FittedPages layoutFitted(const core::Song& song,
+                                       std::span<const StaffSelection> staves,
+                                       const EngravingFont& font, const PaperFit& fit,
+                                       const PageLayoutOptions& rest = {});
+
+/// Lays out the versions of a song in one view, each like layoutFitted(),
+/// through a PageLayoutCache, so that an edit lays out again only what it
+/// changed (ADR-0052). The staff space a measure wider than the page needed is
+/// kept while that measure is as it was, so that an edit elsewhere costs one
+/// layout; an edit of that measure, other staves or another fit start again
+/// from the staves' staff space (ADR-0176). One call at a time.
+class ViewLayout {
+public:
+    /// Throws like layoutFitted(); the next layout then starts again.
+    [[nodiscard]] FittedPages layout(std::shared_ptr<const core::Song> song,
+                                     std::span<const StaffSelection> staves,
+                                     const EngravingFont& font, const PaperFit& fit,
+                                     const PageLayoutOptions& rest = {});
+
+    /// What the last layout of the cache reused.
+    [[nodiscard]] PageLayoutCache::Reuse lastReuse() const { return cache_.lastReuse(); }
+
+private:
+    PageLayoutCache cache_;
+    std::shared_ptr<const core::Song> song_; // laid out last; none after a failure
+    std::vector<StaffSelection> staves_;     // of song_
+    PaperFit fit_;                           // of song_
+    double narrowed_ = 0.0;                  // the staff space narrowed to; 0 when not
+    std::size_t narrowedBy_ = 0;             // the measure that needed it
+};
 
 } // namespace elara::notation
