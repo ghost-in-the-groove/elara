@@ -502,6 +502,10 @@
         <translation>Voz %1 (%2 a %3); clic derecho para elegir otra</translation>
     </message>
     <message>
+        <source>Notes by click: a click on a staff of notation puts a note there, with Shift it joins the chord</source>
+        <translation>Notas con clic: un clic en un pentagrama pone ahí una nota; con Mayús se suma al acorde</translation>
+    </message>
+    <message>
         <source>Insert a rest</source>
         <translation>Insertar un silencio</translation>
     </message>
@@ -1055,6 +1059,10 @@
     <message>
         <source>Insert mode</source>
         <translation>Modo inserción</translation>
+    </message>
+    <message>
+        <source>Notes by click</source>
+        <translation>Notas con clic</translation>
     </message>
     <message>
         <source>Second digit of a fret</source>

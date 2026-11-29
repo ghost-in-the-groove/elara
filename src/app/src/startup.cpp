@@ -4,6 +4,7 @@
 #include <elara/audio/sequence.hpp>
 #include <elara/core/entry.hpp>
 #include <elara/core/instrument.hpp>
+#include <elara/core/song.hpp>
 #include <elara/io/native_format.hpp>
 #include <elara/notation/display_list.hpp>
 #include <elara/update/check.hpp>
@@ -353,6 +354,7 @@ void Startup::queueSteps() {
     };
     if (options_.smokeTest) {
         queueSymbolClick();
+        queueNoteClick();
         seekTo(score_->duration() / 2.0);
         steps_.emplace_back([this] {
             clickCursor();
@@ -1435,6 +1437,125 @@ void Startup::queueSymbolClick() {
         check(light == nullptr || !light->isVisible(),
               "the time signature stays lit with the pointer away");
         check(score_->modified() == found->modified, "a click on a symbol changed the song");
+        return false;
+    });
+}
+
+// Notes by click (ADR-0200): with the tool on, the note a click puts shows
+// under the pointer over a staff of notation, where the document places its
+// head, and a click puts it as one undo step; with the tool off it no longer
+// shows. Nothing to check on a first page without notation.
+void Startup::queueNoteClick() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ =
+                QStringLiteral("note click check failed: %1").arg(QLatin1StringView(what));
+        }
+    };
+    const auto send = [this](QEvent::Type type, QPointF at) {
+        QMouseEvent event(type, at, at, window_->mapToGlobal(at),
+                          type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                          type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+                          Qt::NoModifier);
+        QCoreApplication::sendEvent(window_, &event);
+    };
+    struct Found {
+        std::optional<QPointF> at; // in the window
+        QPointF head;              // where the ghost's head goes on the paper
+        std::optional<core::Song> before;
+    };
+    const auto found = std::make_shared<Found>();
+    steps_.emplace_back([this, found, send] {
+        const auto page = score_->page(0);
+        auto* view = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
+        if (!page || view == nullptr) {
+            return false;
+        }
+        const auto staff = std::ranges::find(page->staves, notation::StaffView::Standard,
+                                             &notation::StaffBox::view);
+        if (staff == page->staves.end()) {
+            return false;
+        }
+        const auto measure = std::ranges::find_if(page->measures, [&](const auto& box) {
+            return staff->y >= box.y - 1e-9 && staff->y <= box.y + box.height + 1e-9;
+        });
+        if (measure == page->measures.end() || !uncoverScore()) {
+            return false;
+        }
+        if (view->property("settling").toBool()) {
+            again_ = true;
+            return false;
+        }
+        // The middle line, in the middle of the system's first measure.
+        const double x = measure->x + measure->width / 2;
+        const double y = staff->y + staff->height / 2;
+        const QVariantMap place = score_->notePlaceAt(0, x, y);
+        const QQuickItem* light = symbolHighlight(view, 0);
+        const double scale =
+            view->property("unit").toDouble() * view->property("shownZoom").toDouble();
+        const QPointF onPaper(x * scale, y * scale);
+        if (place.isEmpty() || light == nullptr || light->parentItem() == nullptr) {
+            return false;
+        }
+        if (!view->contains(view->mapFromScene(light->parentItem()->mapToScene(onPaper)))) {
+            QMetaObject::invokeMethod(view, "toTop");
+            again_ = true;
+            return false;
+        }
+        window_->setProperty("notesByClick", true);
+        found->head = QPointF(place.value(QStringLiteral("x")).toDouble() * scale,
+                              place.value(QStringLiteral("y")).toDouble() * scale);
+        found->at = light->parentItem()->mapToScene(onPaper);
+        found->before = *score_->song();
+        send(QEvent::MouseMove, *found->at);
+        return false;
+    });
+    steps_.emplace_back([this, found, send, check] {
+        if (!found->at) {
+            return false;
+        }
+        auto* view = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
+        const QQuickItem* light = symbolHighlight(view, 0);
+        const QQuickItem* ghost =
+            light != nullptr ? findItem(light->parentItem(), QStringLiteral("noteGhost")) : nullptr;
+        check(ghost != nullptr && ghost->isVisible(),
+              "the note a click puts does not show under the pointer");
+        if (ghost != nullptr) {
+            check(std::abs(ghost->x() - found->head.x()) < 0.5 &&
+                      std::abs(ghost->y() - found->head.y()) < 0.5,
+                  "the note under the pointer is not where the document puts it");
+        }
+        send(QEvent::MouseButtonPress, *found->at);
+        send(QEvent::MouseButtonRelease, *found->at);
+        return false;
+    });
+    steps_.emplace_back([this, found, send, check] {
+        if (!found->at) {
+            return false;
+        }
+        check(*score_->song() != *found->before &&
+                  score_->undoName() == ScoreDocument::tr("Enter note"),
+              "a click did not put the note");
+        score_->undo();
+        check(*score_->song() == *found->before, "the note a click put is not one undo step");
+        window_->setProperty("notesByClick", false);
+        send(QEvent::MouseMove, *found->at + QPointF(0, 1));
+        return false;
+    });
+    steps_.emplace_back([this, found, check] {
+        if (!found->at) {
+            return false;
+        }
+        // The steps after this one start from the song laid out again.
+        if (score_->busy()) {
+            again_ = true;
+            return false;
+        }
+        auto* view = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
+        const QQuickItem* light = symbolHighlight(view, 0);
+        const QQuickItem* ghost =
+            light != nullptr ? findItem(light->parentItem(), QStringLiteral("noteGhost")) : nullptr;
+        check(ghost == nullptr || !ghost->isVisible(), "the note still shows with the tool off");
         return false;
     });
 }

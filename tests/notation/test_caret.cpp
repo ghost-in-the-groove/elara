@@ -414,6 +414,9 @@ TEST_CASE("A click on a standard staff picks the note written there", "[notation
     CHECK(place->caret.string == 4);
     CHECK_THAT(place->head.x, WithinAbs(centre, kEpsilon));
     CHECK_THAT(place->head.y, WithinAbs(notation.y, kEpsilon));
+    CHECK_THAT(place->top, WithinAbs(notation.y, kEpsilon));
+    CHECK_THAT(place->bottom, WithinAbs(notation.y + notation.height, kEpsilon));
+    CHECK_THAT(place->space, WithinAbs(2 * half, kEpsilon));
 
     // The bottom line is E4; two ledger steps above the staff, A5.
     place =
