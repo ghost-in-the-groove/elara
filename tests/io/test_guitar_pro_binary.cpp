@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -618,5 +619,55 @@ TEST_CASE("Guitar Pro 5: a file without its last measure's closing byte reads as
         const auto damaged = importGuitarPro(cut);
         REQUIRE_FALSE(damaged.has_value());
         CHECK(damaged.error().message.starts_with("Guitar Pro: damaged file: it ends early"));
+    }
+}
+
+TEST_CASE("Guitar Pro 4-5: what other importers are reported to lose is kept",
+          "[io][guitarpro][losses]") {
+    for (const char* name : {"reported-losses-v4.gp4", "reported-losses-v5.gp5"}) {
+        CAPTURE(name);
+        const ImportResult result = load(name);
+        const core::Song& song = result.song;
+        CHECK(result.warnings.empty());
+        CHECK(core::validate(song).empty());
+
+        // Text with accents, written in Windows-1252: the credits, the notice,
+        // a marker, a track's name and the lyrics.
+        CHECK(song.info().title == "Corpus P\xc3\xa9rdidas");
+        CHECK(song.info().subtitle == "Canci\xc3\xb3n del \xc3\xb1"
+                                      "and\xc3\xba");
+        CHECK(song.info().album == "\xc3\x89t\xc3\xa9");
+        CHECK(song.info().words == "Zo\xc3\xab");
+        CHECK(song.info().notes == "\xc2\xa1"
+                                   "Despacio!\nFichero de prueba \xc2\xabhecho a mano\xc2\xbb");
+        CHECK(song.measureHeader(0).section == "Introducci\xc3\xb3n");
+        CHECK(song.track(0).name() == "Guitarra r\xc3\xadtmica");
+
+        // Four bends one after the other on the same string, each its own and
+        // each picked: a full bend twice, a bend and release, a pre-bend.
+        const auto& bar1 = song.track(0).staff(0).measure(0).voices[0].beats;
+        REQUIRE(bar1.size() == 4);
+        const std::array forms{core::BendForm::Bend, core::BendForm::Bend,
+                               core::BendForm::BendRelease, core::BendForm::PreBend};
+        for (std::size_t i = 0; i < bar1.size(); ++i) {
+            CAPTURE(i);
+            const core::Note& bent = bar1[i].notes.at(0);
+            CHECK(core::bendForm(bent.effects.bend) == forms[i]);
+            CHECK(std::ranges::max(bent.effects.bend.points(), {}, &core::BendPoint::cents).cents ==
+                  200);
+            CHECK_FALSE(bent.effects.tiedFromPrevious);
+            CHECK_FALSE(bent.effects.legatoFromPrevious);
+        }
+        REQUIRE(bar1[1].lyrics);
+        CHECK(bar1[1].lyrics->front().text == "ci\xc3\xb3n");
+
+        // Harmonics with vibrato keep both.
+        const auto& bar2 = song.track(0).staff(0).measure(1).voices[0].beats;
+        REQUIRE(bar2.size() == 2);
+        CHECK(bar2[0].notes.at(0).effects.harmonic ==
+              core::Harmonic{.kind = core::HarmonicKind::Natural, .fretTenths = 120});
+        CHECK(bar2[0].notes.at(0).effects.vibrato == core::Vibrato::Slight);
+        CHECK(bar2[1].notes.at(0).effects.harmonic.kind == core::HarmonicKind::Tapped);
+        CHECK(bar2[1].notes.at(0).effects.vibrato == core::Vibrato::Slight);
     }
 }

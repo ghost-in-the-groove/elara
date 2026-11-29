@@ -36,6 +36,7 @@ element written by hand following the structure of files saved by Guitar Pro
 | `duet.gpx` | Guitar Pro 6: a container with three files, compressed with literals and back references; steel-string guitar in E-flat tuning (spelled with flats) with a capo, both on the track; a drum kit from the General MIDI table whose notes give their MIDI keys; E-flat major; a tempo without a beat unit; let ring; a chord diagram on the track; a drum note that names only a kit element (reported) |
 | `double-coda.gp` | Signs and jumps (ADR-0049): segno, segno segno, coda and double coda signs, "Da Coda" and "Da Double Coda" on one bar, "Da Segno Segno al Double Coda"; played 1 2 3 4 5 3 4 7; an "Intro" section (letter A) and a section with only the letter B, after a double barline (ADR-0103) |
 | `simile.gp` | Measure repeats (ADR-0102): a bar repeating the bar before, two bars repeating the two before, each keeping the whole rest Guitar Pro writes in such a bar; 25 notes played over 7 measures |
+| `reported-losses.gp` | What other editors' importers are reported to lose: four bends one after the other on the same string (full, full, bend and release, pre-bend), each its own; a natural harmonic with slight vibrato and an artificial one with wide; tenuto, portato (tenuto and staccato) and an accent with a tenuto; accented text in the credits, a section and a track's name |
 
 ## Guitar Pro 3-5 (`gp/`)
 
@@ -52,6 +53,7 @@ neutral values.
 | `fade.gp5` | Guitar Pro 5.00: a mix table on the second beat that turns the guitar down, pans it right and changes the tempo (ADR-0191), with the beats after it read as written |
 | `swell.gp5` | Guitar Pro 5.10 mix tables that take some beats (ADR-0194): a volume fall over two beats, a pan over six that runs into the next measure's eighths, a rise cut short by the next table, and a pan on the last beat that runs past the end |
 | `piano.gp5` | Guitar Pro 5.10 keyboards on a grand staff (ADR-0075): a piano with an accented upward strum, a melody and a left hand in the second voice, split at middle C; an electric piano whose left hand is always the second voice |
+| `reported-losses-v5.gp5`, `reported-losses-v4.gp4` | Guitar Pro 5.10 and 4.06, what other editors' importers are reported to lose: Windows-1252 accents in every credit, the notice, a marker, a track's name and the lyrics; four bends one after the other on the same string (full, full, bend and release, pre-bend), each its own; natural and tapped harmonics with vibrato |
 
 ## MIDI (`midi/`)
 

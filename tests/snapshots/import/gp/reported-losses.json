@@ -1,0 +1,245 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [],
+ "song": {
+  "format": "elara",
+  "formatVersion": 1,
+  "generator": "Elara",
+  "info": {
+   "title": "Corpus Pérdidas",
+   "subtitle": "Canción del ñandú",
+   "artist": "Ghost in the Groove",
+   "album": "Été",
+   "copyright": "CC0 1.0",
+   "transcriber": "Elara contributors"
+  },
+  "tempo": {
+   "bpm": 90
+  },
+  "measures": [
+   {
+    "section": "Introducción"
+   },
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitarra rítmica",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.795
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               100,
+               200
+              ]
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               100,
+               200
+              ]
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               30,
+               200
+              ],
+              [
+               60,
+               200
+              ],
+              [
+               100,
+               0
+              ]
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "E5",
+            "string": 1,
+            "fret": 12,
+            "effects": {
+             "harmonic": {
+              "kind": "natural",
+              "fret": 12
+             },
+             "vibrato": "slight"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 2,
+            "fret": 5,
+            "effects": {
+             "harmonic": {
+              "kind": "artificial",
+              "fret": 12
+             },
+             "vibrato": "wide"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G3",
+            "string": 4,
+            "fret": 5,
+            "effects": {
+             "tenuto": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A3",
+            "string": 4,
+            "fret": 7,
+            "effects": {
+             "staccato": true,
+             "tenuto": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5,
+            "effects": {
+             "tenuto": true,
+             "accent": "accent"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 8,
+ "issues": []
+}
