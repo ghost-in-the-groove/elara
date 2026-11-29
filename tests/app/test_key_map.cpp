@@ -2,15 +2,19 @@
 // The keys of the window's commands, as they come and as the player chose
 // them (ADR-0202).
 #include "key_map.hpp"
+#include "keyboard_guide.hpp"
+#include <QKeySequence>
 #include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QVariantList>
 #include <QVariantMap>
 #include <catch2/catch_test_macros.hpp>
 
 #include <utility>
 
+using elara::app::keyboardGuide;
 using elara::app::KeyMap;
 
 TEST_CASE("key map: every key of the defaults runs one command and none types") {
@@ -236,4 +240,89 @@ TEST_CASE("key map: the keys chosen are kept for the next start while remembered
     again.setSettingsFile(file);
     again.setRemember(true);
     CHECK_FALSE(again.anyChosen());
+}
+
+TEST_CASE("key map: the keyboard guide names keys the score keeps and the window's commands") {
+    const KeyMap keys;
+    const QString notAKey = keys.refusal(QString());
+    const auto sections = keyboardGuide();
+    REQUIRE(sections.size() == 5);
+    int effects = 0;
+    QSet<QString> commands;
+    for (const auto& section : sections) {
+        INFO(section.title.toStdString());
+        CHECK_FALSE(section.title.isEmpty());
+        CHECK_FALSE(section.lines.empty());
+        effects += section.effects ? 1 : 0;
+        for (const auto& line : section.lines) {
+            INFO(line.what.toStdString());
+            CHECK_FALSE(line.what.isEmpty());
+            // A line shows the score's own keys or a command's, not both.
+            CHECK(line.keys.isEmpty() != line.command.isEmpty());
+            if (line.through) {
+                CHECK(line.keys.size() == 2);
+            }
+            for (const QString& key : line.keys) {
+                INFO(key.toStdString());
+                // One key each, which no command can be given: the score has
+                // it whatever the player chose.
+                CHECK(QKeySequence(key, QKeySequence::PortableText).count() == 1);
+                CHECK_FALSE(keys.refusal(key).isEmpty());
+                CHECK(keys.refusal(key) != notAKey);
+                CHECK(keys.owner(key).isEmpty());
+            }
+            if (!line.command.isEmpty()) {
+                INFO(line.command.toStdString());
+                CHECK(KeyMap::defaultCommands().contains(line.command));
+                CHECK_FALSE(commands.contains(line.command));
+                commands.insert(line.command);
+            }
+        }
+    }
+    // The note effects follow one part, the palette's.
+    CHECK(effects == 1);
+}
+
+TEST_CASE("key map: the keyboard guide shows a command's keys as the player gives them") {
+    KeyMap keys;
+    // The keys of the line for `command` in the guide as shown, or of the
+    // line whose text is `what`.
+    const auto shown = [&keys](const QString& command, const QString& what) {
+        QStringList found;
+        const auto guide = keyboardGuide();
+        const QVariantList sections = keys.guide();
+        REQUIRE(sections.size() == static_cast<qsizetype>(guide.size()));
+        for (std::size_t part = 0; part < guide.size(); ++part) {
+            const QVariantList lines = sections.at(static_cast<qsizetype>(part))
+                                           .toMap()
+                                           .value(QStringLiteral("lines"))
+                                           .toList();
+            REQUIRE(lines.size() == static_cast<qsizetype>(guide[part].lines.size()));
+            for (std::size_t at = 0; at < guide[part].lines.size(); ++at) {
+                const auto& line = guide[part].lines[at];
+                if ((!command.isEmpty() && line.command == command) ||
+                    (!what.isEmpty() && line.what == what)) {
+                    const QVariantMap made = lines.at(static_cast<qsizetype>(at)).toMap();
+                    CHECK(made.value(QStringLiteral("what")).toString() == line.what);
+                    CHECK(made.value(QStringLiteral("through")).toBool() == line.through);
+                    found = made.value(QStringLiteral("keys")).toStringList();
+                }
+            }
+        }
+        return found;
+    };
+    const QString play = QStringLiteral("sound.play");
+    CHECK(shown(play, {}) == QStringList{keys.label(QStringLiteral("Space"))});
+    keys.addKey(play, QStringLiteral("F9"));
+    CHECK(shown(play, {}) ==
+          QStringList({keys.label(QStringLiteral("Space")), keys.label(QStringLiteral("F9"))}));
+    keys.removeKey(play, QStringLiteral("Space"));
+    keys.removeKey(play, QStringLiteral("F9"));
+    CHECK(shown(play, {}).isEmpty());
+    keys.restoreAll();
+    // The score's own keys stay as they are, as the platform writes them.
+    const auto guide = keyboardGuide();
+    const auto& measures = guide.front().lines.at(1);
+    CHECK(shown({}, measures.what) == QStringList({keys.label(QStringLiteral("Ctrl+Left")),
+                                                   keys.label(QStringLiteral("Ctrl+Right"))}));
 }

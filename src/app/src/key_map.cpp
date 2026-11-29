@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "key_map.hpp"
 
+#include "keyboard_guide.hpp"
 #include <QKeyCombination>
 #include <QKeySequence>
 #include <QSettings>
@@ -87,6 +88,8 @@ const std::array kDefaults{
     DefaultKeys{.command = "help.findCommand",
                 .standard = std::nullopt,
                 .keys = {"Ctrl+E", "Ctrl+Shift+P"}},
+    DefaultKeys{
+        .command = "help.keyboardGuide", .standard = Standard::HelpContents, .keys = {"F1"}},
 };
 
 // The keys the score view types with or moves by besides those of the
@@ -396,6 +399,27 @@ QString KeyMap::label(const QString& key) const {
 
 QString KeyMap::tip(const QString& text, const QString& keys) const {
     return keys.isEmpty() ? text : tr("%1 (%2)").arg(text, keys);
+}
+
+QVariantList KeyMap::guide() const {
+    QVariantList sections;
+    for (const GuideSection& section : keyboardGuide()) {
+        QVariantList lines;
+        lines.reserve(static_cast<qsizetype>(section.lines.size()));
+        for (const GuideLine& line : section.lines) {
+            QStringList shown;
+            for (const QString& key : line.command.isEmpty() ? line.keys : keys(line.command)) {
+                shown << label(key);
+            }
+            lines << QVariantMap{{QStringLiteral("keys"), shown},
+                                 {QStringLiteral("through"), line.through},
+                                 {QStringLiteral("what"), line.what}};
+        }
+        sections << QVariantMap{{QStringLiteral("title"), section.title},
+                                {QStringLiteral("effects"), section.effects},
+                                {QStringLiteral("lines"), lines}};
+    }
+    return sections;
 }
 
 void KeyMap::addKey(const QString& command, const QString& key) {
