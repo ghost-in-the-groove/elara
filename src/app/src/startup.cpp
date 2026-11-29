@@ -1431,6 +1431,74 @@ void Startup::queueTrackRow() {
               "undoing the rename did not restore the song");
         return false;
     });
+    // The track's sound (ADR-0206): one menu for every row, its 16 families
+    // made the first time it opens, the track's program marked; choosing
+    // another is one undo step. The document's side is in tests/app.
+    const auto programOf = [this] {
+        const QVariantList tracks = score_->tracks();
+        return tracks.isEmpty()
+                   ? -1
+                   : tracks.front().toMap().value(QStringLiteral("program"), -1).toInt();
+    };
+    steps_.emplace_back([this, check, programOf] {
+        auto* menu = window_->findChild<QObject*>(QStringLiteral("programMenu"));
+        auto* soundMenu = window_->findChild<QObject*>(QStringLiteral("trackSoundMenu"));
+        auto* button = trackRow_ != nullptr
+                           ? trackRow_->findChild<QObject*>(QStringLiteral("trackSoundButton"))
+                           : nullptr;
+        check(menu != nullptr && soundMenu != nullptr && button != nullptr,
+              "no sound menu in the song panel or the Sound menu");
+        if (menu == nullptr || soundMenu == nullptr || button == nullptr) {
+            return false;
+        }
+        const int program = programOf();
+        // The row is out of sight while the song panel is closed.
+        check(button->property("visible").toBool() ==
+                  (program >= 0 && trackRow_->property("visible").toBool()),
+              "the row's sound button shows on a drum track, or hides on another");
+        check(soundMenu->property("enabled").toBool() == (program >= 0),
+              "the Sound menu's sound of the track is off, or on for drums");
+        if (program < 0) {
+            return false;
+        }
+        check(menu->property("count").toInt() == 0 && soundMenu->property("count").toInt() == 0,
+              "a sound menu made its items with the window");
+        QMetaObject::invokeMethod(button, "clicked");
+        check(menu->property("count").toInt() == 16 && menu->property("track").toInt() == 0 &&
+                  soundMenu->property("count").toInt() == 0,
+              "opening the row's sound menu did not make its 16 families, and only its own");
+        QVariant mine;
+        QVariant other;
+        const int wanted = program == 29 ? 30 : 29;
+        QMetaObject::invokeMethod(menu, "itemOf", Q_RETURN_ARG(QVariant, mine),
+                                  Q_ARG(QVariant, program));
+        QMetaObject::invokeMethod(menu, "itemOf", Q_RETURN_ARG(QVariant, other),
+                                  Q_ARG(QVariant, wanted));
+        auto* chosen = mine.value<QObject*>();
+        auto* next = other.value<QObject*>();
+        check(chosen != nullptr && chosen->property("chosen").toBool() && next != nullptr &&
+                  !next->property("chosen").toBool(),
+              "the sound menu does not mark the track's program alone");
+        if (next == nullptr) {
+            return false;
+        }
+        QMetaObject::invokeMethod(next, "triggered");
+        check(programOf() == wanted && score_->undoName() == ScoreDocument::tr("Change sound"),
+              "choosing a sound did not give it to the track as one undo step");
+        trackProgram_ = program;
+        score_->undo();
+        return true;
+    });
+    steps_.emplace_back([this, check, programOf] {
+        auto* menu = window_->findChild<QObject*>(QStringLiteral("programMenu"));
+        if (menu != nullptr && menu->property("visible").toBool()) {
+            again_ = true; // it fades out
+            return false;
+        }
+        check(!score_->modified() && programOf() == trackProgram_,
+              "undoing the sound did not restore the track's");
+        return false;
+    });
 }
 
 // A symbol edited where it is drawn (ADR-0130): what a click on the time

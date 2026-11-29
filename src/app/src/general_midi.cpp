@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "general_midi.hpp"
+
+#include <QCoreApplication>
+#include <QVariantMap>
+
+#include <array>
+#include <cstddef>
+
+namespace elara::app {
+namespace {
+
+// The names of elara::core::generalMidiName() and generalMidiFamily(), marked
+// for translation here (the tests hold them to the core's).
+constexpr std::array<const char*, 128> kSounds{
+    // Piano
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Acoustic Grand Piano"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Bright Acoustic Piano"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Grand Piano"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Honky-tonk Piano"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Piano 1"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Piano 2"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Harpsichord"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Clavinet"),
+    // Chromatic Percussion
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Celesta"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Glockenspiel"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Music Box"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Vibraphone"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Marimba"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Xylophone"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Tubular Bells"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Dulcimer"),
+    // Organ
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Drawbar Organ"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Percussive Organ"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Rock Organ"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Church Organ"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Reed Organ"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Accordion"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Harmonica"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Tango Accordion"),
+    // Guitar
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Acoustic Guitar (nylon)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Acoustic Guitar (steel)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Guitar (jazz)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Guitar (clean)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Guitar (muted)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Overdriven Guitar"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Distortion Guitar"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Guitar Harmonics"),
+    // Bass
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Acoustic Bass"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Bass (finger)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Electric Bass (pick)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Fretless Bass"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Slap Bass 1"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Slap Bass 2"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Bass 1"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Bass 2"),
+    // Strings
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Violin"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Viola"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Cello"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Contrabass"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Tremolo Strings"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pizzicato Strings"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Orchestral Harp"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Timpani"),
+    // Ensemble
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "String Ensemble 1"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "String Ensemble 2"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Strings 1"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Strings 2"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Choir Aahs"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Voice Oohs"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Voice"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Orchestra Hit"),
+    // Brass
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Trumpet"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Trombone"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Tuba"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Muted Trumpet"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "French Horn"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Brass Section"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Brass 1"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Brass 2"),
+    // Reed
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Soprano Sax"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Alto Sax"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Tenor Sax"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Baritone Sax"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Oboe"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "English Horn"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Bassoon"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Clarinet"),
+    // Pipe
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Piccolo"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Flute"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Recorder"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pan Flute"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Blown Bottle"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Shakuhachi"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Whistle"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Ocarina"),
+    // Synth Lead
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 1 (square)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 2 (sawtooth)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 3 (calliope)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 4 (chiff)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 5 (charang)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 6 (voice)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 7 (fifths)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Lead 8 (bass + lead)"),
+    // Synth Pad
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 1 (new age)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 2 (warm)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 3 (polysynth)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 4 (choir)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 5 (bowed)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 6 (metallic)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 7 (halo)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pad 8 (sweep)"),
+    // Synth Effects
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 1 (rain)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 2 (soundtrack)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 3 (crystal)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 4 (atmosphere)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 5 (brightness)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 6 (goblins)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 7 (echoes)"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "FX 8 (sci-fi)"),
+    // Ethnic
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Sitar"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Banjo"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Shamisen"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Koto"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Kalimba"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Bagpipe"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Fiddle"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Shanai"),
+    // Percussive
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Tinkle Bell"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Agogo"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Steel Drums"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Woodblock"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Taiko Drum"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Melodic Tom"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Drum"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Reverse Cymbal"),
+    // Sound Effects
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Guitar Fret Noise"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Breath Noise"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Seashore"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Bird Tweet"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Telephone Ring"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Helicopter"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Applause"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Gunshot"),
+};
+
+constexpr std::array<const char*, 16> kFamilies{
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Piano"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Chromatic Percussion"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Organ"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Guitar"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Bass"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Strings"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Ensemble"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Brass"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Reed"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Pipe"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Lead"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Pad"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Synth Effects"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Ethnic"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Percussive"),
+    QT_TRANSLATE_NOOP("elara::app::GeneralMidi", "Sound Effects"),
+};
+
+QString translated(const char* text) {
+    return QCoreApplication::translate("elara::app::GeneralMidi", text);
+}
+
+bool isProgram(int program) {
+    return program >= 0 && program < static_cast<int>(kSounds.size());
+}
+
+} // namespace
+
+QString soundName(int program) {
+    return isProgram(program) ? translated(kSounds[static_cast<std::size_t>(program)]) : QString();
+}
+
+QString soundFamily(int program) {
+    return isProgram(program) ? translated(kFamilies[static_cast<std::size_t>(program / 8)])
+                              : QString();
+}
+
+QVariantList generalMidiSounds() {
+    QVariantList families;
+    families.reserve(static_cast<qsizetype>(kFamilies.size()));
+    for (std::size_t family = 0; family < kFamilies.size(); ++family) {
+        QVariantList programs;
+        programs.reserve(8);
+        for (std::size_t at = 0; at < 8; ++at) {
+            const int program = static_cast<int>((family * 8) + at);
+            programs.append(QVariantMap{{QStringLiteral("program"), program},
+                                        {QStringLiteral("name"), soundName(program)}});
+        }
+        families.append(QVariantMap{{QStringLiteral("name"), translated(kFamilies[family])},
+                                    {QStringLiteral("programs"), programs}});
+    }
+    return families;
+}
+
+} // namespace elara::app
