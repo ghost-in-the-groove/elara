@@ -5,7 +5,7 @@
     python scripts/elara.py doctor               check the toolchain
     python scripts/elara.py build [--preset P]   configure if needed, then build
     python scripts/elara.py test  [--preset P] [-R REGEX] [--no-build]
-    python scripts/elara.py check                fast gate: format check, guard, build, tests
+    python scripts/elara.py check                fast gate: format, guard, build, benchmarks built, tests
     python scripts/elara.py bench [-- ARGS]      benchmarks in the release preset
     python scripts/elara.py usage [-- ARGS]      pack, then measure the app and CLI under heavy use
     python scripts/elara.py format [--check]     clang-format every C++ source
@@ -866,6 +866,12 @@ def _gate(steps: list[tuple[str, callable]]) -> int:
     return 0 if not failed else 1
 
 
+def build_benchmarks(preset: str) -> int:
+    """Build the benchmarks, which the default target leaves out, so that the
+    gate catches code that would keep `bench` from building."""
+    return run(["cmake", "--build", "--preset", preset, "--target", "elara_benchmarks"])
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     ns = argparse.Namespace(check=True, preset=args.preset, regex=None, no_build=True)
     return _gate([
@@ -873,6 +879,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         ("guard", lambda: cmd_guard(ns)),
         ("scripts", lambda: cmd_scripts(ns)),
         ("build", lambda: cmd_build(ns)),
+        ("benchmarks", lambda: build_benchmarks(args.preset)),
         ("test", lambda: cmd_test(ns)),
     ])
 
@@ -885,6 +892,7 @@ def cmd_ci(args: argparse.Namespace) -> int:
         ("scripts", lambda: cmd_scripts(ns)),
         ("configure", lambda: configure(args.preset, fresh=True)),
         ("build", lambda: run(["cmake", "--build", "--preset", args.preset])),
+        ("benchmarks", lambda: build_benchmarks(args.preset)),
         ("test", lambda: cmd_test(ns)),
     ])
 
@@ -906,7 +914,7 @@ def main() -> int:
     test = add("test", cmd_test, "build, then run CTest")
     test.add_argument("-R", dest="regex", help="test name regex")
     test.add_argument("--no-build", action="store_true", help="run the existing binaries")
-    add("check", cmd_check, "fast gate: format check, guard, build, tests")
+    add("check", cmd_check, "fast gate: format check, guard, build, benchmarks built, tests")
     add("format", cmd_format, "clang-format C++ sources", preset=False).add_argument(
         "--check", action="store_true", help="only report differences")
     add("guard", cmd_guard, "verify module boundaries", preset=False)
