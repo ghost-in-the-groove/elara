@@ -179,7 +179,8 @@ EntryResult EditSession::typeDigit(Document& document, int digit, Clock::time_po
     const std::optional<Typed> first = std::exchange(typed_, std::nullopt);
     const bool second = first && first->digit > 0 && first->caret == caret_ &&
                         first->revision == document.revision() &&
-                        now - first->at <= kTwoDigitWindow;
+                        (twoDigitWindow_ == std::chrono::milliseconds::zero() ||
+                         now - first->at <= twoDigitWindow_);
     if (second) {
         // The first digit's note goes, so that both digits are one undo step.
         const bool undone = first->changed;
