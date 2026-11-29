@@ -454,6 +454,7 @@ void Startup::queueLayoutMenu() {
         }
     };
     steps_.emplace_back([this] {
+        gripMeasure_ = score_->caretMeasure(); // where the grips are dragged later
         score_->typeDigit(5);
         return true;
     });
@@ -543,6 +544,102 @@ void Startup::queueLayoutMenu() {
         check(score_->layoutWork().asked == asked && pagesUpdated() == painted,
               QStringLiteral("showing the layout marks laid out or painted a page"));
         return false;
+    });
+    // The grips (A16), with the pointer: the caret's measure has one per
+    // column and one at its barline; a drag of eight steps is one undo step
+    // and lays out no more than it has steps; Escape leaves the song as it
+    // was; a drag off a grip does not edit.
+    const auto press = [this](QEvent::Type type, QPointF at, Qt::MouseButtons buttons) {
+        QMouseEvent event(type, at, at, window_->mapToGlobal(at),
+                          type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton, buttons,
+                          Qt::NoModifier);
+        QCoreApplication::sendEvent(window_, &event);
+    };
+    // Drags the first grip `steps` quarter staff spaces right; Escape before
+    // letting go when `escape`.
+    const auto drag = [this, press, check](int steps, bool escape) {
+        QList<QQuickItem*> grips;
+        shownItems(window_->contentItem(), QLatin1StringView("layoutGrip"), grips);
+        const auto* view = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
+        check(grips.size() >= 2 && view != nullptr,
+              QStringLiteral("%1 grips on the caret's measure").arg(grips.size()));
+        if (grips.size() < 2 || view == nullptr) {
+            return;
+        }
+        const double quarter =
+            0.25 * view->property("unit").toDouble() * view->property("shownZoom").toDouble();
+        // The grip in the middle of the view, where the pointer reaches it.
+        const auto centre = [](const QQuickItem* item) {
+            return item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+        };
+        if (auto* pages = window_->findChild<QQuickItem*>(QStringLiteral("pages"))) {
+            pages->setProperty("contentY", pages->property("contentY").toDouble() +
+                                               centre(grips.front()).y() - centre(pages).y());
+        }
+        const QPointF from = centre(grips.front());
+        press(QEvent::MouseButtonPress, from, Qt::LeftButton);
+        for (int step = 1; step <= steps; ++step) {
+            press(QEvent::MouseMove, from + QPointF(quarter * step, 0.0), Qt::LeftButton);
+        }
+        if (escape) {
+            pressKey(Qt::Key_Escape);
+        }
+        press(QEvent::MouseButtonRelease, from + QPointF(quarter * steps, 0.0), Qt::NoButton);
+    };
+    steps_.emplace_back([this, check, drag] {
+        auto* item = window_->findChild<QObject*>(QStringLiteral("layoutMarksItem"));
+        if (item != nullptr) {
+            QMetaObject::invokeMethod(item, "triggered"); // shown again
+        }
+        score_->caretToMeasure(gripMeasure_);
+        QList<QQuickItem*> grips;
+        shownItems(window_->contentItem(), QLatin1StringView("layoutGrip"), grips);
+        // The fret typed first and the barline.
+        check(grips.size() == 2, QStringLiteral("%1 grips, not 2").arg(grips.size()));
+        gripWork_ = score_->layoutWork();
+        drag(8, false);
+        return true;
+    });
+    steps_.emplace_back([this, check, drag] {
+        const LaneWork work = score_->layoutWork();
+        check(score_->undoName() == QLatin1StringView("Set room") && score_->caretRoom() == 8 &&
+                  !score_->previewing(),
+              QStringLiteral("the drag made \"%1\", room %2")
+                  .arg(score_->undoName())
+                  .arg(score_->caretRoom()));
+        check(work.asked - gripWork_.asked == 9 && work.run - gripWork_.run <= 8,
+              QStringLiteral("a drag of eight steps asked %1 layouts and ran %2")
+                  .arg(work.asked - gripWork_.asked)
+                  .arg(work.run - gripWork_.run));
+        gripSong_ = score_->song();
+        drag(4, true);
+        return true;
+    });
+    steps_.emplace_back([this, check, press] {
+        check(score_->song() == gripSong_ && score_->undoName() == QLatin1StringView("Set room") &&
+                  !score_->previewing(),
+              QStringLiteral("Escape left room %1").arg(score_->caretRoom()));
+        // Off the grips the pointer drags the pages, never a grip.
+        const auto* pages = window_->findChild<QQuickItem*>(QStringLiteral("pages"));
+        if (pages != nullptr) {
+            const double before = pages->property("contentY").toDouble();
+            const QPointF at = pages->mapToScene(QPointF(pages->width() / 2, pages->height() / 2));
+            press(QEvent::MouseButtonPress, at, Qt::LeftButton);
+            for (int step = 1; step <= 6; ++step) {
+                press(QEvent::MouseMove, at - QPointF(0.0, 20.0 * step), Qt::LeftButton);
+            }
+            press(QEvent::MouseButtonRelease, at - QPointF(0.0, 120.0), Qt::NoButton);
+            check(pages->property("contentY").toDouble() != before,
+                  QStringLiteral("a drag off the grips did not scroll"));
+        }
+        check(score_->song() == gripSong_ && !score_->previewing(),
+              QStringLiteral("a drag off the grips edited the song"));
+        score_->undo(); // the room
+        auto* item = window_->findChild<QObject*>(QStringLiteral("layoutMarksItem"));
+        if (item != nullptr) {
+            QMetaObject::invokeMethod(item, "triggered"); // hidden again
+        }
+        return true;
     });
     steps_.emplace_back([this, check] {
         auto* item = window_->findChild<QObject*>(QStringLiteral("clearLayoutItem"));

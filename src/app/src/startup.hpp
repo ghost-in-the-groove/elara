@@ -19,6 +19,7 @@
 
 #include <deque>
 #include <functional>
+#include <memory>
 #include <optional>
 
 namespace elara::app {
@@ -144,17 +145,20 @@ private:
     QString layoutSteps_; ///< the steps after which each layout came, for the report
     qint64 settledAt_ = -1;
     bool queued_ = false;
-    bool played_ = false;                  ///< `--play` started playback
-    bool held_ = false;                    ///< `--hold` has held the window open
-    QPointer<QObject> effectsPanel_;       ///< the note effects palette, watched for `--effects`
-    bool effectsOpened_ = false;           ///< whether it has opened
-    bool menuOpened_ = false;              ///< whether the menu `--menu` names has opened
-    bool commandsOpened_ = false;          ///< whether `--commands` opened the command palette
-    QPointer<QObject> commandPalette_;     ///< the command palette, for its steps
-    bool commanding_ = false;              ///< whether the command palette steps run
-    int commandMeasure_ = 0;               ///< the measure the palette was asked to go to
-    QString popupProblem_;                 ///< a popup of the caret that left its view
-    std::optional<QPointF> cursorRest_;    ///< where the playback cursor stood a tick ago
+    bool played_ = false;               ///< `--play` started playback
+    bool held_ = false;                 ///< `--hold` has held the window open
+    QPointer<QObject> effectsPanel_;    ///< the note effects palette, watched for `--effects`
+    bool effectsOpened_ = false;        ///< whether it has opened
+    bool menuOpened_ = false;           ///< whether the menu `--menu` names has opened
+    bool commandsOpened_ = false;       ///< whether `--commands` opened the command palette
+    QPointer<QObject> commandPalette_;  ///< the command palette, for its steps
+    bool commanding_ = false;           ///< whether the command palette steps run
+    int commandMeasure_ = 0;            ///< the measure the palette was asked to go to
+    QString popupProblem_;              ///< a popup of the caret that left its view
+    std::optional<QPointF> cursorRest_; ///< where the playback cursor stood a tick ago
+    int gripMeasure_ = 0;               ///< the measure whose grips are dragged
+    LaneWork gripWork_{};               ///< the layout lane before a grip's drag
+    std::shared_ptr<const core::Song> gripSong_; ///< the song before a drag that Escape ends
     QPointer<QObject> trackRow_;           ///< a row of the song panel, which a mix change keeps
     QString trackName_;                    ///< the first track's name before it was renamed
     QVariantMap tuningBefore_;             ///< the first track's tuning before it changed

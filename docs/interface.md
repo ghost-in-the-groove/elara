@@ -68,10 +68,17 @@ over the pages, a sign in the accent above its system that differs in shape
 by kind: arrows from or to the beat for room, from or to the barlines for a
 looser or tighter measure, a return arrow for a system break, a cut page for
 a page break and a tie over the barline for a measure kept with the one
-before; the marks are never printed or exported. Last comes the song's layout settings (ADR-0153): a dialog with the
-paper, the staff space, the margins, the spacing, the least distances between
-staves and between systems and the last system's fill, changed as one undo
-step on OK.
+before; the marks are never printed or exported. With the marks shown, the
+caret's measure has grips above its system: one over each column, which
+drags its room, and one over the closing barline, which drags the measure
+looser or tighter. The pointer over a grip lights the staves it moves; a
+drag shows each step on the pages, a quarter staff space or 10 %, and makes
+one undo step when let go; Escape before letting go leaves the measure as it
+was, and a double click opens a card to step or type the number. Breaks have
+no grip: they are not lengths to drag. Last comes the song's layout settings
+(ADR-0153): a dialog with the paper, the staff space, the margins, the
+spacing, the least distances between staves and between systems and the last
+system's fill, changed as one undo step on OK.
 
 Narrow windows drop what is offered elsewhere, never overlap: the command bar
 gives up the file tools, then the tempo and the time readings, then the

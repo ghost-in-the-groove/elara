@@ -57,6 +57,23 @@ Item {
     /// read from their boxes: turning them on or off lays nothing out and
     /// paints no page again.
     property bool layoutMarks: false
+    /// A grip of the caret's measure is being dragged (ADR-0152): the pages
+    /// show a preview until it is let go, and Escape lays out the song as it
+    /// is.
+    property bool gripDragging: false
+
+    /// Lets go of a grip's drag without changing the song.
+    function cancelGrip() {
+        gripDragging = false;
+        document.cancelPreview();
+    }
+    /// Opens the card of `grip` (ScoreDocument::caretGrips()) at x, y.
+    function openGripCard(grip, x: real, y: real) {
+        gripCard.grip = grip;
+        gripCard.x = Math.max(8, Math.min(width - gripCard.width - 8, x));
+        gripCard.y = Math.max(8, Math.min(height - gripCard.implicitHeight - 8, y));
+        gripCard.open();
+    }
     property color cursorColor: markColor
     /// A click on the score asks to move playback there.
     signal seekRequested(real seconds)
@@ -445,6 +462,11 @@ Item {
     activeFocusOnTab: true
 
     Keys.onPressed: event => {
+        if (gripDragging && event.key === Qt.Key_Escape) {
+            cancelGrip();
+            event.accepted = true;
+            return;
+        }
         const control = (event.modifiers & Qt.ControlModifier) !== 0;
         const alt = (event.modifiers & Qt.AltModifier) !== 0;
         const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
@@ -1005,6 +1027,133 @@ Item {
                                 }
                             }
 
+                            // The grips of the caret's measure while the adjustments
+                            // are shown (ADR-0152): one above each column, for its
+                            // room, and one above the closing barline, for the
+                            // measure's spacing. A drag shows what it does without
+                            // editing the song, a step a quarter staff space or 10 %,
+                            // and makes it one undo step when let go; the pointer
+                            // over a grip lights what it moves. Items for the caret's
+                            // measure only, kept as the caret moves.
+                            Item {
+                                id: grips
+
+                                readonly property var list: root.layoutMarks
+                                                            && root.document.caretPage === sheet.index
+                                                            ? root.document.caretGrips : []
+                                readonly property real scale: root.unit * root.shownZoom
+                                readonly property real markSize: Math.max(14, Math.min(24, 2 * scale))
+                                /// The grip hovered or dragged, whose band is lit.
+                                property int lit: -1
+
+                                anchors.fill: parent
+
+                                Rectangle {
+                                    readonly property var grip: grips.lit >= 0
+                                                                && grips.lit < grips.list.length
+                                                                ? grips.list[grips.lit] : null
+                                    readonly property bool room: grip !== null && grip.kind === "room"
+
+                                    objectName: "gripBand"
+                                    visible: grip !== null
+                                    x: !grip ? 0 : (room ? grip.x - 0.4 : grip.left) * grips.scale
+                                    width: !grip ? 0 : (room ? 2 : grip.x - grip.left) * grips.scale
+                                    y: grip ? grip.bandY * grips.scale : 0
+                                    height: grip ? grip.bandHeight * grips.scale : 0
+                                    radius: 3
+                                    color: Qt.alpha(root.markColor, 0.1)
+                                    border.color: Qt.alpha(root.markColor, 0.45)
+                                    border.width: 1
+                                }
+
+                                Repeater {
+                                    model: grips.list.length
+
+                                    delegate: MouseArea {
+                                        id: handle
+
+                                        required property int index
+                                        readonly property var info: grips.list[index] ?? ({})
+                                        readonly property bool room: info.kind === "room"
+                                        readonly property bool hot: containsMouse || pressed
+                                        // Where the press was in the view, what the
+                                        // grip held then, the measure's width for its
+                                        // spacing, and the value shown last.
+                                        property real pressX: 0
+                                        property int base: 0
+                                        property real span: 1
+                                        property int shown: 0
+
+                                        objectName: "layoutGrip"
+                                        width: 24
+                                        height: 24
+                                        x: (info.x ?? 0) * grips.scale - width / 2
+                                        y: (info.top ?? 0) * grips.scale - grips.markSize - 4 - height
+                                        hoverEnabled: true
+                                        preventStealing: true
+                                        cursorShape: Qt.SizeHorCursor
+                                        Accessible.name: room ? qsTr("Room before the beat")
+                                                              : qsTr("Measure spacing")
+                                        onHotChanged: {
+                                            if (hot)
+                                                grips.lit = index;
+                                            else if (grips.lit === index)
+                                                grips.lit = -1;
+                                        }
+                                        onPressed: mouse => {
+                                            root.forceActiveFocus();
+                                            pressX = mapToItem(root, mouse.x, mouse.y).x;
+                                            base = info.value ?? 0;
+                                            shown = base;
+                                            span = Math.max(1, ((info.x ?? 0) - (info.left ?? 0))
+                                                            * grips.scale);
+                                            root.gripDragging = true;
+                                        }
+                                        onPositionChanged: mouse => {
+                                            if (!pressed || !root.gripDragging)
+                                                return;
+                                            const dx = mapToItem(root, mouse.x, mouse.y).x - pressX;
+                                            const value = room
+                                                ? Math.max(-8, Math.min(40, base + Math.round(
+                                                                            dx / (0.25 * grips.scale))))
+                                                : Math.max(50, Math.min(200, Math.round(
+                                                                            base * (span + dx) / span / 10) * 10));
+                                            if (value === shown)
+                                                return;
+                                            shown = value;
+                                            if (room)
+                                                root.document.previewRoom(info.column, value);
+                                            else
+                                                root.document.previewSpacing(value);
+                                        }
+                                        onReleased: {
+                                            if (!root.gripDragging)
+                                                return;
+                                            root.gripDragging = false;
+                                            root.document.commitPreview();
+                                        }
+                                        onCanceled: {
+                                            if (root.gripDragging)
+                                                root.cancelGrip();
+                                        }
+                                        onDoubleClicked: {
+                                            const at = mapToItem(root, width / 2, height);
+                                            root.openGripCard(info, at.x - 60, at.y + 6);
+                                        }
+
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: handle.room ? 10 : 6
+                                            height: handle.room ? 10 : 16
+                                            radius: handle.room ? 5 : 3
+                                            color: handle.hot ? root.markColor : root.paper
+                                            border.color: root.markColor
+                                            border.width: 1.5
+                                        }
+                                    }
+                                }
+                            }
+
                             // The symbol under the pointer that a click edits
                             // (ADR-0130): lit over the page, which is not painted again.
                             Rectangle {
@@ -1209,6 +1358,14 @@ Item {
         current: root.editor.caretText
         onOpening: offered = root.editor.songTexts()
         onApplied: words => root.editor.setBeatText(words)
+        onClosed: root.forceActiveFocus()
+    }
+
+    GripCard {
+        id: gripCard
+        objectName: "gripCard"
+
+        document: root.document
         onClosed: root.forceActiveFocus()
     }
 

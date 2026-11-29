@@ -254,3 +254,89 @@ TEST_CASE("layout adjustments: the marks of a page say where they are, nothing l
     static_cast<void>(song.score.layoutMarks(0));
     CHECK(song.score.layoutWork().asked == asked);
 }
+
+TEST_CASE("layout adjustments: the caret's measure has a grip per column and one at its barline") {
+    SongToEdit song("new");
+    song.score.typeDigit(5);
+    song.score.moveCaret(ScoreDocument::CaretMove::NextBeat);
+    song.score.typeDigit(7);
+    REQUIRE(song.laidOut());
+    const QVariantList grips = song.score.caretGrips();
+    REQUIRE(grips.size() >= 3);
+    const QVariantMap first = grips.front().toMap();
+    const QVariantMap second = grips[1].toMap();
+    const QVariantMap barline = grips.back().toMap();
+    CHECK(first.value(QStringLiteral("kind")).toString() == QStringLiteral("room"));
+    CHECK(first.value(QStringLiteral("column")).toInt() == 0);
+    CHECK(second.value(QStringLiteral("column")).toInt() == 1);
+    CHECK(first.value(QStringLiteral("x")).toDouble() <
+          second.value(QStringLiteral("x")).toDouble());
+    CHECK(barline.value(QStringLiteral("kind")).toString() == QStringLiteral("spacing"));
+    CHECK(barline.value(QStringLiteral("value")).toInt() == 100);
+    const QRectF box = song.score.measureBox(song.score.caretPage(), 0);
+    CHECK(barline.value(QStringLiteral("x")).toDouble() == box.x() + box.width());
+    CHECK(barline.value(QStringLiteral("left")).toDouble() == box.x());
+
+    // A column's room, whichever beat holds it.
+    song.score.setColumnRoom(0, 6);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretGrips().front().toMap().value(QStringLiteral("value")).toInt() == 6);
+    CHECK(song.score.undoName() == QStringLiteral("Set room"));
+    song.score.setMeasureSpacing(130);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretSpacing() == 130);
+    CHECK(song.score.caretGrips().back().toMap().value(QStringLiteral("value")).toInt() == 130);
+}
+
+TEST_CASE("layout adjustments: a preview shows a change without making it, then one undo step") {
+    SongToEdit song("new");
+    song.score.typeDigit(5);
+    REQUIRE(song.laidOut());
+    const QString before = song.score.undoName();
+    const elara::core::Song edited = *song.score.song();
+    const auto asked = song.score.layoutWork().asked;
+
+    // Eight steps of a drag: the song is not edited, the pages show the room.
+    for (int quarters = 1; quarters <= 8; ++quarters) {
+        song.score.previewRoom(0, quarters);
+    }
+    song.score.previewRoom(0, 8); // the same value again asks for nothing
+    REQUIRE(song.laidOut());
+    CHECK(song.score.previewing());
+    CHECK(*song.score.song() == edited);
+    CHECK(song.score.undoName() == before);
+    CHECK(song.score.layoutWork().asked == asked + 8);
+    const QVariantList marks = song.score.layoutMarks(song.score.caretPage());
+    REQUIRE(marks.size() == 1);
+    CHECK(marks.front().toMap().value(QStringLiteral("value")).toInt() == 8);
+    CHECK(song.score.caretGrips().front().toMap().value(QStringLiteral("value")).toInt() == 8);
+
+    // Released: one undo step, laid out once more.
+    song.score.commitPreview();
+    REQUIRE(song.laidOut());
+    CHECK_FALSE(song.score.previewing());
+    CHECK(song.score.undoName() == QStringLiteral("Set room"));
+    CHECK(song.score.caretRoom() == 8);
+    CHECK(song.score.layoutWork().asked == asked + 9);
+    song.score.undo();
+    REQUIRE(song.laidOut());
+    CHECK(*song.score.song() == edited);
+
+    // Escape: the song as it was, laid out again.
+    song.score.previewSpacing(150);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.layoutMarks(song.score.caretPage()).size() == 1);
+    song.score.cancelPreview();
+    REQUIRE(song.laidOut());
+    CHECK_FALSE(song.score.previewing());
+    CHECK(*song.score.song() == edited);
+    CHECK(song.score.layoutMarks(song.score.caretPage()).isEmpty());
+
+    // A preview of the value the song has commits nothing.
+    song.score.previewSpacing(120);
+    song.score.previewSpacing(100);
+    song.score.commitPreview();
+    REQUIRE(song.laidOut());
+    CHECK(*song.score.song() == edited);
+    CHECK(song.score.layoutMarks(song.score.caretPage()).isEmpty());
+}
