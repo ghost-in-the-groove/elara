@@ -57,12 +57,21 @@ music's, and a measure pasted over keeps its own change.
 **Kept** by the native format as a staff's `"tunings"`, the measures that
 change it and their open strings (`{"measure":8,"tuning":"D2 A2 D3 G3 B3 E4"}`);
 a change with another number of strings than the staff's is an error.
-MusicXML reads and writes `<staff-tuning>` in a measure's `<staff-details>`.
-Guitar Pro and MIDI files hold none, so a song read from one has none; MIDI
-export writes the pitches and needs nothing.
+MusicXML reads and writes `<staff-tuning>` in a measure's `<staff-details>`,
+and reads the frets after a change under it. A change read after the notes of
+a measure starts the next one, with a warning when notes of its staff follow
+it there; a change to another number of strings, and a capo change, are
+dropped with a warning. Guitar Pro and MIDI files hold none, so a song read
+from one has none; MIDI export writes the pitches and needs nothing.
 
-**Drawn** above the staff where the tuning changes: each string retuned from
-the measure before, its number in a circle and its new note.
+**Drawn** above the staff where the tuning changes, at its first column: each
+string tuned to another note than in the measure before, lowest first, its
+number in a circle and its new note without the octave ("⑥ = D"). It shares
+the rows of beat texts (ADR-0081), below a text on the same beat, takes no room
+between the columns, and shows over the standard notation of a fretted staff
+or on its tablature when that stands alone. Its items have the role `tuning`.
+Tablature finds a fret for a note without one under the tuning in force at
+its measure.
 
 **Shown and typed** headlessly: the CLI's `edit` takes `tuning <track> <tuning>
 from <measure>` (`none` takes a change away, `frets` keeps the frets), and the

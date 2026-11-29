@@ -1023,7 +1023,25 @@ void TechniqueLanes::place(DisplayList& list, double top, double end,
 
 // ---- ChordRow ---------------------------------------------------------------------------
 
-void AboveRow::collect(const core::Measure& measure, std::vector<ColumnInk>& ink, double centre) {
+void AboveRow::collect(const core::Staff& staff, std::size_t m, std::vector<ColumnInk>& ink,
+                       double centre) {
+    const core::Measure& measure = staff.measure(m);
+    // The strings a tuning change tunes to other notes, lowest first (ADR-0201).
+    retuned_.clear();
+    if (const core::Tuning* before = m > 0 ? staff.tuningAt(m - 1) : nullptr;
+        measure.tuning && before != nullptr) {
+        const core::Tuning& tuning = *measure.tuning;
+        for (int string = tuning.stringCount(); string >= 1; --string) {
+            const core::Pitch open = tuning.openString(string);
+            if (string <= before->stringCount() &&
+                open.midiNumber() == before->openString(string).midiNumber()) {
+                continue;
+            }
+            std::string note = open.toString(); // its octave left out
+            note.resize(std::min(note.find_first_of("-0123456789"), note.size()));
+            retuned_.push_back(Retuned{.string = string, .label = "= " + note});
+        }
+    }
     read_.clear();
     for (const core::Voice& voice : measure.voices) {
         core::Fraction at;
@@ -1065,7 +1083,13 @@ void AboveRow::collect(const core::Measure& measure, std::vector<ColumnInk>& ink
     }
 }
 
-void AboveRow::draw(std::span<const ColumnPosition> positions, double centre, std::size_t measure) {
+void AboveRow::draw(std::span<const ColumnPosition> positions, double centre, double start,
+                    std::size_t measure) {
+    if (!retuned_.empty()) {
+        tunings_.push_back(TuningMark{.strings = retuned_,
+                                      .left = positions.empty() ? start : positions.front().x,
+                                      .measure = measure});
+    }
     // Numbered in the order of their beats, so that each is picked on its own.
     SymbolNumber chords = 0;
     SymbolNumber texts = 0;
@@ -1145,42 +1169,116 @@ void AboveRow::place(DisplayList& list, double top, double width) {
 }
 
 void AboveRow::placeTexts(DisplayList& list, double top, double width) {
-    if (texts_.empty()) {
+    if (texts_.empty() && tunings_.empty()) {
         return;
     }
-    // A text that would run past the end of the line starts early enough to
-    // end with it, as far back as the line's start allows.
-    for (TextMark& mark : texts_) {
-        mark.left =
-            std::max(0.0, std::min(mark.left, width - textWidth(*mark.text, kBeatTextSize)));
+    struct Placed {
+        double left = 0.0;
+        double right = 0.0;
+        const TextMark* text = nullptr;
+        const TuningMark* tuning = nullptr;
+    };
+    std::vector<Placed> placed;
+    placed.reserve(texts_.size() + tunings_.size());
+    // One that would run past the end of the line starts early enough to end
+    // with it, as far back as the line's start allows.
+    const auto add = [&](double left, double wide, const TextMark* text, const TuningMark* tuning) {
+        left = std::max(0.0, std::min(left, width - wide));
+        placed.push_back(
+            Placed{.left = left, .right = left + wide, .text = text, .tuning = tuning});
+    };
+    // Tuning changes first, so that on a column with a text they stay lower.
+    for (const TuningMark& mark : tunings_) {
+        add(mark.left, tuningWidth(mark), nullptr, &mark);
     }
-    std::ranges::stable_sort(texts_, {}, &TextMark::left);
+    for (const TextMark& mark : texts_) {
+        add(mark.left, textWidth(*mark.text, kBeatTextSize), &mark, nullptr);
+    }
+    std::ranges::stable_sort(placed, {}, &Placed::left);
     const double rowHeight = ((kTextAscent + kTextDescent) * kBeatTextSize) + kBeatTextRowGap;
     const double lowest = top - kBeatTextInkGap - (kTextDescent * kBeatTextSize);
-    std::vector<double> rowEnds; // where each row's last text ends
-    for (const TextMark& mark : texts_) {
+    std::vector<double> rowEnds; // where each row's last one ends
+    for (const Placed& item : placed) {
         std::size_t row = 0;
-        while (row < rowEnds.size() && rowEnds[row] + kBeatTextSpace > mark.left) {
+        while (row < rowEnds.size() && rowEnds[row] + kBeatTextSpace > item.left) {
             ++row;
         }
-        const double right = mark.left + textWidth(*mark.text, kBeatTextSize);
         if (row == rowEnds.size()) {
-            rowEnds.push_back(right);
+            rowEnds.push_back(item.right);
         } else {
-            rowEnds[row] = right;
+            rowEnds[row] = item.right;
         }
-        list.texts.push_back(
-            TextItem{.text = *mark.text,
-                     .origin = {mark.left, lowest - (static_cast<double>(row) * rowHeight)},
-                     .size = kBeatTextSize,
-                     .align = TextAlign::Left,
-                     .face = TextFace::Italic,
-                     .knockout = false,
-                     .role = Role::BeatText,
-                     .symbol = mark.number,
-                     .measure = mark.measure});
+        const double baseline = lowest - (static_cast<double>(row) * rowHeight);
+        if (item.tuning != nullptr) {
+            drawTuning(list, *item.tuning, item.left, baseline);
+            continue;
+        }
+        list.texts.push_back(TextItem{.text = *item.text->text,
+                                      .origin = {item.left, baseline},
+                                      .size = kBeatTextSize,
+                                      .align = TextAlign::Left,
+                                      .face = TextFace::Italic,
+                                      .knockout = false,
+                                      .role = Role::BeatText,
+                                      .symbol = item.text->number,
+                                      .measure = item.text->measure});
     }
     texts_.clear();
+    tunings_.clear();
+}
+
+double AboveRow::tuningWidth(const TuningMark& mark) {
+    double width = 0.0;
+    for (const Retuned& string : mark.strings) {
+        width += (2 * kTuningCircleRadius) + kTuningNoteGap +
+                 textWidth(string.label, kBeatTextSize) + kTuningStringSpace;
+    }
+    return mark.strings.empty() ? 0.0 : width - kTuningStringSpace;
+}
+
+void AboveRow::drawTuning(DisplayList& list, const TuningMark& mark, double left, double baseline) {
+    // The circles' middles at the middle of the capitals; each circle of four
+    // quarters, cubic curves whose control points lie kappa * r along the
+    // tangents.
+    constexpr double kKappa = 0.5523;
+    constexpr double r = kTuningCircleRadius;
+    constexpr double k = kKappa * r;
+    constexpr std::array<std::pair<double, double>, 5> kTurns{
+        {{1.0, 0.0}, {0.0, 1.0}, {-1.0, 0.0}, {0.0, -1.0}, {1.0, 0.0}}}; // cos, sin
+    const double cy = baseline - (capHeight(kBeatTextSize) / 2);
+    double x = left;
+    for (const Retuned& string : mark.strings) {
+        const double cx = x + r;
+        for (std::size_t i = 0; i + 1 < kTurns.size(); ++i) {
+            const auto [c0, s0] = kTurns[i];
+            const auto [c1, s1] = kTurns[i + 1];
+            list.curves.push_back(
+                CurveItem{.from = {cx + (r * c0), cy + (r * s0)},
+                          .control1 = {cx + (r * c0) - (k * s0), cy + (r * s0) + (k * c0)},
+                          .control2 = {cx + (r * c1) + (k * s1), cy + (r * s1) - (k * c1)},
+                          .to = {cx + (r * c1), cy + (r * s1)},
+                          .thickness = kTuningCircleThickness,
+                          .endThickness = kTuningCircleThickness,
+                          .role = Role::Tuning,
+                          .measure = mark.measure});
+        }
+        list.texts.push_back(TextItem{.text = std::to_string(string.string),
+                                      .origin = {cx, cy + (capHeight(kTuningDigitSize) / 2)},
+                                      .size = kTuningDigitSize,
+                                      .align = TextAlign::Centre,
+                                      .knockout = false,
+                                      .role = Role::Tuning,
+                                      .measure = mark.measure});
+        const double label = cx + r + kTuningNoteGap;
+        list.texts.push_back(TextItem{.text = string.label,
+                                      .origin = {label, baseline},
+                                      .size = kBeatTextSize,
+                                      .align = TextAlign::Left,
+                                      .knockout = false,
+                                      .role = Role::Tuning,
+                                      .measure = mark.measure});
+        x = label + textWidth(string.label, kBeatTextSize) + kTuningStringSpace;
+    }
 }
 
 void AboveRow::diagram(DisplayList& list, const core::ChordDiagram& shape, double centre,

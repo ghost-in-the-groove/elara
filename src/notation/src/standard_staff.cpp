@@ -3028,13 +3028,13 @@ void StandardWriter::collect(std::size_t m, std::vector<ColumnInk>& ink) {
     read(m);
     columnInk(ink);
     pedalInk(m, ink);
-    aboveRow_.collect(staff_.measure(m), ink, widthOf(Glyph::NoteheadBlack) / 2);
+    aboveRow_.collect(staff_, m, ink, widthOf(Glyph::NoteheadBlack) / 2);
     lyrics_.collect(m, ink, widthOf(Glyph::NoteheadBlack) / 2);
 }
 
 void StandardWriter::draw(std::span<const ColumnPosition> positions, double start, double barline) {
     drawMeasure(positions, start, barline);
-    aboveRow_.draw(positions, widthOf(Glyph::NoteheadBlack) / 2, measureIndex_);
+    aboveRow_.draw(positions, widthOf(Glyph::NoteheadBlack) / 2, start, measureIndex_);
     lyrics_.draw(positions, widthOf(Glyph::NoteheadBlack) / 2);
     strikeDynamics();
     dynamics_.hairpins(staff_.measure(measureIndex_), measureIndex_, positions, barline);

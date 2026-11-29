@@ -1267,6 +1267,60 @@ TEST_CASE("MusicXML: clef changes hold from the measure they start", "[musicxml]
         hasWarning(result, "clef changes inside a measure moved to the next measure", "measure 4"));
 }
 
+TEST_CASE("MusicXML: tuning changes retune the strings from the measure they start",
+          "[musicxml][tuning]") {
+    // ADR-0201: <staff-tuning> in a later measure's <staff-details> retunes
+    // the staff from there, and its frets are read under the new tuning: A2
+    // at the seventh fret of the dropped low string needs no correction. A
+    // change after a measure's notes goes to the next measure, one in the
+    // middle of them too (with a warning), and one of another number of
+    // strings is dropped.
+    const auto details = [](std::string_view low, int strings) {
+        constexpr std::array<std::string_view, 5> kUpper{"A2", "D3", "G3", "B3", "E4"};
+        std::string text = "<attributes><staff-details>";
+        for (int line = 1; line <= strings; ++line) {
+            const std::string_view open =
+                line == 1 ? low : kUpper[static_cast<std::size_t>(line - 2)];
+            text += std::format("<staff-tuning line=\"{}\"><tuning-step>{}</tuning-step>"
+                                "<tuning-octave>{}</tuning-octave></staff-tuning>",
+                                line, open.substr(0, 1), open.substr(1));
+        }
+        return text + "</staff-details></attributes>";
+    };
+    const auto a2 = [](int fret, std::string_view type = "whole") {
+        return std::format("<note><pitch><step>A</step><octave>2</octave></pitch>"
+                           "<duration>{}</duration><voice>1</voice><type>{}</type><notations>"
+                           "<technical><string>6</string><fret>{}</fret></technical>"
+                           "</notations></note>",
+                           type == "whole" ? 16 : 8, type, fret);
+    };
+    const ImportResult result = parse(
+        onePart(details("E2", 6) + a2(5) + R"(</measure><measure number="2">)" + details("D2", 6) +
+                a2(7) + R"(</measure><measure number="3">)" + a2(7) + details("E2", 6) +
+                R"(</measure><measure number="4">)" + a2(5) + R"(</measure><measure number="5">)" +
+                a2(5, "half") + details("D2", 6) + a2(5, "half") +
+                R"(</measure><measure number="6">)" + details("C2", 4) + a2(7)));
+    REQUIRE(result.song.measureCount() == 6);
+    const core::Staff& staff = result.song.track(0).staff(0);
+    const core::Tuning standard = core::Tuning::standardGuitar();
+    const core::Tuning dropD = core::Tuning::preset("guitar-drop-d").value();
+    REQUIRE(staff.tuning() == standard);
+    CHECK(!staff.measure(0).tuning);
+    CHECK(*staff.measure(1).tuning == dropD);
+    CHECK(!staff.measure(2).tuning);
+    CHECK(*staff.measure(3).tuning == standard);
+    CHECK(!staff.measure(4).tuning);
+    CHECK(*staff.measure(5).tuning == dropD);
+    const core::Note& dropped = staff.measure(1).voices[0].beats.at(0).notes.at(0);
+    CHECK(dropped.pitch.toString() == "A2");
+    CHECK(dropped.position->fret == 7);
+    CHECK(core::validate(result.song).empty());
+    CHECK(result.warnings.size() == 2);
+    CHECK(hasWarning(result, "tuning changes inside a measure moved to the next measure",
+                     "measure 5"));
+    CHECK(hasWarning(result, "tuning changes to another number of strings dropped", "measure 6"));
+}
+
 TEST_CASE("MusicXML: a measure repeat style makes measure repeats", "[musicxml][simile]") {
     // ADR-0102: <measure-repeat type="start"> with the measures each repeat
     // holds, until type="stop" (the first measure shown again); the notes
