@@ -1,0 +1,225 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [],
+ "song": {
+  "format": "elara",
+  "formatVersion": 1,
+  "generator": "Elara",
+  "info": {
+   "title": "Corpus Pérdidas",
+   "subtitle": "Canción del ñandú",
+   "artist": "Ghost in the Groove",
+   "album": "Été",
+   "words": "Zoë",
+   "music": "Zoë",
+   "copyright": "CC0 1.0",
+   "transcriber": "Elara contributors",
+   "notes": "¡Despacio!\nFichero de prueba «hecho a mano»"
+  },
+  "tempo": {
+   "bpm": 90
+  },
+  "measures": [
+   {
+    "section": "Introducción"
+   },
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitarra rítmica",
+    "instrument": {
+     "name": "Electric Guitar (clean)",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.8125
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "lyrics": [
+           "Can-"
+          ],
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ],
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "lyrics": [
+           "ción"
+          ],
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ],
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "lyrics": [
+           "del"
+          ],
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               25,
+               200
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               75,
+               0
+              ],
+              [
+               100,
+               0
+              ]
+             ],
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "lyrics": [
+           "ña-"
+          ],
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ],
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2",
+          "lyrics": [
+           "ndú"
+          ],
+          "notes": [
+           {
+            "pitch": "E5",
+            "string": 1,
+            "fret": 12,
+            "effects": {
+             "harmonic": {
+              "kind": "natural",
+              "fret": 12
+             },
+             "vibrato": "slight",
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 2,
+            "fret": 5,
+            "effects": {
+             "harmonic": {
+              "kind": "tapped",
+              "fret": 12
+             },
+             "vibrato": "slight",
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 5.3333,
+ "issues": []
+}
