@@ -55,10 +55,11 @@ add_test(NAME cli.render_tone_file
 set_tests_properties(cli.render_tone_file PROPERTIES FIXTURES_REQUIRED tone_wav)
 
 # Foot pedals through MIDI (ADR-0199). CI has no MIDI input: the list may be
-# empty, and listening to an input that is not there says so.
+# empty, and listening to an input that is not there says so. On Linux without
+# a sequencer device ALSA writes its own complaint before the list.
 add_test(NAME cli.midi_inputs COMMAND elara-cli --json midi-inputs)
 set_tests_properties(cli.midi_inputs PROPERTIES
-  PASS_REGULAR_EXPRESSION "^{\"inputs\":\\[(\\]|{\"name\":)")
+  PASS_REGULAR_EXPRESSION "{\"inputs\":\\[(\\]|{\"name\":)")
 add_test(NAME cli.pedal_listen_to_no_input
   COMMAND elara-cli pedal --listen 0.1 --input no-such-input)
 set_tests_properties(cli.pedal_listen_to_no_input PROPERTIES
