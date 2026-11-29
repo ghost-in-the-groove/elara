@@ -366,11 +366,13 @@ core::LayoutSettings layoutSettingsStep(const Song& song, const Step& step) {
             paper = notation::kLetter;
         } else {
             const std::size_t by = value.find('x');
-            const auto number = [&](std::string_view text) {
-                double parsed = 0.0;
-                const auto [end, error] =
-                    std::from_chars(text.data(), text.data() + text.size(), parsed);
-                if (text.empty() || error != std::errc{} || end != text.data() + text.size()) {
+            // strtod, as Step::decimal: from_chars for floating point is not on
+            // every toolchain yet.
+            const auto number = [&](std::string_view part) {
+                const std::string text(part);
+                char* end = nullptr;
+                const double parsed = std::strtod(text.c_str(), &end);
+                if (text.empty() || end != text.c_str() + text.size()) {
                     throw StepSyntaxError(std::format(
                         "layout-settings: paper is a4, letter or <width>x<height>, not {}", value));
                 }
