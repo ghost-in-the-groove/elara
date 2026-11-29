@@ -506,6 +506,24 @@ private:
         if (clefs) {
             out_.endArray();
         }
+        // The measures that retune the strings (ADR-0201).
+        bool tunings = false;
+        for (std::size_t m = 0; value.tuning() && m < value.measureCount(); ++m) {
+            if (const SharedOptional<Tuning>& tuning = value.measure(m).tuning) {
+                if (!tunings) {
+                    out_.key("tunings");
+                    out_.beginArray();
+                    tunings = true;
+                }
+                out_.beginObject();
+                integer("measure", static_cast<std::int64_t>(m));
+                text("tuning", tuning->toString());
+                out_.endObject();
+            }
+        }
+        if (tunings) {
+            out_.endArray();
+        }
         // The measure repeats (ADR-0102), which stand on empty measures.
         bool repeats = false;
         for (std::size_t m = 0; m < value.measureCount(); ++m) {
@@ -1164,6 +1182,7 @@ private:
         forEach(stavesJson, [&](std::size_t s, yyjson_val* staffJson) {
             readMeasures(staffJson, track.staff(s), song.measureCount());
             readClefs(staffJson, track.staff(s), song.measureCount());
+            readTunings(staffJson, track.staff(s), song.measureCount());
             readRepeats(staffJson, track.staff(s), song.measureCount());
         });
     }
@@ -1287,6 +1306,36 @@ private:
                 fail(std::format("unknown value: {}", name));
             }
             staff.measure(m).clef = *clef;
+        });
+    }
+
+    // The measures that retune the staff's strings (ADR-0201): after the
+    // first, to as many strings as the staff's tuning has.
+    void readTunings(yyjson_val* staffJson, Staff& staff, std::size_t measureCount) {
+        yyjson_val* tunings = optionalArray(staffJson, "tunings");
+        if (tunings == nullptr) {
+            return;
+        }
+        Scope scope(*this, "tunings");
+        if (!staff.tuning()) {
+            fail("a staff without strings has no tuning to change");
+        }
+        forEach(tunings, [&](std::size_t, yyjson_val* change) {
+            if (!yyjson_is_obj(change)) {
+                fail("expected an object");
+            }
+            if (measureCount < 2) {
+                fail("no measure after the first to change the tuning");
+            }
+            const auto m = static_cast<std::size_t>(
+                integer(change, "measure", 1, static_cast<std::int64_t>(measureCount) - 1));
+            const Tuning tuning = parsed<Tuning>(change, "tuning", Tuning::parse, "a tuning");
+            if (tuning.stringCount() != staff.tuning()->stringCount()) {
+                Scope inner(*this, "tuning");
+                fail(std::format("{} strings, but the staff has {}", tuning.stringCount(),
+                                 staff.tuning()->stringCount()));
+            }
+            staff.measure(m).tuning = SharedOptional<Tuning>(tuning);
         });
     }
 

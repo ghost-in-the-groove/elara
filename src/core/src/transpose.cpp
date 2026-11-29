@@ -100,8 +100,8 @@ void transposeMeasure(Measure& content, const Staff& staff, Interval interval,
             move(beat.notes);
         }
     }
-    if (staff.tuning()) {
-        detail::placeOnStrings(content, *staff.tuning(), staff.capo(), followed, measure);
+    if (const Tuning* tuning = staff.tuningAt(measure)) {
+        detail::placeOnStrings(content, *tuning, staff.capo(), followed, measure);
     }
 }
 

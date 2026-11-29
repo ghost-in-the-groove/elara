@@ -103,7 +103,16 @@ void writeTracks(JsonWriter& json, const core::Song& song) {
         } else {
             json.null();
         }
-        json.field("capo", first.capo())
+        json.field("capo", first.capo()).key("tuningChanges").beginArray(); // ADR-0201
+        for (std::size_t m = 0; first.tuning() && m < first.measureCount(); ++m) {
+            if (const core::SharedOptional<core::Tuning>& tuning = first.measure(m).tuning) {
+                json.beginObject()
+                    .field("measure", m)
+                    .field("tuning", tuning->toString())
+                    .endObject();
+            }
+        }
+        json.endArray()
             .field("staves", track.staffCount())
             .field("beats", beats)
             .field("notes", notes);
@@ -278,6 +287,11 @@ void printSongText(const core::Song& song) {
         }
         if (track.staff(0).capo() != 0) {
             std::cout << std::format(", capo {}", track.staff(0).capo());
+        }
+        for (std::size_t m = 0; tuning && m < track.staff(0).measureCount(); ++m) {
+            if (const auto& change = track.staff(0).measure(m).tuning) {
+                std::cout << std::format(", {} from measure {}", change->toString(), m);
+            }
         }
         if (const core::TrackMix& mix = track.mix(); mix != core::TrackMix{}) {
             std::cout << std::format(", volume {}, pan {}{}{}", jsonNumber(mix.volume),

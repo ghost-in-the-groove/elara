@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Retuning (ADR-0046): a fretted staff takes another tuning or capo, keeping
-// either the pitches its notes sound or the frets its tablature shows.
+// either the pitches its notes sound or the frets its tablature shows, for the
+// whole staff or from a measure on (ADR-0201).
 #pragma once
 
 #include <elara/core/commands.hpp>
@@ -10,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace elara::core {
 
@@ -29,7 +31,11 @@ struct Retuning {
 };
 
 /// One undo step, "Change tuning", that retunes as `what` says (ADR-0046), or
-/// nullptr when the staff already has that tuning and capo.
+/// nullptr when the staff already has that tuning and capo. The tuning is the
+/// staff's own, in force until its first change (ADR-0201): the measures from
+/// there on keep theirs, and only a new capo, which every measure shares,
+/// moves their notes. A tuning of another number of strings drops the
+/// changes, and every measure takes it.
 ///
 /// Keeping the pitches, each note keeps its string when its fret there is on
 /// the neck, else takes the nearest free string that plays it, as transposing
@@ -43,5 +49,30 @@ struct Retuning {
 /// for its pitch, or (keeping the frets) its string missing, its fret past the
 /// neck or its pitch above MIDI 127.
 [[nodiscard]] std::unique_ptr<Command> makeRetune(const Song& song, const Retuning& what);
+
+/// The strings of staff `staff` of track `track` retuned to `tuning` from
+/// measure `measure` until the next change (ADR-0201), or the change there
+/// taken away when `tuning` is none.
+struct TuningChange {
+    std::size_t track = 0;
+    std::size_t staff = 0;
+    std::size_t measure = 0;
+    std::optional<Tuning> tuning{};
+    Retune keep = Retune::Pitches;
+};
+
+/// One undo step, "Change tuning", that changes the tuning as `what` says
+/// (ADR-0201), or nullptr when nothing changes. The measures from
+/// `what.measure` to the next change take the tuning, keeping their notes'
+/// pitches or frets as makeRetune() does; the tuning in force before the
+/// measure, or none, takes the change there away and they go back to that
+/// tuning. At the first measure it is makeRetune() with the staff's capo, and
+/// none changes nothing.
+///
+/// Throws std::out_of_range for a missing track, staff or measure, and
+/// std::invalid_argument for a staff without strings, a tuning of another
+/// number of strings than the staff's, or a note the tuning cannot play, as
+/// makeRetune() does.
+[[nodiscard]] std::unique_ptr<Command> makeTuningChange(const Song& song, const TuningChange& what);
 
 } // namespace elara::core

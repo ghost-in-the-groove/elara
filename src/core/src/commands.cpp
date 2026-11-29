@@ -20,6 +20,26 @@ namespace elara::core {
 
 // ---- Measures ----------------------------------------------------------------
 
+namespace {
+
+// Whether measures [at, at + count) of a fretted staff change its tuning.
+bool removesTuningChange(const Song& song, std::size_t at, std::size_t count) {
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        const Track& track = song.track(t);
+        for (std::size_t s = 0; s < track.staffCount(); ++s) {
+            const Staff& staff = track.staff(s);
+            for (std::size_t m = at; staff.tuning() && m < at + count; ++m) {
+                if (staff.measure(m).tuning) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 void InsertMeasures::apply(Song& song) {
     song.insertMeasures(at_, count_);
 }
@@ -50,6 +70,20 @@ void RemoveMeasures::apply(Song& song) {
         mixChanges_.push_back(song.track(t).mixChanges());
     }
     loops_ = song.loops();
+    // A tuning change removed may move onto the measure after the gap
+    // (ADR-0201): that measure as it was, for undo, where one can.
+    std::vector<Carried> after;
+    if (at_ + count_ < total && removesTuningChange(song, at_, count_)) {
+        after.reserve(staves);
+        carried_.reserve(staves);
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            const Track& track = std::as_const(song).track(t);
+            for (std::size_t s = 0; s < track.staffCount(); ++s) {
+                after.push_back(Carried{
+                    .track = t, .staff = s, .measure = track.staff(s).sharedMeasure(at_ + count_)});
+            }
+        }
+    }
 
     for (std::size_t m = at_; m < at_ + count_; ++m) {
         headers_.push_back(std::move(song.measureHeader(m)));
@@ -65,6 +99,15 @@ void RemoveMeasures::apply(Song& song) {
         }
     }
     song.removeMeasures(at_, count_);
+    for (Carried& kept : after) {
+        if (!std::as_const(song)
+                 .track(kept.track)
+                 .staff(kept.staff)
+                 .sharedMeasure(at_)
+                 .shares(kept.measure)) {
+            carried_.push_back(std::move(kept));
+        }
+    }
 }
 
 void RemoveMeasures::revert(Song& song) {
@@ -90,6 +133,10 @@ void RemoveMeasures::revert(Song& song) {
         song.setMixChanges(t, std::move(mixChanges_[t]));
     }
     song.setLoops(std::move(loops_));
+    for (Carried& kept : carried_) {
+        song.track(kept.track).staff(kept.staff).swapMeasure(at_ + count_, kept.measure);
+    }
+    carried_.clear();
     headers_.clear();
     measures_.clear();
     layouts_.clear();
@@ -297,6 +344,9 @@ std::size_t RemoveMeasures::heldBytes() const noexcept {
         bytes += detail::heapBytes(changes);
     }
     bytes += detail::heapBytes(loops_);
+    for (const Carried& kept : carried_) {
+        bytes += approximateBytes(kept.measure.get());
+    }
     return bytes;
 }
 

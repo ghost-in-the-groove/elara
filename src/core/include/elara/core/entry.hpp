@@ -426,6 +426,8 @@ template <typename Value>
 /// loses one of its measures to a new sign is written out. Nothing changes when
 /// the sign is there already, without enough measures before (or after, for
 /// two), when a measure repeated has another length, or for 0 without a sign.
+/// Music written out under another tuning than where it was played finds
+/// strings again (ADR-0201), refused (NoString) when a note finds none.
 /// The caret goes to the measure's start. Throws std::invalid_argument for more
 /// than two measures.
 [[nodiscard]] Entry setMeasureRepeat(const Song& song, const Caret& caret, std::size_t measures);
