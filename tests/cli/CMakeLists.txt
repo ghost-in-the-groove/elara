@@ -1157,6 +1157,39 @@ add_test(NAME cli.edit_rejects_unplayable_tuning
     "tuning 0 capo 2")
 set_tests_properties(cli.edit_rejects_unplayable_tuning PROPERTIES
   PASS_REGULAR_EXPRESSION "measure 1: no free string can play E2")
+# Tuning changes (ADR-0201): A2 at the fifth fret of the low string in both
+# measures; from the second the string drops to D, where A2 moves to the
+# seventh fret and a new open string plays D2. Saved, read back, and taken
+# away again.
+set(ELARA_CLI_TUNING_CHANGE "${CMAKE_CURRENT_BINARY_DIR}/cli-tuning-change.elara")
+add_test(NAME cli.edit_tuning_change
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_TUNING_CHANGE}" "add-track electric-guitar"
+    "append-measures 2" "note 0 0 6 5 1" "note 0 1 6 5 2" "tuning 0 guitar-drop-d from 1"
+    "note 0 1 6 0 2")
+set_tests_properties(cli.edit_tuning_change PROPERTIES
+  FIXTURES_SETUP cli_tuning_change
+  PASS_REGULAR_EXPRESSION "\"tuning\":\"E2 A2 D3 G3 B3 E4\",\"capo\":0,\"tuningChanges\":\\[{\"measure\":1,\"tuning\":\"D2 A2 D3 G3 B3 E4\"}\\],.*\"issues\":\\[\\].*\"undo\":{\"count\":6,")
+add_test(NAME cli.dump_tuning_change COMMAND elara-cli --json dump "${ELARA_CLI_TUNING_CHANGE}")
+set_tests_properties(cli.dump_tuning_change PROPERTIES
+  FIXTURES_REQUIRED cli_tuning_change
+  PASS_REGULAR_EXPRESSION "\"tunings\":\\[{\"measure\":1,\"tuning\":\"D2 A2 D3 G3 B3 E4\"}\\].*\"notes\":\\[{\"pitch\":\"A2\",\"string\":6,\"fret\":5}\\].*\"notes\":\\[{\"pitch\":\"A2\",\"string\":6,\"fret\":7}\\].*\"notes\":\\[{\"pitch\":\"D2\",\"string\":6,\"fret\":0}\\]")
+add_test(NAME cli.dump_tuning_change_text COMMAND elara-cli dump "${ELARA_CLI_TUNING_CHANGE}")
+set_tests_properties(cli.dump_tuning_change_text PROPERTIES
+  FIXTURES_REQUIRED cli_tuning_change
+  PASS_REGULAR_EXPRESSION "tuning E2 A2 D3 G3 B3 E4, D2 A2 D3 G3 B3 E4 from measure 1")
+add_test(NAME cli.edit_tuning_change_back
+  COMMAND elara-cli --json edit --in "${ELARA_CLI_TUNING_CHANGE}" "tuning 0 none from 1 frets")
+set_tests_properties(cli.edit_tuning_change_back PROPERTIES
+  FIXTURES_REQUIRED cli_tuning_change
+  PASS_REGULAR_EXPRESSION "\"tuningChanges\":\\[\\],.*\"issues\":\\[\\].*\"next\":\"Change tuning\"")
+add_test(NAME cli.edit_rejects_tuning_change_strings
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "tuning 0 bass from 1")
+set_tests_properties(cli.edit_rejects_tuning_change_strings PROPERTIES
+  PASS_REGULAR_EXPRESSION "the staff has 6 strings, the tuning 4")
+add_test(NAME cli.edit_rejects_tuning_change_capo
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "tuning 0 guitar capo 2 from 1")
+set_tests_properties(cli.edit_rejects_tuning_change_capo PROPERTIES
+  PASS_REGULAR_EXPRESSION "a tuning change keeps the capo")
 # Signs and jumps (ADR-0049): 0 | 1 segno | 2 to coda | 3 D.S. al Coda | 4 coda | 5,
 # saved, read back and played in order.
 set(ELARA_CLI_JUMPS "${CMAKE_CURRENT_BINARY_DIR}/cli-jumps.elara")

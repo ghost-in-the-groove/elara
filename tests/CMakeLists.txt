@@ -43,6 +43,7 @@ elara_add_unit_tests(core
     core/test_lyrics.cpp
     core/test_performance.cpp
     core/test_retune.cpp
+    core/test_tuning_changes.cpp
     core/test_transpose.cpp
     core/test_parallel.cpp
     core/test_measure_layout.cpp core/test_reset_layout.cpp

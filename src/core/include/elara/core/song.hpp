@@ -41,6 +41,8 @@ public:
     /// std::out_of_range for a missing measure.
     [[nodiscard]] Clef clefAt(std::size_t m) const;
 
+    /// The staff's own tuning: the one its strings start with, in force until
+    /// a measure changes it (ADR-0201); none for a staff without strings.
     [[nodiscard]] const std::optional<Tuning>& tuning() const noexcept { return tuning_; }
     [[nodiscard]] bool isFretted() const noexcept { return tuning_.has_value(); }
     [[nodiscard]] int capo() const noexcept { return capo_; }
@@ -49,6 +51,12 @@ public:
     /// their positions; makeRetune moves them with it. Throws
     /// std::invalid_argument for a capo outside 0..Tuning::kMaxFret.
     void setTuning(std::optional<Tuning> tuning, int capo = 0);
+
+    /// The tuning in force at measure m: the latest change at or before it
+    /// (Measure::tuning, ADR-0201), else the staff's own; null for a staff
+    /// without strings. It points into the staff, valid until the staff
+    /// changes. Throws std::out_of_range for a missing measure.
+    [[nodiscard]] const Tuning* tuningAt(std::size_t m) const;
 
     [[nodiscard]] std::size_t measureCount() const noexcept { return measures_.size(); }
 
@@ -64,17 +72,30 @@ public:
     /// is copied. Throws std::out_of_range for a missing measure.
     void swapMeasure(std::size_t index, SharedValue<Measure>& other);
 
-    /// The note played at `fret` on `string` (frets relative to the capo), spelled
-    /// with `preference`. Throws std::logic_error on a staff without a tuning and
-    /// std::out_of_range for a position off the neck.
+    /// The note played at `fret` on `string` (frets relative to the capo) under
+    /// the staff's own tuning, spelled with `preference`. Throws
+    /// std::logic_error on a staff without a tuning and std::out_of_range for a
+    /// position off the neck.
     [[nodiscard]] Note
     frettedNote(int string, int fret,
                 SpellingPreference preference = SpellingPreference::Sharps) const;
+
+    /// The same under the tuning in force at measure m (ADR-0201). Throws
+    /// std::out_of_range for a missing measure too.
+    [[nodiscard]] Note
+    frettedNoteAt(std::size_t m, int string, int fret,
+                  SpellingPreference preference = SpellingPreference::Sharps) const;
 
     friend bool operator==(const Staff&, const Staff&) = default;
 
 private:
     friend class Song;
+
+    // Before measures [at, at + count) go: the last tuning change among them
+    // moves to the measure after them, so the tuning in force there stays
+    // (ADR-0201), unless that measure has its own or the tuning before the
+    // gap is the same.
+    void keepTuningAfter(std::size_t at, std::size_t count);
 
     Clef clef_;
     std::optional<Tuning> tuning_;
@@ -499,8 +520,10 @@ public:
     void insertMeasures(std::size_t at, std::size_t count = 1);
     void appendMeasures(std::size_t count) { insertMeasures(measureCount(), count); }
 
-    /// Removes measures [at, at + count) from every staff. Throws
-    /// std::out_of_range when the range is not inside the song.
+    /// Removes measures [at, at + count) from every staff. A staff's strings
+    /// stay tuned as they were after the gap: the last tuning change removed
+    /// moves to the measure after it (ADR-0201). Throws std::out_of_range when
+    /// the range is not inside the song.
     void removeMeasures(std::size_t at, std::size_t count = 1);
 
     /// Throws std::out_of_range for a missing measure.

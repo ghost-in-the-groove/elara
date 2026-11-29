@@ -52,6 +52,14 @@ private:
     std::vector<std::vector<MixChange>> mixChanges_;
     // The named loops as they were (ADR-0197).
     std::vector<NamedLoop> loops_;
+    // The measures after the gap that a tuning change moved onto, as they
+    // were (ADR-0201).
+    struct Carried {
+        std::size_t track = 0;
+        std::size_t staff = 0;
+        SharedValue<Measure> measure;
+    };
+    std::vector<Carried> carried_;
 };
 
 /// Inserts a track before track `at` (see Song::insertTrack).

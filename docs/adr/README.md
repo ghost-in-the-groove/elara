@@ -169,6 +169,7 @@ one that replaces them.
 | [0198](0198-the-measure-after-a-jump-outlined-before-it-plays.md) | The measure after a jump outlined before it plays | Accepted |
 | [0199](0199-a-midi-pedal-plays-pauses-and-turns-pages.md) | A MIDI pedal plays, pauses and turns pages | Accepted |
 | [0200](0200-notes-put-where-a-click-on-the-staff-writes-them.md) | Notes put where a click on the staff writes them | Accepted |
+| [0201](0201-tuning-changes-within-a-track.md) | Tuning changes within a track | Accepted |
 
 ## Template
 

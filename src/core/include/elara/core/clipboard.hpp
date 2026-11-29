@@ -24,6 +24,8 @@ namespace elara::core {
 /// copying one costs a reference count, and pasting it where its frets need
 /// no other strings shares it again.
 struct ClipStaff {
+    /// The tuning in force at the first measure copied; the measures hold the
+    /// changes after it (ADR-0201).
     std::optional<Tuning> tuning{};
     int capo = 0;
     std::vector<SharedValue<Measure>> measures{};
@@ -64,8 +66,10 @@ enum class PasteMode : std::uint8_t {
 /// One undo step that pastes `clip` at measure `at` of track `track` and the
 /// tracks after it (ADR-0027). Each copied staff goes to the staff of the same
 /// index; staves the target track lacks are dropped. Fretted notes are placed
-/// on the target staff's strings when its tuning or capo differs, and lose their
-/// positions on a staff without a tuning. Throws std::out_of_range when the
+/// on the target staff's strings when the tuning in force where they land or
+/// the capo differs from theirs, and lose their positions on a staff without a
+/// tuning. The tuning changes stay where they are (ADR-0201): a measure pasted
+/// over keeps its own, and the copied ones are not pasted. Throws std::out_of_range when the
 /// clip is empty, `at` is past the end, or the song lacks a target track;
 /// std::invalid_argument when drums would go to a pitched track or back, or no
 /// string of the target can play a note.
