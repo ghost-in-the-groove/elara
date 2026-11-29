@@ -3,6 +3,7 @@
 // and a measure wider than its system (ADR-0150).
 #pragma once
 
+#include <elara/core/measure_layout.hpp>
 #include <elara/notation/caret.hpp>
 #include <elara/notation/display_list.hpp>
 #include <elara/notation/page_layout.hpp>
@@ -19,9 +20,10 @@ namespace elara::notation {
 enum class LayoutIssueKind : std::uint8_t {
     Overlap,        ///< the ink of two items that must never touch overlaps
     MeasureTooWide, ///< a measure reaches past the right margin of its page
+    KeepBroken,     ///< a system starts at a measure kept with the one before (ADR-0152)
 };
 
-/// The kind's name in JSON: "overlap", "measureTooWide".
+/// The kind's name in JSON: "overlap", "measureTooWide", "keepBroken".
 [[nodiscard]] std::string_view issueKindName(LayoutIssueKind kind) noexcept;
 
 /// One thing the layout could not keep.
@@ -56,11 +58,14 @@ inline constexpr double kOverlapTolerance = 0.15;
 [[nodiscard]] std::vector<LayoutIssue> overlaps(std::span<const DisplayList> pages,
                                                 const EngravingFont& font);
 
-/// overlaps(), and the systems that reach past the right margin of pages laid
-/// out with `options`: a measure wider than the page has a system of its own
-/// that does not fit. Page by page, its measures too wide before its overlaps.
-[[nodiscard]] std::vector<LayoutIssue> layoutIssues(std::span<const DisplayList> pages,
-                                                    const EngravingFont& font,
-                                                    const PageLayoutOptions& options);
+/// overlaps(), the systems that reach past the right margin of pages laid
+/// out with `options` (a measure wider than the page has a system of its own
+/// that does not fit), and the systems that start at a measure `layouts`
+/// (the measure layouts the pages were laid out with, by measure, as
+/// layoutScope() picks them) keeps with the one before. Page by page, system
+/// by system its broken keep and its measures too wide, then its overlaps.
+[[nodiscard]] std::vector<LayoutIssue>
+layoutIssues(std::span<const DisplayList> pages, const EngravingFont& font,
+             const PageLayoutOptions& options, std::span<const core::MeasureLayout> layouts = {});
 
 } // namespace elara::notation
