@@ -957,6 +957,19 @@ TEST_CASE("MusicXML: a later MIDI volume or pan in a part is a mix change of its
                .value = -1.0},
           });
     CHECK(song.track(1).mixChanges().empty());
+
+    // A pickup ends its measure: a sound before its first note stays the start
+    // mix, one after its last note moves with it to the end of the measure.
+    const ImportResult pickup = parse(
+        std::string(R"(<score-partwise version="4.0"><part-list><score-part id="P1">)"
+                    R"(<part-name>Strings</part-name></score-part></part-list><part id="P1">)"
+                    R"(<measure number="0" implicit="yes"><attributes><divisions>2</divisions>)"
+                    R"(<time><beats>4</beats><beat-type>4</beat-type></time></attributes>)") +
+        sound("<volume>40</volume>") + note(2) + sound("<pan>45</pan>") +
+        R"(</measure><measure number="1">)" + note(8) + "</measure></part></score-partwise>");
+    CHECK(pickup.song.track(0).mix() == core::TrackMix{.volume = 0.4});
+    CHECK(pickup.song.track(0).mixChanges() ==
+          std::vector<MixChange>{{.measure = 1, .parameter = MixParameter::Pan, .value = 0.5}});
 }
 
 TEST_CASE("MusicXML: drum notes use the General MIDI keys of their instruments", "[musicxml]") {
