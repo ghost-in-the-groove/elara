@@ -374,9 +374,12 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         selected measures or the caret's
   - [x] A note moved to the string above or below, keeping its pitch and its
         ties (Ctrl+Up/Down, the edit step `string <up|down>`)
-- [ ] Notes put with the mouse, a way in besides the keyboard
+- [x] Notes put with the mouse, a way in besides the keyboard
   - [x] The note a click puts where the staff writes it: `enterWritten()`,
         `notePlaceAt()`, the edit step `pitch E5`, `render --note-at` (ADR-0200)
+  - [x] Edit ▸ Notes by click (Ctrl+Shift+N) in the app: the note under the
+        pointer with its ledger lines, a click puts it, Shift and a click adds
+        it to the chord
 - [ ] Keys the player chooses: every command's keys changed in one dialog,
       a clash named before it is kept, the defaults restored, kept with the
       window's settings; the default keys checked on AZERTY, QWERTZ and

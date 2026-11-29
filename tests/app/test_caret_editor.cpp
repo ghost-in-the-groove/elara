@@ -13,8 +13,11 @@
 #include "caret_editor.hpp"
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
+#include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointF>
+#include <QRectF>
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
@@ -60,6 +63,20 @@ int laneOf(int key) {
     const auto pieces = elara::core::drumPieces();
     const auto found = std::ranges::find(pieces, key, &elara::core::DrumPiece::key);
     return static_cast<int>(found - pieces.begin()) + 1;
+}
+
+// Whether what was asked of `score` is laid out, as the window waits for it.
+bool laidOut(ScoreDocument& score) {
+    const auto done = [&score] {
+        return score.status() == ScoreDocument::Status::Ready && !score.busy() &&
+               score.pageCount() > 0;
+    };
+    QElapsedTimer clock;
+    clock.start();
+    while (!done() && clock.elapsed() < 30000) {
+        QCoreApplication::processEvents();
+    }
+    return done();
 }
 
 } // namespace
@@ -398,6 +415,55 @@ TEST_CASE("caret editor: a note goes to the string above or below, and the caret
     CHECK(failures.front().toStdString() ==
           ScoreDocument::refusalText(elara::core::Refusal::NoString).toStdString());
     CHECK(score.caret().string == 6);
+}
+
+TEST_CASE("caret editor: a click puts the note written there, with Shift in the chord") {
+    using elara::core::Pitch;
+    using elara::core::Step;
+    ScoreDocument score;
+    CaretEditor editor;
+    editor.setDocument(&score);
+    score.newSong(QStringLiteral("flute"));
+    REQUIRE(laidOut(score));
+    const int page = score.caretPage();
+    REQUIRE(page >= 0);
+
+    // On notation alone the caret spans the staff, a staff space beyond it:
+    // its middle is the middle line, B4 in the treble clef.
+    const QRectF cell = score.caretRect();
+    const QPointF middle = cell.center();
+    const QVariantMap place = score.notePlaceAt(page, middle.x(), middle.y());
+    REQUIRE(place.contains(QStringLiteral("written")));
+    CHECK(place.value(QStringLiteral("written")).toInt() == 34);
+    CHECK(place.value(QStringLiteral("name")).toString() == QStringLiteral("B4"));
+    CHECK(place.value(QStringLiteral("top")).toDouble() < middle.y());
+    CHECK(place.value(QStringLiteral("bottom")).toDouble() > middle.y());
+    const double space = place.value(QStringLiteral("space")).toDouble();
+    CHECK(space > 0.0);
+
+    REQUIRE(score.placeCaret(page, middle.x(), middle.y()));
+    editor.putWritten(place.value(QStringLiteral("written")).toInt(), false);
+    REQUIRE(laidOut(score));
+    CHECK(editor.pitchesAtCaret() == std::vector<Pitch>{Pitch(Step::B, 0, 4)});
+    CHECK(score.undoName() == ScoreDocument::tr("Enter note"));
+
+    // Half a space higher, with Shift: C5 joins the chord.
+    const QVariantMap above = score.notePlaceAt(page, middle.x(), middle.y() - space / 2);
+    CHECK(above.value(QStringLiteral("name")).toString() == QStringLiteral("C5"));
+    editor.putWritten(above.value(QStringLiteral("written")).toInt(), true);
+    REQUIRE(laidOut(score));
+    std::vector<Pitch> chord = editor.pitchesAtCaret();
+    std::ranges::sort(chord, {}, &Pitch::midiNumber);
+    CHECK(chord == std::vector<Pitch>{Pitch(Step::B, 0, 4), Pitch(Step::C, 0, 5)});
+
+    // Far from the music, nothing.
+    CHECK(score.notePlaceAt(page, middle.x(), middle.y() + 200.0).isEmpty());
+}
+
+TEST_CASE("caret editor: a click on tablature puts no note") {
+    SongToEdit song("new");
+    const QPointF centre = song.score.caretRect().center();
+    CHECK(song.score.notePlaceAt(song.score.caretPage(), centre.x(), centre.y()).isEmpty());
 }
 
 TEST_CASE("caret editor: a note typed in voice 2 goes into it, which the status names") {

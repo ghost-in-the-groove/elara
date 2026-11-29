@@ -37,6 +37,7 @@ QtObject {
     readonly property string text: "M6 7 L6 5.5 L18 5.5 L18 7 M12 5.5 L12 18.5 M9.5 18.5 L14.5 18.5"
     readonly property string lyrics: "M9.5 6.5 A2.5 2.5 0 0 1 14.5 6.5 L14.5 11 A2.5 2.5 0 0 1 9.5 11 Z M6.5 11 A5.5 5.5 0 0 0 17.5 11 M12 16.5 L12 20 M9 20 L15 20"
     readonly property string measure: "M4 7 L4 17 M20 7 L20 17 M4 9.5 L20 9.5 M4 12 L20 12 M4 14.5 L20 14.5 M12 7 L12 17"
+    readonly property string notesByClick: "M4.5 19.5 L5.5 15.5 L15.5 5.5 Q17 4 18.5 5.5 Q20 7 18.5 8.5 L8.5 18.5 Z M13.5 7.5 L16.5 10.5 M5.5 15.5 L8.5 18.5"
 
     // Note effects, each drawn as the score draws it.
     readonly property string tie: "M4.5 9.5 A2.3 1.8 0 1 0 9.1 9.5 A2.3 1.8 0 1 0 4.5 9.5 M14.9 9.5 A2.3 1.8 0 1 0 19.5 9.5 A2.3 1.8 0 1 0 14.9 9.5 M6.5 14.5 Q12 19.5 17.5 14.5"

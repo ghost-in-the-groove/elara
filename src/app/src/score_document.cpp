@@ -3028,6 +3028,35 @@ bool ScoreDocument::placeCaret(int index, double x, double y) {
     return true;
 }
 
+QVariantMap ScoreDocument::notePlaceAt(int index, double x, double y) const {
+    const notation::EngravingFont* font = musicMetrics();
+    if (!document_ || !hasCaret(document_->song()) || !pages_ || !pagesSong_ || font == nullptr ||
+        index < 0 || index >= static_cast<int>(pages_->size())) {
+        return {};
+    }
+    const auto place = notation::notePlaceAt((*pages_)[static_cast<std::size_t>(index)],
+                                             *pagesSong_, {x, y}, session_.caret(), *font);
+    // The pages show this song, which an edit still being laid out is ahead
+    // of: the place has to be in the song being edited as well.
+    const core::Song& song = document_->song();
+    if (!place || place->caret.track >= song.trackCount() ||
+        place->caret.staff >= song.track(place->caret.track).staffCount() ||
+        place->caret.measure >= song.measureCount()) {
+        return {};
+    }
+    const int octave = place->written >= 0 ? place->written / 7 : -((-place->written + 6) / 7);
+    const QChar step = QStringLiteral("CDEFGAB").at(place->written - 7 * octave);
+    QVariantMap map;
+    map.insert(QStringLiteral("written"), place->written);
+    map.insert(QStringLiteral("name"), QString(step) + QString::number(octave));
+    map.insert(QStringLiteral("x"), place->head.x);
+    map.insert(QStringLiteral("y"), place->head.y);
+    map.insert(QStringLiteral("top"), place->top);
+    map.insert(QStringLiteral("bottom"), place->bottom);
+    map.insert(QStringLiteral("space"), place->space);
+    return map;
+}
+
 void ScoreDocument::caretToMeasure(int measure) {
     if (!document_ || !hasCaret(document_->song()) || measure < 0) {
         return;
