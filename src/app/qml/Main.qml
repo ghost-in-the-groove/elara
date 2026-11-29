@@ -21,6 +21,9 @@ ApplicationWindow {
     /// Open the lyrics of the caret's staff once the score is laid out (from
     /// the command line).
     property bool showLyrics: false
+    /// Open the volume and pan of the caret's beat once there is a caret
+    /// (`--mix`, ADR-0193).
+    property bool showMix: false
     // Open the note effects palette once there is a caret (`--effects`).
     property bool showEffects: false
     /// Open the command palette once the window shows, or once there is a
@@ -454,7 +457,7 @@ ApplicationWindow {
     Connections {
         target: score
         enabled: window.showMeasure || window.showLyrics || window.showEffects
-                 || window.showCommands
+                 || window.showCommands || window.showMix
 
         function onCaretChanged() {
             if (score.caretPage < 0) {
@@ -467,6 +470,10 @@ ApplicationWindow {
             if (window.showLyrics) {
                 window.showLyrics = false;
                 scoreView.openLyricsPopupAtCaret();
+            }
+            if (window.showMix) {
+                window.showMix = false;
+                scoreView.openMixPopupAtCaret();
             }
             if (window.showEffects) {
                 window.showEffects = false;
@@ -932,6 +939,11 @@ ApplicationWindow {
                         keys: KeyNames.native("Ctrl+Shift+L")
                         enabled: score.caretPage >= 0
                         onTriggered: scoreView.openLyricsPopupAtCaret()
+                    }
+                    AppMenuItem {
+                        text: qsTr("Volume and pan here…")
+                        enabled: score.caretPage >= 0
+                        onTriggered: scoreView.openMixPopupAtCaret()
                     }
                 }
 
@@ -1479,6 +1491,7 @@ ApplicationWindow {
                 visible: rightDock.held === "song"
                 document: score
                 onCloseRequested: window.showSongPane = false
+                onMixRequested: scoreView.openMixPopupAtCaret()
             }
 
             TunerPane {

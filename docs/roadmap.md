@@ -237,7 +237,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         pan in a `<sound>` (ADR-0191)
   - [x] Guitar Pro 3-5 transitions as gradual changes, reached over the
         table's beats (ADR-0194)
-  - [ ] The changes shown in the app
+  - [x] The changes shown in the song panel and edited at the caret (ADR-0193)
 - [x] `elara-cli render-audio` offline render + event-log tests, with a built-in synthesizer (ADR-0018)
 - [x] Real-time playback through the built-in synthesizer, `elara-cli play` (ADR-0019)
   - [x] A device that restarts at another sample rate gets a player made at that

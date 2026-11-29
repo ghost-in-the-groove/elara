@@ -167,6 +167,10 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption lyricsOption(
         QStringLiteral("lyrics"),
         QCoreApplication::translate("main", "Open the lyrics of the caret's staff at start."));
+    const QCommandLineOption mixOption(
+        QStringLiteral("mix"),
+        QCoreApplication::translate("main",
+                                    "Open the volume and pan of the caret's beat at start."));
     const QCommandLineOption tuningOption(
         QStringLiteral("tuning"),
         QCoreApplication::translate("main",
@@ -246,19 +250,33 @@ int main(int argc, char* argv[]) {
                                     "in this file instead of the settings, also with "
                                     "--smoke-test."),
         QStringLiteral("file"));
-    parser.addOptions({trackOption,      viewOption,
-                       seekOption,       playOption,
-                       holdOption,       smokeTest,
-                       screenshot,       tunerOption,
-                       songPaneOption,   measureOption,
-                       lyricsOption,     effectsOption,
-                       commandsOption,   tuningOption,
-                       continuousOption, menuOption,
-                       sizeOption,       languageOption,
-                       soundFontOption,  includedSoundFontOption,
-                       guitarSfzOption,  includedGuitarSfzOption,
-                       bassSfzOption,    recoveryFolderOption,
-                       crashOption,      windowStateOption});
+    parser.addOptions({trackOption,
+                       viewOption,
+                       seekOption,
+                       playOption,
+                       holdOption,
+                       smokeTest,
+                       screenshot,
+                       tunerOption,
+                       songPaneOption,
+                       measureOption,
+                       lyricsOption,
+                       mixOption,
+                       effectsOption,
+                       commandsOption,
+                       tuningOption,
+                       continuousOption,
+                       menuOption,
+                       sizeOption,
+                       languageOption,
+                       soundFontOption,
+                       includedSoundFontOption,
+                       guitarSfzOption,
+                       includedGuitarSfzOption,
+                       bassSfzOption,
+                       recoveryFolderOption,
+                       crashOption,
+                       windowStateOption});
     parser.addOption(holdStillOption);
     parser.addOption(followOption);
     parser.addOption(updatesFromOption);
@@ -425,6 +443,7 @@ int main(int argc, char* argv[]) {
          {QStringLiteral("showSongPane"), parser.isSet(songPaneOption)},
          {QStringLiteral("showMeasure"), parser.isSet(measureOption)},
          {QStringLiteral("showLyrics"), parser.isSet(lyricsOption)},
+         {QStringLiteral("showMix"), parser.isSet(mixOption)},
          {QStringLiteral("showEffects"), options.effects},
          {QStringLiteral("showCommands"), options.commands},
          {QStringLiteral("showMenu"), options.menu},

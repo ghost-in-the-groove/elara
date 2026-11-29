@@ -26,6 +26,7 @@
 #include <elara/notation/staff_size.hpp>
 #include <elara/notation/symbol.hpp>
 
+#include "mix_changes.hpp"
 #include "score_common.hpp"
 #include "when_done.hpp"
 #include <QByteArray>
@@ -483,6 +484,8 @@ constexpr std::array kEditNames{
     Translation{"Edit song info", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Edit song info")},
     Translation{"Change tempo", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change tempo")},
     Translation{"Change mix", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change mix")},
+    Translation{"Change mix changes",
+                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change the mix during the song")},
     Translation{"Rename track", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Rename track")},
     Translation{"Change navigation marks",
                 QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change navigation marks")},
@@ -1311,8 +1314,7 @@ QVariantList ScoreDocument::tracks() const {
         const core::Track& track = song_->track(t);
         const core::TrackMix& mix = track.mix();
         const QVariantMap tuning = trackTuning(static_cast<int>(t));
-        list.append(
-            QVariantMap{{QStringLiteral("name"), names[static_cast<qsizetype>(t)]},
+        QVariantMap row{{QStringLiteral("name"), names[static_cast<qsizetype>(t)]},
                         {QStringLiteral("detail"), trackDetail(track)},
                         {QStringLiteral("symbol"), trackSymbol(track)},
                         {QStringLiteral("volume"), mix.volume},
@@ -1323,7 +1325,11 @@ QVariantList ScoreDocument::tracks() const {
                         {QStringLiteral("fretted"), tuning.value(QStringLiteral("fretted"))},
                         {QStringLiteral("tuning"), tuning.value(QStringLiteral("notes"))},
                         {QStringLiteral("tuningPreset"), tuning.value(QStringLiteral("preset"))},
-                        {QStringLiteral("capo"), tuning.value(QStringLiteral("capo"))}});
+                        {QStringLiteral("capo"), tuning.value(QStringLiteral("capo"))}};
+        if (!track.mixChanges().empty()) {
+            row.insert(QStringLiteral("mixLane"), mixLanes(*song_, t));
+        }
+        list.append(row);
     }
     return list;
 }
@@ -2242,6 +2248,109 @@ void ScoreDocument::previewTrackMix(int track, double volume, double pan) {
     mix.volume = std::clamp(volume, 0.0, 1.0);
     mix.pan = std::clamp(pan, -1.0, 1.0);
     emit mixPreviewed();
+}
+
+QVariantMap ScoreDocument::caretMix() const {
+    if (!document_ || !hasCaret(document_->song())) {
+        return {};
+    }
+    const core::Song& song = document_->song();
+    const core::Caret& caret = session_.caret();
+    const std::optional<BeatTime> time = caretBeatTime(song, caret);
+    if (!time) {
+        return {};
+    }
+    QVariantMap mix{
+        {QStringLiteral("track"), static_cast<int>(caret.track)},
+        {QStringLiteral("trackName"), trackNames().value(static_cast<qsizetype>(caret.track))},
+        {QStringLiteral("measure"), static_cast<int>(caret.measure) + 1},
+        {QStringLiteral("room"), time->room}};
+    for (const core::MixParameter parameter :
+         std::array{core::MixParameter::Volume, core::MixParameter::Pan}) {
+        const std::optional<std::size_t> here = mixChangeIn(song, caret.track, parameter, *time);
+        const core::MixChange* change =
+            here ? &song.track(caret.track).mixChanges()[*here] : nullptr;
+        mix.insert(qstring(core::nameOf(parameter)),
+                   QVariantMap{{QStringLiteral("value"),
+                                change != nullptr ? change->value
+                                                  : mixValueAt(song, caret.track, parameter,
+                                                               time->measure, time->from)},
+                               {QStringLiteral("here"), change != nullptr},
+                               {QStringLiteral("gradual"), change != nullptr && change->gradual}});
+    }
+    return mix;
+}
+
+void ScoreDocument::setCaretMix(const QString& parameter, double value) {
+    const std::optional<core::MixParameter> which =
+        core::parseName<core::MixParameter>(parameter.toStdString());
+    if (!document_ || !hasCaret(document_->song()) || !which || !std::isfinite(value)) {
+        return;
+    }
+    const core::Caret& caret = session_.caret();
+    if (const std::optional<BeatTime> time = caretBeatTime(document_->song(), caret)) {
+        changeMix(caret.track, withMixAt(document_->song(), caret.track, *which, *time, value));
+    }
+}
+
+void ScoreDocument::setCaretMixGradual(const QString& parameter, bool gradual) {
+    const std::optional<core::MixParameter> which =
+        core::parseName<core::MixParameter>(parameter.toStdString());
+    if (!document_ || !hasCaret(document_->song()) || !which) {
+        return;
+    }
+    const core::Caret& caret = session_.caret();
+    if (const std::optional<BeatTime> time = caretBeatTime(document_->song(), caret)) {
+        changeMix(caret.track,
+                  withGradualAt(document_->song(), caret.track, *which, *time, gradual));
+    }
+}
+
+void ScoreDocument::removeCaretMix(const QString& parameter) {
+    const std::optional<core::MixParameter> which =
+        core::parseName<core::MixParameter>(parameter.toStdString());
+    if (!document_ || !hasCaret(document_->song()) || !which) {
+        return;
+    }
+    const core::Caret& caret = session_.caret();
+    if (const std::optional<BeatTime> time = caretBeatTime(document_->song(), caret)) {
+        changeMix(caret.track, withoutMixAt(document_->song(), caret.track, *which, *time));
+    }
+}
+
+void ScoreDocument::changeMix(std::size_t track, std::vector<core::MixChange> changes) {
+    if (changes != document_->song().track(track).mixChanges()) {
+        execute(std::make_unique<core::SetMixChanges>(track, std::move(changes)));
+    }
+}
+
+void ScoreDocument::caretToMixChange(int track, int index) {
+    if (!document_ || !hasCaret(document_->song()) || track < 0 ||
+        static_cast<std::size_t>(track) >= document_->song().trackCount() || index < 0) {
+        return;
+    }
+    const auto t = static_cast<std::size_t>(track);
+    const std::vector<core::MixChange>& changes = document_->song().track(t).mixChanges();
+    if (static_cast<std::size_t>(index) >= changes.size()) {
+        return;
+    }
+    const core::MixChange change = changes[static_cast<std::size_t>(index)];
+    if (track_ != kAllTracks && track_ != track) {
+        setTrack(track); // the caret goes to the track shown
+    }
+    core::Caret caret = session_.caret();
+    if (caret.track != t) {
+        // Another track of those shown: its first staff and voice.
+        core::Caret other;
+        other.track = t;
+        other.string = caret.string;
+        caret = other;
+    }
+    caret.measure = change.measure;
+    const core::Track& of = document_->song().track(t);
+    caret.beat = beatHolding(of.staff(caret.staff).measure(change.measure).voices[caret.voice],
+                             change.offset);
+    placeCaretAt(caret);
 }
 
 void ScoreDocument::fail(const QString& message) {
