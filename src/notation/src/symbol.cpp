@@ -22,6 +22,7 @@ struct Piece {
     Role role{};
     std::size_t measure = 0;
     Rect box;
+    SymbolNumber symbol = 0;
 };
 
 Rect around(Point a, Point b, double margin) {
@@ -70,18 +71,18 @@ std::vector<Piece> piecesOf(const DisplayList& list, std::span<const Role> roles
         if (ink.width <= 0.0 || ink.height <= 0.0) {
             continue;
         }
-        pieces.push_back({glyph.role, glyph.measure, ink});
+        pieces.push_back({glyph.role, glyph.measure, ink, glyph.symbol});
     }
     for (const TextItem& text : list.texts) {
         if (!wanted(roles, text.role) || text.text.empty()) {
             continue;
         }
-        pieces.push_back({text.role, text.measure, detail::textInk(text)});
+        pieces.push_back({text.role, text.measure, detail::textInk(text), text.symbol});
     }
     for (const LineItem& line : list.lines) {
         if (wanted(roles, line.role)) {
-            pieces.push_back(
-                {line.role, line.measure, around(line.from, line.to, line.thickness / 2.0)});
+            pieces.push_back({line.role, line.measure,
+                              around(line.from, line.to, line.thickness / 2.0), line.symbol});
         }
     }
     for (const CurveItem& curve : list.curves) {
@@ -141,7 +142,8 @@ std::optional<Symbol> symbolAt(const DisplayList& list, Point point, std::span<c
         return std::nullopt;
     }
     // The symbol is the piece under the point and what is drawn with it: the
-    // pieces of its role and measure that are near one already taken.
+    // pieces of its role and measure that layout numbered as its own, or, for a
+    // role drawn once per measure, those near one already taken.
     std::vector<const Piece*> taken{hit};
     std::vector<bool> used(pieces.size(), false);
     used[static_cast<std::size_t>(hit - pieces.data())] = true;
@@ -149,12 +151,14 @@ std::optional<Symbol> symbolAt(const DisplayList& list, Point point, std::span<c
         grown = false;
         for (std::size_t i = 0; i < pieces.size(); ++i) {
             const Piece& piece = pieces[i];
-            if (used[i] || piece.role != hit->role || piece.measure != hit->measure) {
+            if (used[i] || piece.role != hit->role || piece.measure != hit->measure ||
+                piece.symbol != hit->symbol) {
                 continue;
             }
-            const bool near = std::ranges::any_of(taken, [&piece](const Piece* other) {
-                return gap(piece.box, other->box) <= kJoin;
-            });
+            const bool near =
+                hit->symbol != 0 || std::ranges::any_of(taken, [&piece](const Piece* other) {
+                    return gap(piece.box, other->box) <= kJoin;
+                });
             if (near) {
                 used[i] = true;
                 taken.push_back(&piece);
