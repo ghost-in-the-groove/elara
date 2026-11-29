@@ -157,6 +157,14 @@
         <translation>Bajar una octava</translation>
     </message>
     <message>
+        <source>Move to the string above</source>
+        <translation>Pasar a la cuerda de arriba</translation>
+    </message>
+    <message>
+        <source>Move to the string below</source>
+        <translation>Pasar a la cuerda de abajo</translation>
+    </message>
+    <message>
         <source>Drum hit on the lane</source>
         <translation>Golpe de batería en el carril</translation>
     </message>

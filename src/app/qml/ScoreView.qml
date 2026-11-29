@@ -570,6 +570,9 @@ Item {
             document.moveCaret(ScoreDocument.StringUp);
         } else if (event.key === Qt.Key_Down && !control) {
             document.moveCaret(ScoreDocument.StringDown);
+        } else if (control && !shift && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+            // Ctrl with Up or Down moves the note to the string above or below.
+            editor.moveToString(event.key === Qt.Key_Up);
         } else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
             if (control)
                 editor.deleteBeat();

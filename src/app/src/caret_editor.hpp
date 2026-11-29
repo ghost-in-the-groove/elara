@@ -106,6 +106,10 @@ public:
     Q_INVOKABLE void typeNoteName(int step, bool addToChord);
     /// Moves the caret's note by `semitones` (12 for an octave).
     Q_INVOKABLE void shiftPitch(int semitones);
+    /// Moves the caret's note to the nearest free string above (`up`) or
+    /// below that plays its pitch, with the notes tied to it; the caret
+    /// follows it (core::moveToString()).
+    Q_INVOKABLE void moveToString(bool up);
     /// On a drum staff, adds the lane's kit piece to the caret's beat or removes
     /// it when it is there (ADR-0035).
     Q_INVOKABLE void toggleDrum();

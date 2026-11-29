@@ -292,6 +292,12 @@ Popup {
                           { keys: "Ctrl+Alt+Up", words: "pitch transpose" }));
         into.push(atCaret("entry.octaveDown", group, qsTr("Lower an octave"), pitch(-12),
                           { keys: "Ctrl+Alt+Down", words: "pitch transpose" }));
+        into.push(atCaret("entry.stringUp", group, qsTr("Move to the string above"),
+                          () => editor.moveToString(true),
+                          { keys: "Ctrl+Up", words: "string fret position", strings: true }));
+        into.push(atCaret("entry.stringDown", group, qsTr("Move to the string below"),
+                          () => editor.moveToString(false),
+                          { keys: "Ctrl+Down", words: "string fret position", strings: true }));
         into.push(atCaret("entry.drum", group, qsTr("Drum hit on the lane"),
                           () => editor.toggleDrum(), { keys: "Return", words: "drums percussion" }));
     }

@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Moving the caret's note to another string, keeping its pitch: the string
+// above or below, the next free one, the notes tied to it along.
+#include <elara/core/commands.hpp>
+#include <elara/core/document.hpp>
+#include <elara/core/entry.hpp>
+#include <elara/core/instrument.hpp>
+#include <elara/core/song.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace elara::core;
+
+namespace {
+
+const Duration kQuarter(NoteValue::Quarter);
+const Duration kWhole(NoteValue::Whole);
+
+// A guitar in standard tuning, 4/4, over `measures` empty measures.
+Song guitar(std::size_t measures = 2) {
+    Song song;
+    song.appendMeasures(measures);
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("electric-guitar")));
+    return song;
+}
+
+Staff& staffOf(Song& song) {
+    return song.track(0).staff(0);
+}
+
+std::vector<Beat>& beatsOf(Song& song, std::size_t measure) {
+    return staffOf(song).measure(measure).voices[0].beats;
+}
+
+Caret at(std::size_t measure, std::size_t beat, int string) {
+    return Caret{.measure = measure, .beat = beat, .string = string};
+}
+
+// The strings and frets of a beat's notes, as "string/fret ...".
+std::string places(const Song& song, std::size_t measure, std::size_t beat) {
+    std::string out;
+    for (const Note& note :
+         song.track(0).staff(0).measure(measure).voices[0].beats.at(beat).notes) {
+        out += (out.empty() ? "" : " ") + std::to_string(note.position->string) + "/" +
+               std::to_string(note.position->fret);
+    }
+    return out;
+}
+
+Caret run(Document& doc, Entry entry) {
+    REQUIRE(entry.command != nullptr);
+    doc.execute(std::move(entry.command));
+    return entry.caret;
+}
+
+} // namespace
+
+TEST_CASE("Move to string: the note keeps its pitch and the caret follows it",
+          "[core][entry][string]") {
+    Song song = guitar();
+    Staff& staff = staffOf(song);
+    Note e3 = staff.frettedNote(5, 7);
+    e3.effects.letRing = true;
+    beatsOf(song, 0) = {Beat{.duration = kWhole, .notes = {e3}}};
+    Document doc(std::move(song));
+
+    Entry up = moveToString(doc.song(), at(0, 0, 5), CaretMove::StringUp);
+    REQUIRE(up.command != nullptr);
+    CHECK(up.command->name() == "Change string");
+    Caret caret = run(doc, std::move(up));
+    CHECK(caret == at(0, 0, 4));
+    CHECK(places(doc.song(), 0, 0) == "4/2");
+    const Note& moved = doc.song().track(0).staff(0).measure(0).voices[0].beats[0].notes[0];
+    CHECK(moved.pitch == e3.pitch);
+    CHECK(moved.effects.letRing);
+
+    caret = run(doc, moveToString(doc.song(), caret, CaretMove::StringDown));
+    caret = run(doc, moveToString(doc.song(), caret, CaretMove::StringDown));
+    CHECK(caret == at(0, 0, 6));
+    CHECK(places(doc.song(), 0, 0) == "6/12");
+    // No string below the sixth, and none above the third reaches E3.
+    CHECK(moveToString(doc.song(), caret, CaretMove::StringDown).refused == Refusal::NoString);
+    caret = run(doc, moveToString(doc.song(), caret, CaretMove::StringUp));
+    caret = run(doc, moveToString(doc.song(), caret, CaretMove::StringUp));
+    CHECK(caret == at(0, 0, 4));
+    CHECK(moveToString(doc.song(), caret, CaretMove::StringUp).refused == Refusal::NoString);
+
+    doc.undo();
+    CHECK(places(doc.song(), 0, 0) == "5/7");
+}
+
+TEST_CASE("Move to string: a string the chord holds is passed over", "[core][entry][string]") {
+    Song song = guitar();
+    Staff& staff = staffOf(song);
+    // B3 on the D string and E4 on the G string: B3 goes to the open B string.
+    beatsOf(song, 0) = {
+        Beat{.duration = kWhole, .notes = {staff.frettedNote(4, 9), staff.frettedNote(3, 9)}}};
+    Document doc(std::move(song));
+    const Caret caret = run(doc, moveToString(doc.song(), at(0, 0, 4), CaretMove::StringUp));
+    CHECK(caret == at(0, 0, 2));
+    CHECK(places(doc.song(), 0, 0) == "2/0 3/9");
+}
+
+TEST_CASE("Move to string: the notes tied to it go along, across the barline",
+          "[core][entry][string]") {
+    Song song = guitar(3);
+    Staff& staff = staffOf(song);
+    Note held = staff.frettedNote(5, 7);
+    Note tied = held;
+    tied.effects.tiedFromPrevious = true;
+    // E3 picked on the last beat of measure 1, held through measure 2 and on
+    // into the first beat of measure 3, which also has G3 on the D string.
+    beatsOf(song, 0) = {Beat{.duration = kQuarter}, Beat{.duration = kQuarter},
+                        Beat{.duration = kQuarter}, Beat{.duration = kQuarter, .notes = {held}}};
+    beatsOf(song, 1) = {Beat{.duration = kWhole, .notes = {tied}}};
+    beatsOf(song, 2) = {Beat{.duration = kQuarter, .notes = {tied, staff.frettedNote(4, 5)}},
+                        Beat{.duration = kQuarter, .notes = {held}}};
+    Document doc(std::move(song));
+
+    // From the middle of the tie: the D string is taken at its end, so the
+    // whole tie goes to the low E string.
+    Entry entry = moveToString(doc.song(), at(1, 0, 5), CaretMove::StringUp);
+    CHECK(entry.refused == Refusal::NoString);
+    entry = moveToString(doc.song(), at(1, 0, 5), CaretMove::StringDown);
+    REQUIRE(entry.command != nullptr);
+    CHECK(entry.command->name() == "Change string");
+    CHECK(run(doc, std::move(entry)) == at(1, 0, 6));
+    CHECK(places(doc.song(), 0, 3) == "6/12");
+    CHECK(places(doc.song(), 1, 0) == "6/12");
+    CHECK(places(doc.song(), 2, 0) == "6/12 4/5");
+    CHECK(places(doc.song(), 2, 1) == "5/7"); // picked again: not tied
+    CHECK(doc.song()
+              .track(0)
+              .staff(0)
+              .measure(1)
+              .voices[0]
+              .beats[0]
+              .notes[0]
+              .effects.tiedFromPrevious);
+
+    // One undo step puts the three back.
+    doc.undo();
+    CHECK(places(doc.song(), 0, 3) == "5/7");
+    CHECK(places(doc.song(), 1, 0) == "5/7");
+    CHECK(places(doc.song(), 2, 0) == "5/7 4/5");
+}
+
+TEST_CASE("Move to string: a natural harmonic is touched at its new fret",
+          "[core][entry][string]") {
+    Song song = guitar();
+    Staff& staff = staffOf(song);
+    Note harmonic = staff.frettedNote(6, 12);
+    harmonic.effects.harmonic = Harmonic{.kind = HarmonicKind::Natural, .fretTenths = 120};
+    beatsOf(song, 0) = {Beat{.duration = kWhole, .notes = {harmonic}}};
+    Document doc(std::move(song));
+    run(doc, moveToString(doc.song(), at(0, 0, 6), CaretMove::StringUp));
+    const Note& moved = doc.song().track(0).staff(0).measure(0).voices[0].beats[0].notes[0];
+    CHECK(places(doc.song(), 0, 0) == "5/7");
+    CHECK(moved.effects.harmonic == Harmonic{.kind = HarmonicKind::Natural, .fretTenths = 70});
+}
+
+TEST_CASE("Move to string: what has no note or no strings is refused", "[core][entry][string]") {
+    Song song = guitar();
+    Staff& staff = staffOf(song);
+    beatsOf(song, 0) = {Beat{.duration = kQuarter, .notes = {staff.frettedNote(5, 7)}},
+                        Beat{.duration = kQuarter}};
+    CHECK(moveToString(song, at(0, 1, 5), CaretMove::StringUp).refused ==
+          Refusal::NothingAtCaret); // a rest
+    CHECK(moveToString(song, at(0, 2, 5), CaretMove::StringUp).refused ==
+          Refusal::NothingAtCaret); // the free slot
+    CHECK(moveToString(song, at(0, 0, 4), CaretMove::StringUp).refused ==
+          Refusal::NothingAtCaret); // no note on the D string
+    CHECK_THROWS_AS(moveToString(song, at(0, 0, 5), CaretMove::NextBeat), std::invalid_argument);
+
+    Song piano;
+    piano.appendMeasures(1);
+    piano.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
+    piano.track(0).staff(0).measure(0).voices[0].beats = {
+        Beat{.duration = kWhole, .notes = {Note{.pitch = Pitch(Step::C, 0, 4)}}}};
+    CHECK(moveToString(piano, at(0, 0, 1), CaretMove::StringUp).refused == Refusal::NeedsStrings);
+}
