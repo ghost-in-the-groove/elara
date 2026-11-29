@@ -114,7 +114,8 @@ over the page and never printed. Edit ▸ Fill with rests (Ctrl+Shift+R) fills
 the short voices of the selected measures, or of the caret's. Edit ▸ Insert
 mode (Ctrl+Shift+I) makes a fret or a note name typed on a beat go on a new
 beat before it, pushing the rest of the measure on; the status bar says
-Insert while it is on.
+Insert while it is on. Edit ▸ Second digit of a fret gives whoever types
+slowly 1.5 s for the second digit of a fret, or no time limit at all.
 
 ## Colours
 

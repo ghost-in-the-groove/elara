@@ -330,6 +330,35 @@ TEST_CASE("Session: the second digit comes within the moment, or starts a fret o
     CHECK(typing.fret() == 1); // the first digit was a step of its own
 }
 
+TEST_CASE("Session: the second digit's time is the session's, or none", "[core][session]") {
+    Typing typing;
+    CHECK(typing.session.twoDigitWindow() == EditSession::kTwoDigitWindow);
+
+    // A longer time for whoever types slowly.
+    typing.session.setTwoDigitWindow(1500ms);
+    typing.type(1);
+    typing.type(2, 1500ms);
+    CHECK(typing.fret() == 12);
+    typing.type(1, 5s);
+    typing.type(2, 1501ms);
+    CHECK(typing.fret() == 2);
+
+    // No time: the digits make one fret until anything else is done.
+    typing.session.setTwoDigitWindow(0ms);
+    CHECK(typing.session.twoDigitWindow() == 0ms);
+    typing.type(1, 5s);
+    typing.type(3, 1h);
+    CHECK(typing.fret() == 13);
+    typing.type(1, 5s);
+    typing.session.endTyping(); // what any other action does
+    typing.type(4, 1ms);
+    CHECK(typing.fret() == 4);
+
+    // A time below zero is none.
+    typing.session.setTwoDigitWindow(-5ms);
+    CHECK(typing.session.twoDigitWindow() == 0ms);
+}
+
 TEST_CASE("Session: a first digit 0 is fret 0, and a fret off the neck keeps the first digit",
           "[core][session]") {
     Typing typing;
