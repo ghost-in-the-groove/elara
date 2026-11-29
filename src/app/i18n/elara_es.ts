@@ -1229,6 +1229,14 @@
         <translation>Cuenta previa</translation>
     </message>
     <message>
+        <source>MIDI pedal: %1</source>
+        <translation>Pedal MIDI: %1</translation>
+    </message>
+    <message>
+        <source>MIDI pedal…</source>
+        <translation>Pedal MIDI…</translation>
+    </message>
+    <message>
         <source>Speed trainer</source>
         <translation>Entrenador de velocidad</translation>
     </message>
@@ -1652,6 +1660,72 @@
     <message>
         <source>This beat starts past the end of its measure: put the caret on an earlier one.</source>
         <translation>Este tiempo empieza pasado el final de su compás: pon el cursor en uno anterior.</translation>
+    </message>
+</context>
+<context>
+    <name>PedalController</name>
+    <message>
+        <source>The MIDI input is not connected.</source>
+        <translation>La entrada MIDI no está conectada.</translation>
+    </message>
+</context>
+<context>
+    <name>PedalDialog</name>
+    <message>
+        <source>Play or pause</source>
+        <translation>Reproducir o pausar</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Página siguiente</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Página anterior</translation>
+    </message>
+    <message>
+        <source>MIDI pedal</source>
+        <translation>Pedal MIDI</translation>
+    </message>
+    <message>
+        <source>A pedal that types Page Down and Page Up turns the pages without this.</source>
+        <translation>Un pedal que pulsa Av Pág y Re Pág pasa las páginas sin esto.</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Entrada</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Ninguna</translation>
+    </message>
+    <message>
+        <source>Look again</source>
+        <translation>Buscar de nuevo</translation>
+    </message>
+    <message>
+        <source>No MIDI input is connected.</source>
+        <translation>No hay ninguna entrada MIDI conectada.</translation>
+    </message>
+    <message>
+        <source>Press the pedal…</source>
+        <translation>Pisa el pedal…</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Nada</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Learn</source>
+        <translation>Aprender</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Quitar</translation>
     </message>
 </context>
 <context>

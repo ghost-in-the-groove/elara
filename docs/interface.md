@@ -80,6 +80,11 @@ no grip: they are not lengths to drag. Last comes the song's layout settings
 spacing, the least distances between staves and between systems and the last
 system's fill, changed as one undo step on OK.
 
+Sound ▸ MIDI pedal… takes a foot pedal (ADR-0199): the MIDI input it is
+plugged into, then for play or pause, next page and previous page, Learn and a
+press of the pedal. Page Down and Page Up turn the pages too, for the pedals
+that type keys.
+
 Narrow windows drop what is offered elsewhere, never overlap: the command bar
 gives up the file tools, then the tempo and the time readings, then the
 metronome and the count-in, which the Sound menu has, and the measure reading

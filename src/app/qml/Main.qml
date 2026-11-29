@@ -474,6 +474,35 @@ ApplicationWindow {
         document: score
     }
 
+    // A foot pedal through MIDI (ADR-0199): its presses play, pause and turn
+    // the pages, as Space, Page Down and Page Up do.
+    PedalController {
+        id: footPedal
+
+        remember: window.rememberSettings
+        onPressed: action => window.pedalPressed(action)
+    }
+
+    /// What a press of the pedal asks for.
+    function pedalPressed(action: string) {
+        if (!window.hasScore)
+            return;
+        if (action === "play-pause")
+            audio.togglePlayback();
+        else if (action === "next-page")
+            scoreView.turnPage(1);
+        else if (action === "previous-page")
+            scoreView.turnPage(-1);
+    }
+
+    PedalDialog {
+        id: pedalDialog
+
+        anchors.centerIn: parent
+        modal: true
+        pedal: footPedal
+    }
+
     AudioController {
         id: audio
 
@@ -1422,6 +1451,12 @@ ApplicationWindow {
                         text: qsTr("Count-in")
                         chosen: audio.countIn
                         onTriggered: audio.countIn = !audio.countIn
+                    }
+                    AppMenuItem {
+                        objectName: "pedalItem"
+                        text: footPedal.listening ? qsTr("MIDI pedal: %1").arg(footPedal.inputName)
+                                              : qsTr("MIDI pedal…")
+                        onTriggered: pedalDialog.open()
                     }
                     AppMenuItem {
                         objectName: "trainerItem"

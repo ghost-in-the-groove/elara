@@ -36,8 +36,11 @@ need no MIDI, only keys that turn the score's pages.
 
 - The tests drive the map with messages; no test needs a MIDI device, and CI
   has none. Listening is checked only for an input that is not there.
-- The window's part (choosing the input, learning each action, remembering
-  them, and Page Down and Page Up turning pages for the pedals that type
-  keys) is the next step.
+- In the window, Sound ▸ MIDI pedal… chooses the input and learns each
+  action from one press (`PedalController`, read every 15 ms while an input
+  is open, none until one is chosen); the input and the triggers are kept
+  with the window's settings. A page turn shows the top of the next or the
+  previous page, as a scroll by hand that following playback waits for, and
+  Page Down and Page Up do the same for the pedals that type keys.
 - Only channel messages are read, three bytes at most: a pedal that sends
   sysex or MIDI 2.0 messages is not understood.
