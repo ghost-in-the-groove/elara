@@ -51,7 +51,8 @@ RowLayout {
                                                                     : qsTr("Mark A of the loop")
         ToolTip.visible: hovered
         ToolTip.delay: 600
-        ToolTip.text: qsTr("Loop: mark A, then B, at the playback position; again to end it (Ctrl+L)")
+        ToolTip.text: qsTr("Loop: mark A, then B, at the playback position; again to end it (%1)")
+                      .arg(KeyNames.native("Ctrl+L"))
         onClicked: root.playback.markLoop()
 
         Behavior on implicitWidth {
@@ -220,6 +221,7 @@ RowLayout {
                         objectName: "slowerButton"
                         iconPath: Icons.minus
                         tip: qsTr("Slower by 1 %")
+                        keys: KeyNames.native("Ctrl+Shift+Down")
                         enabled: root.document.speed > speedSlider.from
                         onClicked: root.document.speed = root.document.speed - 1
                     }
@@ -239,6 +241,7 @@ RowLayout {
                         objectName: "fasterButton"
                         iconPath: Icons.plus
                         tip: qsTr("Faster by 1 %")
+                        keys: KeyNames.native("Ctrl+Shift+Up")
                         enabled: root.document.speed < speedSlider.to
                         onClicked: root.document.speed = root.document.speed + 1
                     }
@@ -406,7 +409,7 @@ RowLayout {
                     font.pixelSize: Theme.fontSmall
                     color: Theme.inkSoft
                     text: root.playback.trainerPass === 0
-                          ? qsTr("Mark an A-B loop to start (Ctrl+L)")
+                          ? qsTr("Mark an A-B loop to start (%1)").arg(KeyNames.native("Ctrl+L"))
                           : root.playback.trainerPass <= root.playback.trainerPasses
                             ? qsTr("Pass %1 of %2 at %3 %").arg(root.playback.trainerPass)
                                                         .arg(root.playback.trainerPasses)

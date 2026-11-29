@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A flat tool button showing an Icon, with a tooltip. Checked, it shows in the
-// accent; on the command bar it takes the bar's colours.
+// A flat tool button showing an Icon, with a tooltip that names its keys as
+// the platform writes them. Checked, it shows in the accent; on the command
+// bar it takes the bar's colours.
 import QtQuick
 import QtQuick.Controls
 import Elara.App
@@ -10,6 +11,10 @@ ToolButton {
 
     property string iconPath
     property string tip
+    /// The keys that do the same, as KeyNames.native() writes them ("Ctrl+O"
+    /// on Windows and Linux, the Command sign and an O on macOS), shown after
+    /// the tip; empty for none.
+    property string keys
     /// On the command bar, which is dark in both themes.
     property bool nightBar: false
     /// Whether a click takes the keyboard: off for the tools of the score,
@@ -50,6 +55,6 @@ ToolButton {
 
     ToolTip.visible: hovered && tip.length > 0
     ToolTip.delay: 600
-    ToolTip.text: tip
+    ToolTip.text: keys.length > 0 ? qsTr("%1 (%2)").arg(tip).arg(keys) : tip
     Accessible.name: tip
 }
