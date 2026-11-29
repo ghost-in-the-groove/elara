@@ -290,21 +290,40 @@ private:
     // The measures of a scope whose layout is not the default (ADR-0152), as
     // "layout"; nothing for a scope that holds none.
     // How the track's volume and pan change during the song (ADR-0191): each
-    // change names its parameter by the key that holds its value.
+    // change names its parameter by the key that holds its value. Its program
+    // changes (ADR-0208) go under "programChanges", so that a reader that does
+    // not know them opens the song without them.
     void mixChanges(const std::vector<MixChange>& changes) {
-        if (changes.empty()) {
+        const auto programs =
+            std::ranges::count(changes, MixParameter::Program, &MixChange::parameter);
+        changeList("mixChanges", changes, false, std::ssize(changes) - programs);
+        changeList("programChanges", changes, true, programs);
+    }
+
+    // The `count` changes of `changes` that are program changes, or that are
+    // not, as `key`; nothing when there are none.
+    void changeList(std::string_view key, const std::vector<MixChange>& changes, bool programs,
+                    std::ptrdiff_t count) {
+        if (count == 0) {
             return;
         }
-        out_.key("mixChanges");
+        out_.key(key);
         out_.beginArray();
         for (const MixChange& change : changes) {
+            if ((change.parameter == MixParameter::Program) != programs) {
+                continue;
+            }
             out_.beginObject();
             integer("measure", static_cast<std::int64_t>(change.measure));
             if (!change.offset.isZero()) {
                 text("offset", change.offset.toString());
             }
-            number(nameOf(change.parameter), change.value);
-            flag("gradual", change.gradual);
+            if (programs) {
+                integer("program", static_cast<std::int64_t>(change.value));
+            } else {
+                number(nameOf(change.parameter), change.value);
+                flag("gradual", change.gradual);
+            }
             out_.endObject();
         }
         out_.endArray();
@@ -1210,32 +1229,53 @@ private:
     }
 
     // How track `t`'s volume and pan change (ADR-0191): either "volume" or
-    // "pan" holds each change's value.
+    // "pan" holds each change's value; and its program (ADR-0208), each change
+    // of "programChanges" holding a "program".
     void readMixChanges(yyjson_val* object, Song& song, std::size_t t) {
         yyjson_val* entries = optionalArray(object, "mixChanges");
-        if (entries == nullptr) {
+        yyjson_val* programs = optionalArray(object, "programChanges");
+        if (entries == nullptr && programs == nullptr) {
             return;
         }
-        Scope where(*this, "mixChanges");
         const auto last = static_cast<std::int64_t>(song.measureCount()) - 1;
         std::vector<MixChange> changes;
-        forEach(entries, [&](std::size_t, yyjson_val* entry) {
-            if (!yyjson_is_obj(entry)) {
-                fail("expected an object");
-            }
-            const auto m = static_cast<std::size_t>(integer(entry, "measure", 0, last));
-            const std::optional<double> volume = optionalNumberIn(entry, "volume", 0.0, 1.0);
-            const std::optional<double> pan = optionalNumberIn(entry, "pan", -1.0, 1.0);
-            if (volume.has_value() == pan.has_value()) {
-                fail("a mix change sets either \"volume\" or \"pan\"");
-            }
-            changes.push_back(
-                MixChange{.measure = m,
-                          .offset = offset(entry),
-                          .parameter = volume ? MixParameter::Volume : MixParameter::Pan,
-                          .value = volume ? *volume : *pan,
-                          .gradual = flag(entry, "gradual")});
-        });
+        changes.reserve((entries != nullptr ? yyjson_arr_size(entries) : 0) +
+                        (programs != nullptr ? yyjson_arr_size(programs) : 0));
+        if (entries != nullptr) {
+            Scope where(*this, "mixChanges");
+            forEach(entries, [&](std::size_t, yyjson_val* entry) {
+                if (!yyjson_is_obj(entry)) {
+                    fail("expected an object");
+                }
+                const auto m = static_cast<std::size_t>(integer(entry, "measure", 0, last));
+                const std::optional<double> volume = optionalNumberIn(entry, "volume", 0.0, 1.0);
+                const std::optional<double> pan = optionalNumberIn(entry, "pan", -1.0, 1.0);
+                if (volume.has_value() == pan.has_value()) {
+                    fail("a mix change sets either \"volume\" or \"pan\"");
+                }
+                changes.push_back(
+                    MixChange{.measure = m,
+                              .offset = offset(entry),
+                              .parameter = volume ? MixParameter::Volume : MixParameter::Pan,
+                              .value = volume ? *volume : *pan,
+                              .gradual = flag(entry, "gradual")});
+            });
+        }
+        if (programs != nullptr) {
+            Scope where(*this, "programChanges");
+            forEach(programs, [&](std::size_t, yyjson_val* entry) {
+                if (!yyjson_is_obj(entry)) {
+                    fail("expected an object");
+                }
+                const auto m = static_cast<std::size_t>(integer(entry, "measure", 0, last));
+                changes.push_back(
+                    MixChange{.measure = m,
+                              .offset = offset(entry),
+                              .parameter = MixParameter::Program,
+                              .value = static_cast<double>(integer(entry, "program", 0, 127))});
+            });
+        }
+        Scope where(*this, entries != nullptr ? "mixChanges" : "programChanges");
         guarded([&] { song.setMixChanges(t, std::move(changes)); });
     }
 

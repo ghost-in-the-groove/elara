@@ -80,4 +80,12 @@ struct BeatTime {
 /// "gradual"). Empty for a track without changes.
 [[nodiscard]] QVariantMap mixLanes(const core::Song& song, std::size_t track);
 
+/// The parameter a lane of the song panel edits, by its name ("volume" or
+/// "pan"); nothing for another name. The app does not edit program changes
+/// (ADR-0208) as lanes.
+[[nodiscard]] std::optional<core::MixParameter> laneParameter(const QString& name);
+
+/// Whether `track` has volume or pan changes, which mixLanes() draws.
+[[nodiscard]] bool hasMixLane(const core::Track& track);
+
 } // namespace elara::app

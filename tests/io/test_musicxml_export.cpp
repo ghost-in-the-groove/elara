@@ -1541,6 +1541,24 @@ TEST_CASE("MusicXML export: gradual mix changes become sudden, one at the start 
                                  {.measure = 1, .value = 0.9}});
 }
 
+TEST_CASE("MusicXML export: a track's sound changes are dropped, not written as its pan",
+          "[musicxml][export]") {
+    using namespace elara::core;
+    Song song;
+    song.appendMeasures(2);
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
+    fillVoices(song);
+    song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4},
+                           {.measure = 1, .offset = Fraction(1, 2), .value = 0.5}});
+
+    const ExportResult exported = exportMusicXml(song);
+    CHECK(exported.warnings ==
+          std::vector<std::string>{"Piano: sound changes dropped (measure 2)"}); // ADR-0208
+    const ImportResult back = reimport(exported);
+    CHECK(back.song.track(0).mixChanges() ==
+          std::vector<MixChange>{{.measure = 1, .offset = Fraction(1, 2), .value = 0.5}});
+}
+
 TEST_CASE("MusicXML export: what MusicXML cannot hold is reported and changed predictably",
           "[musicxml][export]") {
     using namespace elara::core;

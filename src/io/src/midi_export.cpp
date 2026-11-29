@@ -821,6 +821,11 @@ ExportResult exportMidi(const Song& song, const MidiOptions& options) {
         if (mix.mute || mix.solo) {
             trackWarnings[t].add(track.name(), "mute and solo dropped");
         }
+        for (const core::MixChange& change : track.mixChanges()) {
+            if (change.parameter == core::MixParameter::Program) {
+                trackWarnings[t].add(track.name(), "sound changes dropped", change.measure);
+            }
+        }
         if (const core::InstrumentKind back = detail::kindForProgram(program, percussion);
             back != instrument.kind) {
             trackWarnings[t].add(track.name(),

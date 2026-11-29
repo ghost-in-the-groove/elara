@@ -50,7 +50,7 @@ struct PlayedNote {
 
 /// NoteOff and NoteOn release and strike a key; Pitch moves the pitch of the
 /// voice struck as a key (ADR-0023).
-enum class EventKind : std::uint8_t { NoteOff, NoteOn, Legato, Pitch };
+enum class EventKind : std::uint8_t { NoteOff, NoteOn, Legato, Pitch, Program };
 
 /// What a synthesizer is told, track by track: a key struck again while it
 /// sounds is released and struck again, and released when the last of its
@@ -60,7 +60,10 @@ enum class EventKind : std::uint8_t { NoteOff, NoteOn, Legato, Pitch };
 /// `key`, `cents` above that key, without picking it: a hammer-on, a pull-off
 /// or the end of a legato slide, with that note's `velocity` (ADR-0070). Its
 /// voice keeps answering to `key`. At one time, releases come first, then
-/// attacks, notes joined, and pitch changes.
+/// attacks, notes joined, and pitch changes. A Program event plays the notes
+/// struck after it with General MIDI program `key` (ADR-0208): playback makes
+/// them from the track's program changes, after the releases at their time and
+/// before the attacks; a sequence's events hold none.
 struct NoteEvent {
     double time = 0.0; ///< seconds from the start of the performance
     EventKind kind = EventKind::NoteOn;
@@ -152,7 +155,8 @@ public:
 
     /// How `parameter` of `track` changes as the song is played (ADR-0191):
     /// each of the track's mix changes every time its measure is played,
-    /// ordered by time; none for a track without any.
+    /// ordered by time; none for a track without any. Its program changes
+    /// too (ADR-0208).
     [[nodiscard]] std::span<const MixPoint> mixPoints(std::size_t track,
                                                       core::MixParameter parameter) const noexcept;
 
@@ -207,8 +211,9 @@ private:
     std::vector<PlayedMeasure> measures_;
     std::vector<PlayedNote> notes_;
     std::vector<std::vector<NoteEvent>> trackEvents_; // by track, the metronome's last
-    // By track, then volume and pan; empty when no track has mix changes.
-    std::vector<std::array<std::vector<MixPoint>, 2>> mixPoints_;
+    // By track, then volume, pan and program; empty when no track has mix
+    // changes.
+    std::vector<std::array<std::vector<MixPoint>, 3>> mixPoints_;
     std::size_t eventCount_ = 0;
     double duration_ = 0.0;
     double speed_ = 1.0;
