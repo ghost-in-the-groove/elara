@@ -7,6 +7,7 @@
 #include <elara/core/clipboard.hpp>
 #include <elara/core/document.hpp>
 #include <elara/core/edit_session.hpp>
+#include <elara/core/fretting.hpp>
 #include <elara/core/measure_layout.hpp>
 
 #include <filesystem>
@@ -48,6 +49,14 @@ struct StepState {
         std::size_t left = 0;
     };
     std::optional<RestsFilled> restsFilled;
+    /// How many notes the last fretting step moved, and how the hand moved
+    /// over them before and after (ADR-0196); edit reports them.
+    struct Fretted {
+        std::size_t moved = 0;
+        core::HandMoves before;
+        core::HandMoves after;
+    };
+    std::optional<Fretted> fretted;
 };
 
 /// Every form of step runStep() runs, as the edit subcommand's help lists
