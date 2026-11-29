@@ -1052,7 +1052,8 @@ void AboveRow::collect(const core::Staff& staff, std::size_t m, std::vector<Colu
         }
         auto found = std::ranges::find(read_, change->offset, &Read::start);
         if (found == read_.end()) {
-            found = read_.insert(read_.end(), Read{.start = change->offset});
+            found = read_.insert(read_.end(),
+                                 Read{.start = change->offset, .length = core::Fraction()});
         }
         found->program = static_cast<int>(change->value);
     }

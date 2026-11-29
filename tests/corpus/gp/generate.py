@@ -116,12 +116,15 @@ def channel_strip(volume: float, pan: float, automations=()) -> str:
 class Track:
     def __init__(self, name, *, set_type, set_name, program, staves, transpose=(0, 0),
                  articulations=(), lyrics="", volume=0.795, pan=0.5, state="Default",
-                 automations=()):
+                 automations=(), sounds=(), sound_changes=()):
         self.name, self.set_type, self.set_name = name, set_type, set_name
         self.program, self.staves, self.transpose = program, staves, transpose
         self.articulations, self.lyrics = list(articulations), lyrics
         self.volume, self.pan, self.state = volume, pan, state
         self.automations = list(automations)
+        # More sounds after the instrument set's, as (name, program), and the
+        # Sound automations that choose one, as (bar, position, sound name).
+        self.sounds, self.sound_changes = list(sounds), list(sound_changes)
 
     def xml(self, track_id: int) -> str:
         elements = "".join(
@@ -143,6 +146,17 @@ class Track:
                 props.append(diagrams(staff["diagrams"]))
             staves.append("<Staff><Properties>" + "".join(props) + "</Properties></Staff>")
         chromatic, octave = self.transpose
+        sounds = "".join(
+            f"<Sound><Name>{cdata(name)}</Name><Label>{cdata(name)}</Label><Path>Corpus</Path>"
+            f"<Role>Factory</Role><MIDI><LSB>0</LSB><MSB>0</MSB><Program>{program}</Program>"
+            f"</MIDI></Sound>" for name, program in [(self.set_name, self.program)] + self.sounds)
+        changes = "".join(
+            f"<Automation><Type>Sound</Type><Linear>false</Linear><Bar>{bar}</Bar>"
+            f"<Position>{position}</Position><Visible>true</Visible>"
+            f"<Value>{cdata('Corpus;' + name + ';Factory')}</Value></Automation>"
+            for bar, position, name in self.sound_changes)
+        if changes:
+            changes = f"<Automations>{changes}</Automations>"
         lyrics = (f'<Lyrics dispatched="true"><Line><Text>{cdata(self.lyrics)}</Text>'
                   f"<Offset>0</Offset></Line></Lyrics>")
         return (f'<Track id="{track_id}"><Name>{cdata(self.name)}</Name>'
@@ -153,10 +167,8 @@ class Track:
                 f"<Transpose><Chromatic>{chromatic}</Chromatic><Octave>{octave}</Octave>"
                 f"</Transpose>{channel_strip(self.volume, self.pan, self.automations)}"
                 f"<PlaybackState>{self.state}</PlaybackState>"
-                f"<Sounds><Sound><Name>{cdata(self.set_name)}</Name>"
-                f"<Label>{cdata(self.set_name)}</Label><Path>Corpus</Path><Role>Factory</Role>"
-                f"<MIDI><LSB>0</LSB><MSB>0</MSB><Program>{self.program}</Program></MIDI>"
-                f"</Sound></Sounds>{lyrics}<Staves>{''.join(staves)}</Staves></Track>")
+                f"<Sounds>{sounds}</Sounds>{lyrics}<Staves>{''.join(staves)}</Staves>"
+                f"{changes}</Track>")
 
 
 GP8_HEADER = ("<GPVersion>8.0.2</GPVersion><GPRevision>13002</GPRevision>"
@@ -638,6 +650,31 @@ def simile() -> str:
         master_bars=[{"time": "4/4", "bars": [bar]} for bar in bars])
 
 
+# ---- sound-change.gp ---------------------------------------------------------------
+
+def sound_change() -> str:
+    """A track's sound changing (ADR-0208): the guitar starts clean, turns to
+    the overdriven sound halfway through measure 2 and back to the clean one
+    halfway through measure 3, after an automation naming no sound of the
+    track; the drums' automation in measure 2 changes a kit."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Clean Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}],
+                   sounds=[("Overdriven Guitar", 29)],
+                   sound_changes=[(0, 0, "Clean Guitar"), (1, 0.5, "Overdriven Guitar"),
+                                  (2, 0, "Missing Guitar"), (2, 0.5, "Clean Guitar")])
+    drums = Track("Drums", set_type="drumKit", set_name="Drums", program=0, staves=[{}],
+                  articulations=[("snare", 38)], sounds=[("Brushes", 40)],
+                  sound_changes=[(1, 0, "Brushes")])
+    riff = [[Beat("Quarter", [Note(string=1, fret=f, midi=GUITAR[1] + f)]) for f in (3, 5, 7, 5)]]
+    kit = [[Beat("Half", [Note(articulation=0)]), Beat("Half", [Note(articulation=0)])]]
+    return score(
+        info={"Title": "Corpus Sound Change", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Elara contributors"},
+        tempos=[(0, 0, "120 2", False)], tracks=[guitar, drums],
+        master_bars=[{"time": "4/4", "bars": [("G2", riff), ("Neutral", kit)]}
+                     for _ in range(3)])
+
+
 # ---- reported-losses.gp ------------------------------------------------------------
 
 def reported_losses() -> str:
@@ -697,6 +734,7 @@ FILES = {
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
+    "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,
 }

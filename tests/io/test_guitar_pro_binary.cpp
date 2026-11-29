@@ -345,6 +345,9 @@ TEST_CASE("Guitar Pro 5: a mix table that takes some beats is a gradual change",
              .value = 0.25,
              .gradual = true},
             {.measure = 2, .parameter = MixParameter::Volume, .value = 0.5},
+            // The guitar's sound changes on measure 3; measure 2's table
+            // keeps the instrument it plays (ADR-0208).
+            {.measure = 2, .parameter = MixParameter::Program, .value = 29},
             {.measure = 2,
              .offset = Fraction(1, 2),
              .parameter = MixParameter::Pan,
@@ -357,6 +360,7 @@ TEST_CASE("Guitar Pro 4: a band keeps its instruments, drums and tempo changes",
     const core::Song& song = result.song;
     CHECK(result.warnings ==
           std::vector<std::string>{
+              "Drums: instrument changes dropped (measure 2)",
               "Drums: gradual volume and pan changes written as sudden ones (measure 2)",
               "Melody: lyrics after the last note dropped"});
     CHECK(core::validate(song).empty());
