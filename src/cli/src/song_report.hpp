@@ -25,7 +25,7 @@ void writeTracks(JsonWriter& json, const core::Song& song);
 void writeMeasures(JsonWriter& json, const core::Song& song);
 
 /// `[{"kind":"voice-incomplete","track":0,...,"beat":null,"note":null}, ...]`
-void writeIssues(JsonWriter& json, const std::vector<core::Issue>& issues);
+void writeIssues(JsonWriter& json, const core::Song& song, const std::vector<core::Issue>& issues);
 
 /// Title, tracks, length and validation issues, a few lines of text.
 void printSongText(const core::Song& song);

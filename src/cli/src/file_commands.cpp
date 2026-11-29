@@ -102,7 +102,7 @@ void writeSong(JsonWriter& json, const core::Song& song) {
         .raw(io::songToJson(song))
         .field("durationSeconds", song.durationSeconds())
         .key("issues");
-    writeIssues(json, core::validate(song));
+    writeIssues(json, song, core::validate(song));
 }
 
 // A native file's song, and what this Elara may not keep of it (ADR-0139).
