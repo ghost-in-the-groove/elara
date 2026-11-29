@@ -2098,6 +2098,18 @@ add_test(NAME cli.render_audio_sfz_and_soundfont
 set_tests_properties(cli.render_audio_sfz_and_soundfont PROPERTIES
   FIXTURES_REQUIRED "cli_sfz;cli_soundfont"
   PASS_REGULAR_EXPRESSION "{\"track\":2,\"name\":\"Drums\",\"timbre\":\"drums\",\"sound\":\"Test Kit\"}")
+# A distortion guitar's track plays the clean test guitar through a drive
+# (ADR-0203), its sound named for both.
+set(_driven_song "${CMAKE_CURRENT_BINARY_DIR}/sfz-driven.elara")
+add_test(NAME cli.sfz_driven_song
+  COMMAND elara-cli edit --out "${_driven_song}" "add-track distortion-guitar" "append-measures 1"
+          "note 0 0 6 0 2" "note 0 0 6 3 2")
+set_tests_properties(cli.sfz_driven_song PROPERTIES FIXTURES_SETUP cli_sfz_driven_song)
+add_test(NAME cli.render_audio_sfz_driven
+  COMMAND elara-cli --json render-audio "${_driven_song}" --sfz "${_test_sfz}")
+set_tests_properties(cli.render_audio_sfz_driven PROPERTIES
+  FIXTURES_REQUIRED "cli_sfz;cli_sfz_driven_song"
+  PASS_REGULAR_EXPRESSION "\"peak\":0\\.[0-9]*[1-9][0-9]*,.*\"tracks\":\\[{\"track\":0,\"name\":\"Distortion Guitar\",\"timbre\":\"overdrive\",\"sound\":\"test-guitar \\+ distortion\"}\\]")
 # A song of one D3 played on the test guitar sounds a D3: the sample of A2,
 # read at 22050 Hz, is moved up five semitones and played at 48000 Hz.
 set(_sfz_song "${CMAKE_CURRENT_BINARY_DIR}/sfz-d3.elara")
