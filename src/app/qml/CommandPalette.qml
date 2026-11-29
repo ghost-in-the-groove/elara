@@ -652,7 +652,7 @@ Popup {
     // While it shows, the window's shortcuts are held (it closes on Escape),
     // so its own keys are here: they close it, or open it again as it fades.
     Shortcut {
-        sequences: ["Ctrl+E", "Ctrl+Shift+P"]
+        sequences: KeyMap.sequences["help.findCommand"] ?? []
         enabled: root.visible
         onActivated: root.leaving ? root.show("") : root.close()
     }

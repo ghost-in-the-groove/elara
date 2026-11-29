@@ -132,7 +132,7 @@ Rectangle {
                 padding: 6
                 iconPath: Icons.close
                 tip: qsTr("Close")
-                keys: KeyNames.native("Ctrl+Shift+T")
+                keys: KeyMap.labels["view.tuner"] ?? ""
                 onClicked: root.closeRequested()
             }
         }

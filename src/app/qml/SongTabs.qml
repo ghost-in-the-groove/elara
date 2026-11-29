@@ -94,7 +94,7 @@ Rectangle {
                     Accessible.name: qsTr("Close song")
                     ToolTip.visible: hovered
                     ToolTip.delay: 600
-                    ToolTip.text: qsTr("Close song (%1)").arg(KeyNames.native("Ctrl+W"))
+                    ToolTip.text: KeyMap.tip(qsTr("Close song"), KeyMap.labels["file.close"] ?? "")
 
                     background: Rectangle {
                         radius: Theme.radiusSmall

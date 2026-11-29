@@ -106,6 +106,8 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        KeyMap.remember = rememberSettings;
+        commandItems = commandsOf(menuBar);
         windowState.remember = rememberSettings || windowStateFile.length > 0;
         restoreWindowState();
         recent.remember = rememberSettings;
@@ -282,6 +284,27 @@ ApplicationWindow {
     function newSong() {
         documents.newSong("electric-guitar");
         showSongPane = true;
+    }
+
+    /// The menu items that name a command (ADR-0202), whose keys run them.
+    property list<AppMenuItem> commandItems
+
+    /// The items of the menu bar's menus and of their submenus that name a
+    /// command, in the menus' order.
+    function commandsOf(bar) {
+        const found = [];
+        const gather = menu => {
+            for (let at = 0; at < menu.count; ++at) {
+                const item = menu.itemAt(at);
+                if (item && item.subMenu)
+                    gather(item.subMenu);
+                else if (item && (item.command ?? "").length > 0)
+                    found.push(item);
+            }
+        };
+        for (let at = 0; at < bar.count; ++at)
+            gather(bar.menuAt(at));
+        return found;
     }
 
     /// Runs an edit asked for from a menu and brings the caret into view, as
@@ -959,6 +982,13 @@ ApplicationWindow {
         document: score
     }
 
+    KeysDialog {
+        id: keysDialog
+
+        anchors.centerIn: parent
+        menus: menuBar
+    }
+
     /// Gives the caret's measure the break `kind` (a ScoreDocument.Break), or
     /// lets it fall where the layout puts it when the measure has it already.
     function toggleBreak(kind: int) {
@@ -1061,13 +1091,13 @@ ApplicationWindow {
                     title: qsTr("&File")
 
                     AppMenuItem {
+                        command: "file.new"
                         text: qsTr("New song")
-                        keys: KeyNames.native("Ctrl+N")
                         onTriggered: window.newSong()
                     }
                     AppMenuItem {
+                        command: "file.open"
                         text: qsTr("Open…")
-                        keys: KeyNames.native("Ctrl+O")
                         onTriggered: window.openScore()
                     }
                     AppMenu {
@@ -1096,46 +1126,48 @@ ApplicationWindow {
                     }
                     AppMenuItem {
                         objectName: "closeSongItem"
+                        command: "file.close"
                         text: qsTr("Close song")
-                        keys: KeyNames.native("Ctrl+W")
                         enabled: window.hasScore || documents.count > 1
                         onTriggered: window.closeSong()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "file.save"
                         text: qsTr("Save")
-                        keys: KeyNames.native("Ctrl+S")
                         enabled: window.hasScore && (score.modified || !score.savesInPlace)
                         onTriggered: window.save()
                     }
                     AppMenuItem {
+                        command: "file.saveAs"
                         text: qsTr("Save as…")
-                        keys: KeyNames.native("Ctrl+Shift+S")
                         enabled: window.hasScore
                         onTriggered: saveDialog.open()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "file.exportPdf"
                         // The score as shown, on A4 pages (ADR-0074).
                         text: qsTr("Export as PDF…")
-                        keys: KeyNames.native("Ctrl+P")
                         enabled: window.hasScore
                         onTriggered: window.exportPdf()
                     }
                     AppMenuItem {
+                        command: "file.exportMusicXml"
                         text: qsTr("Export as MusicXML…")
                         enabled: window.hasScore
                         onTriggered: window.exportMusicXml()
                     }
                     AppMenuItem {
+                        command: "file.exportMidi"
                         text: qsTr("Export as MIDI…")
                         enabled: window.hasScore
                         onTriggered: window.exportMidi()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "file.quit"
                         text: qsTr("Quit")
-                        keys: KeyNames.native("Ctrl+Q")
                         onTriggered: window.close()
                     }
                 }
@@ -1145,89 +1177,91 @@ ApplicationWindow {
                     title: qsTr("&Edit")
 
                     AppMenuItem {
+                        command: "edit.undo"
                         text: score.canUndo ? qsTr("Undo %1").arg(score.undoName) : qsTr("Undo")
-                        keys: KeyNames.native("Ctrl+Z")
                         enabled: score.canUndo
                         onTriggered: score.undo()
                     }
                     AppMenuItem {
+                        command: "edit.redo"
                         text: score.canRedo ? qsTr("Redo %1").arg(score.redoName) : qsTr("Redo")
-                        keys: KeyNames.native("Ctrl+Y")
                         enabled: score.canRedo
                         onTriggered: score.redo()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "edit.copy"
                         text: qsTr("Copy the measures")
-                        keys: KeyNames.native("Ctrl+C")
                         enabled: window.hasScore
                         onTriggered: score.copy()
                     }
                     AppMenuItem {
+                        command: "edit.paste"
                         text: qsTr("Paste over")
-                        keys: KeyNames.native("Ctrl+V")
                         enabled: window.hasScore && score.canPaste
                         onTriggered: window.edit(() => score.paste(false))
                     }
                     AppMenuItem {
+                        command: "edit.pasteAsNew"
                         text: qsTr("Paste as new measures")
-                        keys: KeyNames.native("Ctrl+Shift+V")
                         enabled: window.hasScore && score.canPaste
                         onTriggered: window.edit(() => score.paste(true))
                     }
                     AppMenuItem {
+                        command: "edit.selectAll"
                         text: qsTr("Select every measure")
-                        keys: KeyNames.native("Ctrl+A")
                         enabled: window.hasScore
                         onTriggered: score.selectAll()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "edit.insertMeasure"
                         text: qsTr("Insert a measure")
-                        keys: KeyNames.native("Ctrl+Ins")
                         enabled: score.caretPage >= 0
                         onTriggered: window.edit(() => score.insertMeasure(false))
                     }
                     AppMenuItem {
+                        command: "edit.deleteMeasure"
                         text: qsTr("Delete the measure")
-                        keys: KeyNames.native("Ctrl+Shift+Del")
                         enabled: score.caretPage >= 0
                         onTriggered: window.edit(() => score.removeMeasure())
                     }
                     AppMenuItem {
                         objectName: "insertModeItem"
+                        command: "edit.insertMode"
                         text: qsTr("Insert mode")
-                        keys: KeyNames.native("Ctrl+Shift+I")
                         enabled: window.hasScore
                         chosen: window.hasScore && score.insertMode
                         onTriggered: score.insertMode = !score.insertMode
                     }
                     AppMenuItem {
                         objectName: "notesByClickItem"
+                        command: "edit.notesByClick"
                         text: qsTr("Notes by click")
-                        keys: KeyNames.native("Ctrl+Shift+N")
                         enabled: window.hasScore
                         chosen: window.hasScore && window.notesByClick
                         onTriggered: window.notesByClick = !window.notesByClick
                     }
                     AppMenu {
-                        // For whoever types slowly (the competitor study): a
-                        // longer time, or none, the digits making one fret
-                        // until another key.
+                        // For whoever types slowly: a longer time, or none,
+                        // the digits making one fret until another key.
                         objectName: "secondDigitMenu"
                         title: qsTr("Second digit of a fret")
 
                         AppMenuItem {
+                            command: "edit.secondDigitShort"
                             text: qsTr("Within 0.7 seconds")
                             chosen: window.secondDigit === 700
                             onTriggered: window.secondDigit = 700
                         }
                         AppMenuItem {
+                            command: "edit.secondDigitLong"
                             text: qsTr("Within 1.5 seconds")
                             chosen: window.secondDigit === 1500
                             onTriggered: window.secondDigit = 1500
                         }
                         AppMenuItem {
+                            command: "edit.secondDigitUntilKey"
                             text: qsTr("Until another key")
                             chosen: window.secondDigit === 0
                             onTriggered: window.secondDigit = 0
@@ -1235,52 +1269,61 @@ ApplicationWindow {
                     }
                     AppMenuItem {
                         objectName: "fillRestsItem"
+                        command: "edit.fillWithRests"
                         text: qsTr("Fill with rests")
-                        keys: KeyNames.native("Ctrl+Shift+R")
                         enabled: score.caretPage >= 0
                         onTriggered: window.edit(() => score.fillWithRests())
                     }
                     AppMenuItem {
                         objectName: "chooseFretsItem"
+                        command: "edit.chooseFrets"
                         text: qsTr("Choose strings and frets")
-                        keys: KeyNames.native("Ctrl+Shift+F")
                         enabled: score.caretPage >= 0
                         onTriggered: window.edit(() => score.chooseFrets())
                     }
                     AppMenuItem {
+                        command: "edit.measureIssues"
                         text: qsTr("Measures that do not add up…")
                         enabled: window.hasScore && score.measureIssueCount > 0
                         onTriggered: window.showMeasureIssues()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "edit.measure"
                         text: qsTr("Measure…")
-                        keys: KeyNames.native("Ctrl+M")
                         enabled: score.caretPage >= 0
                         onTriggered: scoreView.openMeasurePopupAtCaret()
                     }
                     AppMenuItem {
+                        command: "edit.chord"
                         text: qsTr("Chord symbol…")
-                        keys: KeyNames.native("Ctrl+K")
                         enabled: score.caretPage >= 0
                         onTriggered: scoreView.openChordPopupAtCaret()
                     }
                     AppMenuItem {
+                        command: "edit.text"
                         text: qsTr("Text…")
-                        keys: KeyNames.native("Ctrl+T")
                         enabled: score.caretPage >= 0
                         onTriggered: scoreView.openTextPopupAtCaret()
                     }
                     AppMenuItem {
+                        command: "edit.lyrics"
                         text: qsTr("Lyrics…")
-                        keys: KeyNames.native("Ctrl+Shift+L")
                         enabled: score.caretPage >= 0
                         onTriggered: scoreView.openLyricsPopupAtCaret()
                     }
                     AppMenuItem {
+                        command: "edit.mix"
                         text: qsTr("Volume and pan here…")
                         enabled: score.caretPage >= 0
                         onTriggered: scoreView.openMixPopupAtCaret()
+                    }
+                    AppMenuSeparator {}
+                    AppMenuItem {
+                        objectName: "keysItem"
+                        command: "edit.keys"
+                        text: qsTr("Keys…")
+                        onTriggered: keysDialog.open()
                     }
                 }
 
@@ -1289,6 +1332,7 @@ ApplicationWindow {
                     title: qsTr("&View")
 
                     AppMenuItem {
+                        command: "view.notation"
                         text: qsTr("Notation")
                         enabled: window.hasScore
                         chosen: window.hasScore && (score.view === ScoreDocument.Standard
@@ -1296,12 +1340,14 @@ ApplicationWindow {
                         onTriggered: score.view = ScoreDocument.Standard
                     }
                     AppMenuItem {
+                        command: "view.tablature"
                         text: qsTr("Tablature")
                         enabled: window.hasScore && score.hasTablature
                         chosen: enabled && score.view === ScoreDocument.Tablature
                         onTriggered: score.view = ScoreDocument.Tablature
                     }
                     AppMenuItem {
+                        command: "view.both"
                         text: qsTr("Both")
                         enabled: window.hasScore && score.hasTablature
                         chosen: enabled && score.view === ScoreDocument.Both
@@ -1309,12 +1355,14 @@ ApplicationWindow {
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "view.page"
                         text: qsTr("Page view")
                         enabled: window.hasScore
                         chosen: window.hasScore && !window.continuous
                         onTriggered: window.continuous = false
                     }
                     AppMenuItem {
+                        command: "view.continuous"
                         text: qsTr("Continuous view")
                         enabled: window.hasScore
                         chosen: window.hasScore && window.continuous
@@ -1322,143 +1370,145 @@ ApplicationWindow {
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "view.darkPage"
                         text: qsTr("Dark page in the dark theme")
                         chosen: window.darkPage
                         onTriggered: window.darkPage = !window.darkPage
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "view.zoomIn"
                         text: qsTr("Zoom in")
-                        keys: KeyNames.native("Ctrl++")
                         enabled: window.hasScore && scoreView.zoom < scoreView.maxZoom
                         onTriggered: scoreView.zoomIn()
                     }
                     AppMenuItem {
+                        command: "view.zoomOut"
                         text: qsTr("Zoom out")
-                        keys: KeyNames.native("Ctrl+-")
                         enabled: window.hasScore && scoreView.zoom > scoreView.minZoom
                         onTriggered: scoreView.zoomOut()
                     }
                     AppMenuItem {
+                        command: "view.fitWidth"
                         text: qsTr("Fit the page width")
-                        keys: KeyNames.native("Ctrl+0")
                         enabled: window.hasScore
                         onTriggered: scoreView.fitWidth()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "view.noteEffects"
                         text: qsTr("Note effects")
-                        keys: KeyNames.native("F2")
                         enabled: window.hasScore
                         chosen: window.hasScore && palette.opened
                         onTriggered: palette.opened = !palette.opened
                     }
                     AppMenuItem {
+                        command: "view.songAndTracks"
                         text: qsTr("Song and tracks")
-                        keys: KeyNames.native("Ctrl+I")
                         enabled: window.hasScore
                         chosen: window.hasScore && window.showSongPane
                         onTriggered: window.showSongPane = !window.showSongPane
                     }
                     AppMenuItem {
+                        command: "view.tuner"
                         text: qsTr("Tuner")
-                        keys: KeyNames.native("Ctrl+Shift+T")
                         chosen: window.showTuner
                         onTriggered: window.toggleTuner()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
                         objectName: "nextSongItem"
+                        command: "view.nextSong"
                         text: qsTr("Next song")
-                        keys: KeyNames.native("Ctrl+Tab")
                         enabled: documents.count > 1
                         onTriggered: window.nextSong()
                     }
                     AppMenuItem {
                         objectName: "previousSongItem"
+                        command: "view.previousSong"
                         text: qsTr("Previous song")
-                        keys: KeyNames.native("Ctrl+Shift+Tab")
                         enabled: documents.count > 1
                         onTriggered: window.previousSong()
                     }
                 }
 
                 // The layout adjustments at the caret (ADR-0152), each one undo
-                // step; the Shortcuts at the end of the window give the keys.
+                // step.
                 AppMenu {
                     objectName: "layoutMenu"
                     title: qsTr("&Layout")
 
                     AppMenuItem {
                         objectName: "moreRoomItem"
+                        command: "layout.moreRoom"
                         text: qsTr("More room before the beat")
-                        keys: KeyNames.native("Alt+Right")
                         enabled: window.atCaret
                         onTriggered: score.changeRoom(1)
                     }
                     AppMenuItem {
                         objectName: "lessRoomItem"
+                        command: "layout.lessRoom"
                         text: qsTr("Less room before the beat")
-                        keys: KeyNames.native("Alt+Left")
                         enabled: window.atCaret
                         onTriggered: score.changeRoom(-1)
                     }
                     AppMenuItem {
                         objectName: "noRoomItem"
+                        command: "layout.noRoom"
                         text: qsTr("No room before the beat")
-                        keys: KeyNames.native("Alt+0")
                         enabled: window.atCaret && score.caretRoom !== 0
                         onTriggered: score.removeRoom()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
                         objectName: "looserItem"
+                        command: "layout.looser"
                         text: qsTr("Looser measure")
-                        keys: KeyNames.native("Ctrl+Alt+Right")
                         enabled: window.atCaret
                         onTriggered: score.changeMeasureSpacing(10)
                     }
                     AppMenuItem {
                         objectName: "tighterItem"
+                        command: "layout.tighter"
                         text: qsTr("Tighter measure")
-                        keys: KeyNames.native("Ctrl+Alt+Left")
                         enabled: window.atCaret
                         onTriggered: score.changeMeasureSpacing(-10)
                     }
                     AppMenuItem {
                         objectName: "spacedAsOthersItem"
+                        command: "layout.spacedAsOthers"
                         text: qsTr("Measure spaced as the others")
-                        keys: KeyNames.native("Ctrl+Alt+0")
                         enabled: window.atCaret
                         onTriggered: score.resetMeasureSpacing()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
                         objectName: "systemBreakItem"
+                        command: "layout.systemBreak"
                         text: qsTr("Start a system here")
-                        keys: KeyNames.native("Ctrl+Return")
                         enabled: window.atCaret && score.caretMeasure > 0
                         chosen: enabled && score.caretBreak === ScoreDocument.System
                         onTriggered: window.toggleBreak(ScoreDocument.System)
                     }
                     AppMenuItem {
                         objectName: "pageBreakItem"
+                        command: "layout.pageBreak"
                         text: qsTr("Start a page here")
-                        keys: KeyNames.native("Ctrl+Shift+Return")
                         enabled: window.atCaret && score.caretMeasure > 0
                         chosen: enabled && score.caretBreak === ScoreDocument.Page
                         onTriggered: window.toggleBreak(ScoreDocument.Page)
                     }
                     AppMenuItem {
                         objectName: "keepItem"
+                        command: "layout.keepWithBefore"
                         text: qsTr("Keep with the measure before")
-                        keys: KeyNames.native("Alt+Return")
                         enabled: window.atCaret && score.caretMeasure > 0
                         chosen: enabled && score.caretBreak === ScoreDocument.Keep
                         onTriggered: window.toggleBreak(ScoreDocument.Keep)
                     }
                     AppMenuItem {
                         objectName: "autoBreakItem"
+                        command: "layout.breakAsItFalls"
                         text: qsTr("Break as it falls")
                         enabled: window.atCaret && score.caretMeasure > 0
                         chosen: enabled && score.caretBreak === ScoreDocument.Auto
@@ -1467,6 +1517,7 @@ ApplicationWindow {
                     AppMenuSeparator {}
                     AppMenuItem {
                         objectName: "lockBreaksItem"
+                        command: "layout.lockBreaks"
                         text: score.hasSelection ? qsTr("Lock the system breaks of the selection")
                                                  : qsTr("Lock the system breaks")
                         enabled: window.atCaret && !score.busy
@@ -1474,6 +1525,7 @@ ApplicationWindow {
                     }
                     AppMenuItem {
                         objectName: "unlockBreaksItem"
+                        command: "layout.unlockBreaks"
                         text: score.hasSelection ? qsTr("Unlock the system breaks of the selection")
                                                  : qsTr("Unlock the system breaks")
                         enabled: window.atCaret
@@ -1481,6 +1533,7 @@ ApplicationWindow {
                     }
                     AppMenuItem {
                         objectName: "clearLayoutItem"
+                        command: "layout.clearAdjustments"
                         text: qsTr("Clear layout adjustments…")
                         enabled: window.atCaret
                         onTriggered: clearLayoutDialog.open()
@@ -1488,12 +1541,14 @@ ApplicationWindow {
                     AppMenuSeparator {}
                     AppMenuItem {
                         objectName: "layoutMarksItem"
+                        command: "layout.showAdjustments"
                         text: qsTr("Show layout adjustments")
                         chosen: window.layoutMarks
                         onTriggered: window.layoutMarks = !window.layoutMarks
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "layout.settings"
                         text: qsTr("Layout settings…")
                         enabled: window.hasScore
                         onTriggered: layoutSettingsDialog.open()
@@ -1505,22 +1560,22 @@ ApplicationWindow {
                     title: qsTr("&Sound")
 
                     AppMenuItem {
+                        command: "sound.play"
                         text: audio.playingSong ? qsTr("Pause") : qsTr("Play")
-                        keys: KeyNames.native("Space")
                         enabled: window.hasScore
                         onTriggered: audio.togglePlayback()
                     }
                     AppMenuItem {
+                        command: "sound.stop"
                         text: qsTr("Back to the start")
-                        keys: KeyNames.native("Home")
                         enabled: window.hasScore && (audio.playingSong || audio.position > 0)
                         onTriggered: audio.stopPlayback()
                     }
                     AppMenuItem {
+                        command: "sound.loop"
                         text: audio.looping ? qsTr("End the A-B loop")
                                             : audio.loopMarked ? qsTr("Mark B of the loop")
                                                                : qsTr("Mark A of the loop")
-                        keys: KeyNames.native("Ctrl+L")
                         enabled: window.hasScore
                         onTriggered: audio.markLoop()
                     }
@@ -1580,29 +1635,34 @@ ApplicationWindow {
                         }
                     }
                     AppMenuItem {
+                        command: "sound.follow"
                         text: qsTr("Follow playback")
                         enabled: window.hasScore
                         chosen: scoreView.followCursor
                         onTriggered: scoreView.followCursor = !scoreView.followCursor
                     }
                     AppMenuItem {
+                        command: "sound.metronome"
                         text: qsTr("Metronome")
                         chosen: score.metronome
                         onTriggered: score.metronome = !score.metronome
                     }
                     AppMenuItem {
+                        command: "sound.countIn"
                         text: qsTr("Count-in")
                         chosen: audio.countIn
                         onTriggered: audio.countIn = !audio.countIn
                     }
                     AppMenuItem {
                         objectName: "pedalItem"
+                        command: "sound.pedal"
                         text: footPedal.listening ? qsTr("MIDI pedal: %1").arg(footPedal.inputName)
                                               : qsTr("MIDI pedal…")
                         onTriggered: pedalDialog.open()
                     }
                     AppMenuItem {
                         objectName: "trainerItem"
+                        command: "sound.trainer"
                         text: qsTr("Speed trainer")
                         enabled: window.hasScore
                         chosen: audio.trainer
@@ -1610,20 +1670,21 @@ ApplicationWindow {
                     }
                     AppMenuItem {
                         objectName: "slowerItem"
+                        command: "sound.slower"
                         text: qsTr("Slower by 1 %")
-                        keys: KeyNames.native("Ctrl+Shift+Down")
                         enabled: score.speed > 25
                         onTriggered: score.speed = score.speed - 1
                     }
                     AppMenuItem {
                         objectName: "fasterItem"
+                        command: "sound.faster"
                         text: qsTr("Faster by 1 %")
-                        keys: KeyNames.native("Ctrl+Shift+Up")
                         enabled: score.speed < 200
                         onTriggered: score.speed = score.speed + 1
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "sound.soundFont"
                         text: audio.loadingSoundFont ? qsTr("Opening the SoundFont…")
                                                      : audio.soundFontName.length > 0
                                                        ? qsTr("SoundFont: %1").arg(audio.soundFontName)
@@ -1632,6 +1693,7 @@ ApplicationWindow {
                         onTriggered: soundFontDialog.open()
                     }
                     AppMenuItem {
+                        command: "sound.includedSoundFont"
                         // The SoundFont that comes with Elara (ADR-0069), back
                         // after another sound was chosen.
                         shown: audio.includedSoundFont.length > 0
@@ -1641,6 +1703,7 @@ ApplicationWindow {
                         onTriggered: audio.setSoundFont(audio.includedSoundFont)
                     }
                     AppMenuItem {
+                        command: "sound.guitarSfz"
                         text: audio.guitarSfzName.length > 0
                               ? qsTr("Guitars: %1").arg(audio.guitarSfzName)
                               : qsTr("Choose an SFZ instrument for the guitars…")
@@ -1651,6 +1714,7 @@ ApplicationWindow {
                         }
                     }
                     AppMenuItem {
+                        command: "sound.includedGuitar"
                         // The guitar SFZ instrument that comes with Elara
                         // (ADR-0072).
                         shown: audio.includedGuitarSfz.length > 0
@@ -1660,6 +1724,7 @@ ApplicationWindow {
                         onTriggered: audio.setSfz("guitars", audio.includedGuitarSfz)
                     }
                     AppMenuItem {
+                        command: "sound.bassSfz"
                         text: audio.bassSfzName.length > 0
                               ? qsTr("Basses: %1").arg(audio.bassSfzName)
                               : qsTr("Choose an SFZ instrument for the basses…")
@@ -1670,6 +1735,7 @@ ApplicationWindow {
                         }
                     }
                     AppMenuItem {
+                        command: "sound.builtinSynth"
                         text: qsTr("Use the built-in synthesizer")
                         enabled: (audio.soundFont.length > 0 || audio.guitarSfz.length > 0
                                   || audio.bassSfz.length > 0) && !audio.loadingSoundFont
@@ -1725,6 +1791,7 @@ ApplicationWindow {
                         }
                     }
                     AppMenuItem {
+                        command: "sound.testTone"
                         text: audio.playing ? qsTr("Playing…") : qsTr("Play a test tone")
                         enabled: !audio.playing
                         onTriggered: audio.playTestTone(440, 1.5)
@@ -1736,26 +1803,29 @@ ApplicationWindow {
                     title: qsTr("&Help")
 
                     AppMenuItem {
+                        command: "help.findCommand"
                         // Every command by name, with its keys (ADR-0135).
                         objectName: "findCommand"
                         text: qsTr("Find a command…")
-                        keys: KeyNames.native("Ctrl+E")
                         onTriggered: commandPalette.show("")
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
                         objectName: "checkForUpdates"
+                        command: "help.checkUpdates"
                         text: qsTr("Check for updates…")
                         onTriggered: window.checkForUpdates()
                     }
                     AppMenuItem {
                         objectName: "checkUpdatesAtStart"
+                        command: "help.checkUpdatesAtStart"
                         text: qsTr("Check for updates at start")
                         chosen: updates.checkAtStart
                         onTriggered: updates.checkAtStart = !updates.checkAtStart
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
+                        command: "help.about"
                         text: qsTr("About Elara")
                         onTriggered: about.open()
                     }
@@ -2246,181 +2316,20 @@ ApplicationWindow {
         onMeasureIssuesRequested: window.showMeasureIssues()
     }
 
-    Shortcut {
-        sequences: [StandardKey.Open]
-        onActivated: window.openScore()
-    }
-    Shortcut {
-        sequences: [StandardKey.New]
-        onActivated: window.newSong()
-    }
-    Shortcut {
-        sequences: [StandardKey.Save]
-        enabled: window.hasScore
-        onActivated: window.save()
-    }
-    Shortcut {
-        sequences: [StandardKey.SaveAs]
-        enabled: window.hasScore
-        onActivated: saveDialog.open()
-    }
-    Shortcut {
-        sequence: "Ctrl+Q"
-        onActivated: window.close()
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+I"
-        enabled: window.hasScore
-        onActivated: score.insertMode = !score.insertMode
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+N"
-        enabled: window.hasScore
-        onActivated: window.notesByClick = !window.notesByClick
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+R"
-        enabled: window.atCaret
-        onActivated: window.edit(() => score.fillWithRests())
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+F"
-        enabled: window.atCaret
-        onActivated: window.edit(() => score.chooseFrets())
-    }
-    // The Layout menu's keys (ADR-0152); held down, they repeat through the
-    // layout lane, which lays out only the newest request (ADR-0110).
-    Shortcut {
-        sequence: "Alt+Right"
-        enabled: window.atCaret
-        onActivated: score.changeRoom(1)
-    }
-    Shortcut {
-        sequence: "Alt+Left"
-        enabled: window.atCaret
-        onActivated: score.changeRoom(-1)
-    }
-    Shortcut {
-        sequence: "Alt+0"
-        enabled: window.atCaret
-        onActivated: score.removeRoom()
-    }
-    Shortcut {
-        sequence: "Ctrl+Alt+Right"
-        enabled: window.atCaret
-        onActivated: score.changeMeasureSpacing(10)
-    }
-    Shortcut {
-        sequence: "Ctrl+Alt+Left"
-        enabled: window.atCaret
-        onActivated: score.changeMeasureSpacing(-10)
-    }
-    Shortcut {
-        sequence: "Ctrl+Alt+0"
-        enabled: window.atCaret
-        onActivated: score.resetMeasureSpacing()
-    }
-    Shortcut {
-        sequences: ["Ctrl+Return", "Ctrl+Enter"]
-        enabled: window.atCaret
-        onActivated: window.toggleBreak(ScoreDocument.System)
-    }
-    Shortcut {
-        sequences: ["Ctrl+Shift+Return", "Ctrl+Shift+Enter"]
-        enabled: window.atCaret
-        onActivated: window.toggleBreak(ScoreDocument.Page)
-    }
-    Shortcut {
-        sequences: ["Alt+Return", "Alt+Enter"]
-        enabled: window.atCaret
-        onActivated: window.toggleBreak(ScoreDocument.Keep)
-    }
-    Shortcut {
-        sequences: [StandardKey.Close]
-        onActivated: window.closeSong()
-    }
-    Shortcut {
-        sequences: [StandardKey.NextChild, "Ctrl+PgDown"]
-        enabled: documents.count > 1
-        onActivated: window.nextSong()
-    }
-    Shortcut {
-        sequences: [StandardKey.PreviousChild, "Ctrl+PgUp"]
-        enabled: documents.count > 1
-        onActivated: window.previousSong()
-    }
-    Shortcut {
-        sequences: [StandardKey.Print]
-        enabled: window.hasScore
-        onActivated: window.exportPdf()
-    }
-    Shortcut {
-        sequences: [StandardKey.Undo]
-        enabled: score.canUndo
-        onActivated: score.undo()
-    }
-    Shortcut {
-        sequences: [StandardKey.Redo, "Ctrl+Y"]
-        enabled: score.canRedo
-        onActivated: score.redo()
-    }
-    // While the palette shows, its own shortcut closes it.
-    Shortcut {
-        sequences: ["Ctrl+E", "Ctrl+Shift+P"]
-        onActivated: commandPalette.show("")
-    }
-    Shortcut {
-        sequence: "F2"
-        enabled: window.hasScore
-        onActivated: palette.opened = !palette.opened
-    }
-    Shortcut {
-        sequence: "Ctrl+I"
-        enabled: window.hasScore
-        onActivated: window.showSongPane = !window.showSongPane
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+T"
-        onActivated: window.toggleTuner()
-    }
-    Shortcut {
-        sequences: [StandardKey.ZoomIn, "Ctrl+="]
-        enabled: window.hasScore
-        onActivated: scoreView.zoomIn()
-    }
-    Shortcut {
-        sequences: [StandardKey.ZoomOut]
-        enabled: window.hasScore
-        onActivated: scoreView.zoomOut()
-    }
-    Shortcut {
-        sequence: "Space"
-        enabled: window.hasScore
-        onActivated: audio.togglePlayback()
-    }
-    Shortcut {
-        sequence: "Ctrl+L"
-        enabled: window.hasScore
-        onActivated: audio.markLoop()
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+Down"
-        enabled: score.speed > 25
-        onActivated: score.speed = score.speed - 1
-    }
-    Shortcut {
-        sequence: "Ctrl+Shift+Up"
-        enabled: score.speed < 200
-        onActivated: score.speed = score.speed + 1
-    }
-    Shortcut {
-        sequence: "Home"
-        enabled: window.hasScore
-        onActivated: audio.stopPlayback()
-    }
-    Shortcut {
-        sequence: "Ctrl+0"
-        enabled: window.hasScore
-        onActivated: scoreView.fitWidth()
+    // The keys of every command (ADR-0202): a Shortcut for each menu item
+    // that names one, with the keys the key map gives it, running the item
+    // while it can run. Held down, the Layout menu's keys repeat through the
+    // layout lane, which lays out only the newest request (ADR-0110, ADR-0152).
+    Instantiator {
+        objectName: "commandKeys"
+        model: window.commandItems
+
+        delegate: Shortcut {
+            required property AppMenuItem modelData
+
+            sequences: KeyMap.sequences[modelData.command] ?? []
+            enabled: modelData.enabled && modelData.shown
+            onActivated: modelData.triggered()
+        }
     }
 }
