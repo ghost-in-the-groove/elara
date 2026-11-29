@@ -181,7 +181,11 @@ pan at that place, `at` whole notes into the measure, ADR-0191), `tempo <bpm>`, 
 `title`, `subtitle`, `artist`, `album`, `words`, `music`, `copyright`,
 `transcriber` or `notes`; no text clears it, ADR-0059),
 `note <track> <m> <string> <fret> <duration>`, `rest <track> <m> <duration>`,
-`fill <track> <m>`, `copy <m> <n> [track <t> [<count>]] [from <song>]`,
+`fill <track> <m>`, `fill-rests <track> <first> [last]` (fills with rests every
+short voice of the track's staves in measures first to last, as one undo step
+"Fill with rests"; the output's `restsFilled` says how many voices it
+`filled` and how many it `left` short because rests cannot write their gap),
+`copy <m> <n> [track <t> [<count>]] [from <song>]`,
 `paste <m> [track <t>] [insert]`,
 `transpose <semitones> [measures <m> <n>] [tracks <t>...]`,
 `tuning <track> [<preset>|<notes>] [capo <n>] [staff <s>] [frets]`,

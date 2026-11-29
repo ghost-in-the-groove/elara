@@ -254,6 +254,22 @@ add_test(NAME cli.edit_fill_completes_measure
 set_tests_properties(cli.edit_fill_completes_measure PROPERTIES
   PASS_REGULAR_EXPRESSION "\"beats\":3,\"notes\":1}.*\"issues\":\\[\\]")
 
+# Filling the short voices of a range with rests, one undo step; a voice
+# whose gap no rests write is left and counted (ADR-0021).
+add_test(NAME cli.edit_fill_rests
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 3" "note 0 0 6 3 4"
+    "note 0 1 6 3 8*5:3" "note 0 2 6 3 2" "fill-rests 0 0 2")
+set_tests_properties(cli.edit_fill_rests PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"issues\":\\[{\"kind\":\"voice-incomplete\",\"track\":0,\"staff\":0,\"measure\":1,[^]]*\\].*\"undo\":{\"count\":6,\"next\":\"Fill with rests\"}.*\"restsFilled\":{\"filled\":2,\"left\":1}")
+add_test(NAME cli.edit_fill_rests_text
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "note 0 1 6 3 4"
+    "fill-rests 0 1")
+set_tests_properties(cli.edit_fill_rests_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "no issues.*undo: Fill with rests.*rests: 1 voice\\(s\\) filled, 0 left short")
+add_test(NAME cli.edit_fill_rests_outside
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "fill-rests 0 1 2")
+set_tests_properties(cli.edit_fill_rests_outside PROPERTIES WILL_FAIL TRUE)
+
 add_test(NAME cli.edit_save_point_survives_undo_redo
   COMMAND elara-cli --json edit "title Etude" "append-measures 2" save undo redo)
 set_tests_properties(cli.edit_save_point_survives_undo_redo PROPERTIES
