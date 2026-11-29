@@ -151,6 +151,7 @@ if(TARGET elara)
     app/test_document_set.cpp
     app/test_mix_changes.cpp
     app/test_named_loops.cpp
+    app/test_pedal_controller.cpp
     app/test_score_layout_issues.cpp
     app/test_score_views.cpp
     app/test_score_saving.cpp
@@ -162,7 +163,8 @@ if(TARGET elara)
     "${PROJECT_SOURCE_DIR}/src/app/src/score_document.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"
-    "${PROJECT_SOURCE_DIR}/src/app/src/audio_controller.cpp")
+    "${PROJECT_SOURCE_DIR}/src/app/src/audio_controller.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/src/pedal_controller.cpp")
   set_target_properties(elara_app_tests PROPERTIES AUTOMOC ON)
   target_link_libraries(elara_app_tests PRIVATE Qt6::Qml elara::notation elara::core
     elara::audio_juce elara::audio_fluid)
