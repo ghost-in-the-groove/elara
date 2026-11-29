@@ -443,12 +443,14 @@ private:
         const core::ChordSymbol* symbol = nullptr;
         double centre = 0.0;
         std::size_t measure = 0;
+        SymbolNumber number = 0; // its items' SymbolNumber
     };
 
     struct TextMark {
         const std::string* text = nullptr;
         double left = 0.0;
         std::size_t measure = 0;
+        SymbolNumber number = 0;
     };
 
     // Places the line's texts above `top`, rows upwards.
@@ -463,7 +465,7 @@ private:
 
     // The diagram centred at `centre` from `top` down.
     void diagram(DisplayList& list, const core::ChordDiagram& diagram, double centre, double top,
-                 std::size_t measure) const;
+                 std::size_t measure, SymbolNumber number) const;
 
     const EngravingFont& font_;
     bool diagrams_;
