@@ -62,7 +62,7 @@ elara_add_unit_tests(audio
           audio/test_wav_reader.cpp audio/test_wav_writer.cpp audio/test_pitch_detector.cpp
           audio/test_tuner.cpp audio/test_sound_bank.cpp audio/test_sound_font.cpp
           audio/test_sfz.cpp audio/test_sfz_bank.cpp
-          audio/test_flac_reader.cpp audio/test_speed_trainer.cpp
+          audio/test_flac_reader.cpp audio/test_speed_trainer.cpp audio/test_pedal.cpp
   LIBRARIES elara::audio elara::audio_fluid)
 
 # The FLAC decoder against libFLAC, which encodes the test files through
