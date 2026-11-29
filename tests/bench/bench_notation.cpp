@@ -223,7 +223,9 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
         BENCHMARK("tell which of all 20 staves' A4 pages a layout left as they were") {
             std::size_t same = 0;
             for (std::size_t p = 0; p < all.size() && p < again.size(); ++p) {
-                same += all[p] == again[p] ? 1 : 0;
+                if (all[p] == again[p]) {
+                    ++same;
+                }
             }
             return same;
         };
