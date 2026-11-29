@@ -705,6 +705,14 @@ struct ClefMark {
     Clef clef = Clef::Treble;
 };
 
+/// A tuning change read in a measure, where its <staff-details> stood
+/// (ADR-0201).
+struct TuningMark {
+    std::size_t staff = 0;
+    Fraction onset{};
+    Tuning tuning = Tuning::standardGuitar();
+};
+
 /// The beat of `measure` that starts at `onset`, the voices looked at in
 /// order; none when every voice is between beats there.
 Beat* beatStartingAt(Measure& measure, const Fraction& onset) {
@@ -1094,9 +1102,14 @@ public:
         nextClefs_.resize(layout_.staves.size());
         repeatRuns_.resize(layout_.staves.size());
         clefs_.reserve(layout_.staves.size());
+        tuningsRead_.reserve(layout_.staves.size());
         for (const Staff& staff : layout_.staves) {
             clefs_.push_back(staff.clef());
+            tuningsRead_.push_back(staff.tuning());
         }
+        inForce_ = tuningsRead_;
+        startTunings_.resize(layout_.staves.size());
+        nextTunings_.resize(layout_.staves.size());
     }
 
     void read(pugi::xml_node part) {
@@ -1183,6 +1196,7 @@ private:
         std::vector<ChordMark>& chords = chordMarks_;
         std::vector<TextMark>& texts = textMarks_;
         clefMarks_.clear();
+        tuningMarks_.clear();
         events.clear();
         dynamics.clear();
         hairpins.clear();
@@ -1339,6 +1353,7 @@ private:
         }
 
         placeMix(index, measureLength);
+        markTunings(index, events, time.measureLength());
         build(index, events, dynamics, hairpins, time);
         markChords(index, chords, time.measureLength());
         markTexts(index, texts, time.measureLength());
@@ -1391,6 +1406,60 @@ private:
             }
             nextClefs_[mark.staff] = mark.clef;
         }
+    }
+
+    /// The tuning changes read in measure `index` (ADR-0201), before it is
+    /// built: one at its start is its own and in force for its notes; one
+    /// later moves to the next measure, with a warning when notes of its staff
+    /// follow it in this one.
+    void markTunings(std::size_t index, const std::vector<Event>& events,
+                     const Fraction& measureLength) {
+        for (std::size_t s = 0; s < nextTunings_.size(); ++s) {
+            if (nextTunings_[s]) {
+                inForce_[s] = nextTunings_[s];
+                startTunings_[s] = std::exchange(nextTunings_[s], std::nullopt);
+            }
+        }
+        for (const TuningMark& mark : tuningMarks_) {
+            if (mark.onset.isZero()) {
+                inForce_[mark.staff] = mark.tuning;
+                startTunings_[mark.staff] = mark.tuning;
+                continue;
+            }
+            const bool notesAfter = std::ranges::any_of(events, [&](const Event& event) {
+                return event.staff == mark.staff && event.onset >= mark.onset &&
+                       event.onset < measureLength;
+            });
+            if (notesAfter) {
+                warn("tuning changes inside a measure moved to the next measure", index);
+            }
+            nextTunings_[mark.staff] = mark.tuning;
+        }
+    }
+
+    /// A tuning in a measure's <staff-details> other than the one read last
+    /// for its staff (ADR-0201), kept with as many strings as the staff has;
+    /// the capo stays the staff's.
+    void readTuningChange(pugi::xml_node node, std::size_t index, const Fraction& cursor) {
+        const StaffMap map = staffFor(std::clamp(node.attribute("number").as_int(1), 1, 16));
+        const Staff& staff = layout_.staves[map.staff];
+        if (!staff.tuning()) {
+            return;
+        }
+        const std::optional<StaffDetails> details = readStaffDetails(node);
+        if (details && node.child("capo") && details->capo != staff.capo()) {
+            warn("capo changes dropped", index);
+        }
+        if (!details || !details->tuning || details->tuning == tuningsRead_[map.staff]) {
+            return;
+        }
+        if (details->tuning->stringCount() != staff.tuning()->stringCount()) {
+            warn("tuning changes to another number of strings dropped", index);
+            return;
+        }
+        tuningsRead_[map.staff] = details->tuning;
+        tuningMarks_.push_back(
+            TuningMark{.staff = map.staff, .onset = cursor, .tuning = *details->tuning});
     }
 
     /// A chord symbol, with a diagram from its <frame> (ADR-0080).
@@ -1540,6 +1609,9 @@ private:
                 clefMarks_.push_back(
                     ClefMark{.staff = map.staff, .onset = cursor, .clef = *change.clef});
             }
+        }
+        for (pugi::xml_node details : attributes.children("staff-details")) {
+            readTuningChange(details, index, cursor);
         }
         if (const pugi::xml_node transpose = attributes.child("transpose");
             transpose && readTranspose(transpose) != layout_.transposition) {
@@ -2781,8 +2853,12 @@ private:
         mergeTab(index, events, built, placed);
         std::ranges::stable_sort(hairpins, std::less<>{}, &SpanMark::onset);
         for (std::size_t staff = 0; staff < staffCount; ++staff) {
+            if (startTunings_[staff]) { // ADR-0201
+                built[staff].tuning =
+                    SharedOptional<Tuning>(*std::exchange(startTunings_[staff], std::nullopt));
+            }
             if (!isPercussion()) {
-                checkPositions(layout_.staves[staff], built[staff], index);
+                checkPositions(layout_.staves[staff], inForce_[staff], built[staff], index);
             }
             for (Voice& voice : built[staff].voices) {
                 const VoiceFill fill = voiceFill(voice, time);
@@ -2931,15 +3007,16 @@ private:
     }
 
     /// String and fret win over the written pitch on a fretted staff: tablature
-    /// is what the player reads. Natural harmonics are stored at their fret.
-    void checkPositions(const Staff& staff, Measure& measure, std::size_t index) {
+    /// is what the player reads, under `tuning`, the one in force in the
+    /// measure (ADR-0201). Natural harmonics are stored at their fret.
+    void checkPositions(const Staff& staff, const std::optional<Tuning>& tuning, Measure& measure,
+                        std::size_t index) {
         for (Voice& voice : measure.voices) {
             for (Beat& beat : voice.beats) {
                 for (Note& note : beat.notes) {
                     if (!note.position) {
                         continue;
                     }
-                    const auto& tuning = staff.tuning();
                     if (!tuning) {
                         note.position.reset();
                         warn("string and fret without a tuning dropped", index);
@@ -2978,9 +3055,15 @@ private:
     int divisions_ = 1;
     Fraction oneDivision_{1, 4};
     KeySignature concertKey_{};
-    std::vector<std::optional<ClefInfo>> lastClefs_{};   // per MusicXML staff number
-    std::vector<Clef> clefs_{};                          // per staff, in force when read
-    std::vector<std::optional<Clef>> nextClefs_{};       // per staff, for the next measure
+    std::vector<std::optional<ClefInfo>> lastClefs_{}; // per MusicXML staff number
+    std::vector<Clef> clefs_{};                        // per staff, in force when read
+    std::vector<std::optional<Clef>> nextClefs_{};     // per staff, for the next measure
+    // Per staff (ADR-0201): the tuning read last, the one in force in the
+    // measure being built, a change at its start, and one for the next.
+    std::vector<std::optional<Tuning>> tuningsRead_{};
+    std::vector<std::optional<Tuning>> inForce_{};
+    std::vector<std::optional<Tuning>> startTunings_{};
+    std::vector<std::optional<Tuning>> nextTunings_{};
     std::vector<std::optional<RepeatRun>> repeatRuns_{}; // per staff, the measure repeats in force
     std::vector<std::vector<std::string>> voiceIds_;     // per staff, MusicXML voice ids
     std::vector<Dynamic> dynamics_;      // per staff, at the end of the last measure
@@ -3002,6 +3085,7 @@ private:
     std::vector<TempoMark> tempoMarks_{};
     std::vector<MixMark> mixMarks_{};
     std::vector<ClefMark> clefMarks_{};
+    std::vector<TuningMark> tuningMarks_{};
     std::vector<PendingGrace> pendingGraces_{};
     std::vector<std::string> verseNames_{}; // lyric numbers that are names, in order
     std::vector<Placed> placed_{};

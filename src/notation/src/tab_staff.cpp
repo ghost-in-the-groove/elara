@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -123,8 +124,8 @@ public:
               bool alone)
         : StaffWriter(font, kLineSpace * (staff.tuning()->stringCount() - 1),
                       static_cast<std::size_t>(staff.tuning()->stringCount())),
-          song_(song), staff_(staff), tuning_(*staff.tuning()), alone_(alone), lanes_(font),
-          dynamics_(font), aboveRow_(font, true), lyrics_(staff) {}
+          song_(song), staff_(staff), alone_(alone), lanes_(font), dynamics_(font),
+          aboveRow_(font, true), lyrics_(staff) {}
 
     double header(std::size_t first) override {
         measure_ = first;
@@ -287,7 +288,7 @@ public:
         measure_ = measureIndex_;
         if (alone_) {
             dynamics_.hairpins(staff_.measure(measureIndex_), measureIndex_, positions, barline);
-            aboveRow_.draw(positions, widthOf(Glyph::NoteheadBlack) / 2, measureIndex_);
+            aboveRow_.draw(positions, widthOf(Glyph::NoteheadBlack) / 2, start, measureIndex_);
             lyrics_.draw(positions, widthOf(Glyph::NoteheadBlack) / 2);
         }
         measureRepeat(repeat_, start, barline);
@@ -357,7 +358,7 @@ private:
     // system has it, lyrics under it (ADR-0080, ADR-0081, ADR-0084).
     void collectAbove(std::size_t m, std::vector<ColumnInk>& ink) {
         if (alone_) {
-            aboveRow_.collect(staff_.measure(m), ink, widthOf(Glyph::NoteheadBlack) / 2);
+            aboveRow_.collect(staff_, m, ink, widthOf(Glyph::NoteheadBlack) / 2);
             lyrics_.collect(m, ink, widthOf(Glyph::NoteheadBlack) / 2);
         }
     }
@@ -556,7 +557,7 @@ private:
             position = *note.position;
         } else {
             const std::vector<core::FretPosition> all =
-                tuning_.positionsFor(note.pitch, staff_.capo());
+                tuningHere().positionsFor(note.pitch, staff_.capo());
             if (all.empty()) {
                 return std::nullopt;
             }
@@ -728,9 +729,20 @@ private:
         polygon({{x, y}, {x - kArrowWidth / 2, base}, {x + kArrowWidth / 2, base}}, Role::Bend);
     }
 
+    // The tuning in force in the measure being written (ADR-0201), looked up
+    // once a measure, when a note without a position needs it.
+    [[nodiscard]] const core::Tuning& tuningHere() const {
+        if (tuningMeasure_ != measure_) {
+            tuningMeasure_ = measure_;
+            tuningHere_ = staff_.tuningAt(measure_);
+        }
+        return *tuningHere_;
+    }
+
     const core::Song& song_;
     const core::Staff& staff_;
-    const core::Tuning& tuning_;
+    mutable std::size_t tuningMeasure_ = std::numeric_limits<std::size_t>::max();
+    mutable const core::Tuning* tuningHere_ = nullptr;
     bool alone_; // no standard notation of the staff: rests and rhythm show here
     std::vector<RhythmItem> rhythm_; // the voice whose rhythm shows, in the measure read last
     std::vector<double> rhythmX_;    // the stems' x

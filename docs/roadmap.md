@@ -286,6 +286,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [ ] A tuning that changes within a track, as from standard tuning to drop D
   - [x] The model, the native format, the edit step `tuning ... from` and the
         song report (ADR-0201)
+  - [x] Read and written in MusicXML, drawn above the staff where the tuning
+        changes (ADR-0201)
 - [x] Edit every element of milestone 1 from the UI
   - [x] Song panel: new song, title, artist, tempo, time and key signatures,
         length, tracks of any instrument, undo and redo, saving (ADR-0031)
