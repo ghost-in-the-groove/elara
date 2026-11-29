@@ -331,6 +331,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
     - [x] One undo step, "Change repeats", and the CLI `repeat` and `ending`
           steps (ADR-0016)
 - [x] Spanish and English translations (Qt Linguist, ADR-0030)
+- [ ] More languages: at least German, French, Italian, Portuguese
+      (Brazil), Russian, Japanese, Simplified Chinese and Korean, each
+      musical term checked against the words Guitar Pro, MuseScore and Dorico
+      use in that language, so players find the names they already know
 - [x] Unsaved changes kept through a crash: a copy written a few seconds after
       each change, offered back at the next start (ADR-0106)
 - [x] Saving and PDF export on workers: the window goes on while they are
