@@ -241,7 +241,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [ ] A track's sound changed after it is made: its General MIDI program
   - [x] The model, one undo step "Change sound", the 128 programs named, the
         `edit` step `program` (ADR-0206)
-  - [ ] In the app: the sound of each track chosen in the song panel
+  - [x] In the app: the sound of each track chosen in the song panel and in
+        Sound > Track sound, the programs by family, named in each language
   - [x] Changing during the song, as a mix change of the program: in the
         model, playback and the native format, `edit` step
         `mix-change <track> <m> program <n>` (ADR-0208)

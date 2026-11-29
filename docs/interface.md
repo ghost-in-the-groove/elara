@@ -87,6 +87,11 @@ loops its measures at once, from the first time they play. Save the A-B loop…
 offering the section the loop starts in; Remove a saved loop takes one away.
 They are kept in the song, so a teacher's loops come with the file.
 
+Sound ▸ Track sound chooses the General MIDI program of the track shown
+(ADR-0206): sixteen submenus by family, the track's own marked, one undo step
+each. The button with a speaker on a track's row in the song panel opens the
+same menu for that track; a drum track has none, as it plays the kit.
+
 Sound ▸ MIDI pedal… takes a foot pedal (ADR-0199): the MIDI input it is
 plugged into, then for play or pause, next page and previous page, Learn and a
 press of the pedal. Page Down and Page Up turn the pages too, for the pedals

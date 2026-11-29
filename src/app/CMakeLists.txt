@@ -8,6 +8,7 @@ qt_standard_project_setup(REQUIRES 6.12
 # of their own so that tests link them without the QML application.
 add_library(elara_app_view STATIC
   src/command_search.cpp
+  src/general_midi.cpp
   src/included_sound.cpp
   src/key_map.cpp
   src/keyboard_guide.cpp
@@ -21,8 +22,8 @@ add_library(elara_app_view STATIC
 target_include_directories(elara_app_view PUBLIC src)
 # Qt Network asks GitHub whether a newer Elara is out (ADR-0192).
 target_link_libraries(elara_app_view PUBLIC Qt6::Gui elara::notation elara::update PRIVATE elara::io Qt6::Network)
-elara_source_warnings(src/command_search.cpp src/included_sound.cpp src/key_map.cpp src/keyboard_guide.cpp
-  src/mix_changes.cpp src/recent_scores.cpp src/recovery_store.cpp
+elara_source_warnings(src/command_search.cpp src/general_midi.cpp src/included_sound.cpp src/key_map.cpp
+  src/keyboard_guide.cpp src/mix_changes.cpp src/recent_scores.cpp src/recovery_store.cpp
   src/score_painter.cpp src/track_list.cpp src/updates.cpp src/window_state.cpp)
 
 # The app icon (ADR-0064), drawn from icons/elara.svg at build time by a tool of
@@ -121,6 +122,7 @@ qt_add_qml_module(elara
     qml/KeysDialog.qml
     qml/KeyboardGuide.qml
     qml/SongTabs.qml
+    qml/ProgramMenu.qml
   SOURCES
     src/audio_controller.hpp
     src/audio_controller.cpp

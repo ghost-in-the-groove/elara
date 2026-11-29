@@ -1998,6 +1998,17 @@
     </message>
 </context>
 <context>
+    <name>ProgramMenu</name>
+    <message>
+        <source>Track sound: %1</source>
+        <translation>Sonido de la pista: %1</translation>
+    </message>
+    <message>
+        <source>Track sound</source>
+        <translation>Sonido de la pista</translation>
+    </message>
+</context>
+<context>
     <name>QObject</name>
     <message>
         <source>The music font is missing.</source>
@@ -2233,6 +2244,10 @@
     <message>
         <source>Track name</source>
         <translation>Nombre de la pista</translation>
+    </message>
+    <message>
+        <source>Sound: %1</source>
+        <translation>Sonido: %1</translation>
     </message>
     <message>
         <source>Tuning and capo</source>
@@ -3105,6 +3120,585 @@
     </message>
 </context>
 <context>
+    <name>elara::app::GeneralMidi</name>
+    <message>
+        <source>Acoustic Grand Piano</source>
+        <translation>Piano de cola acústico</translation>
+    </message>
+    <message>
+        <source>Bright Acoustic Piano</source>
+        <translation>Piano acústico brillante</translation>
+    </message>
+    <message>
+        <source>Electric Grand Piano</source>
+        <translation>Piano de cola eléctrico</translation>
+    </message>
+    <message>
+        <source>Honky-tonk Piano</source>
+        <translation>Piano honky-tonk</translation>
+    </message>
+    <message>
+        <source>Electric Piano 1</source>
+        <translation>Piano eléctrico 1</translation>
+    </message>
+    <message>
+        <source>Electric Piano 2</source>
+        <translation>Piano eléctrico 2</translation>
+    </message>
+    <message>
+        <source>Harpsichord</source>
+        <translation>Clave</translation>
+    </message>
+    <message>
+        <source>Clavinet</source>
+        <translation>Clavinet</translation>
+    </message>
+    <message>
+        <source>Celesta</source>
+        <translation>Celesta</translation>
+    </message>
+    <message>
+        <source>Glockenspiel</source>
+        <translation>Glockenspiel</translation>
+    </message>
+    <message>
+        <source>Music Box</source>
+        <translation>Caja de música</translation>
+    </message>
+    <message>
+        <source>Vibraphone</source>
+        <translation>Vibráfono</translation>
+    </message>
+    <message>
+        <source>Marimba</source>
+        <translation>Marimba</translation>
+    </message>
+    <message>
+        <source>Xylophone</source>
+        <translation>Xilófono</translation>
+    </message>
+    <message>
+        <source>Tubular Bells</source>
+        <translation>Campanas tubulares</translation>
+    </message>
+    <message>
+        <source>Dulcimer</source>
+        <translation>Dulcémele</translation>
+    </message>
+    <message>
+        <source>Drawbar Organ</source>
+        <translation>Órgano de tiradores</translation>
+    </message>
+    <message>
+        <source>Percussive Organ</source>
+        <translation>Órgano percusivo</translation>
+    </message>
+    <message>
+        <source>Rock Organ</source>
+        <translation>Órgano de rock</translation>
+    </message>
+    <message>
+        <source>Church Organ</source>
+        <translation>Órgano de iglesia</translation>
+    </message>
+    <message>
+        <source>Reed Organ</source>
+        <translation>Armonio</translation>
+    </message>
+    <message>
+        <source>Accordion</source>
+        <translation>Acordeón</translation>
+    </message>
+    <message>
+        <source>Harmonica</source>
+        <translation>Armónica</translation>
+    </message>
+    <message>
+        <source>Tango Accordion</source>
+        <translation>Bandoneón</translation>
+    </message>
+    <message>
+        <source>Acoustic Guitar (nylon)</source>
+        <translation>Guitarra acústica (nailon)</translation>
+    </message>
+    <message>
+        <source>Acoustic Guitar (steel)</source>
+        <translation>Guitarra acústica (acero)</translation>
+    </message>
+    <message>
+        <source>Electric Guitar (jazz)</source>
+        <translation>Guitarra eléctrica (jazz)</translation>
+    </message>
+    <message>
+        <source>Electric Guitar (clean)</source>
+        <translation>Guitarra eléctrica (limpia)</translation>
+    </message>
+    <message>
+        <source>Electric Guitar (muted)</source>
+        <translation>Guitarra eléctrica (apagada)</translation>
+    </message>
+    <message>
+        <source>Overdriven Guitar</source>
+        <translation>Guitarra saturada</translation>
+    </message>
+    <message>
+        <source>Distortion Guitar</source>
+        <translation>Guitarra con distorsión</translation>
+    </message>
+    <message>
+        <source>Guitar Harmonics</source>
+        <translation>Armónicos de guitarra</translation>
+    </message>
+    <message>
+        <source>Acoustic Bass</source>
+        <translation>Bajo acústico</translation>
+    </message>
+    <message>
+        <source>Electric Bass (finger)</source>
+        <translation>Bajo eléctrico (dedos)</translation>
+    </message>
+    <message>
+        <source>Electric Bass (pick)</source>
+        <translation>Bajo eléctrico (púa)</translation>
+    </message>
+    <message>
+        <source>Fretless Bass</source>
+        <translation>Bajo sin trastes</translation>
+    </message>
+    <message>
+        <source>Slap Bass 1</source>
+        <translation>Bajo slap 1</translation>
+    </message>
+    <message>
+        <source>Slap Bass 2</source>
+        <translation>Bajo slap 2</translation>
+    </message>
+    <message>
+        <source>Synth Bass 1</source>
+        <translation>Bajo sintetizado 1</translation>
+    </message>
+    <message>
+        <source>Synth Bass 2</source>
+        <translation>Bajo sintetizado 2</translation>
+    </message>
+    <message>
+        <source>Violin</source>
+        <translation>Violín</translation>
+    </message>
+    <message>
+        <source>Viola</source>
+        <translation>Viola</translation>
+    </message>
+    <message>
+        <source>Cello</source>
+        <translation>Violonchelo</translation>
+    </message>
+    <message>
+        <source>Contrabass</source>
+        <translation>Contrabajo</translation>
+    </message>
+    <message>
+        <source>Tremolo Strings</source>
+        <translation>Cuerdas en trémolo</translation>
+    </message>
+    <message>
+        <source>Pizzicato Strings</source>
+        <translation>Cuerdas en pizzicato</translation>
+    </message>
+    <message>
+        <source>Orchestral Harp</source>
+        <translation>Arpa</translation>
+    </message>
+    <message>
+        <source>Timpani</source>
+        <translation>Timbales</translation>
+    </message>
+    <message>
+        <source>String Ensemble 1</source>
+        <translation>Conjunto de cuerdas 1</translation>
+    </message>
+    <message>
+        <source>String Ensemble 2</source>
+        <translation>Conjunto de cuerdas 2</translation>
+    </message>
+    <message>
+        <source>Synth Strings 1</source>
+        <translation>Cuerdas sintetizadas 1</translation>
+    </message>
+    <message>
+        <source>Synth Strings 2</source>
+        <translation>Cuerdas sintetizadas 2</translation>
+    </message>
+    <message>
+        <source>Choir Aahs</source>
+        <translation>Coro «aah»</translation>
+    </message>
+    <message>
+        <source>Voice Oohs</source>
+        <translation>Voces «ooh»</translation>
+    </message>
+    <message>
+        <source>Synth Voice</source>
+        <translation>Voz sintetizada</translation>
+    </message>
+    <message>
+        <source>Orchestra Hit</source>
+        <translation>Golpe de orquesta</translation>
+    </message>
+    <message>
+        <source>Trumpet</source>
+        <translation>Trompeta</translation>
+    </message>
+    <message>
+        <source>Trombone</source>
+        <translation>Trombón</translation>
+    </message>
+    <message>
+        <source>Tuba</source>
+        <translation>Tuba</translation>
+    </message>
+    <message>
+        <source>Muted Trumpet</source>
+        <translation>Trompeta con sordina</translation>
+    </message>
+    <message>
+        <source>French Horn</source>
+        <translation>Trompa</translation>
+    </message>
+    <message>
+        <source>Brass Section</source>
+        <translation>Sección de metales</translation>
+    </message>
+    <message>
+        <source>Synth Brass 1</source>
+        <translation>Metales sintetizados 1</translation>
+    </message>
+    <message>
+        <source>Synth Brass 2</source>
+        <translation>Metales sintetizados 2</translation>
+    </message>
+    <message>
+        <source>Soprano Sax</source>
+        <translation>Saxo soprano</translation>
+    </message>
+    <message>
+        <source>Alto Sax</source>
+        <translation>Saxo alto</translation>
+    </message>
+    <message>
+        <source>Tenor Sax</source>
+        <translation>Saxo tenor</translation>
+    </message>
+    <message>
+        <source>Baritone Sax</source>
+        <translation>Saxo barítono</translation>
+    </message>
+    <message>
+        <source>Oboe</source>
+        <translation>Oboe</translation>
+    </message>
+    <message>
+        <source>English Horn</source>
+        <translation>Corno inglés</translation>
+    </message>
+    <message>
+        <source>Bassoon</source>
+        <translation>Fagot</translation>
+    </message>
+    <message>
+        <source>Clarinet</source>
+        <translation>Clarinete</translation>
+    </message>
+    <message>
+        <source>Piccolo</source>
+        <translation>Flautín</translation>
+    </message>
+    <message>
+        <source>Flute</source>
+        <translation>Flauta</translation>
+    </message>
+    <message>
+        <source>Recorder</source>
+        <translation>Flauta dulce</translation>
+    </message>
+    <message>
+        <source>Pan Flute</source>
+        <translation>Flauta de Pan</translation>
+    </message>
+    <message>
+        <source>Blown Bottle</source>
+        <translation>Botella soplada</translation>
+    </message>
+    <message>
+        <source>Shakuhachi</source>
+        <translation>Shakuhachi</translation>
+    </message>
+    <message>
+        <source>Whistle</source>
+        <translation>Silbido</translation>
+    </message>
+    <message>
+        <source>Ocarina</source>
+        <translation>Ocarina</translation>
+    </message>
+    <message>
+        <source>Lead 1 (square)</source>
+        <translation>Solista 1 (cuadrada)</translation>
+    </message>
+    <message>
+        <source>Lead 2 (sawtooth)</source>
+        <translation>Solista 2 (diente de sierra)</translation>
+    </message>
+    <message>
+        <source>Lead 3 (calliope)</source>
+        <translation>Solista 3 (calíope)</translation>
+    </message>
+    <message>
+        <source>Lead 4 (chiff)</source>
+        <translation>Solista 4 (chiff)</translation>
+    </message>
+    <message>
+        <source>Lead 5 (charang)</source>
+        <translation>Solista 5 (charango)</translation>
+    </message>
+    <message>
+        <source>Lead 6 (voice)</source>
+        <translation>Solista 6 (voz)</translation>
+    </message>
+    <message>
+        <source>Lead 7 (fifths)</source>
+        <translation>Solista 7 (quintas)</translation>
+    </message>
+    <message>
+        <source>Lead 8 (bass + lead)</source>
+        <translation>Solista 8 (bajo y solista)</translation>
+    </message>
+    <message>
+        <source>Pad 1 (new age)</source>
+        <translation>Fondo 1 (new age)</translation>
+    </message>
+    <message>
+        <source>Pad 2 (warm)</source>
+        <translation>Fondo 2 (cálido)</translation>
+    </message>
+    <message>
+        <source>Pad 3 (polysynth)</source>
+        <translation>Fondo 3 (polisintetizador)</translation>
+    </message>
+    <message>
+        <source>Pad 4 (choir)</source>
+        <translation>Fondo 4 (coro)</translation>
+    </message>
+    <message>
+        <source>Pad 5 (bowed)</source>
+        <translation>Fondo 5 (arco)</translation>
+    </message>
+    <message>
+        <source>Pad 6 (metallic)</source>
+        <translation>Fondo 6 (metálico)</translation>
+    </message>
+    <message>
+        <source>Pad 7 (halo)</source>
+        <translation>Fondo 7 (halo)</translation>
+    </message>
+    <message>
+        <source>Pad 8 (sweep)</source>
+        <translation>Fondo 8 (barrido)</translation>
+    </message>
+    <message>
+        <source>FX 1 (rain)</source>
+        <translation>Efecto 1 (lluvia)</translation>
+    </message>
+    <message>
+        <source>FX 2 (soundtrack)</source>
+        <translation>Efecto 2 (banda sonora)</translation>
+    </message>
+    <message>
+        <source>FX 3 (crystal)</source>
+        <translation>Efecto 3 (cristal)</translation>
+    </message>
+    <message>
+        <source>FX 4 (atmosphere)</source>
+        <translation>Efecto 4 (atmósfera)</translation>
+    </message>
+    <message>
+        <source>FX 5 (brightness)</source>
+        <translation>Efecto 5 (brillo)</translation>
+    </message>
+    <message>
+        <source>FX 6 (goblins)</source>
+        <translation>Efecto 6 (duendes)</translation>
+    </message>
+    <message>
+        <source>FX 7 (echoes)</source>
+        <translation>Efecto 7 (ecos)</translation>
+    </message>
+    <message>
+        <source>FX 8 (sci-fi)</source>
+        <translation>Efecto 8 (ciencia ficción)</translation>
+    </message>
+    <message>
+        <source>Sitar</source>
+        <translation>Sitar</translation>
+    </message>
+    <message>
+        <source>Banjo</source>
+        <translation>Banjo</translation>
+    </message>
+    <message>
+        <source>Shamisen</source>
+        <translation>Shamisen</translation>
+    </message>
+    <message>
+        <source>Koto</source>
+        <translation>Koto</translation>
+    </message>
+    <message>
+        <source>Kalimba</source>
+        <translation>Kalimba</translation>
+    </message>
+    <message>
+        <source>Bagpipe</source>
+        <translation>Gaita</translation>
+    </message>
+    <message>
+        <source>Fiddle</source>
+        <translation>Violín folk</translation>
+    </message>
+    <message>
+        <source>Shanai</source>
+        <translation>Shehnai</translation>
+    </message>
+    <message>
+        <source>Tinkle Bell</source>
+        <translation>Campanillas</translation>
+    </message>
+    <message>
+        <source>Agogo</source>
+        <translation>Agogó</translation>
+    </message>
+    <message>
+        <source>Steel Drums</source>
+        <translation>Tambores de acero</translation>
+    </message>
+    <message>
+        <source>Woodblock</source>
+        <translation>Caja china</translation>
+    </message>
+    <message>
+        <source>Taiko Drum</source>
+        <translation>Taiko</translation>
+    </message>
+    <message>
+        <source>Melodic Tom</source>
+        <translation>Tom melódico</translation>
+    </message>
+    <message>
+        <source>Synth Drum</source>
+        <translation>Tambor sintetizado</translation>
+    </message>
+    <message>
+        <source>Reverse Cymbal</source>
+        <translation>Platillo invertido</translation>
+    </message>
+    <message>
+        <source>Guitar Fret Noise</source>
+        <translation>Ruido de trastes</translation>
+    </message>
+    <message>
+        <source>Breath Noise</source>
+        <translation>Respiración</translation>
+    </message>
+    <message>
+        <source>Seashore</source>
+        <translation>Olas del mar</translation>
+    </message>
+    <message>
+        <source>Bird Tweet</source>
+        <translation>Pájaros</translation>
+    </message>
+    <message>
+        <source>Telephone Ring</source>
+        <translation>Teléfono</translation>
+    </message>
+    <message>
+        <source>Helicopter</source>
+        <translation>Helicóptero</translation>
+    </message>
+    <message>
+        <source>Applause</source>
+        <translation>Aplausos</translation>
+    </message>
+    <message>
+        <source>Gunshot</source>
+        <translation>Disparo</translation>
+    </message>
+    <message>
+        <source>Piano</source>
+        <translation>Pianos</translation>
+    </message>
+    <message>
+        <source>Chromatic Percussion</source>
+        <translation>Percusión cromática</translation>
+    </message>
+    <message>
+        <source>Organ</source>
+        <translation>Órganos</translation>
+    </message>
+    <message>
+        <source>Guitar</source>
+        <translation>Guitarras</translation>
+    </message>
+    <message>
+        <source>Bass</source>
+        <translation>Bajos</translation>
+    </message>
+    <message>
+        <source>Strings</source>
+        <translation>Cuerdas</translation>
+    </message>
+    <message>
+        <source>Ensemble</source>
+        <translation>Conjuntos</translation>
+    </message>
+    <message>
+        <source>Brass</source>
+        <translation>Metales</translation>
+    </message>
+    <message>
+        <source>Reed</source>
+        <translation>Lengüetas</translation>
+    </message>
+    <message>
+        <source>Pipe</source>
+        <translation>Flautas</translation>
+    </message>
+    <message>
+        <source>Synth Lead</source>
+        <translation>Solistas sintetizados</translation>
+    </message>
+    <message>
+        <source>Synth Pad</source>
+        <translation>Fondos sintetizados</translation>
+    </message>
+    <message>
+        <source>Synth Effects</source>
+        <translation>Efectos sintetizados</translation>
+    </message>
+    <message>
+        <source>Ethnic</source>
+        <translation>Étnicos</translation>
+    </message>
+    <message>
+        <source>Percussive</source>
+        <translation>Percusivos</translation>
+    </message>
+    <message>
+        <source>Sound Effects</source>
+        <translation>Efectos de sonido</translation>
+    </message>
+</context>
+<context>
     <name>elara::app::KeyMap</name>
     <message>
         <source>Press the keys to give it, with Ctrl or Alt if they type.</source>
@@ -3509,6 +4103,10 @@
         <translation>Cambiar la mezcla durante la canción</translation>
     </message>
     <message>
+        <source>Change sound</source>
+        <translation>Cambiar sonido</translation>
+    </message>
+    <message>
         <source>Change barline</source>
         <translation>Cambiar barra de compás</translation>
     </message>
@@ -3829,6 +4427,10 @@
             <numerusform>Una afinación que cambia dentro de una pista mantiene su %n cuerda.</numerusform>
             <numerusform>Una afinación que cambia dentro de una pista mantiene sus %n cuerdas.</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>A drum track plays the kit: its sound is the kit&apos;s.</source>
+        <translation>Una pista de batería toca su kit: su sonido es el del kit.</translation>
     </message>
     <message>
         <source>That goes on a note: put the caret on one.</source>
