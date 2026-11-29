@@ -523,16 +523,10 @@ Item {
             reveal();
             return;
         }
-        // Measures: Shift with Left or Right selects, Ctrl+A selects all,
-        // Ctrl+C copies, Ctrl+V pastes over (with Shift, inserts), Escape lets go.
+        // Measures: Shift with Left or Right selects, Escape lets go. The
+        // window's keys select every measure, copy and paste (ADR-0202).
         let measures = true;
-        if (control && !shift && event.key === Qt.Key_A)
-            document.selectAll();
-        else if (control && !shift && event.key === Qt.Key_C)
-            document.copy();
-        else if (control && event.key === Qt.Key_V)
-            document.paste(shift);
-        else if (shift && !control && event.key === Qt.Key_Right)
+        if (shift && !control && event.key === Qt.Key_Right)
             document.extendSelection(1);
         else if (shift && !control && event.key === Qt.Key_Left)
             document.extendSelection(-1);
@@ -563,31 +557,9 @@ Item {
             reveal();
             return;
         }
-        if (control && event.key === Qt.Key_K) {
-            openChordPopupAtCaret();
-            event.accepted = true;
-            return;
-        }
-        if (control && !shift && event.key === Qt.Key_T) {
-            openTextPopupAtCaret();
-            event.accepted = true;
-            return;
-        }
-        if (control && shift && event.key === Qt.Key_L) {
-            openLyricsPopupAtCaret();
-            event.accepted = true;
-            return;
-        }
-        if (control && event.key === Qt.Key_M) {
-            openMeasurePopupAtCaret();
-            event.accepted = true;
-            return;
-        }
-        if (control && event.key === Qt.Key_Insert) {
-            document.insertMeasure(false);
-        } else if (control && shift && event.key === Qt.Key_Delete) {
-            document.removeMeasure();
-        } else if (!control && event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
+        // The popups at the caret and the measures inserted or deleted are
+        // the window's commands, with the keys the player gives them.
+        if (!control && event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
             document.typeDigit(event.key - Qt.Key_0);
         } else if (control && event.key >= Qt.Key_2 && event.key <= Qt.Key_9 && event.key !== Qt.Key_8) {
             // Ctrl and a digit: that tuplet, or none when the input has it (ADR-0050).

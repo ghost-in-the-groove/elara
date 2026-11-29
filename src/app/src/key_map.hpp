@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The keys of the window's commands, as they come and as the player chose
+// them (ADR-0202), apart from QML so that they are tested.
+#pragma once
+
+#include <QHash>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariantMap>
+
+namespace elara::app {
+
+/// Which keys run which command of the window. Each command is named by an id
+/// that stays from one start and one language to the next ("file.open",
+/// "edit.chord"); the menus' items carry it. A command has keys by default,
+/// the ones its menu item showed first, then the platform's standard ones
+/// where it has some (Ctrl+F4 to close on Windows); the player can give
+/// it others, take its keys away or restore them. A key runs one command only:
+/// given to another, it leaves the one that had it. Keys that type in the
+/// score (letters, digits, arrows, Delete...) cannot be given.
+///
+/// The keys chosen are kept in the settings, under "keys", only for the
+/// commands whose keys are not the defaults, and only while `remember` is on
+/// (off for checks and screenshots); they are read when it turns on.
+class KeyMap : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool remember READ remember WRITE setRemember NOTIFY rememberChanged)
+    /// The first key of each command as the platform writes it, for the
+    /// menus and the tooltips: {"file.open": "Ctrl+O"}; empty for a command
+    /// without keys.
+    Q_PROPERTY(QVariantMap labels READ labels NOTIFY changed)
+    /// Each command's keys as a Shortcut takes them, Return also as Enter:
+    /// {"layout.systemBreak": ["Ctrl+Return", "Ctrl+Enter"]}.
+    Q_PROPERTY(QVariantMap sequences READ sequences NOTIFY changed)
+
+public:
+    explicit KeyMap(QObject* parent = nullptr);
+
+    /// The commands that have keys by default, in the menus' order.
+    [[nodiscard]] static QStringList defaultCommands();
+    /// A command's keys by default, as portable text ("Ctrl+O"): the one its
+    /// menu item shows first, then the platform's standard keys; none for a
+    /// command without.
+    [[nodiscard]] static QStringList defaultKeys(const QString& command);
+
+    [[nodiscard]] bool remember() const noexcept { return remember_; }
+    void setRemember(bool remember);
+    /// Keeps the keys in this INI file instead of the app's settings (tests).
+    void setSettingsFile(const QString& file);
+
+    [[nodiscard]] QVariantMap labels() const { return labels_; }
+    [[nodiscard]] QVariantMap sequences() const { return sequences_; }
+
+    /// A command's keys as portable text, the first shown in the menus.
+    Q_INVOKABLE [[nodiscard]] QStringList keys(const QString& command) const;
+    /// Whether a command has its keys by default.
+    Q_INVOKABLE [[nodiscard]] bool isDefault(const QString& command) const;
+    /// Whether any command's keys are not the defaults.
+    Q_INVOKABLE [[nodiscard]] bool anyChosen() const { return !chosen_.isEmpty(); }
+    /// The command whose keys include `key` (portable text), else empty.
+    Q_INVOKABLE [[nodiscard]] QString owner(const QString& key) const;
+    /// Why `key` cannot be given to a command, empty when it can: it types
+    /// in the score, or it is no key.
+    Q_INVOKABLE [[nodiscard]] QString refusal(const QString& key) const;
+    /// The key a key event pressed, as portable text: Enter as Return, the
+    /// keypad as the keys it types; empty while only modifiers are down.
+    Q_INVOKABLE [[nodiscard]] QString portable(int key, int modifiers) const;
+    /// `key` (portable text) as the platform writes it ("⌘O" on macOS).
+    Q_INVOKABLE [[nodiscard]] QString label(const QString& key) const;
+    /// A tooltip: `text`, then `keys` (a label) in brackets when there are
+    /// some: `KeyMap.tip(qsTr("Close song"), KeyMap.labels["file.close"])`.
+    Q_INVOKABLE [[nodiscard]] QString tip(const QString& text, const QString& keys) const;
+
+    /// Gives `key` to `command`, after its other keys, taking it from the
+    /// command that had it. Nothing for a key refusal() refuses.
+    Q_INVOKABLE void addKey(const QString& command, const QString& key);
+    /// Takes `key` from `command`.
+    Q_INVOKABLE void removeKey(const QString& command, const QString& key);
+    /// Gives `command` its keys by default again, taking them from the
+    /// commands they were given to.
+    Q_INVOKABLE void restore(const QString& command);
+    /// Every command's keys by default.
+    Q_INVOKABLE void restoreAll();
+
+signals:
+    void rememberChanged();
+    void changed();
+
+private:
+    // Sets a command's keys, kept apart only when not the defaults.
+    void set(const QString& command, const QStringList& keys);
+    // Writes the keys chosen to the settings, while remember_.
+    void store() const;
+    // Works out labels_ and sequences_ again, then emits changed().
+    void refresh();
+
+    QHash<QString, QStringList> chosen_; // commands whose keys are not the defaults
+    // Worked out once a change, not at each of the menus' many reads.
+    QVariantMap labels_;
+    QVariantMap sequences_;
+    bool remember_ = false;
+    QString settingsFile_;
+};
+
+} // namespace elara::app

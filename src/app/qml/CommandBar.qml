@@ -114,7 +114,7 @@ Rectangle {
                 nightBar: true
                 iconPath: Icons.open
                 tip: qsTr("Open a score")
-                keys: KeyNames.native("Ctrl+O")
+                keys: KeyMap.labels["file.open"] ?? ""
                 onClicked: root.openRequested()
             }
             IconButton {
@@ -123,7 +123,7 @@ Rectangle {
                 enabled: root.document.modified || !root.document.savesInPlace
                 iconPath: Icons.save
                 tip: qsTr("Save")
-                keys: KeyNames.native("Ctrl+S")
+                keys: KeyMap.labels["file.save"] ?? ""
                 onClicked: root.saveRequested()
             }
             IconButton {
@@ -133,7 +133,7 @@ Rectangle {
                 iconPath: Icons.undo
                 tip: root.document.canUndo ? qsTr("Undo %1").arg(root.document.undoName)
                                            : qsTr("Undo")
-                keys: KeyNames.native("Ctrl+Z")
+                keys: KeyMap.labels["edit.undo"] ?? ""
                 onClicked: root.document.undo()
             }
             IconButton {
@@ -143,7 +143,7 @@ Rectangle {
                 iconPath: Icons.redo
                 tip: root.document.canRedo ? qsTr("Redo %1").arg(root.document.redoName)
                                            : qsTr("Redo")
-                keys: KeyNames.native("Ctrl+Y")
+                keys: KeyMap.labels["edit.redo"] ?? ""
                 onClicked: root.document.redo()
             }
         }
@@ -172,7 +172,7 @@ Rectangle {
                     nightBar: true
                     iconPath: Icons.toStart
                     tip: qsTr("Back to the start")
-                    keys: KeyNames.native("Home")
+                    keys: KeyMap.labels["sound.stop"] ?? ""
                     enabled: root.playback.playingSong || root.playback.position > 0
                     onClicked: root.playback.stopPlayback()
                 }
@@ -190,9 +190,8 @@ Rectangle {
                     Accessible.name: root.playback.playingSong ? qsTr("Pause") : qsTr("Play")
                     ToolTip.visible: hovered
                     ToolTip.delay: 600
-                    ToolTip.text: qsTr("%1 (%2)").arg(root.playback.playingSong ? qsTr("Pause")
-                                                                                 : qsTr("Play"))
-                                                  .arg(KeyNames.native("Space"))
+                    ToolTip.text: KeyMap.tip(root.playback.playingSong ? qsTr("Pause") : qsTr("Play"),
+                                             KeyMap.labels["sound.play"] ?? "")
                     onClicked: root.playback.togglePlayback()
 
                     background: Rectangle {
@@ -310,7 +309,7 @@ Rectangle {
                 nightBar: true
                 iconPath: Icons.search
                 tip: qsTr("Find a command")
-                keys: KeyNames.native("Ctrl+E")
+                keys: KeyMap.labels["help.findCommand"] ?? ""
                 onClicked: root.commandsRequested()
             }
             IconButton {
@@ -318,7 +317,7 @@ Rectangle {
                 visible: root.hasScore
                 iconPath: Icons.panelLeft
                 tip: qsTr("Note effects")
-                keys: KeyNames.native("F2")
+                keys: KeyMap.labels["view.noteEffects"] ?? ""
                 checked: root.paletteShown
                 onClicked: root.paletteToggled()
             }
@@ -327,7 +326,7 @@ Rectangle {
                 visible: root.hasScore
                 iconPath: Icons.panelRight
                 tip: qsTr("Song and tracks")
-                keys: KeyNames.native("Ctrl+I")
+                keys: KeyMap.labels["view.songAndTracks"] ?? ""
                 // Bound, not checkable: the panel also closes by itself.
                 checked: root.songPaneShown
                 onClicked: root.songPaneToggled()
@@ -336,7 +335,7 @@ Rectangle {
                 nightBar: true
                 iconPath: Icons.tuner
                 tip: qsTr("Tuner")
-                keys: KeyNames.native("Ctrl+Shift+T")
+                keys: KeyMap.labels["view.tuner"] ?? ""
                 checked: root.tunerShown
                 onClicked: root.tunerRequested()
             }

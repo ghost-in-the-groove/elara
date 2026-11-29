@@ -331,27 +331,27 @@ Item {
 
         IconTool {
             tip: qsTr("Chord symbol")
-            keys: KeyNames.native("Ctrl+K")
+            keys: KeyMap.labels["edit.chord"] ?? ""
             path: Icons.chord
             marked: root.editor.caretChord.length > 0
             onClicked: root.chordRequested()
         }
         IconTool {
             tip: qsTr("Text")
-            keys: KeyNames.native("Ctrl+T")
+            keys: KeyMap.labels["edit.text"] ?? ""
             path: Icons.text
             marked: root.editor.caretText.length > 0
             onClicked: root.textRequested()
         }
         IconTool {
             tip: qsTr("Lyrics")
-            keys: KeyNames.native("Ctrl+Shift+L")
+            keys: KeyMap.labels["edit.lyrics"] ?? ""
             path: Icons.lyrics
             onClicked: root.lyricsRequested()
         }
         IconTool {
             tip: qsTr("Measure: signatures, insert, delete")
-            keys: KeyNames.native("Ctrl+M")
+            keys: KeyMap.labels["edit.measure"] ?? ""
             path: Icons.measure
             onClicked: root.measureRequested()
         }

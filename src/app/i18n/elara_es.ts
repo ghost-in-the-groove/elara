@@ -62,10 +62,6 @@
         <translation>Volver al principio</translation>
     </message>
     <message>
-        <source>%1 (%2)</source>
-        <translation>%1 (%2)</translation>
-    </message>
-    <message>
         <source>Measure</source>
         <translation>Compás</translation>
     </message>
@@ -582,6 +578,49 @@
     <message>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>KeysDialog</name>
+    <message>
+        <source>Keys</source>
+        <translation>Teclas</translation>
+    </message>
+    <message>
+        <source>Find a command</source>
+        <translation>Buscar un comando</translation>
+    </message>
+    <message>
+        <source>Restore all</source>
+        <translation>Restaurar todas</translation>
+    </message>
+    <message>
+        <source>Take %1 from it</source>
+        <translation>Quitarle %1</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Add keys</source>
+        <translation>Añadir teclas</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Restaurar</translation>
+    </message>
+    <message>
+        <source>%1 runs “%2”: given to “%3”, it leaves it.</source>
+        <translation>%1 ejecuta «%2»: si se da a «%3», la deja.</translation>
+    </message>
+    <message>
+        <source>Press the keys for “%1”; Escape to stop.</source>
+        <translation>Pulsa las teclas para «%1»; Escape para parar.</translation>
+    </message>
+    <message>
+        <source>Give it here</source>
+        <translation>Darla aquí</translation>
     </message>
 </context>
 <context>
@@ -1105,6 +1144,10 @@
         <translation>Volumen y panorama aquí…</translation>
     </message>
     <message>
+        <source>Keys…</source>
+        <translation>Teclas…</translation>
+    </message>
+    <message>
         <source>&amp;View</source>
         <translation>&amp;Ver</translation>
     </message>
@@ -1620,12 +1663,12 @@
         <translation>Insertar antes</translation>
     </message>
     <message>
-        <source>An empty measure before this one (%1)</source>
-        <translation>Un compás vacío antes de este (%1)</translation>
+        <source>An empty measure before this one</source>
+        <translation>Un compás vacío antes de este</translation>
     </message>
     <message>
-        <source>Delete this measure from every track (%1)</source>
-        <translation>Borrar este compás de todas las pistas (%1)</translation>
+        <source>Delete this measure from every track</source>
+        <translation>Borrar este compás de todas las pistas</translation>
     </message>
     <message>
         <source>Insert after</source>
@@ -1791,8 +1834,8 @@
         <translation>Marcar el punto A del bucle</translation>
     </message>
     <message>
-        <source>Loop: mark A, then B, at the playback position; again to end it (%1)</source>
-        <translation>Bucle: marca A y luego B en la posición de reproducción; otra vez para terminarlo (%1)</translation>
+        <source>Loop: mark A, then B, at the playback position; again to end it</source>
+        <translation>Bucle: marca A y luego B en la posición de reproducción; otra vez para terminarlo</translation>
     </message>
     <message>
         <source>A–B</source>
@@ -1887,8 +1930,8 @@
         <translation>Cuántas veces suena el bucle a una velocidad antes de la siguiente</translation>
     </message>
     <message>
-        <source>Mark an A-B loop to start (%1)</source>
-        <translation>Marca un bucle A-B para empezar (%1)</translation>
+        <source>Mark an A-B loop to start</source>
+        <translation>Marca un bucle A-B para empezar</translation>
     </message>
     <message>
         <source>Pass %1 of %2 at %3 %</source>
@@ -2212,10 +2255,6 @@
         <source>Close song</source>
         <translation>Cerrar canción</translation>
     </message>
-    <message>
-        <source>Close song (%1)</source>
-        <translation>Cerrar canción (%1)</translation>
-    </message>
 </context>
 <context>
     <name>StatusBar</name>
@@ -2268,8 +2307,8 @@
         <translation>Alejar</translation>
     </message>
     <message>
-        <source>Fit the page width (%1)</source>
-        <translation>Ajustar al ancho de la página (%1)</translation>
+        <source>Fit the page width</source>
+        <translation>Ajustar al ancho de la página</translation>
     </message>
     <message>
         <source>Zoom in</source>
@@ -3008,6 +3047,21 @@
     <message>
         <source>%1: %2</source>
         <translation>%1: %2</translation>
+    </message>
+</context>
+<context>
+    <name>elara::app::KeyMap</name>
+    <message>
+        <source>Press the keys to give it, with Ctrl or Alt if they type.</source>
+        <translation>Pulsa las teclas que darle, con Ctrl o Alt si escriben.</translation>
+    </message>
+    <message>
+        <source>%1 types in the score or moves through it: choose keys with Ctrl or Alt, or a function key.</source>
+        <translation>%1 escribe en la partitura o se mueve por ella: elige teclas con Ctrl o Alt, o una tecla de función.</translation>
+    </message>
+    <message>
+        <source>%1 (%2)</source>
+        <translation>%1 (%2)</translation>
     </message>
 </context>
 <context>

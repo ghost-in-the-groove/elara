@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A row of an AppMenu: a check mark when it is chosen, its name, and the keys
-// that do the same at the right.
+// that do the same at the right, which the key map gives the command it names.
 import QtQuick
 import QtQuick.Controls
 import Elara.App
@@ -8,8 +8,11 @@ import Elara.App
 MenuItem {
     id: root
 
+    /// The command it runs, by the name the key map knows it by
+    /// ("file.open"): the window gives it its keys (ADR-0202).
+    property string command
     /// The keys that do the same, as the platform writes them.
-    property string keys
+    property string keys: command.length > 0 ? (KeyMap.labels[command] ?? "") : ""
     /// Marked as the one chosen, or as on; a click does not change it by
     /// itself, as `checkable` would.
     property bool chosen: false

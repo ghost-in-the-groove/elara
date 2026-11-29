@@ -103,6 +103,7 @@ private:
     void queueLayoutIssues();
     void queueLayoutSettings();
     void queueLayoutMenu();
+    void queueChosenKeys();
     void queueTunerFollowsTrack();
     void finish(bool ok, const QString& detail);
     void clickCursor();

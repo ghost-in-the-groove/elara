@@ -11,9 +11,10 @@ ToolButton {
 
     property string iconPath
     property string tip
-    /// The keys that do the same, as KeyNames.native() writes them ("Ctrl+O"
-    /// on Windows and Linux, the Command sign and an O on macOS), shown after
-    /// the tip; empty for none.
+    /// The keys that do the same as the platform writes them ("Ctrl+O" on
+    /// Windows and Linux, the Command sign and an O on macOS), shown after
+    /// the tip; empty for none. A command's come from the key map:
+    /// `KeyMap.labels["file.open"]` (ADR-0202).
     property string keys
     /// On the command bar, which is dark in both themes.
     property bool nightBar: false

@@ -176,14 +176,14 @@ change never moves what is beside them.
 | Part | Use it for |
 |---|---|
 | `Icon` with a path from `Icons` | Every icon: one family of line drawings on a 24 grid, round ends, one width. Add a new one to `Icons.qml`; never write a path where it is used. A sign the page prints from the music font (note values, dynamics, articulations, ornaments, fermatas, the pedal, the ottavas, the pick strokes) is that glyph, through `MusicSymbol`, so that a tool looks like what it writes. |
-| `IconButton` | A tool with an icon and a tooltip. `keys: KeyNames.native("Ctrl+O")` names its keys after the tip, the platform's way; `nightBar` on the command bar; `takesFocus: false` for tools of the score. |
+| `IconButton` | A tool with an icon and a tooltip. `keys: KeyMap.labels["file.open"]` names the keys of its command after the tip, the platform's way; `nightBar` on the command bar; `takesFocus: false` for tools of the score. |
 | `SegmentedControl` | A few choices of which one is always chosen. |
 | `Picker` | One choice from a list; `swatches` puts a dot of colour before each. |
 | `Field`, `Stepper`, `Fader` | A line of text, a number, a slider (`centred` for a pan, `tint` for a track's hue). |
 | `Chip` | A mark that is on or off, or one of a few words to pick. |
 | `TextButton` | A button with words: `kind: "main"` once per dialog or pane, `"danger"` for what takes something away. |
 | `Sheet`, `AppDialog` | What floats over the score for the caret; a dialog that asks or tells. |
-| `AppMenuBar`, `AppMenu`, `AppMenuItem`, `AppMenuSeparator` | Menus. `keys: KeyNames.native("Ctrl+S")` writes the keys the platform's way; `chosen` marks the current choice or a switch that is on. |
+| `AppMenuBar`, `AppMenu`, `AppMenuItem`, `AppMenuSeparator` | Menus. `command: "file.save"` names the item's command: the window runs it from the keys the key map gives it, and the item shows them the platform's way (ADR-0202); `chosen` marks the current choice or a switch that is on. |
 | `Readout` | A reading on the command bar. |
 | Tiles of `EffectsPalette` (`IconTile`, `LabelTile`, `SymbolTile`) | A sign the caret's note or beat can take: drawn as the score draws it, lit while the caret has it, with its key in the corner when the key is a letter (the tooltip names every key). |
 | `Elevation` | The shadow under what floats. |
@@ -199,7 +199,10 @@ Rules that keep the parts one family:
 
 - A label keeps its weight when it becomes the chosen one.
 - Every tool has a tooltip that names it and its keys, written the platform's way
-  as the menus write them (`KeyNames.native`, the Command sign on macOS).
+  as the menus write them (the Command sign on macOS). A command's keys come
+  from the key map, which the player changes in Edit ▸ Keys… (`KeyMap.labels`,
+  `KeyMap.tip()`, ADR-0202); only the keys that type in the score are written
+  as they are (`KeyNames.native`).
 - A tool of the score never takes the keyboard from it (`focusPolicy: Qt.NoFocus`);
   the focus ring shows only for the keyboard.
 - A state under the pointer changes at once or within `quick`; nothing moves
@@ -207,7 +210,9 @@ Rules that keep the parts one family:
   for longer than `calm`. The score's own scrolling, to the caret and after
   the playback cursor, has its timings in `ScoreView.qml`.
 - A new command goes into a menu first, then, if it is used all the time,
-  onto a bar. A menu's commands are in the command palette by themselves; a
+  onto a bar. Its menu item names it (`command`), which gives it keys the
+  player can change; keys by default go into `KeyMap`'s table, never into a
+  `Shortcut` or a key handler of their own. A menu's commands are in the command palette by themselves; a
   command that lives on a tile or a tool gets a line in `CommandPalette.qml`
   (ADR-0135). Hide a menu item with `shown`, not `visible`.
 - The command palette is how a command is found by name: its rows show the

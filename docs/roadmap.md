@@ -378,6 +378,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       a clash named before it is kept, the defaults restored, kept with the
       window's settings; the default keys checked on AZERTY, QWERTZ and
       Spanish layouts
+  - [x] Edit ▸ Keys…: every menu command's keys given, taken away and
+        restored, a clash named before the key moves, the keys that type in
+        the score refused, kept with the window's settings (ADR-0202)
+  - [ ] The default keys checked on AZERTY, QWERTZ and Spanish layouts
 
 ## The interface
 

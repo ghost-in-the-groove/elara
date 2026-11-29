@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The keys of every command (ADR-0202): the menus' commands, each with its
+// keys. A key is taken away with its cross and another given by pressing it;
+// a key another command has is named with that command before it moves, and
+// the keys by default come back for one command or for all.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Elara.App
+
+AppDialog {
+    id: root
+
+    /// The menus: an AppMenuBar, whose items that name a command are listed.
+    property var menus
+    /// Words a command's name or menu must hold to be listed.
+    property string filter
+    /// The command the next keys pressed go to, else empty.
+    property string catching
+    /// The keys pressed for it (portable text), else empty.
+    property string caught
+    /// Why the keys pressed cannot be given, else empty.
+    readonly property string refusal: caught.length > 0 ? KeyMap.refusal(caught) : ""
+    /// The other command that has the keys pressed, else empty: they move
+    /// only once the player says so.
+    readonly property string clash: {
+        KeyMap.labels;
+        if (caught.length === 0 || refusal.length > 0)
+            return "";
+        const owner = KeyMap.owner(caught);
+        return owner === catching ? "" : owner;
+    }
+    /// Every command of the menus, while the dialog shows: {command, group,
+    /// name}, under its menu, a submenu's named after it.
+    readonly property var commands: {
+        const found = [];
+        if (!visible || !menus)
+            return found;
+        const gather = (menu, group, prefix) => {
+            for (let at = 0; at < menu.count; ++at) {
+                const item = menu.itemAt(at);
+                if (item && item.subMenu)
+                    gather(item.subMenu, group, prefix + item.subMenu.title.replace("&", "") + " › ");
+                else if (item && (item.command ?? "").length > 0)
+                    found.push({ command: item.command, group: group, name: prefix + item.text });
+            }
+        };
+        for (let at = 0; at < menus.count; ++at) {
+            const menu = menus.menuAt(at);
+            if (menu)
+                gather(menu, menu.title.replace("&", ""), "");
+        }
+        return found;
+    }
+    /// The commands listed: those whose name or menu holds the words found.
+    readonly property var rows: {
+        const words = filter.trim().toLowerCase();
+        return words.length === 0
+               ? commands
+               : commands.filter(row => row.name.toLowerCase().includes(words)
+                                 || row.group.toLowerCase().includes(words));
+    }
+
+    /// The name of `command` as its menu shows it.
+    function nameOf(command: string): string {
+        const row = commands.find(one => one.command === command);
+        return row ? row.name : command;
+    }
+
+    /// Starts listening for the keys of `command`.
+    function catchKeys(command: string) {
+        caught = "";
+        catching = command;
+        catcher.forceActiveFocus();
+    }
+
+    /// Stops listening, giving nothing.
+    function stopCatching() {
+        caught = "";
+        catching = "";
+    }
+
+    /// Gives the keys pressed to the command listening, taking them from the
+    /// command that had them.
+    function give() {
+        if (catching.length > 0 && caught.length > 0 && refusal.length === 0)
+            KeyMap.addKey(catching, caught);
+        stopCatching();
+    }
+
+    objectName: "keysDialog"
+    title: qsTr("Keys")
+    focus: true
+    width: Math.min(640, (parent ? parent.width : 640) - 48)
+    standardButtons: Dialog.Close
+    // While it listens, Escape stops it instead of closing the dialog.
+    closePolicy: catching.length > 0 ? Popup.NoAutoClose : Popup.CloseOnEscape
+    onOpened: {
+        filter = "";
+        stopCatching();
+        findField.forceActiveFocus();
+    }
+    onClosed: stopCatching()
+
+    ColumnLayout {
+        width: root.availableWidth
+        spacing: 10
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Field {
+                id: findField
+
+                objectName: "keysFind"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Find a command")
+                text: root.filter
+                onTextEdited: root.filter = text
+            }
+            TextButton {
+                objectName: "keysRestoreAll"
+                text: qsTr("Restore all")
+                enabled: {
+                    KeyMap.labels;
+                    return KeyMap.anyChosen();
+                }
+                onClicked: {
+                    root.stopCatching();
+                    KeyMap.restoreAll();
+                }
+            }
+        }
+
+        ListView {
+            id: list
+
+            objectName: "keysList"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(420, (root.parent ? root.parent.height : 600) - 260)
+            clip: true
+            model: root.rows
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: Scroll {}
+            section.property: "group"
+            section.delegate: Label {
+                required property string section
+
+                width: ListView.view.width
+                topPadding: 10
+                bottomPadding: 4
+                text: section
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+                color: Theme.inkSoft
+            }
+
+            delegate: Rectangle {
+                id: row
+
+                required property var modelData
+
+                readonly property string command: modelData.command
+                readonly property bool listening: root.catching === command
+                readonly property var keys: {
+                    KeyMap.labels;
+                    return KeyMap.keys(command);
+                }
+                readonly property bool chosen: {
+                    KeyMap.labels;
+                    return !KeyMap.isDefault(command);
+                }
+
+                width: ListView.view.width - 12
+                height: Theme.control + 6
+                radius: Theme.radiusSmall
+                color: listening ? Theme.accentWash : "transparent"
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 4
+                    spacing: 6
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: row.modelData.name
+                        elide: Text.ElideRight
+                        color: Theme.ink
+                    }
+                    Repeater {
+                        model: row.keys
+
+                        delegate: Rectangle {
+                            id: key
+
+                            required property string modelData
+
+                            implicitWidth: keyRow.implicitWidth + 6
+                            implicitHeight: 24
+                            radius: Theme.radiusSmall
+                            color: Theme.hover
+
+                            RowLayout {
+                                id: keyRow
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: 8
+                                spacing: 0
+
+                                Label {
+                                    text: KeyMap.label(key.modelData)
+                                    font.pixelSize: Theme.fontSmall
+                                    color: Theme.ink
+                                }
+                                IconButton {
+                                    implicitWidth: 22
+                                    implicitHeight: 22
+                                    padding: 4
+                                    iconPath: Icons.close
+                                    takesFocus: false
+                                    tip: qsTr("Take %1 from it").arg(KeyMap.label(key.modelData))
+                                    onClicked: {
+                                        root.stopCatching();
+                                        KeyMap.removeKey(row.command, key.modelData);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton {
+                        focusPolicy: Qt.NoFocus
+                        text: row.listening ? qsTr("Cancel") : qsTr("Add keys")
+                        onClicked: row.listening ? root.stopCatching() : root.catchKeys(row.command)
+                    }
+                    TextButton {
+                        focusPolicy: Qt.NoFocus
+                        visible: row.chosen
+                        text: qsTr("Restore")
+                        onClicked: {
+                            root.stopCatching();
+                            KeyMap.restore(row.command);
+                        }
+                    }
+                }
+            }
+        }
+
+        // What the keys pressed would do, while it listens.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.minimumHeight: Theme.control
+            visible: root.catching.length > 0
+            spacing: 8
+
+            Label {
+                objectName: "keysMessage"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: root.refusal.length > 0
+                      ? root.refusal
+                      : root.clash.length > 0
+                        ? qsTr("%1 runs “%2”: given to “%3”, it leaves it.")
+                          .arg(KeyMap.label(root.caught)).arg(root.nameOf(root.clash))
+                          .arg(root.nameOf(root.catching))
+                        : qsTr("Press the keys for “%1”; Escape to stop.")
+                          .arg(root.nameOf(root.catching))
+                color: root.refusal.length > 0 ? Theme.dangerInk : Theme.ink
+            }
+            TextButton {
+                objectName: "keysGive"
+                focusPolicy: Qt.NoFocus
+                visible: root.clash.length > 0
+                kind: "main"
+                text: qsTr("Give it here")
+                onClicked: root.give()
+            }
+        }
+
+        // Takes the keys pressed while it listens, before any shortcut.
+        Item {
+            id: catcher
+
+            objectName: "keysCatcher"
+            implicitWidth: 0
+            implicitHeight: 0
+            Keys.onShortcutOverride: event => event.accepted = root.catching.length > 0
+            Keys.onPressed: event => {
+                if (root.catching.length === 0)
+                    return;
+                event.accepted = true;
+                if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
+                    root.stopCatching();
+                    return;
+                }
+                const key = KeyMap.portable(event.key, event.modifiers);
+                if (key.length === 0)
+                    return; // only modifiers so far
+                root.caught = key;
+                if (root.refusal.length === 0 && root.clash.length === 0)
+                    root.give();
+            }
+        }
+    }
+}
