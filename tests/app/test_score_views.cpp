@@ -14,6 +14,7 @@
 #include <catch2/generators/catch_generators_range.hpp>
 
 #include <cmath>
+#include <cstddef>
 
 using elara::app::ScoreDocument;
 using Move = ScoreDocument::CaretMove;
@@ -206,4 +207,22 @@ TEST_CASE("views: the continuous view shows strips no higher than a page, then t
     const QList<qreal> tops = score.pageTops();
     REQUIRE(tops.size() == pages + 1);
     CHECK(std::abs(tops.back() - height * pages) < 1e-6);
+}
+
+// ADR-0198: guitar-techniques.gp plays its measures 1 2 1 2 1 3; the window
+// outlines where playback goes while the measure before a jump plays.
+TEST_CASE("views: where playback leaves the order of the page") {
+    const elara::app::testing::SongToEdit song("guitar-techniques.gp");
+    const auto& played = song.score.sequence()->measures();
+    REQUIRE(played.size() == 6);
+    const auto jumpIn = [&](std::size_t index) {
+        return song.score.jumpAt((played[index].start + played[index].end) / 2.0);
+    };
+    CHECK(jumpIn(0) == -1); // 2 follows 1
+    CHECK(jumpIn(1) == 0);  // back to the start of the repeat
+    CHECK(jumpIn(2) == -1);
+    CHECK(jumpIn(3) == 0);
+    CHECK(jumpIn(4) == 2);  // over the measure of the first times
+    CHECK(jumpIn(5) == -1); // the last
+    CHECK(song.score.jumpAt(played.back().end + 1.0) == -1);
 }
