@@ -75,7 +75,10 @@ its measure.
 
 **Shown and typed** headlessly: the CLI's `edit` takes `tuning <track> <tuning>
 from <measure>` (`none` takes a change away, `frets` keeps the frets), and the
-song report lists each track's changes.
+song report lists each track's changes. In the app the measure popup offers the
+tuning in force at the caret's measure, among the presets with as many strings,
+keeping the sound or the frets, and a cross takes the measure's change away;
+the tuner tunes to the strings in force at the caret's measure.
 
 ## Consequences
 

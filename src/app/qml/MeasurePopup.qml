@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The caret's measure: its time and key signatures and its staff's clef, which
-// change from it until the next change, its tempo, the section it starts, its
-// signs and jumps, its repeats, and measures inserted before or after it, or it
-// deleted. In a window too short for all of it, it scrolls.
+// The caret's measure: its time and key signatures and its staff's clef and
+// tuning, which change from it until the next change, its tempo, the section it
+// starts, its signs and jumps, its repeats, and measures inserted before or
+// after it, or it deleted. In a window too short for all of it, it scrolls.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -19,6 +19,9 @@ Sheet {
     readonly property var repeats: document.caretRepeats
     readonly property var endings: Array.from(repeats.endings ?? [])
     readonly property var tempo: document.caretTempo
+    readonly property var tuning: document.caretTuning
+    // A tuning change keeps the tablature's frets instead of the sound.
+    property bool keepFrets: false
     // The beat as a metronome mark of the music font, dotted when it is.
     readonly property string beatSymbol: {
         const notes = {
@@ -136,6 +139,76 @@ Sheet {
                     ToolTip.visible: hovered && !popup.visible
                     ToolTip.delay: 600
                     ToolTip.text: qsTr("The clef of this staff from this measure on")
+                }
+            }
+
+            // The tuning of the caret's staff from this measure on (ADR-0201): a
+            // preset with as many strings, until the next change; the cross takes
+            // the change away. On the first measure it is the staff's own.
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.tuning.fretted === true
+                spacing: 6
+
+                FieldLabel {
+                    text: qsTr("Tuning")
+                }
+                Picker {
+                    id: tuningField
+
+                    // A tuning no preset has comes first, as the notes it plays.
+                    readonly property string preset: root.tuning.preset ?? ""
+                    readonly property var choices: (preset === "" ? [{
+                                                                         id: "",
+                                                                         name: root.tuning.notes ?? ""
+                                                                     }] : []).concat(
+                                                        root.document.tuningPresets.filter(
+                                                            choice => choice.notes.split(" ").length
+                                                            === root.tuning.strings))
+
+                    Layout.fillWidth: true
+                    takesFocus: false
+                    model: choices
+                    textRole: "name"
+                    currentIndex: choices.findIndex(choice => choice.id === preset)
+                    onActivated: index => {
+                        const id = choices[index].id;
+                        if (id !== "" && id !== preset)
+                            root.document.setCaretTuning(id, root.keepFrets);
+                        currentIndex = Qt.binding(() => choices.findIndex(choice => choice.id
+                                                                          === preset));
+                    }
+                    ToolTip.visible: hovered && !popup.visible
+                    ToolTip.delay: 600
+                    ToolTip.text: qsTr("The tuning of this staff from this measure on")
+                }
+                IconButton {
+                    implicitWidth: 28
+                    implicitHeight: 28
+                    padding: 6
+                    takesFocus: false
+                    visible: root.tuning.own === true
+                    iconPath: Icons.close
+                    tip: qsTr("Remove the tuning change")
+                    onClicked: root.document.setCaretTuning("", root.keepFrets)
+                }
+            }
+            // What a tuning change keeps: the sound or the frets.
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.tuning.fretted === true
+                spacing: 6
+
+                FieldLabel {
+                    text: qsTr("Retuning keeps")
+                }
+                SegmentedControl {
+                    labels: [qsTr("the sound"), qsTr("the frets")]
+                    currentIndex: root.keepFrets ? 1 : 0
+                    onActivated: index => root.keepFrets = index === 1
+                }
+                Item {
+                    Layout.fillWidth: true
                 }
             }
 

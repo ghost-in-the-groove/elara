@@ -140,5 +140,12 @@
             <numerusform>Exported %1. %2 left out %n things.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>A tuning that changes within a track keeps its %n strings.</source>
+        <translation>
+            <numerusform>A tuning that changes within a track keeps its %n string.</numerusform>
+            <numerusform>A tuning that changes within a track keeps its %n strings.</numerusform>
+        </translation>
+    </message>
 </context>
 </TS>
