@@ -233,8 +233,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         native format, read from Guitar Pro 3-8, `edit` step `mix-change`
         (ADR-0191)
   - [x] Read from and written to MIDI as channel volume and pan (ADR-0191)
-  - [ ] Guitar Pro 3-5 transitions as gradual changes; MusicXML changes read
-        and written; the changes shown in the app
+  - [x] MusicXML changes read and written, as a MIDI instrument's volume and
+        pan in a `<sound>` (ADR-0191)
+  - [ ] Guitar Pro 3-5 transitions as gradual changes
+  - [x] The changes shown in the song panel and edited at the caret (ADR-0193)
 - [x] `elara-cli render-audio` offline render + event-log tests, with a built-in synthesizer (ADR-0018)
 - [x] Real-time playback through the built-in synthesizer, `elara-cli play` (ADR-0019)
   - [x] A device that restarts at another sample rate gets a player made at that

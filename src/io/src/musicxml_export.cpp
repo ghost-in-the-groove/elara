@@ -406,6 +406,9 @@ SongScan scan(const Song& song) {
     result.work.resize(song.trackCount());
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         const Track& track = song.track(t);
+        for (const MixChange& change : track.mixChanges()) {
+            result.grid.add(change.offset);
+        }
         std::size_t work = 0;
         std::optional<Duration> last;
         for (std::size_t s = 0; s < track.staffCount(); ++s) {
@@ -455,6 +458,14 @@ struct TempoMark {
     Tempo tempo{};
     std::string_view word{}; // "accel." or "rit.": a ramp starts here (ADR-0082)
     bool endsRamp = false;   // the dashes of the ramp before stop here
+    bool written = false;
+};
+
+/// The volume and pan a track's mix changes set at one place (ADR-0191).
+struct MixMark {
+    Fraction offset{};
+    std::optional<double> volume{};
+    std::optional<double> pan{};
     bool written = false;
 };
 
@@ -713,6 +724,7 @@ private:
             collectTempoMarks(m);
             writeSigns(xml, m);
         }
+        collectMixMarks(m);
         for (int s = 0; s < xmlStaves_; ++s) {
             tabPass_ = s >= staffCount_;
             const std::size_t modelStaff = tabPass_ ? 0 : static_cast<std::size_t>(s);
@@ -1252,6 +1264,68 @@ private:
         }
     }
 
+    /// The track's mix changes in measure `m` (ADR-0191), one mark per place.
+    /// MusicXML has no way to move a MIDI volume or pan gradually, and the
+    /// importer reads a sound at the very start as the start mix.
+    void collectMixMarks(std::size_t m) {
+        mixMarks_.clear();
+        for (const MixChange& change :
+             std::ranges::equal_range(track_.mixChanges(), m, {}, &MixChange::measure)) {
+            if (m == 0 && change.offset.isZero()) {
+                warnings_.add(track_.name(),
+                              "a volume or pan change at the start replaces the start mix", m);
+            }
+            if (change.gradual) {
+                warnings_.add(track_.name(),
+                              "gradual volume and pan changes written as sudden ones", m);
+            }
+            if (mixMarks_.empty() || mixMarks_.back().offset != change.offset) {
+                mixMarks_.push_back(MixMark{.offset = change.offset});
+            }
+            MixMark& mark = mixMarks_.back();
+            (change.parameter == MixParameter::Volume ? mark.volume : mark.pan) = change.value;
+        }
+    }
+
+    /// Mix marks inside [from, to) are written before the element that starts
+    /// at `from`, with an offset when they fall inside it; `to` empty: all
+    /// left. Each is a <sound> of its own, as it shows nothing, setting every
+    /// MIDI instrument of the part as the part list does.
+    void flushMix(XmlWriter& xml, const Fraction& from, std::optional<Fraction> to) {
+        for (MixMark& mark : mixMarks_) {
+            if (mark.written || mark.offset < from || (to && mark.offset >= *to)) {
+                continue;
+            }
+            mark.written = true;
+            xml.open("sound");
+            const auto midi = [&](int number) {
+                xml.start("midi-instrument");
+                xml.attribute("id", std::format("{}-I{}", id_, number));
+                xml.endOpen();
+                if (mark.volume) {
+                    xml.text("volume", decimal(fourDecimals(*mark.volume * 100.0)));
+                }
+                if (mark.pan) {
+                    xml.text("pan", decimal(fourDecimals(*mark.pan * 90.0)));
+                }
+                xml.close("midi-instrument");
+            };
+            if (percussion_ && !drumKeys_.empty()) {
+                for (const int key : drumKeys_) {
+                    midi(key + 1);
+                }
+            } else {
+                midi(1);
+            }
+            if (mark.offset != from) {
+                xml.start("offset");
+                xml.attribute("sound", "yes");
+                xml.endNumber("offset", grid_.toDivisions(mark.offset - from));
+            }
+            xml.close("sound");
+        }
+    }
+
     /// Dynamics are marked per staff where they change, from MF. Notes that
     /// start together on a staff share the mark, so they need one dynamic.
     void collectDynamicMarks(const Measure& measure, std::size_t staff, std::size_t m) {
@@ -1387,6 +1461,7 @@ private:
         if (voice.isEmpty()) {
             if (carriesTempo) {
                 flushTempo(xml, Fraction(0), std::nullopt);
+                flushMix(xml, Fraction(0), std::nullopt);
             }
             // An empty voice before the last one only keeps the voice numbers.
             xml.start("note");
@@ -1420,6 +1495,7 @@ private:
             const Fraction length = beat.duration.length();
             if (carriesTempo) {
                 flushTempo(xml, onset, onset + length);
+                flushMix(xml, onset, onset + length);
             }
             flushDynamics(xml, onset, s + 1);
             const Beat* previous = beatBefore(staff, m, v, i);
@@ -1481,6 +1557,7 @@ private:
         }
         if (carriesTempo) {
             flushTempo(xml, onset, std::nullopt);
+            flushMix(xml, onset, std::nullopt);
         }
         return onset;
     }
@@ -2123,6 +2200,7 @@ private:
 
     // Buffers reused from measure to measure.
     std::vector<TempoMark> tempoMarks_{};
+    std::vector<MixMark> mixMarks_{};
     bool rampOpen_ = false; // dashes started and not yet stopped
     std::vector<DynamicMark> dynamicMarks_{};
     std::vector<Onset> onsets_{};
