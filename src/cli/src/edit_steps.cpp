@@ -841,22 +841,10 @@ void runParsedStep(Document& doc, const Step& step, core::MeasureClip& clipboard
                     std::format("mix-change: not at <n/d> or gradual: {}", step.word(i)));
             }
         }
-        const std::vector<core::MixChange>& before = song.track(track).mixChanges();
-        std::vector<core::MixChange> changes = before;
-        std::erase_if(changes, [&](const core::MixChange& change) {
-            return change.measure == measure && change.offset == offset &&
-                   change.parameter == *parameter;
-        });
-        if (!none) {
-            changes.push_back({.measure = measure,
-                               .offset = offset,
-                               .parameter = *parameter,
-                               .value = value,
-                               .gradual = gradual});
-        }
-        std::ranges::sort(changes, core::mixChangeBefore);
-        if (changes != before) {
-            doc.execute(std::make_unique<core::SetMixChanges>(track, std::move(changes)));
+        if (auto change =
+                core::changeMix(song, track, measure, offset, *parameter,
+                                none ? std::nullopt : std::optional<double>(value), gradual)) {
+            doc.execute(std::move(change));
         }
     } else if (verb == "tempo") { // the song's own tempo, in the beat it counts in
         doc.execute(std::make_unique<SetStartTempo>(
