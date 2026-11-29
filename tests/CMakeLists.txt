@@ -139,7 +139,8 @@ if(TARGET elara)
     app/test_track_list.cpp
     app/test_when_done.cpp app/test_app_icon.cpp app/test_included_sound.cpp
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
-    app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp)
+    app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
+    app/test_key_names.cpp "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(elara_app_tests PRIVATE elara_app_view elara_app_icon elara::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
   # The document and the transport, compiled again for the tests: their QML

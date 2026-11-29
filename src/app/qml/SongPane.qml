@@ -290,7 +290,8 @@ Rectangle {
                 implicitHeight: 28
                 padding: 6
                 iconPath: Icons.close
-                tip: qsTr("Close (Ctrl+I)")
+                tip: qsTr("Close")
+                keys: KeyNames.native("Ctrl+I")
                 onClicked: root.closeRequested()
             }
         }
