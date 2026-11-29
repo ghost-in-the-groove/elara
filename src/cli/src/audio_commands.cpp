@@ -218,6 +218,8 @@ std::string_view kindName(audio::EventKind kind) {
         return "legato";
     case audio::EventKind::Pitch:
         return "pitch";
+    case audio::EventKind::Program:
+        return "program";
     }
     return "off";
 }

@@ -6,6 +6,7 @@
 #include <elara/core/song.hpp>
 
 #include "playback.hpp"
+#include "program_set.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -101,7 +102,9 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
         const core::Instrument& instrument = song.track(t).instrument();
         timbres_.push_back(timbreFor(instrument));
         sounds_.push_back(bank->soundName(instrument));
-        players_.push_back(TrackPlayer{.sound = bank->sound(instrument, rate),
+        const std::vector<int> programs =
+            detail::programsOf(instrument, sequence.mixPoints(t, core::MixParameter::Program));
+        players_.push_back(TrackPlayer{.sound = detail::soundFor(*bank, instrument, programs, rate),
                                        .events = std::move(events[t]),
                                        .curve = detail::MixCurve::of(sequence, t),
                                        .mix = song.track(t).mix(),

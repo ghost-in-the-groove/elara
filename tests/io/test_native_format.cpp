@@ -746,3 +746,49 @@ TEST_CASE("Mix changes are written by measure, offset and the key of what they s
     CHECK(error(R"([{"measure":0,"volume":0.5},{"measure":0,"volume":1}])")
               .find("two volume changes") != std::string::npos);
 }
+
+TEST_CASE("Program changes are written apart from the volume and pan changes", "[io][native]") {
+    core::Song song;
+    song.addTrack(preset("piano"));
+    song.appendMeasures(3);
+    song.setMixChanges(0, {{.measure = 1, .offset = core::Fraction(1, 4), .value = 0.5},
+                           {.measure = 1,
+                            .offset = core::Fraction(1, 4),
+                            .parameter = core::MixParameter::Program,
+                            .value = 6},
+                           {.measure = 2, .parameter = core::MixParameter::Program, .value = 0}});
+    const std::string json = songToJson(song);
+    // A reader that knows only "mixChanges" opens the song without them (ADR-0208).
+    CHECK(json.find(R"("mixChanges":[{"measure":1,"offset":"1/4","volume":0.5}],)"
+                    R"("programChanges":[{"measure":1,"offset":"1/4","program":6},)"
+                    R"({"measure":2,"program":0}])") != std::string::npos);
+    const auto loaded = songFromJson(json);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->track(0).mixChanges() == song.track(0).mixChanges());
+
+    // Program changes alone.
+    song.setMixChanges(0, {{.measure = 2, .parameter = core::MixParameter::Program, .value = 6}});
+    const std::string alone = songToJson(song);
+    CHECK(alone.find("mixChanges") == std::string::npos);
+    const auto reloaded = songFromJson(alone);
+    REQUIRE(reloaded.has_value());
+    CHECK(reloaded->track(0).mixChanges() == song.track(0).mixChanges());
+
+    const auto error = [](std::string_view kind, std::string_view changes) {
+        const std::string text =
+            std::string(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[)") +
+            R"({"name":"P","instrument":{"kind":")" + std::string(kind) +
+            R"("},"programChanges":)" + std::string(changes) +
+            R"(,"staves":[{"clef":"treble"}]}]})";
+        const auto result = songFromJson(text);
+        REQUIRE_FALSE(result.has_value());
+        return result.error().message;
+    };
+    CHECK(error("pitched", R"([{"measure":0,"program":128}])")
+              .starts_with("tracks[0].programChanges[0].program:"));
+    CHECK(error("pitched", R"([{"measure":0}])") ==
+          R"(tracks[0].programChanges[0]: missing "program")");
+    CHECK(error("pitched", R"([3])").starts_with("tracks[0].programChanges[0]:"));
+    CHECK(error("percussion", R"([{"measure":0,"program":3}])")
+              .starts_with("tracks[0].programChanges:"));
+}

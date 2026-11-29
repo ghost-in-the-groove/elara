@@ -290,6 +290,21 @@ TEST_CASE("mix changes: the song panel's lanes draw a track's changes across the
     CHECK(song.unchanged());
 }
 
+TEST_CASE("mix changes: a track's sound changes are not drawn or edited as lanes") {
+    elara::core::Song song;
+    song.addTrack(elara::core::Track::fromPreset(*elara::core::findInstrumentPreset("piano")));
+    song.appendMeasures(2);
+    song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4}});
+    CHECK_FALSE(elara::app::hasMixLane(song.track(0))); // ADR-0208
+    song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4},
+                           {.measure = 1, .value = 0.5}});
+    CHECK(elara::app::hasMixLane(song.track(0)));
+    CHECK(elara::app::laneParameter(QStringLiteral("volume")) == MixParameter::Volume);
+    CHECK(elara::app::laneParameter(QStringLiteral("pan")) == MixParameter::Pan);
+    CHECK_FALSE(elara::app::laneParameter(QStringLiteral("program")).has_value());
+    CHECK_FALSE(elara::app::laneParameter(QStringLiteral("reverb")).has_value());
+}
+
 TEST_CASE("mix changes: a gradual change slopes on its lane to the next one") {
     SongToEdit song("new");
     ScoreDocument& score = song.score;

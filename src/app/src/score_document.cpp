@@ -1418,7 +1418,7 @@ QVariantList ScoreDocument::tracks() const {
                         {QStringLiteral("tuning"), tuning.value(QStringLiteral("notes"))},
                         {QStringLiteral("tuningPreset"), tuning.value(QStringLiteral("preset"))},
                         {QStringLiteral("capo"), tuning.value(QStringLiteral("capo"))}};
-        if (!track.mixChanges().empty()) {
+        if (hasMixLane(track)) {
             row.insert(QStringLiteral("mixLane"), mixLanes(*song_, t));
         }
         list.append(row);
@@ -2949,8 +2949,7 @@ QVariantMap ScoreDocument::caretMix() const {
 }
 
 void ScoreDocument::setCaretMix(const QString& parameter, double value) {
-    const std::optional<core::MixParameter> which =
-        core::parseName<core::MixParameter>(parameter.toStdString());
+    const std::optional<core::MixParameter> which = laneParameter(parameter);
     if (!document_ || !hasCaret(document_->song()) || !which || !std::isfinite(value)) {
         return;
     }
@@ -2961,8 +2960,7 @@ void ScoreDocument::setCaretMix(const QString& parameter, double value) {
 }
 
 void ScoreDocument::setCaretMixGradual(const QString& parameter, bool gradual) {
-    const std::optional<core::MixParameter> which =
-        core::parseName<core::MixParameter>(parameter.toStdString());
+    const std::optional<core::MixParameter> which = laneParameter(parameter);
     if (!document_ || !hasCaret(document_->song()) || !which) {
         return;
     }
@@ -2974,8 +2972,7 @@ void ScoreDocument::setCaretMixGradual(const QString& parameter, bool gradual) {
 }
 
 void ScoreDocument::removeCaretMix(const QString& parameter) {
-    const std::optional<core::MixParameter> which =
-        core::parseName<core::MixParameter>(parameter.toStdString());
+    const std::optional<core::MixParameter> which = laneParameter(parameter);
     if (!document_ || !hasCaret(document_->song()) || !which) {
         return;
     }

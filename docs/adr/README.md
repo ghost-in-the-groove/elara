@@ -172,10 +172,11 @@ one that replaces them.
 | [0201](0201-tuning-changes-within-a-track.md) | Tuning changes within a track | Accepted |
 | [0202](0202-keys-the-player-chooses.md) | Keys the player chooses | Accepted |
 | [0203](0203-a-drive-for-overdriven-guitars-on-a-clean-library.md) | A drive for overdriven guitars on a clean library | Accepted |
-| [0206](0206-a-tracks-sound-by-its-general-midi-program.md) | A track's sound, by its General MIDI program | Accepted |
 | [0204](0204-keys-on-keyboards-that-are-not-american.md) | Keys on keyboards that are not American | Accepted |
 | [0205](0205-a-keyboard-guide-in-the-app.md) | A keyboard guide in the app | Accepted |
+| [0206](0206-a-tracks-sound-by-its-general-midi-program.md) | A track's sound, by its General MIDI program | Accepted |
 | [0207](0207-the-soundfont-plays-in-stereo.md) | The SoundFont plays in stereo | Accepted |
+| [0208](0208-a-tracks-sound-changing-during-the-song.md) | A track's sound changing during the song | Accepted |
 
 ## Template
 

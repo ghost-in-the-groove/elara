@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <span>
 #include <vector>
@@ -37,9 +38,29 @@ eventsByTrack(const Sequence& sequence, std::size_t tracks, double rate) {
     std::vector<std::vector<FrameEvent>> result(tracks);
     for (std::size_t t = 0; t < tracks; ++t) {
         const std::span<const NoteEvent> events = sequence.trackEvents(t);
-        result[t].reserve(events.size());
+        // Its program changes (ADR-0208) go after the releases at their
+        // frame and before the attacks.
+        const std::span<const MixPoint> programs =
+            sequence.mixPoints(t, core::MixParameter::Program);
+        std::size_t change = 0;
+        const auto changesUpTo = [&](std::int64_t frame, bool atFrame) {
+            for (; change < programs.size(); ++change) {
+                const std::int64_t at = std::llround(programs[change].time * rate);
+                if (at > frame || (at == frame && !atFrame)) {
+                    return;
+                }
+                result[t].push_back({.frame = at,
+                                     .kind = EventKind::Program,
+                                     .key = static_cast<int>(programs[change].value)});
+            }
+        };
+        result[t].reserve(events.size() + programs.size());
         for (const NoteEvent& event : events) {
-            result[t].push_back({.frame = std::llround(event.time * rate),
+            const std::int64_t frame = std::llround(event.time * rate);
+            if (change < programs.size()) {
+                changesUpTo(frame, event.kind != EventKind::NoteOff);
+            }
+            result[t].push_back({.frame = frame,
                                  .kind = event.kind,
                                  .touch = event.touch,
                                  .cents = event.cents,
@@ -47,6 +68,7 @@ eventsByTrack(const Sequence& sequence, std::size_t tracks, double rate) {
                                  .key = event.key,
                                  .velocity = event.velocity});
         }
+        changesUpTo(std::numeric_limits<std::int64_t>::max(), true);
     }
     return result;
 }
@@ -214,6 +236,9 @@ void playTrack(Sound& synth, std::span<const FrameEvent> events, std::size_t& ne
             break;
         case EventKind::Pitch:
             synth.glide(event.key, event.cents, static_cast<double>(event.glide));
+            break;
+        case EventKind::Program:
+            synth.changeProgram(event.key);
             break;
         }
         dispatched(event);

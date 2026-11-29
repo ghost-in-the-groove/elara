@@ -242,6 +242,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] The model, one undo step "Change sound", the 128 programs named, the
         `edit` step `program` (ADR-0206)
   - [ ] In the app: the sound of each track chosen in the song panel
+  - [x] Changing during the song, as a mix change of the program: in the
+        model, playback and the native format, `edit` step
+        `mix-change <track> <m> program <n>` (ADR-0208)
+  - [ ] Sound changes read from Guitar Pro, MIDI and MusicXML and written to
+        MIDI and MusicXML, shown in the score and set in the app
 - [x] Mixer (volume, pan, mute, solo): playback (ADR-0020) and the app, in the song panel (ADR-0039)
   - [x] Volume and pan changing during the song: in the model, playback and the
         native format, read from Guitar Pro 3-8, `edit` step `mix-change`

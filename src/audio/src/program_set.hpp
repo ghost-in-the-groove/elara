@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The sound of a track whose program changes during the song (ADR-0208).
+#pragma once
+
+#include <elara/audio/sequence.hpp>
+#include <elara/audio/sound_bank.hpp>
+#include <elara/core/song.hpp>
+
+#include <cstddef>
+#include <memory>
+#include <span>
+#include <vector>
+
+namespace elara::audio::detail {
+
+/// The General MIDI programs a track of `instrument` plays when its program
+/// changes at `points` (Sequence::mixPoints(track, MixParameter::Program)):
+/// the instrument's first, then each other one in the order it first comes.
+[[nodiscard]] std::vector<int> programsOf(const core::Instrument& instrument,
+                                          std::span<const MixPoint> points);
+
+/// The sound of a track of `instrument` that plays `programs` (programsOf()),
+/// from `bank` at `sampleRate`: the bank's own for one program; for more, a
+/// sound that holds one of the bank's for each, starting on the first.
+/// Not real-time safe, as SoundBank::sound().
+[[nodiscard]] std::unique_ptr<TrackSound> soundFor(const SoundBank& bank,
+                                                   const core::Instrument& instrument,
+                                                   std::span<const int> programs,
+                                                   double sampleRate);
+
+/// What makes the sound of each of `programs` for `instrument`, in order
+/// (SoundBank::source()): a player keeps a track's sound while they stay the
+/// same.
+[[nodiscard]] std::vector<const void*>
+sourcesOf(const SoundBank& bank, const core::Instrument& instrument, std::span<const int> programs);
+
+} // namespace elara::audio::detail

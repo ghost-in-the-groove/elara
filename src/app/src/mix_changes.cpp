@@ -57,6 +57,21 @@ double laneHeight(core::MixParameter parameter, double value) {
 
 } // namespace
 
+std::optional<core::MixParameter> laneParameter(const QString& name) {
+    const std::optional<core::MixParameter> parameter =
+        core::parseName<core::MixParameter>(name.toStdString());
+    if (parameter == core::MixParameter::Program) {
+        return std::nullopt;
+    }
+    return parameter;
+}
+
+bool hasMixLane(const core::Track& track) {
+    return std::ranges::any_of(track.mixChanges(), [](const core::MixChange& change) {
+        return change.parameter != core::MixParameter::Program;
+    });
+}
+
 std::optional<BeatTime> caretBeatTime(const core::Song& song, const core::Caret& caret) {
     if (caret.track >= song.trackCount() || caret.measure >= song.measureCount()) {
         return std::nullopt;

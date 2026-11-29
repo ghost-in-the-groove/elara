@@ -1312,4 +1312,16 @@ TEST_CASE("Sequence: mix changes become points in time, every time their measure
     Song flat = s;
     flat.setMixChanges(1, {});
     CHECK(Sequence(flat) != sequence);
+
+    // A program change (ADR-0208) is a point of its own parameter.
+    s.setMixChanges(0, {{.measure = 2,
+                         .offset = Fraction(1, 4),
+                         .parameter = MixParameter::Program,
+                         .value = 19}});
+    const Sequence programs(s);
+    const auto program = programs.mixPoints(0, MixParameter::Program);
+    CHECK(std::vector<MixPoint>(program.begin(), program.end()) ==
+          std::vector<MixPoint>{{.time = 4.5, .value = 19.0}, {.time = 8.5, .value = 19.0}});
+    CHECK(programs.mixPoints(0, MixParameter::Volume).empty());
+    CHECK(programs.mixPoints(1, MixParameter::Program).empty());
 }
