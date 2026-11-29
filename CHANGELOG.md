@@ -43,6 +43,9 @@ writes songs.
 - A mixer with volume, pan, mute and solo per track; a track's volume and pan
   changing during the song, drawn under it in the song panel and set, made
   gradual or taken away at the caret (Edit > Volume and pan here…).
+- The sound of each track, any of the 128 General MIDI programs, changed in
+  the song panel or in Sound > Track sound: a clean guitar made overdriven, a
+  nylon guitar made a steel-string one.
 - A metronome with count-in, an A-B loop, speeds from 25 to 200 %, and a tuner
   that listens to the microphone.
 

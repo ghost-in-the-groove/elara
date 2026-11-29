@@ -149,6 +149,9 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY songChanged)
     Q_PROPERTY(QAbstractItemModel* trackList READ trackList CONSTANT)
     Q_PROPERTY(QVariantList instrumentPresets READ instrumentPresets CONSTANT)
+    /// The General MIDI sounds by family, for the menus that change a
+    /// track's (ADR-0206): [{name, programs: [{program, name}]}].
+    Q_PROPERTY(QVariantList generalMidiSounds READ generalMidiSounds CONSTANT)
     Q_PROPERTY(QVariantList tuningPresets READ tuningPresets CONSTANT)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
@@ -428,6 +431,7 @@ public:
     /// The instruments a track can be added for: id, name and group (guitar,
     /// bass or other), in a menu's order.
     [[nodiscard]] static QVariantList instrumentPresets();
+    [[nodiscard]] static QVariantList generalMidiSounds();
     /// The tuning presets (ADR-0046): id, name and notes, the open strings
     /// from the lowest ("E2 A2 D3 G3 B3 E4").
     [[nodiscard]] static QVariantList tuningPresets();
@@ -593,6 +597,11 @@ public:
     /// Gives a track another name, with the spaces round it taken off, as one
     /// undo step ("Rename track"). An empty name leaves the track without one.
     Q_INVOKABLE void setTrackName(int track, const QString& name);
+    /// Gives a track another General MIDI program, the sound it plays with
+    /// (ADR-0206), as one undo step ("Change sound"); its notes, staves and
+    /// tuning stay. A drum track, which plays the kit, refuses it through
+    /// editFailed().
+    Q_INVOKABLE void setTrackProgram(int track, int program);
     /// Sets a track's mix as one undo step ("Change mix"); playback carries on
     /// with it (ADR-0039).
     Q_INVOKABLE void setTrackMix(int track, double volume, double pan, bool mute, bool solo);

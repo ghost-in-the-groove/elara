@@ -28,6 +28,7 @@
 #include <elara/notation/staff_size.hpp>
 #include <elara/notation/symbol.hpp>
 
+#include "general_midi.hpp"
 #include "mix_changes.hpp"
 #include "score_common.hpp"
 #include "when_done.hpp"
@@ -465,6 +466,7 @@ constexpr std::array kEditNames{
     Translation{"Change mix changes",
                 QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change the mix during the song")},
     Translation{"Rename track", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Rename track")},
+    Translation{"Change sound", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change sound")},
     Translation{"Change navigation marks",
                 QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change navigation marks")},
     Translation{"Change repeats", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change repeats")},
@@ -1406,7 +1408,12 @@ QVariantList ScoreDocument::tracks() const {
         const core::Track& track = song_->track(t);
         const core::TrackMix& mix = track.mix();
         const QVariantMap tuning = trackTuning(static_cast<int>(t));
+        // A drum track plays the kit whatever its program (ADR-0206).
+        const bool kit = track.instrument().kind == core::InstrumentKind::Percussion;
+        const int program = kit ? -1 : track.instrument().midiProgram;
         QVariantMap row{{QStringLiteral("name"), names[static_cast<qsizetype>(t)]},
+                        {QStringLiteral("program"), program},
+                        {QStringLiteral("sound"), soundName(program)},
                         {QStringLiteral("detail"), trackDetail(track)},
                         {QStringLiteral("symbol"), trackSymbol(track)},
                         {QStringLiteral("volume"), mix.volume},
@@ -1424,6 +1431,10 @@ QVariantList ScoreDocument::tracks() const {
         list.append(row);
     }
     return list;
+}
+
+QVariantList ScoreDocument::generalMidiSounds() {
+    return elara::app::generalMidiSounds();
 }
 
 QVariantList ScoreDocument::instrumentPresets() {
@@ -2796,6 +2807,24 @@ void ScoreDocument::setTrackName(int track, const QString& name) {
         return;
     }
     execute(std::make_unique<core::SetTrackName>(index, std::move(wanted)));
+}
+
+void ScoreDocument::setTrackProgram(int track, int program) {
+    if (!document_ || track < 0 ||
+        static_cast<std::size_t>(track) >= document_->song().trackCount() || program < 0 ||
+        program > 127) {
+        return;
+    }
+    const auto index = static_cast<std::size_t>(track);
+    const core::Instrument& instrument = document_->song().track(index).instrument();
+    if (instrument.kind == core::InstrumentKind::Percussion) {
+        emit editFailed(tr("A drum track plays the kit: its sound is the kit's."));
+        return;
+    }
+    if (program == instrument.midiProgram) {
+        return;
+    }
+    execute(std::make_unique<core::SetTrackProgram>(index, program));
 }
 
 void ScoreDocument::setTrackMix(int track, double volume, double pan, bool mute, bool solo) {
