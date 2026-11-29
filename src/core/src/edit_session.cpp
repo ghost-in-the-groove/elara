@@ -187,7 +187,7 @@ EntryResult EditSession::typeDigit(Document& document, int digit, Clock::time_po
             document.undo();
         }
         const int fret = first->digit * 10 + digit;
-        Entry two = enterFret(document.song(), caret_, fret, input_);
+        Entry two = enterFret(document.song(), caret_, fret, input_, typing_);
         if (!two.refused) {
             const EntryResult entered = enter(document, std::move(two));
             // Entering nothing, the song is still back as before the first digit.
@@ -198,7 +198,8 @@ EntryResult EditSession::typeDigit(Document& document, int digit, Clock::time_po
             document.redo();
         }
     }
-    const EntryResult result = enter(document, enterFret(document.song(), caret_, digit, input_));
+    const EntryResult result =
+        enter(document, enterFret(document.song(), caret_, digit, input_, typing_));
     if (!result.refused) {
         typed_ = Typed{.digit = digit,
                        .caret = caret_,

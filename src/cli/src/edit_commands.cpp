@@ -109,6 +109,9 @@ void printJson(const Document& doc, const StepState& state) {
             .field("left", state.restsFilled->left)
             .endObject();
     }
+    if (state.session.typing() == core::TypingMode::Insert) { // typing inserts beats
+        out.field("typing", "insert");
+    }
     out.field("historyBytes", doc.historyBytes()).field("modified", doc.isModified()).endObject();
     std::cout << out.text() << '\n';
 }
@@ -136,6 +139,9 @@ void printText(const Document& doc, const StepState& state) {
     if (state.restsFilled) {
         std::cout << std::format("rests: {} voice(s) filled, {} left short\n",
                                  state.restsFilled->filled, state.restsFilled->left);
+    }
+    if (state.session.typing() == core::TypingMode::Insert) {
+        std::cout << "typing: insert\n";
     }
 }
 

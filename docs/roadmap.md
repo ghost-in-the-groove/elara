@@ -343,7 +343,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         `edit --from` and `copy ... from` steps
   - [x] Songs in tabs: new, open, close and switch; files opened together
         load in parallel; the transport follows the song shown
-- [ ] Measures that add up: the app says which measures are short or long and
+- [x] Measures that add up: the app says which measures are short or long and
       by how much, fills them with rests, and types without overwriting what
       follows
   - [x] How much a voice is short or long, and the rests that fill it, in the
@@ -353,7 +353,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         shown, found again only where an edit changed them; Fill with rests in
         the Edit menu
   - [x] A mark at a short measure's gap on the page, never printed
-  - [ ] Insert mode: typing pushes what follows on (to be decided)
+  - [x] Insert mode: typing a note on a beat puts a new beat before it, pushing
+        what follows on; a measure pushed past its barline runs long (ADR-0021)
 
 ## The interface
 
