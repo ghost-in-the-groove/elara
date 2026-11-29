@@ -91,5 +91,8 @@ where, changing nothing; the edit step `fretting [measures <m> <n>] [tracks
 - Cost: a few transitions per moment for single notes, up to 48 × 32 for
   chords; the memory held is the kept ways' places for every moment of the
   passage, freed when it returns.
-- The app gets the command for the selected measures next; transposing,
-  retuning and importing keep their nearest-string placement.
+- In the app, Edit ▸ Choose strings and frets (Ctrl+Shift+F) does it for
+  the tracks shown, in the selected measures or else the caret's, as one
+  undo step, and says how many notes moved and how the hand's shifts
+  changed. Transposing, retuning and importing keep their nearest-string
+  placement.

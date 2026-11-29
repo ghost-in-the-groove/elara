@@ -5,6 +5,7 @@
 #include <elara/core/clipboard.hpp>
 #include <elara/core/commands.hpp>
 #include <elara/core/entry.hpp>
+#include <elara/core/fretting.hpp>
 #include <elara/core/instrument.hpp>
 #include <elara/core/lyrics.hpp>
 #include <elara/core/names.hpp>
@@ -1947,6 +1948,39 @@ void ScoreDocument::fillWithRests() {
         emit notice(tr("%n voice(s) could not be filled: no rests add up to what they lack.", "",
                        static_cast<int>(left)));
     }
+}
+
+void ScoreDocument::chooseFrets() {
+    if (!document_ || !core::hasCaret(document_->song())) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    const std::vector<std::size_t> tracks = shownTracks(song, track_);
+    const bool strings = std::ranges::any_of(tracks, [&song](std::size_t t) {
+        const core::Track& track = song.track(t);
+        for (std::size_t s = 0; s < track.staffCount(); ++s) {
+            if (track.staff(s).tuning()) {
+                return true;
+            }
+        }
+        return false;
+    });
+    if (!strings) {
+        emit editFailed(refusalText(core::Refusal::NeedsStrings));
+        return;
+    }
+    const core::EditSession::Measures measures = session_.selection();
+    core::FrettingResult result = core::chooseFrets(
+        song, core::Fretting{.first = measures.first, .count = measures.count, .tracks = tracks});
+    if (!result.command) {
+        emit notice(tr("These strings and frets already keep the hand from jumping."));
+        return;
+    }
+    execute(std::move(result.command));
+    emit notice(tr("%n note(s) moved: the hand's shifts go from %1 to %2.", "",
+                   static_cast<int>(result.moves.size()))
+                    .arg(result.before.shifts)
+                    .arg(result.after.shifts));
 }
 
 void ScoreDocument::setTimeSignature(int numerator, int denominator) {

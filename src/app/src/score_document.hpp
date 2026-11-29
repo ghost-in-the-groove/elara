@@ -482,6 +482,11 @@ public:
     /// measures, or else in the caret's measure, as one undo step (core::
     /// fillRests()), and says how many it could not fill.
     Q_INVOKABLE void fillWithRests();
+    /// Chooses strings and frets for the notes of the tracks shown in the
+    /// selected measures, or else in the caret's measure, so that the
+    /// fretting hand jumps least (core::chooseFrets(), ADR-0196), as one undo
+    /// step, and says how many notes moved and how the hand's shifts changed.
+    Q_INVOKABLE void chooseFrets();
     [[nodiscard]] QVariantList caretGrips() const;
     /// Gives column `column` of the caret's measure (caretGrips()) `quarters`
     /// quarter staff spaces of room, as one undo step (core::setColumnRoom()).
