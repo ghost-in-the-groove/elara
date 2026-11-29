@@ -94,6 +94,7 @@ private:
     void queueTrackRow();
     void queueSymbols();
     void queueSymbolClick();
+    void queueNoteClick();
     void queueCommands();
     /// Presses and lets go of `key` as the system would, shortcuts included.
     void pressKey(int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier,

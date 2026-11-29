@@ -57,6 +57,11 @@ Item {
     /// read from their boxes: turning them on or off lays nothing out and
     /// paints no page again.
     property bool layoutMarks: false
+    /// Notes by click (ADR-0200): a click on a staff of notation puts the note
+    /// written there at the beat under it, with Shift adding it to the beat's
+    /// chord, and the note shows under the pointer before it is put. Off, a
+    /// click places the caret.
+    property bool notesByClick: false
     /// A grip of the caret's measure is being dragged (ADR-0152): the pages
     /// show a preview until it is let go, and Escape lays out the song as it
     /// is.
@@ -859,6 +864,10 @@ Item {
                 /// The symbol under the pointer on this page that a click
                 /// edits (ScoreDocument::symbolAt()); empty while there is none.
                 property var symbol: ({})
+                /// The note a click puts under the pointer on this page while
+                /// notes go in by click (ScoreDocument::notePlaceAt()); empty
+                /// while there is none.
+                property var notePlace: ({})
 
                 y: root.pageY(index)
                 width: list.contentWidth
@@ -1243,6 +1252,72 @@ Item {
                                 border.width: 1
                             }
 
+                            // Notes by click (ADR-0200): the note a click puts, under
+                            // the pointer, with the ledger lines between it and the
+                            // staff; the music font's notehead of the note value
+                            // typing uses.
+                            Item {
+                                id: noteGhost
+
+                                readonly property real scale: root.unit * root.shownZoom
+                                readonly property var place: sheet.notePlace
+                                readonly property bool shown: place.written !== undefined
+                                readonly property real space: shown ? place.space * scale : 0
+                                readonly property int above: shown
+                                    ? Math.max(0, Math.floor((place.top - place.y) / place.space + 0.01)) : 0
+                                readonly property int below: shown
+                                    ? Math.max(0, Math.floor((place.y - place.bottom) / place.space + 0.01)) : 0
+
+                                objectName: "noteGhost"
+                                visible: root.notesByClick && shown
+                                x: shown ? place.x * scale : 0
+                                y: shown ? place.y * scale : 0
+
+                                Repeater {
+                                    model: noteGhost.above
+
+                                    Rectangle {
+                                        required property int index
+
+                                        x: -noteGhost.space
+                                        y: (noteGhost.place.top - noteGhost.place.y) * noteGhost.scale
+                                           - (index + 1) * noteGhost.space - height / 2
+                                        width: 2 * noteGhost.space
+                                        height: Math.max(1, 0.16 * noteGhost.space)
+                                        color: Qt.alpha(root.markColor, 0.7)
+                                    }
+                                }
+                                Repeater {
+                                    model: noteGhost.below
+
+                                    Rectangle {
+                                        required property int index
+
+                                        x: -noteGhost.space
+                                        y: (noteGhost.place.bottom - noteGhost.place.y) * noteGhost.scale
+                                           + (index + 1) * noteGhost.space - height / 2
+                                        width: 2 * noteGhost.space
+                                        height: Math.max(1, 0.16 * noteGhost.space)
+                                        color: Qt.alpha(root.markColor, 0.7)
+                                    }
+                                }
+                                MusicSymbol {
+                                    symbol: root.document.inputValue === 1 ? "\uE0A2"
+                                          : root.document.inputValue === 2 ? "\uE0A3" : "\uE0A4"
+                                    size: 4 * noteGhost.space
+                                    color: Qt.alpha(root.markColor, 0.7)
+                                    x: -width / 2
+                                    y: -height / 2
+                                }
+                                Text {
+                                    x: 1.2 * noteGhost.space
+                                    y: -height / 2
+                                    text: noteGhost.place.name ?? ""
+                                    font.pixelSize: Theme.fontCaption
+                                    color: root.markColor
+                                }
+                            }
+
                             // The caret: where typing goes. A soft band says its beat
                             // across the staff, the notation and the tablature alike,
                             // and a cell on the band the string (or the drum, or the
@@ -1318,13 +1393,18 @@ Item {
                                                                              : Qt.ArrowCursor
                                 onPointChanged: {
                                     const scale = root.unit * root.shownZoom;
-                                    sheet.symbol = root.document.symbolAt(
-                                                sheet.index, point.position.x / scale,
-                                                point.position.y / scale);
+                                    const x = point.position.x / scale;
+                                    const y = point.position.y / scale;
+                                    sheet.symbol = root.document.symbolAt(sheet.index, x, y);
+                                    // A symbol under the pointer takes the click.
+                                    sheet.notePlace = root.notesByClick && sheet.symbol.kind === undefined
+                                        ? root.document.notePlaceAt(sheet.index, x, y) : ({});
                                 }
                                 onHoveredChanged: {
-                                    if (!hovered)
+                                    if (!hovered) {
                                         sheet.symbol = ({});
+                                        sheet.notePlace = ({});
+                                    }
                                 }
                             }
 
@@ -1345,10 +1425,13 @@ Item {
 
                             // A click on a symbol edits it where it is (ADR-0178); a
                             // click anywhere else puts the caret on the beat and string
-                            // under it and moves playback to that note. A drag still
-                            // scrolls. One handler for both, so neither takes the click
-                            // from the other.
+                            // under it and moves playback to that note, or while notes
+                            // go in by click puts the note on a staff of notation
+                            // (ADR-0200). A drag still scrolls. One handler for all, so
+                            // none takes the click from another.
                             TapHandler {
+                                id: leftClick
+
                                 acceptedButtons: Qt.LeftButton
                                 gesturePolicy: TapHandler.ReleaseWithinBounds
                                 onTapped: eventPoint => {
@@ -1360,6 +1443,15 @@ Item {
                                     if (symbol.kind !== undefined) {
                                         root.editSymbol(sheet.index, symbol);
                                         return;
+                                    }
+                                    if (root.notesByClick) {
+                                        const place = root.document.notePlaceAt(sheet.index, x, y);
+                                        if (place.written !== undefined
+                                                && root.document.placeCaret(sheet.index, x, y)) {
+                                            const chord = (leftClick.point.modifiers & Qt.ShiftModifier) !== 0;
+                                            root.editor.putWritten(place.written, chord);
+                                            return;
+                                        }
                                     }
                                     const seconds = root.document.secondsAt(sheet.index, x, y);
                                     const placed = root.document.placeCaret(sheet.index, x, y);

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The keyboard entry tools, at the left of the tool row: the note value typing
-// uses, the dot, the tuplet, the voice, a rest, delete, the chord symbol, the
-// text, the lyrics and the measure. The note effects have a palette of their
-// own (EffectsPalette).
+// uses, the dot, the tuplet, the voice, notes by click, a rest, delete, the
+// chord symbol, the text, the lyrics and the measure. The note effects have a
+// palette of their own (EffectsPalette).
 import QtQuick
 import QtQuick.Controls
 import Elara.App
@@ -13,7 +13,12 @@ Item {
     required property ScoreDocument document
     // What is at the document's caret, read and edited.
     required property CaretEditor editor
+    /// Whether a click on a staff of notation puts a note (ADR-0200): the
+    /// window's, lit on its tool.
+    property bool notesByClick: false
 
+    /// The notes-by-click tool: on or off.
+    signal notesByClickRequested
     /// The measure button: the caret's measure, its signatures and length.
     signal measureRequested
     /// The chord button: the chord symbol of the caret's beat (ADR-0080).
@@ -81,7 +86,7 @@ Item {
             Icon {
                 anchors.centerIn: parent
                 path: iconTool.path
-                color: root.ink
+                color: iconTool.lit ? Theme.accentInk : root.ink
             }
             Rectangle {
                 width: 6
@@ -309,6 +314,15 @@ Item {
 
         Separator {}
 
+        IconTool {
+            objectName: "notesByClickTool"
+            tip: qsTr("Notes by click: a click on a staff of notation puts a note there, with Shift "
+                      + "it joins the chord")
+            keys: KeyMap.labels["edit.notesByClick"] ?? ""
+            path: Icons.notesByClick
+            lit: root.notesByClick
+            onClicked: root.notesByClickRequested()
+        }
         Tool {
             tip: qsTr("Insert a rest")
             keys: KeyNames.native("Ins")

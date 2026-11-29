@@ -47,6 +47,8 @@ const std::array kDefaults{
         .command = "edit.deleteMeasure", .standard = std::nullopt, .keys = {"Ctrl+Shift+Del"}},
     DefaultKeys{.command = "edit.insertMode", .standard = std::nullopt, .keys = {"Ctrl+Shift+I"}},
     DefaultKeys{
+        .command = "edit.notesByClick", .standard = std::nullopt, .keys = {"Ctrl+Shift+N"}},
+    DefaultKeys{
         .command = "edit.fillWithRests", .standard = std::nullopt, .keys = {"Ctrl+Shift+R"}},
     DefaultKeys{.command = "edit.chooseFrets", .standard = std::nullopt, .keys = {"Ctrl+Shift+F"}},
     DefaultKeys{.command = "edit.measure", .standard = std::nullopt, .keys = {"Ctrl+M"}},

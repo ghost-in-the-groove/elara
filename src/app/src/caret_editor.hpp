@@ -104,6 +104,10 @@ public:
     /// Types a note name, 0 for C to 6 for B (ADR-0034): in the octave nearest
     /// the previous note, replacing the beat's notes or added above them.
     Q_INVOKABLE void typeNoteName(int step, bool addToChord);
+    /// Notes by click (ADR-0200): the note written `written` steps from C0
+    /// (ScoreDocument::notePlaceAt()) at the caret, joining its beat's chord
+    /// with `addToChord`.
+    Q_INVOKABLE void putWritten(int written, bool addToChord);
     /// Moves the caret's note by `semitones` (12 for an octave).
     Q_INVOKABLE void shiftPitch(int semitones);
     /// Moves the caret's note to the nearest free string above (`up`) or
