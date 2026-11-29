@@ -298,6 +298,24 @@ TEST_CASE("Sequence: a passage plays from the first time its first measure does"
     CHECK_FALSE(sequence.passage(2, 1).has_value()); // 1 never plays after 2
 }
 
+TEST_CASE("Sequence: where playback leaves the order of the page", "[audio][sequence]") {
+    // |: 0 | 1 (1.) :| 2 (2.) | 3: played 0 1 0 2 3.
+    Song song = pianoSong(4);
+    song.measureHeader(0).repeatStart = true;
+    song.measureHeader(1).alternateEndings = 0b01;
+    song.measureHeader(1).repeatTimes = 2;
+    song.measureHeader(2).alternateEndings = 0b10;
+    const Sequence sequence(song);
+    REQUIRE(writtenOrder(sequence) == std::vector<std::size_t>{0, 1, 0, 2, 3});
+    CHECK_FALSE(sequence.jumpAfter(0).has_value());                // 1 follows 0
+    CHECK(sequence.jumpAfter(1) == std::optional<std::size_t>{0}); // back to the start
+    CHECK(sequence.jumpAfter(2) == std::optional<std::size_t>{2}); // over the first ending
+    CHECK_FALSE(sequence.jumpAfter(3).has_value());
+    CHECK_FALSE(sequence.jumpAfter(4).has_value()); // the last
+    CHECK_FALSE(sequence.jumpAfter(5).has_value()); // past the end
+    CHECK_FALSE(Sequence(Song{}).jumpAfter(0).has_value());
+}
+
 TEST_CASE("Sequence: every measure keeps the tempo written there", "[audio][sequence]") {
     // |: 0 | 1 (quarter = 60) :|: back at the start, quarter = 120 again.
     Song song = pianoSong(2);

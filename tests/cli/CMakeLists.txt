@@ -2267,6 +2267,17 @@ add_test(NAME cli.render_cursor_in_a_repeat
           --layout page --cursor-at 6)
 set_tests_properties(cli.render_cursor_in_a_repeat PROPERTIES
   PASS_REGULAR_EXPRESSION "\"cursor\":{\"seconds\":6,\"played\":2,\"measure\":0,\"page\":0,\"x\":[0-9.]+,\"y\":[0-9.]+,\"height\":4},\"pages\":\\[")
+# The second measure played, the first time through measure 2, goes back to
+# measure 1 (ADR-0198); 6 s, in the measure 2 follows, says nothing more.
+add_test(NAME cli.render_cursor_jumps_back
+  COMMAND elara-cli --json render "${ELARA_CORPUS}/gp/guitar-techniques.gp" --tracks all
+          --layout page --cursor-at 3.75)
+set_tests_properties(cli.render_cursor_jumps_back PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"cursor\":{\"seconds\":3.75,\"played\":1,\"measure\":1,[^}]*\"height\":4,\"jumpsTo\":0},\"pages\":\\[")
+add_test(NAME cli.render_cursor_jumps_back_text
+  COMMAND elara-cli render "${ELARA_CORPUS}/gp/guitar-techniques.gp" --cursor-at 3.75)
+set_tests_properties(cli.render_cursor_jumps_back_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "cursor at 3.75 s: measure 2, page 1, x [0-9.]+, y [0-9.]+, then measure 1")
 add_test(NAME cli.render_cursor_after_the_end
   COMMAND elara-cli render "${ELARA_CORPUS}/gp/guitar-techniques.gp" --cursor-at 99)
 set_tests_properties(cli.render_cursor_after_the_end PROPERTIES
