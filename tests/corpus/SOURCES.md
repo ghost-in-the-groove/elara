@@ -50,6 +50,7 @@ neutral values.
 | `melody.gp3` | Guitar Pro 3.00: a Windows-1252 title; nylon guitar with a per-beat natural harmonic, hammer-on, slide, tapped quintuplet, wide vibrato with let ring, whammy-bar dip and a downward strum; A minor, 4/4 then 6/8; chord diagrams in both formats; text (reported) |
 | `dal-segno.gp5` | Guitar Pro 5.10 directions (ADR-0049): a segno, "Da Coda", "Da Segno al Coda" and a coda sign; played 1 2 3 4 2 3 5 6; a double barline closing bar 4 (ADR-0103) |
 | `fade.gp5` | Guitar Pro 5.00: a mix table on the second beat that turns the guitar down, pans it right and changes the tempo (ADR-0191), with the beats after it read as written |
+| `swell.gp5` | Guitar Pro 5.10 mix tables that take some beats (ADR-0194): a volume fall over two beats, a pan over six that runs into the next measure's eighths, a rise cut short by the next table, and a pan on the last beat that runs past the end |
 | `piano.gp5` | Guitar Pro 5.10 keyboards on a grand staff (ADR-0075): a piano with an accented upward strum, a melody and a left hand in the second voice, split at middle C; an electric piano whose left hand is always the second voice |
 
 ## MIDI (`midi/`)
