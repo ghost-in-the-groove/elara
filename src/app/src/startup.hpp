@@ -101,6 +101,7 @@ private:
     void typeText(const QString& text);
     void queueLayoutIssues();
     void queueLayoutSettings();
+    void queueLayoutMenu();
     void queueTunerFollowsTrack();
     void finish(bool ok, const QString& detail);
     void clickCursor();

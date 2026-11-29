@@ -118,7 +118,11 @@ adjustment on.
   columns are shared, room moves the column on every staff of the system.
   `setRoom(song, caret, quarters)` sets it on the caret's beat as one undo step
   ("Set room", "Remove room") that does not change the sound; a measure that
-  differs only in room is notation only. `.elara` writes `"room":1.5` on a beat
+  differs only in room is notation only. What the app's Layout menu changes is
+  the column's room: `setColumnRoom(song, caret, tracks, quarters)` puts it on
+  the caret's beat, or on the free slot on the first beat starting there in the
+  caret's staff, else in the staves of the tracks shown, and clears the room of
+  the column's other beats in the same step, so that a column has one room. `.elara` writes `"room":1.5` on a beat
   in staff spaces, a multiple of 0.25, and nothing at 0; `elara-cli edit` has
   the step `room <spaces|none>`.
 - **Room follows the beat.** No edit rebuilds a beat from parts, so a beat

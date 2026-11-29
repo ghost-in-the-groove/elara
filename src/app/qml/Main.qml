@@ -55,6 +55,8 @@ ApplicationWindow {
     /// in their tabs (ADR-0160).
     readonly property ScoreDocument score: documents.current
     readonly property bool hasScore: score.pageCount > 0
+    /// There is a caret for the commands that act at it.
+    readonly property bool atCaret: hasScore && score.caretPage >= 0
     /// Pages or one continuous scroll (ADR-0057): the window's choice, which
     /// every song shown takes.
     property bool continuous: false
@@ -755,6 +757,64 @@ ApplicationWindow {
         document: score
     }
 
+    /// Gives the caret's measure the break `kind` (a ScoreDocument.Break), or
+    /// lets it fall where the layout puts it when the measure has it already.
+    function toggleBreak(kind: int) {
+        score.setCaretBreak(score.caretBreak === kind ? ScoreDocument.Auto : kind);
+    }
+
+    // Clears the layout adjustments (ADR-0152) of the selected measures or of
+    // every measure of the staves shown, saying how many it clears.
+    AppDialog {
+        id: clearLayoutDialog
+
+        /// The selected measures rather than every measure.
+        property bool selected: false
+        readonly property var counts: visible ? score.layoutAdjustmentCount(selected) : ({})
+
+        objectName: "clearLayoutDialog"
+        anchors.centerIn: parent
+        width: Math.min(460, window.width - 48)
+        modal: true
+        title: qsTr("Clear layout adjustments")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAboutToShow: selected = score.hasSelection
+        onAccepted: score.clearLayoutAdjustments(selected)
+
+        ColumnLayout {
+            width: clearLayoutDialog.availableWidth
+            spacing: 12
+
+            SegmentedControl {
+                objectName: "clearLayoutRange"
+                labels: [qsTr("Selected measures"), score.track < 0
+                                                     ? qsTr("Every track") : qsTr("This track")]
+                enabledChoices: [score.hasSelection, true]
+                currentIndex: clearLayoutDialog.selected ? 0 : 1
+                onActivated: index => clearLayoutDialog.selected = index === 0
+            }
+            Label {
+                objectName: "clearLayoutCount"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.ink
+                text: {
+                    const counts = clearLayoutDialog.counts;
+                    if ((counts.total ?? 0) === 0)
+                        return qsTr("There are no layout adjustments to clear here.");
+                    const parts = [];
+                    if (counts.room > 0)
+                        parts.push(qsTr("room before %n beat(s)", "", counts.room));
+                    if (counts.spacing > 0)
+                        parts.push(qsTr("the spacing of %n measure(s)", "", counts.spacing));
+                    if (counts.breaks > 0)
+                        parts.push(qsTr("%n break(s)", "", counts.breaks));
+                    return qsTr("This clears %1.").arg(parts.join(", "));
+                }
+            }
+        }
+    }
+
     UpdatesDialog {
         id: updatesDialog
 
@@ -1063,10 +1123,109 @@ ApplicationWindow {
                     }
                 }
 
+                // The layout adjustments at the caret (ADR-0152), each one undo
+                // step; the Shortcuts at the end of the window give the keys.
                 AppMenu {
                     objectName: "layoutMenu"
                     title: qsTr("&Layout")
 
+                    AppMenuItem {
+                        objectName: "moreRoomItem"
+                        text: qsTr("More room before the beat")
+                        keys: KeyNames.native("Alt+Right")
+                        enabled: window.atCaret
+                        onTriggered: score.changeRoom(1)
+                    }
+                    AppMenuItem {
+                        objectName: "lessRoomItem"
+                        text: qsTr("Less room before the beat")
+                        keys: KeyNames.native("Alt+Left")
+                        enabled: window.atCaret
+                        onTriggered: score.changeRoom(-1)
+                    }
+                    AppMenuItem {
+                        objectName: "noRoomItem"
+                        text: qsTr("No room before the beat")
+                        keys: KeyNames.native("Alt+0")
+                        enabled: window.atCaret && score.caretRoom !== 0
+                        onTriggered: score.removeRoom()
+                    }
+                    AppMenuSeparator {}
+                    AppMenuItem {
+                        objectName: "looserItem"
+                        text: qsTr("Looser measure")
+                        keys: KeyNames.native("Ctrl+Alt+Right")
+                        enabled: window.atCaret
+                        onTriggered: score.changeMeasureSpacing(10)
+                    }
+                    AppMenuItem {
+                        objectName: "tighterItem"
+                        text: qsTr("Tighter measure")
+                        keys: KeyNames.native("Ctrl+Alt+Left")
+                        enabled: window.atCaret
+                        onTriggered: score.changeMeasureSpacing(-10)
+                    }
+                    AppMenuItem {
+                        objectName: "spacedAsOthersItem"
+                        text: qsTr("Measure spaced as the others")
+                        keys: KeyNames.native("Ctrl+Alt+0")
+                        enabled: window.atCaret
+                        onTriggered: score.resetMeasureSpacing()
+                    }
+                    AppMenuSeparator {}
+                    AppMenuItem {
+                        objectName: "systemBreakItem"
+                        text: qsTr("Start a system here")
+                        keys: KeyNames.native("Ctrl+Return")
+                        enabled: window.atCaret && score.caretMeasure > 0
+                        chosen: enabled && score.caretBreak === ScoreDocument.System
+                        onTriggered: window.toggleBreak(ScoreDocument.System)
+                    }
+                    AppMenuItem {
+                        objectName: "pageBreakItem"
+                        text: qsTr("Start a page here")
+                        keys: KeyNames.native("Ctrl+Shift+Return")
+                        enabled: window.atCaret && score.caretMeasure > 0
+                        chosen: enabled && score.caretBreak === ScoreDocument.Page
+                        onTriggered: window.toggleBreak(ScoreDocument.Page)
+                    }
+                    AppMenuItem {
+                        objectName: "keepItem"
+                        text: qsTr("Keep with the measure before")
+                        keys: KeyNames.native("Alt+Return")
+                        enabled: window.atCaret && score.caretMeasure > 0
+                        chosen: enabled && score.caretBreak === ScoreDocument.Keep
+                        onTriggered: window.toggleBreak(ScoreDocument.Keep)
+                    }
+                    AppMenuItem {
+                        objectName: "autoBreakItem"
+                        text: qsTr("Break as it falls")
+                        enabled: window.atCaret && score.caretMeasure > 0
+                        chosen: enabled && score.caretBreak === ScoreDocument.Auto
+                        onTriggered: score.setCaretBreak(ScoreDocument.Auto)
+                    }
+                    AppMenuSeparator {}
+                    AppMenuItem {
+                        objectName: "lockBreaksItem"
+                        text: score.hasSelection ? qsTr("Lock the system breaks of the selection")
+                                                 : qsTr("Lock the system breaks")
+                        enabled: window.atCaret && !score.busy
+                        onTriggered: score.lockBreaks()
+                    }
+                    AppMenuItem {
+                        objectName: "unlockBreaksItem"
+                        text: score.hasSelection ? qsTr("Unlock the system breaks of the selection")
+                                                 : qsTr("Unlock the system breaks")
+                        enabled: window.atCaret
+                        onTriggered: score.unlockBreaks()
+                    }
+                    AppMenuItem {
+                        objectName: "clearLayoutItem"
+                        text: qsTr("Clear layout adjustments…")
+                        enabled: window.atCaret
+                        onTriggered: clearLayoutDialog.open()
+                    }
+                    AppMenuSeparator {}
                     AppMenuItem {
                         text: qsTr("Layout settings…")
                         enabled: window.hasScore
@@ -1754,6 +1913,53 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+Q"
         onActivated: window.close()
+    }
+    // The Layout menu's keys (ADR-0152); held down, they repeat through the
+    // layout lane, which lays out only the newest request (ADR-0110).
+    Shortcut {
+        sequence: "Alt+Right"
+        enabled: window.atCaret
+        onActivated: score.changeRoom(1)
+    }
+    Shortcut {
+        sequence: "Alt+Left"
+        enabled: window.atCaret
+        onActivated: score.changeRoom(-1)
+    }
+    Shortcut {
+        sequence: "Alt+0"
+        enabled: window.atCaret
+        onActivated: score.removeRoom()
+    }
+    Shortcut {
+        sequence: "Ctrl+Alt+Right"
+        enabled: window.atCaret
+        onActivated: score.changeMeasureSpacing(10)
+    }
+    Shortcut {
+        sequence: "Ctrl+Alt+Left"
+        enabled: window.atCaret
+        onActivated: score.changeMeasureSpacing(-10)
+    }
+    Shortcut {
+        sequence: "Ctrl+Alt+0"
+        enabled: window.atCaret
+        onActivated: score.resetMeasureSpacing()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Return", "Ctrl+Enter"]
+        enabled: window.atCaret
+        onActivated: window.toggleBreak(ScoreDocument.System)
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+Return", "Ctrl+Shift+Enter"]
+        enabled: window.atCaret
+        onActivated: window.toggleBreak(ScoreDocument.Page)
+    }
+    Shortcut {
+        sequences: ["Alt+Return", "Alt+Enter"]
+        enabled: window.atCaret
+        onActivated: window.toggleBreak(ScoreDocument.Keep)
     }
     Shortcut {
         sequences: [StandardKey.Close]

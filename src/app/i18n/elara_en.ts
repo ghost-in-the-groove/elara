@@ -30,6 +30,27 @@
             <numerusform>Main has %n changes this build lacks.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>room before %n beat(s)</source>
+        <translation>
+            <numerusform>room before %n beat</numerusform>
+            <numerusform>room before %n beats</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>the spacing of %n measure(s)</source>
+        <translation>
+            <numerusform>the spacing of %n measure</numerusform>
+            <numerusform>the spacing of %n measures</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n break(s)</source>
+        <translation>
+            <numerusform>%n break</numerusform>
+            <numerusform>%n breaks</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>SongPane</name>

@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The layout adjustments at the caret (ADR-0152), as the Layout menu makes
+// them: room before the caret's column, a looser or tighter measure, the
+// break before the caret's measure, the system breaks locked as the pages
+// show them, and the adjustments of a range counted and cleared. Each is one
+// undo step, in the measure layouts of the staves shown: the track's when one
+// track is shown, the song's when every track is.
+#include <elara/core/measure_layout.hpp>
+#include <elara/core/song.hpp>
+
+#include "score_document.hpp"
+#include "songs_to_edit.hpp"
+#include <QString>
+#include <QVariantMap>
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstddef>
+#include <optional>
+
+namespace {
+
+using elara::app::ScoreDocument;
+using elara::app::testing::SongToEdit;
+using elara::core::Break;
+using elara::core::LayoutScope;
+using elara::core::MeasureLayout;
+
+// The layout of measure `measure` in `scope`, as the song holds it.
+MeasureLayout layoutOf(const ScoreDocument& score, LayoutScope scope, std::size_t measure) {
+    return score.song()->measureLayout(scope, measure);
+}
+
+// The first measure of each system of the pages shown.
+std::vector<std::size_t> systemStarts(const ScoreDocument& score) {
+    std::vector<std::size_t> starts;
+    for (int p = 0; p < score.pageCount(); ++p) {
+        for (const elara::notation::SystemBox& system : score.page(p)->systems) {
+            starts.push_back(system.firstMeasure);
+        }
+    }
+    return starts;
+}
+
+int count(const QVariantMap& counts, const char* kind) {
+    return counts.value(QString::fromLatin1(kind)).toInt();
+}
+
+} // namespace
+
+TEST_CASE("layout adjustments: room before the caret's column, a quarter staff space a step") {
+    SongToEdit song("new");
+    song.score.typeDigit(5);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretRoom() == 0);
+
+    song.score.changeRoom(1);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretRoom() == 1);
+    CHECK(song.score.undoName() == QStringLiteral("Set room"));
+    song.score.changeRoom(1);
+    song.score.changeRoom(-3);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretRoom() == -1);
+    // Never past the least or the most room a beat takes.
+    for (int i = 0; i < 12; ++i) {
+        song.score.changeRoom(-1);
+    }
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretRoom() == elara::core::Beat::kMinRoom);
+
+    song.score.removeRoom();
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretRoom() == 0);
+    CHECK(song.score.undoName() == QStringLiteral("Remove room"));
+    song.score.undo();
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretRoom() == elara::core::Beat::kMinRoom);
+}
+
+TEST_CASE("layout adjustments: the caret's measure, or the selected ones, looser or tighter") {
+    SongToEdit song("new");
+    const LayoutScope track = LayoutScope::ofTrack(0); // one track shown
+    song.score.changeMeasureSpacing(10);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretSpacing() == 110);
+    CHECK(layoutOf(song.score, track, 0).spacing == 110);
+    CHECK(song.score.undoName() == QStringLiteral("Change measure spacing"));
+
+    song.score.extendSelection(2); // measures 1 to 3
+    song.score.changeMeasureSpacing(-10);
+    REQUIRE(song.laidOut());
+    CHECK(layoutOf(song.score, track, 0).spacing == 100);
+    CHECK(layoutOf(song.score, track, 1).spacing == 90);
+    CHECK(layoutOf(song.score, track, 2).spacing == 90);
+    CHECK(layoutOf(song.score, track, 3).spacing == 100);
+
+    song.score.clearSelection();
+    for (int i = 0; i < 20; ++i) {
+        song.score.changeMeasureSpacing(10);
+    }
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretSpacing() == MeasureLayout::kMaxSpacing);
+    song.score.resetMeasureSpacing();
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretSpacing() == 100);
+}
+
+TEST_CASE("layout adjustments: the caret's measure starts a system or a page, or keeps") {
+    SongToEdit song("new");
+    const LayoutScope track = LayoutScope::ofTrack(0);
+    // The first measure starts the song: nothing to break.
+    song.score.setCaretBreak(static_cast<int>(Break::System));
+    REQUIRE(song.laidOut());
+    CHECK_FALSE(song.score.modified());
+
+    song.score.caretToMeasure(2);
+    song.score.setCaretBreak(static_cast<int>(Break::System));
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretBreak() == static_cast<int>(Break::System));
+    CHECK(layoutOf(song.score, track, 2).breakBefore == Break::System);
+    const std::vector<std::size_t> starts = systemStarts(song.score);
+    CHECK(std::ranges::find(starts, std::size_t{2}) != starts.end());
+
+    song.score.setCaretBreak(static_cast<int>(Break::Page));
+    REQUIRE(song.laidOut());
+    CHECK(song.score.pageCount() == 2);
+    song.score.setCaretBreak(static_cast<int>(Break::Keep));
+    song.score.setCaretBreak(static_cast<int>(Break::Auto));
+    REQUIRE(song.laidOut());
+    CHECK(layoutOf(song.score, track, 2).breakBefore == Break::Auto);
+    CHECK(song.score.pageCount() == 1);
+    // Four undo steps.
+    for (int i = 0; i < 4; ++i) {
+        song.score.undo();
+    }
+    REQUIRE(song.laidOut());
+    CHECK(song.unchanged());
+}
+
+TEST_CASE("layout adjustments: locking keeps the systems shown; unlocking lets them go") {
+    SongToEdit song("new");
+    song.score.setMeasureCount(40);
+    REQUIRE(song.laidOut());
+    const std::vector<std::size_t> starts = systemStarts(song.score);
+    REQUIRE(starts.size() > 2);
+
+    song.score.lockBreaks();
+    REQUIRE(song.laidOut());
+    CHECK(song.score.undoName() == QStringLiteral("Lock system breaks"));
+    const LayoutScope track = LayoutScope::ofTrack(0);
+    CHECK(layoutOf(song.score, track, starts[1]).breakBefore == Break::System);
+    CHECK(layoutOf(song.score, track, starts[1] + 1).breakBefore == Break::Keep);
+    CHECK(systemStarts(song.score) == starts);
+
+    song.score.unlockBreaks();
+    REQUIRE(song.laidOut());
+    CHECK(song.score.undoName() == QStringLiteral("Unlock system breaks"));
+    CHECK(layoutOf(song.score, track, starts[1]).breakBefore == Break::Auto);
+    CHECK(systemStarts(song.score) == starts);
+
+    // The selected measures alone.
+    song.score.caretToMeasure(static_cast<int>(starts[1]));
+    song.score.extendSelection(1);
+    song.score.lockBreaks();
+    REQUIRE(song.laidOut());
+    CHECK(layoutOf(song.score, track, starts[1]).breakBefore == Break::System);
+    CHECK(layoutOf(song.score, track, starts[2]).breakBefore == Break::Auto);
+}
+
+TEST_CASE("layout adjustments: counted and cleared in the selection or every measure") {
+    SongToEdit song("new");
+    song.score.typeDigit(3);
+    song.score.changeRoom(2);
+    song.score.caretToMeasure(1);
+    song.score.changeMeasureSpacing(20);
+    song.score.caretToMeasure(3);
+    song.score.setCaretBreak(static_cast<int>(Break::System));
+    REQUIRE(song.laidOut());
+
+    const QVariantMap all = song.score.layoutAdjustmentCount(false);
+    CHECK(count(all, "room") == 1);
+    CHECK(count(all, "spacing") == 1);
+    CHECK(count(all, "breaks") == 1);
+    CHECK(count(all, "total") == 3);
+    // The selection: measures 1 and 2.
+    song.score.caretToMeasure(1);
+    song.score.extendSelection(1);
+    const QVariantMap selected = song.score.layoutAdjustmentCount(true);
+    CHECK(count(selected, "total") == 1);
+    CHECK(count(selected, "spacing") == 1);
+
+    song.score.clearLayoutAdjustments(true);
+    REQUIRE(song.laidOut());
+    CHECK(count(song.score.layoutAdjustmentCount(false), "total") == 2);
+    CHECK(song.score.undoName() == QStringLiteral("Clear layout adjustments"));
+    song.score.clearLayoutAdjustments(false);
+    REQUIRE(song.laidOut());
+    CHECK(count(song.score.layoutAdjustmentCount(false), "total") == 0);
+    song.score.undo();
+    song.score.undo();
+    REQUIRE(song.laidOut());
+    CHECK(count(song.score.layoutAdjustmentCount(false), "total") == 3);
+}
+
+TEST_CASE("layout adjustments: every track shown adjusts the song's measures") {
+    SongToEdit song("band.gp");
+    song.score.setTrack(ScoreDocument::kAllTracks);
+    REQUIRE(song.laidOut());
+    song.score.changeMeasureSpacing(10);
+    REQUIRE(song.laidOut());
+    CHECK(layoutOf(song.score, LayoutScope::song(), 0).spacing == 110);
+    CHECK(layoutOf(song.score, LayoutScope::ofTrack(0), 0).spacing == 100);
+    CHECK(song.score.caretSpacing() == 110);
+
+    song.score.setTrack(0);
+    REQUIRE(song.laidOut());
+    CHECK(song.score.caretSpacing() == 100);
+}

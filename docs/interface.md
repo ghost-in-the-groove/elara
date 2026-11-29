@@ -54,9 +54,19 @@ a long stretch. So:
 | Command palette | `CommandPalette.qml` | Every command by name, with its keys (Ctrl+E, ADR-0135): the menus' items, the entry tools, the note effects, the places to go and the tracks. It floats at the top of the window only while asked for, like a popup of the caret. |
 
 The menus are File, Edit, View, Layout, Sound and Help. Layout holds the
-song's layout settings (ADR-0153): a dialog with the paper, the staff space,
-the margins, the spacing, the least distances between staves and between
-systems and the last system's fill, changed as one undo step on OK.
+layout adjustments at the caret (ADR-0152), each one undo step in the measure
+layouts of the staves shown, with no mode to enter: more or less room before
+the caret's column (Alt+Right, Alt+Left; none, Alt+0), a looser or tighter
+measure, the caret's or the selected ones (Ctrl+Alt+Right, Ctrl+Alt+Left; as
+the others, Ctrl+Alt+0), a system or a page started at the caret's measure or
+the measure kept with the one before (Ctrl+Return, Ctrl+Shift+Return,
+Alt+Return; pressed again, the break falls where the layout puts it), the
+system breaks locked as the pages show them or unlocked, and Clear layout
+adjustments…, a dialog that says how many it clears in the selection or every
+measure. Last comes the song's layout settings (ADR-0153): a dialog with the
+paper, the staff space, the margins, the spacing, the least distances between
+staves and between systems and the last system's fill, changed as one undo
+step on OK.
 
 Narrow windows drop what is offered elsewhere, never overlap: the command bar
 gives up the file tools, then the tempo and the time readings, then the
