@@ -132,23 +132,6 @@ int floorDiv(int a, int b) {
     return a >= 0 ? a / b : -((-a + b - 1) / b);
 }
 
-int topLineIndex(Clef clef) {
-    switch (clef) {
-    case Clef::Bass:
-    case Clef::Bass8vb:
-        return 26; // A3
-    case Clef::Alto:
-        return 32; // G4
-    case Clef::Tenor:
-        return 30; // E4
-    case Clef::Treble:
-    case Clef::Treble8vb:
-    case Clef::Percussion:
-        break;
-    }
-    return kTrebleTopLine;
-}
-
 double yOf(int step) {
     return step * 0.5;
 }

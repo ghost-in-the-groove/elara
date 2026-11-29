@@ -75,6 +75,7 @@ struct RenderOptions {
     double cursorAt = -1.0;       // seconds; negative for no cursor
     std::vector<double> timeAt;   // page (from 0), x and y in staff spaces; empty for none
     std::vector<double> symbolAt; // the same, for the symbol drawn there
+    std::vector<double> noteAt;   // the same, for the note a click puts there (ADR-0200)
 };
 
 /// The playback cursor at `seconds`, as JSON ("null" when no page shows the
@@ -304,6 +305,45 @@ CursorReport symbolReport(std::span<const notation::DisplayList> pages,
             .text = std::format("symbol at page {}, x {}, y {}: {} of measure {}\n",
                                 jsonNumber(page + 1.0), jsonNumber(x), jsonNumber(y),
                                 notation::roleName(symbol->role), symbol->measure + 1)};
+}
+
+/// The note a click at `at` (page, x, y) puts on a standard staff (ADR-0200),
+/// as JSON, with "written" null when it puts none there.
+CursorReport noteReport(const core::Song& song, std::span<const notation::DisplayList> pages,
+                        const notation::EngravingFont& font, std::span<const double> at) {
+    const double page = at[0];
+    const double x = at[1];
+    const double y = at[2];
+    std::optional<notation::NotePlace> place;
+    if (page >= 0.0 && page == std::floor(page) && page < static_cast<double>(pages.size())) {
+        place = notation::notePlaceAt(pages[static_cast<std::size_t>(page)], song, {x, y},
+                                      core::Caret{}, font);
+    }
+    JsonWriter out;
+    out.beginObject().field("page", page).field("x", x).field("y", y).key("written");
+    if (!place) {
+        out.null().endObject();
+        return {.json = out.text(),
+                .text = std::format("note at page {}, x {}, y {}: none there\n",
+                                    jsonNumber(page + 1.0), jsonNumber(x), jsonNumber(y))};
+    }
+    const int octave = place->written >= 0 ? place->written / 7 : -((-place->written + 6) / 7);
+    const std::string written = std::format(
+        "{}{}", "CDEFGAB"[static_cast<std::size_t>(place->written - 7 * octave)], octave);
+    out.string(written)
+        .field("track", place->caret.track)
+        .field("staff", place->caret.staff)
+        .field("measure", place->caret.measure)
+        .field("beat", place->caret.beat)
+        .key("head");
+    out.beginArray().value(place->head.x).value(place->head.y).endArray();
+    out.endObject();
+    return {.json = out.text(),
+            .text = std::format("note at page {}, x {}, y {}: {} on measure {}, beat {}, track {}, "
+                                "staff {}\n",
+                                jsonNumber(page + 1.0), jsonNumber(x), jsonNumber(y), written,
+                                place->caret.measure + 1, place->caret.beat + 1,
+                                place->caret.track + 1, place->caret.staff + 1)};
 }
 
 void writePoint(JsonWriter& json, const notation::Point& p) {
@@ -759,6 +799,9 @@ int runRender(bool json, RenderOptions options) {
         if (!options.symbolAt.empty()) {
             out.key("symbolAt").raw(symbolReport(pages, *font, options.symbolAt).json);
         }
+        if (!options.noteAt.empty()) {
+            out.key("noteAt").raw(noteReport(*song, pages, *font, options.noteAt).json);
+        }
         if (options.issues) {
             out.key("issues").raw(issuesReport(pages, *font, laidOut, layouts).json);
         }
@@ -830,6 +873,9 @@ int runRender(bool json, RenderOptions options) {
     }
     if (!options.symbolAt.empty()) {
         std::cout << symbolReport(pages, *font, options.symbolAt).text;
+    }
+    if (!options.noteAt.empty()) {
+        std::cout << noteReport(*song, pages, *font, options.noteAt).text;
     }
     if (options.issues) {
         std::cout << issuesReport(pages, *font, laidOut, layouts).text;
@@ -916,6 +962,11 @@ void addRenderCommands(CLI::App& app, Context& context) {
                      "Report the symbol drawn at PAGE X Y that is edited where it is drawn: a "
                      "clef, a key or time signature, a tempo mark, a section, a chord symbol or "
                      "a beat's text")
+        ->expected(3);
+    render
+        ->add_option("--note-at", options->noteAt,
+                     "Report the note a click at PAGE X Y puts on a standard staff: where it is "
+                     "written, its measure and beat, and the centre of its notehead")
         ->expected(3);
     render->add_flag("--no-credits", options->noCredits,
                      "Leave out the title, credits and page numbers");
