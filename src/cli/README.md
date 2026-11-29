@@ -50,7 +50,8 @@ elara-cli [--json] render <FILE> [--track 0] [--staff 0 | --tracks all|0,2] [--f
                            [--paper a4|letter] [--staff-space 1.75] [--fit-staves] [--margin 15]
                            [--width W] [--measures-per-system N] [--no-credits] [--svg OUT] [--pdf OUT]
                            [--cursor-at SECONDS] [--time-at PAGE X Y]
-                           [--symbol-at PAGE X Y] [--issues] [--marks] [--gaps]
+                           [--symbol-at PAGE X Y] [--note-at PAGE X Y]
+                           [--issues] [--marks] [--gaps]
 ```
 
 `pitch` accepts text (`F#3`, `Bb2`, `Cx4`) or a MIDI number and prints the
@@ -158,6 +159,11 @@ they are drawn (a clef, a key or time signature, a tempo mark, a section, a
 chord symbol, a beat's text; ADR-0130), the measure it was laid out for, the
 box round its ink as `[x, y, width, height]` and the staff it is on as
 `{"track", "staff"}`; `role` is `null` where there is none.
+`--note-at PAGE X Y` adds `"noteAt": {"page", "x", "y", "written", "track",
+"staff", "measure", "beat", "head"}`: the note a click there puts on a
+standard staff (ADR-0200), `written` as the staff writes it (`"E5"`), on the
+beat `caretAt()` picks, with the centre of its notehead as `[x, y]`;
+`written` is `null` on tablature, on a drum staff and away from the music.
 `--issues` adds `"issues": [{"kind", "page", "measure", "roles", "box"}]`: what
 the layout could not keep (ADR-0150). An `overlap` names the two roles whose
 ink goes into each other (noteheads, accidentals, fret numbers, syllables,
@@ -330,7 +336,9 @@ takes it to that voice of its measure (typing then goes there), `right`, `left`,
 string (adding a beat of the input duration on the free slot after the last
 beat of a short measure), `pitch <C..B> [add]` types a note name in the
 octave nearest the previous note (with `add`, above the beat's highest note;
-on tablature on the nearest string that reaches it, ADR-0034), `shift
+on tablature on the nearest string that reaches it, ADR-0034), and with an
+octave (`pitch E5 [add]`) puts the note where the staff writes it, as a
+click does, joining a chord in its place among the notes (ADR-0200), `shift
 <semitones>` moves the caret's note, `string <up|down>` moves it to the
 nearest free string above or below that plays its pitch, with the notes tied
 to it, the caret following, `duration <d>` sets the input duration and

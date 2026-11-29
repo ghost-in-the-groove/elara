@@ -3,6 +3,7 @@
 #include <elara/notation/caret.hpp>
 
 #include "drum_map.hpp"
+#include "layout_common.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -281,8 +282,16 @@ std::vector<GapMark> gapMarks(const DisplayList& list, const core::Song& song,
     return marks;
 }
 
-std::optional<core::Caret> caretAt(const DisplayList& list, const core::Song& song, Point point,
-                                   const core::Caret& current, const EngravingFont& font) {
+namespace {
+
+// The caret a click at `point` picks, and the staff box it picks it on.
+struct Picked {
+    core::Caret caret;
+    const StaffBox* staff = nullptr;
+};
+
+std::optional<Picked> pick(const DisplayList& list, const core::Song& song, Point point,
+                           const core::Caret& current, const EngravingFont& font) {
     // The measure under the point: nearest across, then up and down.
     const MeasureBox* box = nullptr;
     double bestAcross = std::numeric_limits<double>::max();
@@ -344,7 +353,42 @@ std::optional<core::Caret> caretAt(const DisplayList& list, const core::Song& so
             caret.beat = beat;
         }
     }
-    return core::clampCaret(song, caret);
+    return Picked{.caret = core::clampCaret(song, caret), .staff = staff};
+}
+
+} // namespace
+
+std::optional<core::Caret> caretAt(const DisplayList& list, const core::Song& song, Point point,
+                                   const core::Caret& current, const EngravingFont& font) {
+    const std::optional<Picked> picked = pick(list, song, point, current, font);
+    if (!picked) {
+        return std::nullopt;
+    }
+    return picked->caret;
+}
+
+std::optional<NotePlace> notePlaceAt(const DisplayList& list, const core::Song& song, Point point,
+                                     const core::Caret& current, const EngravingFont& font) {
+    const std::optional<Picked> picked = pick(list, song, point, current, font);
+    if (!picked || picked->staff->view == StaffView::Tablature ||
+        drumStaff(song, picked->caret.track, picked->caret.staff)) {
+        return std::nullopt;
+    }
+    const core::Caret& caret = picked->caret;
+    const StaffBox& staff = *picked->staff;
+    const double half = lineSpace(staff) / 2;
+    const auto step = static_cast<int>(std::lround((point.y - staff.y) / half));
+    const core::Clef clef = song.track(caret.track).staff(caret.staff).clefAt(caret.measure);
+    const MeasureBox* box = measureBox(list, caret.measure);
+    const core::Voice& voice =
+        song.track(caret.track).staff(caret.staff).measure(caret.measure).voices[caret.voice];
+    const core::Fraction length = song.measureHeader(caret.measure).timeSignature.measureLength();
+    return NotePlace{
+        .caret = caret,
+        .written = detail::topLineIndex(clef) - step,
+        .head = {centreX(list, *box, slotOf(voice, caret.beat), length, font),
+                 staff.y + step * half},
+    };
 }
 
 } // namespace elara::notation
