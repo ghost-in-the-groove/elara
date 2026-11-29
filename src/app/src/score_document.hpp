@@ -78,6 +78,9 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(QStringList trackNames READ trackNames NOTIFY songChanged)
     Q_PROPERTY(QStringList importWarnings READ importWarnings NOTIFY importWarningsChanged)
     Q_PROPERTY(int measureCount READ measureCount NOTIFY songChanged)
+    /// The song's named loops (ADR-0197): each {name, first, last}, measures
+    /// counted from 0, in the order of their measures.
+    Q_PROPERTY(QVariantList loops READ loops NOTIFY songChanged)
     /// The verses a staff sings at most (ADR-0084).
     Q_PROPERTY(int maxVerses READ maxVerses CONSTANT)
     Q_PROPERTY(double duration READ duration NOTIFY sequenceChanged)
@@ -561,6 +564,18 @@ public:
     /// Names the section that starts at `measure`, trimmed, as one undo step
     /// ("Change section"); an empty name takes it off.
     Q_INVOKABLE void setSection(int measure, const QString& name);
+    /// Saves measures `first` to `last` as the loop `name`, trimmed, in place
+    /// of one of that name (core::saveLoop(), ADR-0197), as one undo step
+    /// ("Save loop"), and says so; an empty name or measures outside the song
+    /// are refused.
+    Q_INVOKABLE void saveLoop(const QString& name, int first, int last);
+    /// Takes away the loop `name`, as one undo step ("Remove loop").
+    Q_INVOKABLE void removeLoop(const QString& name);
+    /// When measures `first` to `last` play as a loop, in seconds of the
+    /// sequence playback plays: [from, to], from the first time `first` plays
+    /// (audio::Sequence::passage()); empty when they never do, or before the
+    /// song is sequenced.
+    Q_INVOKABLE [[nodiscard]] QVariantList loopSpan(int first, int last) const;
     /// Adds or removes measures at the end of the song.
     Q_INVOKABLE void setMeasureCount(int count);
     /// Adds a track of an instrument preset at the end and shows it.
@@ -730,6 +745,7 @@ public:
     /// Selected measures (ADR-0036): from an anchor, where the selection
     /// started, to the caret's measure. 0-based; -1 without a selection.
     [[nodiscard]] bool hasSelection() const { return session_.hasSelection(); }
+    [[nodiscard]] QVariantList loops() const;
     [[nodiscard]] int selectionFirst() const;
     [[nodiscard]] int selectionLast() const;
     /// Changes whenever the selection or its place on the pages does.
