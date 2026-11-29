@@ -99,6 +99,25 @@ TEST_CASE("fret entry: a second digit too late starts a fret of its own") {
     CHECK(entry.editor.fretAtCaret() == 1);
 }
 
+TEST_CASE("fret entry: the second digit's time can be longer, or none") {
+    Entry entry;
+    CHECK(entry.score.secondDigitTime() == ScoreDocument::kTwoDigitMilliseconds);
+    int told = 0;
+    QObject::connect(&entry.score, &ScoreDocument::secondDigitTimeChanged, [&told] { ++told; });
+    entry.score.setSecondDigitTime(0); // until another key
+    entry.score.setSecondDigitTime(0);
+    CHECK(told == 1);
+    CHECK(entry.score.secondDigitTime() == 0);
+    entry.score.typeDigit(1, kStart);
+    entry.score.typeDigit(5, kStart + std::chrono::seconds(30));
+    CHECK(entry.editor.fretAtCaret() == 15);
+
+    entry.score.setSecondDigitTime(1500);
+    CHECK(entry.score.session().twoDigitWindow() == std::chrono::milliseconds(1500));
+    entry.score.setSecondDigitTime(-1); // none below zero
+    CHECK(entry.score.secondDigitTime() == 0);
+}
+
 TEST_CASE("fret entry: frets are typed only on a track with strings") {
     Entry piano("piano");
     CHECK_FALSE(piano.editor.caretFretted());
