@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -111,6 +112,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "breath <comma|caesura|none>",
     "chord <name|none>",
     "text <words|none>",
+    "room <spaces|none>",
     "lyrics <verse> <measure> <text>",
     "lyrics <verse> none",
     "clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>",
@@ -651,6 +653,20 @@ bool runEntryStep(Document& doc, const Step& step, core::EditSession& session) {
     } else if (verb == "text") { // text <words> | text none: above the caret's beat (ADR-0081)
         const std::string text = step.rest(1);
         edit = setBeatText(song, session.caret(), text == "none" ? std::string() : text);
+    } else if (verb == "room") { // room <spaces> | room none: before the caret's beat (ADR-0152)
+        int quarters = 0;
+        if (step.word(1) != "none") {
+            const double spaces = step.decimal(1);
+            const double scaled = spaces * 4.0;
+            if (std::trunc(scaled) != scaled || scaled < Beat::kMinRoom ||
+                scaled > Beat::kMaxRoom) {
+                throw StepSyntaxError(
+                    std::format("room: a multiple of 0.25 from {} to {}, or none, not {}",
+                                Beat::kMinRoom / 4.0, Beat::kMaxRoom / 4.0, step.word(1)));
+            }
+            quarters = static_cast<int>(scaled);
+        }
+        edit = setRoom(song, session.caret(), quarters);
     } else if (verb == "lyrics") { // lyrics <verse> <measure> <text> | lyrics <verse> none
         const std::size_t verse = step.index(1);
         if (verse >= kMaxVerses) {

@@ -5,6 +5,7 @@
 #include <elara/core/song.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace elara::bench {
@@ -45,6 +46,24 @@ inline elara::core::Song withBreaksEverywhere(elara::core::Song song) {
     song.setMeasureLayouts(LayoutScope::song(), everywhere());
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         song.setMeasureLayouts(LayoutScope::ofTrack(t), everywhere());
+    }
+    return song;
+}
+
+// `song` with room before every beat (ADR-0152), from 0.25 to 2 staff spaces:
+// a measure of each track changed in every beat, as many as a song holds.
+inline elara::core::Song withRoomEverywhere(elara::core::Song song) {
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        auto& track = song.track(t);
+        for (std::size_t s = 0; s < track.staffCount(); ++s) {
+            for (std::size_t m = 0; m < song.measureCount(); ++m) {
+                for (auto& voice : track.staff(s).measure(m).voices) {
+                    for (std::size_t b = 0; b < voice.beats.size(); ++b) {
+                        voice.beats[b].room = static_cast<std::int8_t>(1 + (b % 8));
+                    }
+                }
+            }
+        }
     }
     return song;
 }

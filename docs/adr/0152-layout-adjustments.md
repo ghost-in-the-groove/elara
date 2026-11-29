@@ -78,6 +78,26 @@ adjustment on.
   "measure spacing dropped", for the song and for each track.
 - `elara-cli edit` has the step `break <measure> <system|page|keep|auto>
   [track <n>]`; `dump --json` shows each scope's breaks.
+- **Room before a beat**: `Beat::room`, a signed byte in the padding after the
+  duration, so a beat is no larger (a test pins its size on every compiler),
+  in quarter staff spaces from -8 to 40 (-2 to 10 staff spaces). Whole
+  quarters keep equality exact, which the incremental layout and undo rely
+  on. A column's room is the largest positive room of the beats of the shown
+  staves that start there, or, when none is positive, the most negative. It is
+  read with the ink of the beats, a byte per beat. It goes into the space before
+  the column: the spring after the column before it, or, for the first column,
+  the measure's lead, which is all ink, so only positive room changes it. A
+  spring is `max(ideal + room, ink + max(room, 0)) + stretch × ideal` from
+  stretch 0 up and `max(ideal × (1 + stretch) + room, ink + max(room, 0))`
+  below: room is a fixed length that justification does not scale, positive
+  room goes past the ink, negative room stops at it, stretching stays linear as
+  the line breaker needs, and without room the length is what it was. Since
+  columns are shared, room moves the column on every staff of the system.
+  `setRoom(song, caret, quarters)` sets it on the caret's beat as one undo step
+  ("Set room", "Remove room") that does not change the sound; a measure that
+  differs only in room is notation only. `.elara` writes `"room":1.5` on a beat
+  in staff spaces, a multiple of 0.25, and nothing at 0; `elara-cli edit` has
+  the step `room <spaces|none>`.
 
 ## Consequences
 

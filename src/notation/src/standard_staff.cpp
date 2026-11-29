@@ -611,13 +611,18 @@ private:
         ink.clear();
         for (const Column& column : columns_) {
             Fraction longest;
+            std::int8_t room = 0;
             for (const std::size_t c : column.chords) {
                 longest = std::max(longest, chords_[c].length);
+                if (chords_[c].beat != nullptr) { // an empty measure's rest has none
+                    room = roomOf(room, chords_[c].beat->room);
+                }
             }
             ink.push_back(ColumnInk{.start = column.start,
                                     .longest = longest,
                                     .left = column.left,
-                                    .right = column.right});
+                                    .right = column.right,
+                                    .room = room});
         }
     }
 

@@ -541,6 +541,9 @@ private:
     void beat(const Beat& value) {
         out_.beginObject();
         text("duration", value.duration.toString());
+        if (value.room != 0) { // ADR-0152: in staff spaces
+            number("room", value.room / 4.0);
+        }
         if (value.chord) {
             out_.key("chord");
             chord(*value.chord);
@@ -1331,6 +1334,15 @@ private:
             fail("expected an object");
         }
         Beat beat{.duration = duration(object, "duration"), .notes = {}};
+        if (const auto room =
+                optionalNumberIn(object, "room", Beat::kMinRoom / 4.0, Beat::kMaxRoom / 4.0)) {
+            const double quarters = *room * 4.0;
+            if (std::trunc(quarters) != quarters) {
+                Scope scope(*this, "room");
+                fail(std::format("{} is not a multiple of 0.25", *room));
+            }
+            beat.room = static_cast<std::int8_t>(quarters); // ADR-0152
+        }
         if (yyjson_val* chord = optionalObject(object, "chord")) {
             Scope scope(*this, "chord");
             beat.chord = readChord(chord);
