@@ -59,7 +59,7 @@ layout adjustments at the caret (ADR-0152), each one undo step in the measure
 layouts of the staves shown, with no mode to enter: more or less room before
 the caret's column (Alt+Right, Alt+Left; none, Alt+0), a looser or tighter
 measure, the caret's or the selected ones (Ctrl+Alt+Right, Ctrl+Alt+Left; as
-the others, Ctrl+Alt+0), a system or a page started at the caret's measure or
+the others, Ctrl+Alt+Home), a system or a page started at the caret's measure or
 the measure kept with the one before (Ctrl+Return, Ctrl+Shift+Return,
 Alt+Return; pressed again, the break falls where the layout puts it), the
 system breaks locked as the pages show them or unlocked, and Clear layout
