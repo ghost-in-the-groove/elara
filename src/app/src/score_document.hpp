@@ -361,6 +361,12 @@ public:
     /// The measure playing `seconds` into the song, from 0; negative before a
     /// song is sequenced and past its end.
     Q_INVOKABLE int measureAt(double seconds) const;
+    /// The measure playback goes to after the one playing `seconds` into the
+    /// song, from 0, when it leaves the order of the page there: a repeat going
+    /// back, an ending skipped, a sign (audio::Sequence::jumpAfter(),
+    /// ADR-0198); -1 when the measure written next follows, or before a song
+    /// is sequenced.
+    Q_INVOKABLE int jumpAt(double seconds) const;
     /// When measure `measure`, from 0, starts the first time it plays, in
     /// seconds; negative before a song is sequenced and for a measure that
     /// never plays.

@@ -93,6 +93,10 @@ Item {
     readonly property int shadedMeasure: cursorShown ? document.measureAt(cursorSeconds)
                                                      : document.caretPage >= 0
                                                        ? document.caretMeasure : -1
+    /// Where playback goes after the measure playing when it leaves the order
+    /// of the page (ADR-0198), outlined while that measure plays; -1 for none.
+    readonly property int jumpMeasure: playing && cursorShown && document.pageCount > 0
+                                       ? document.jumpAt(cursorSeconds) : -1
     /// The A-B loop (ADR-0172), in seconds as the transport has it: a band over
     /// its measures while it loops, over A's while B is still to come.
     property bool looping: false
@@ -976,6 +980,47 @@ Item {
                                 radius: 3
                                 color: Qt.alpha(Theme.accent, (root.cursorShown ? 0.07 : 0.05)
                                                 * (root.darkPage ? 1.8 : 1.0))
+                            }
+
+                            // Where playback goes next when it leaves the order of
+                            // the page (ADR-0198): outlined, "Next" over its corner,
+                            // while the measure before the jump plays.
+                            Rectangle {
+                                readonly property real scale: root.unit * root.shownZoom
+                                readonly property rect box: root.jumpMeasure >= 0
+                                                            ? root.document.measureBox(
+                                                                  sheet.index, root.jumpMeasure)
+                                                            : Qt.rect(0, 0, 0, 0)
+
+                                objectName: "jumpOutline"
+                                visible: box.width > 0
+                                x: box.x * scale
+                                y: box.y * scale
+                                width: box.width * scale
+                                height: box.height * scale
+                                radius: 3
+                                color: "transparent"
+                                border.color: root.darkPage ? Theme.lilac : Theme.accent
+                                border.width: 2
+
+                                Rectangle {
+                                    x: 0
+                                    y: -height - 2
+                                    width: jumpLabel.implicitWidth + 10
+                                    height: jumpLabel.implicitHeight + 2
+                                    radius: height / 2
+                                    color: Theme.accent
+
+                                    Text {
+                                        id: jumpLabel
+
+                                        anchors.centerIn: parent
+                                        text: qsTr("Next")
+                                        font.pixelSize: Theme.fontCaption
+                                        font.bold: true
+                                        color: Theme.accentText
+                                    }
+                                }
                             }
 
                             // The A-B loop (ADR-0172): a band over the top of its
