@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <elara/core/document.hpp>
+#include <elara/core/retune.hpp>
 #include <elara/core/validation.hpp>
 #include <elara/io/musicxml.hpp>
 #include <elara/io/native_format.hpp>
@@ -1009,6 +1011,38 @@ TEST_CASE("MusicXML export: clef changes come back on their staves", "[musicxml]
     core::Song expected = song;
     expected.track(p).staff(0).measure(2).clef = std::nullopt;
     requireSame(expected, roundTrip(song));
+}
+
+TEST_CASE("MusicXML export: tuning changes come back on their measures",
+          "[musicxml][export][tuning]") {
+    // ADR-0201: a measure that retunes the strings writes the tuning in its
+    // <staff-details>; the measures after it write none.
+    core::Song song;
+    song.appendMeasures(3);
+    const std::size_t g =
+        song.addTrack(core::Track::fromPreset(*core::findInstrumentPreset("electric-guitar")));
+    const core::Duration whole(core::NoteValue::Whole);
+    for (std::size_t m = 0; m < 3; ++m) {
+        song.track(g).staff(0).measure(m).voices[0].beats = {
+            beatOf(whole, {song.track(g).staff(0).frettedNote(6, 5)})};
+    }
+    core::Document doc{std::move(song)};
+    doc.execute(core::makeTuningChange(
+        doc.song(), {.track = g, .measure = 1, .tuning = core::Tuning::preset("guitar-drop-d")}));
+    const core::Song& retuned = doc.song();
+    REQUIRE(retuned.track(g).staff(0).measure(1).voices[0].beats[0].notes[0].position->fret == 7);
+
+    const auto exported = exportMusicXml(retuned);
+    CHECK(exported.warnings.empty());
+    const std::string& xml = exported.data;
+    const auto measure = [&](int number) {
+        const auto from = xml.find(std::format(R"(<measure number="{}")", number));
+        return xml.substr(from, xml.find("</measure>", from) - from);
+    };
+    CHECK(measure(2).find("<staff-details") != std::string::npos);
+    CHECK(measure(2).find("<tuning-step>D</tuning-step>") != std::string::npos);
+    CHECK(measure(3).find("<staff-details") == std::string::npos);
+    requireSame(retuned, roundTrip(retuned));
 }
 
 TEST_CASE("MusicXML export: measure repeats come back, their music written out",
