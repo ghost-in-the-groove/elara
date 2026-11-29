@@ -16,7 +16,7 @@ Always go through the task runner (use `py` instead of `python` on Windows):
 | Command | What it does |
 |---|---|
 | `python scripts/elara.py doctor` | Check the toolchain; run first if anything fails to configure |
-| `python scripts/elara.py check` | **The gate.** Format check, architecture guard, the scripts' tests and version, build, all tests |
+| `python scripts/elara.py check` | **The gate.** Format check, architecture guard, the scripts' tests and version, build, the benchmarks built (not run), all tests |
 | `python scripts/elara.py build` | Configure (first time) and build the `dev` preset |
 | `python scripts/elara.py test -R audio` | Build, then run tests whose name matches a regex |
 | `python scripts/elara.py test --preset sanitize` | Build and run every test but the app's with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang; CI's `sanitize` job, ADR-0105) |
