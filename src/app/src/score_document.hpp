@@ -9,6 +9,7 @@
 #include <elara/core/duration.hpp>
 #include <elara/core/edit_session.hpp>
 #include <elara/core/entry.hpp>
+#include <elara/core/measure_layout.hpp>
 #include <elara/core/song.hpp>
 #include <elara/io/result.hpp>
 #include <elara/notation/display_list.hpp>
@@ -106,6 +107,14 @@ class ScoreDocument : public QObject {
     /// "staffDistance", "staffInkGap", "systemDistance" and "systemInkGap" in
     /// staff spaces, and "lastSystemFill" from 0 to 1.
     Q_PROPERTY(QVariantMap layoutSettings READ layoutSettings NOTIFY songChanged)
+    /// The room before the caret's column in quarter staff spaces, as the
+    /// staves shown read it (ADR-0152).
+    Q_PROPERTY(int caretRoom READ caretRoom NOTIFY caretChanged)
+    /// The spacing of the caret's measure in percent of its ideal spaces, and
+    /// the break before it (a Break), in the measure layouts of the staves
+    /// shown (ADR-0152).
+    Q_PROPERTY(int caretSpacing READ caretSpacing NOTIFY caretChanged)
+    Q_PROPERTY(int caretBreak READ caretBreak NOTIFY caretChanged)
     Q_PROPERTY(int timeNumerator READ timeNumerator NOTIFY songChanged)
     Q_PROPERTY(int timeDenominator READ timeDenominator NOTIFY songChanged)
     Q_PROPERTY(int keyFifths READ keyFifths NOTIFY songChanged)
@@ -176,6 +185,9 @@ public:
         StringDown
     };
     Q_ENUM(CaretMove)
+    /// The break before a measure (core::Break).
+    enum class Break : quint8 { Auto, System, Page, Keep };
+    Q_ENUM(Break)
 
     /// How long after a digit a second one makes a two-digit fret.
     static constexpr int kTwoDigitMilliseconds =
@@ -243,6 +255,8 @@ public:
     /// at once, so that two systems fit a page (ADR-0171). It follows the
     /// layout; pageSize() is in these staff spaces.
     [[nodiscard]] double staffSpace() const;
+    /// Whose measure layouts the staves shown read (notation::layoutScope()).
+    [[nodiscard]] core::LayoutScope shownScope() const;
     [[nodiscard]] int layoutMilliseconds() const { return layoutMilliseconds_; }
     /// How many times a view shown before came back with the pages it had,
     /// nothing laid out again (ADR-0175).
@@ -382,6 +396,39 @@ public:
     /// settings"); nothing when the song has them already. False, changing
     /// nothing, for an unknown name or a value out of range.
     Q_INVOKABLE bool setLayoutSettings(const QVariantMap& settings);
+
+    // ---- Layout adjustments (ADR-0152) --------------------------------------
+    // Each is one undo step in the measure layouts of the staves shown: the
+    // track's when one track is shown, the song's when every track is.
+    [[nodiscard]] int caretRoom() const;
+    [[nodiscard]] int caretSpacing() const;
+    [[nodiscard]] int caretBreak() const;
+    /// Gives the caret's column `quarters` quarter staff spaces more room
+    /// (fewer when negative), within what a beat takes, on the beat
+    /// core::setColumnRoom() picks, clearing the column's other room.
+    Q_INVOKABLE void changeRoom(int quarters);
+    /// Takes the caret's column's room away.
+    Q_INVOKABLE void removeRoom();
+    /// Spaces the selected measures, or the caret's, `percent` more (less when
+    /// negative), each from its own spacing and within what a measure takes.
+    Q_INVOKABLE void changeMeasureSpacing(int percent);
+    /// Spaces the selected measures, or the caret's, as the others.
+    Q_INVOKABLE void resetMeasureSpacing();
+    /// Gives the caret's measure the break `kind` (a Break) before it; nothing
+    /// on the first measure.
+    Q_INVOKABLE void setCaretBreak(int kind);
+    /// Locks the system breaks of the selected measures, or of every measure,
+    /// as the pages shown have them; nothing while they are being laid out.
+    Q_INVOKABLE void lockBreaks();
+    /// Lets the system breaks of the selected measures, or of every measure,
+    /// fall where the layout puts them again; page breaks stay.
+    Q_INVOKABLE void unlockBreaks();
+    /// How many layout adjustments the selected measures (or the caret's when
+    /// none is selected) hold when `selected`, every measure otherwise: "room",
+    /// "spacing", "breaks" and "total".
+    Q_INVOKABLE QVariantMap layoutAdjustmentCount(bool selected) const;
+    /// Clears what layoutAdjustmentCount() counts.
+    Q_INVOKABLE void clearLayoutAdjustments(bool selected);
     /// Change the signature from the first measure until its next change.
     Q_INVOKABLE void setTimeSignature(int numerator, int denominator);
     Q_INVOKABLE void setKeySignature(int fifths, bool minor);
@@ -749,6 +796,10 @@ private:
     /// after an unsaved change, removed once there are none.
     void keepRecovery();
     bool execute(std::unique_ptr<core::Command> command);
+    /// The measures a lock, an unlock or a count of layout adjustments acts
+    /// on, [first, last): the selected ones (the caret's when none is
+    /// selected) when `selected`, every measure otherwise.
+    [[nodiscard]] std::pair<std::size_t, std::size_t> adjustedMeasures(bool selected) const;
     /// Gives track `track` the mix changes `changes` as one undo step, unless
     /// it has them already.
     void changeMix(std::size_t track, std::vector<core::MixChange> changes);

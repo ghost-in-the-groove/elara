@@ -126,3 +126,103 @@ TEST_CASE("Room: a measure that differs only in room does not change the sound",
     doc.execute(std::make_unique<ReplaceMeasure>(0, 0, 0, louder));
     CHECK(doc.lastChanges().sound);
 }
+
+namespace {
+
+const Duration kHalf(NoteValue::Half);
+
+// guitarSong() with a second voice of two half notes in its first measure,
+// and a bass under it playing four quarter notes there.
+Song bandSong() {
+    Song song = guitarSong();
+    Staff& guitar = song.track(0).staff(0);
+    guitar.measure(0).voices[1].beats = {
+        Beat{.duration = kHalf, .notes = {guitar.frettedNote(1, 0)}},
+        Beat{.duration = kHalf, .notes = {guitar.frettedNote(1, 3)}}};
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("electric-bass")));
+    Staff& bass = song.track(1).staff(0);
+    for (int fret = 0; fret < 4; ++fret) {
+        bass.measure(0).voices[0].beats.push_back(
+            Beat{.duration = kQuarter, .notes = {bass.frettedNote(4, fret)}});
+    }
+    bass.measure(1).voices[0].beats = {Beat{.duration = kWhole}};
+    return song;
+}
+
+Caret on(std::size_t track, std::size_t voice, std::size_t beat) {
+    return Caret{.track = track, .measure = 0, .voice = voice, .beat = beat, .string = 1};
+}
+
+const Beat& beatOf(const Song& song, std::size_t track, std::size_t voice, std::size_t beat) {
+    return song.track(track).staff(0).measure(0).voices[voice].beats[beat];
+}
+
+const std::vector<std::size_t> kBoth{0, 1};
+
+} // namespace
+
+TEST_CASE("Room: a column has one room, on the caret's beat", "[core][room]") {
+    Document doc(bandSong());
+    // The bass's second beat holds room before the column at a quarter.
+    doc.execute(setRoom(doc.song(), on(1, 0, 1), 4).command);
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 1), kBoth) == 4);
+
+    Entry entry = setColumnRoom(doc.song(), on(0, 0, 1), kBoth, 6);
+    REQUIRE(entry.command != nullptr);
+    CHECK(entry.caret == on(0, 0, 1));
+    doc.execute(std::move(entry.command));
+    CHECK(beatOf(doc.song(), 0, 0, 1).room == 6);
+    CHECK(beatOf(doc.song(), 1, 0, 1).room == 0);
+    CHECK(columnRoomAt(doc.song(), on(1, 0, 1), kBoth) == 6);
+    CHECK(doc.undoName() == "Set room");
+    CHECK_FALSE(doc.lastChanges().sound);
+    doc.undo();
+    CHECK(beatOf(doc.song(), 0, 0, 1).room == 0);
+    CHECK(beatOf(doc.song(), 1, 0, 1).room == 4);
+}
+
+TEST_CASE("Room: on the free slot it goes to a beat starting there", "[core][room]") {
+    Document doc(bandSong());
+    // The guitar's first voice ends at a half: its second voice starts a beat
+    // there, which comes before the bass's.
+    doc.execute(setColumnRoom(doc.song(), on(0, 0, 2), kBoth, 4).command);
+    CHECK(beatOf(doc.song(), 0, 1, 1).room == 4);
+    CHECK(beatOf(doc.song(), 1, 0, 2).room == 0);
+    doc.undo();
+
+    // Without one in the caret's staff, the first of the staves shown.
+    Song noSecondVoice = bandSong();
+    noSecondVoice.track(0).staff(0).measure(0).voices[1].beats.clear();
+    Document alone(std::move(noSecondVoice));
+    alone.execute(setColumnRoom(alone.song(), on(0, 0, 2), kBoth, 4).command);
+    CHECK(beatOf(alone.song(), 1, 0, 2).room == 4);
+    // Where no beat of the staves shown starts, nothing changes.
+    CHECK(setColumnRoom(alone.song(), on(0, 0, 2), std::vector<std::size_t>{0}, 4).command ==
+          nullptr);
+}
+
+TEST_CASE("Room: none clears the column; tracks not shown keep theirs", "[core][room]") {
+    Document doc(bandSong());
+    doc.execute(setRoom(doc.song(), on(0, 0, 0), 2).command);
+    doc.execute(setRoom(doc.song(), on(0, 1, 0), -3).command);
+    doc.execute(setRoom(doc.song(), on(1, 0, 0), 5).command);
+    // The largest positive room, or the most negative when none is positive.
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 0), kBoth) == 5);
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 0), std::vector<std::size_t>{0}) == 2);
+
+    doc.execute(setColumnRoom(doc.song(), on(0, 0, 0), std::vector<std::size_t>{0}, 0).command);
+    CHECK(doc.undoName() == "Remove room");
+    CHECK(beatOf(doc.song(), 0, 0, 0).room == 0);
+    CHECK(beatOf(doc.song(), 0, 1, 0).room == 0);
+    CHECK(beatOf(doc.song(), 1, 0, 0).room == 5);
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 0), std::vector<std::size_t>{0}) == 0);
+
+    // Nothing to do: the column has that room on that beat alone.
+    CHECK(setColumnRoom(doc.song(), on(1, 0, 0), kBoth, 5).command == nullptr);
+    doc.execute(setRoom(doc.song(), on(1, 0, 0), -3).command);
+    CHECK(columnRoomAt(doc.song(), on(0, 0, 0), kBoth) == -3);
+    CHECK_THROWS_AS(setColumnRoom(doc.song(), on(0, 0, 0), kBoth, Beat::kMaxRoom + 1),
+                    std::out_of_range);
+    CHECK_THROWS_AS(setColumnRoom(doc.song(), on(0, 0, 0), std::vector<std::size_t>{2}, 1),
+                    std::out_of_range);
+}

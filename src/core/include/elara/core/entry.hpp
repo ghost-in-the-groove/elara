@@ -337,6 +337,26 @@ template <typename Value>
 /// The room of the caret's beat in quarter staff spaces; 0 on the free slot.
 [[nodiscard]] int roomAt(const Song& song, const Caret& caret);
 
+/// Gives the column the caret is in, the beats of the staves of `tracks` that
+/// start in the caret's measure where its beat or free slot does, `quarters`
+/// quarter staff spaces of room (ADR-0152), on one beat: the caret's; on the
+/// free slot, the first starting there in the caret's staff, voices in order,
+/// else the first in the staves of `tracks` in order. The room of the column's
+/// other beats is taken away in the same undo step, so that the column has one
+/// room ("Set room"; "Remove room" for 0, which clears the column). Nothing
+/// changes when no beat starts there or the column has that room on that beat
+/// alone. Throws std::out_of_range outside [Beat::kMinRoom, Beat::kMaxRoom] or
+/// for a track the song does not have.
+[[nodiscard]] Entry setColumnRoom(const Song& song, const Caret& caret,
+                                  std::span<const std::size_t> tracks, int quarters);
+
+/// The room of the column the caret is in, as the layout reads it from the
+/// staves of `tracks` (ADR-0152): the largest positive room of its beats, or
+/// when none is positive the most negative; 0 when no beat starts there.
+/// Throws std::out_of_range for a track the song does not have.
+[[nodiscard]] int columnRoomAt(const Song& song, const Caret& caret,
+                               std::span<const std::size_t> tracks);
+
 /// Changes the clef of the caret's staff from the caret's measure on, as one
 /// undo step ("Change clef") (ADR-0087). The staff keeps its octave: on a staff
 /// with an octave clef (a guitar's) the treble and bass clefs become their

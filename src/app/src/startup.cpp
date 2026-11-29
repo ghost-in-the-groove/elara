@@ -44,6 +44,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <utility>
 
@@ -244,6 +245,7 @@ void Startup::queueSteps() {
             queueEffectsPalette();
             queueCommands();
             queueLayoutSettings();
+            queueLayoutMenu();
             queueLayoutIssues();
         }
         return;
@@ -437,6 +439,113 @@ void Startup::queueLayoutSettings() {
     });
     steps_.emplace_back([check, onPaper] {
         check(onPaper(210.0, 297.0), "undo did not bring A4 back");
+        return false;
+    });
+}
+
+// Each command of the Layout menu (ADR-0152) from its item makes one edit at
+// the caret, named as it should be; the clear dialog counts what it clears and
+// clears it. What each edit does to the song is checked in
+// tests/app/test_layout_adjustments.cpp (ADR-0181).
+void Startup::queueLayoutMenu() {
+    const auto check = [this](bool ok, const QString& what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ = QStringLiteral("layout menu check failed: %1").arg(what);
+        }
+    };
+    steps_.emplace_back([this] {
+        score_->typeDigit(5);
+        return true;
+    });
+    // An item, the edit's name it makes and what the caret then reads.
+    struct Command {
+        const char* item;
+        const char* edit;
+        std::function<bool(const ScoreDocument&)> done;
+    };
+    const auto room = [](int quarters) {
+        return [quarters](const ScoreDocument& score) {
+            return score.caretRoom() == quarters;
+        };
+    };
+    const auto spacing = [](int percent) {
+        return [percent](const ScoreDocument& score) {
+            return score.caretSpacing() == percent;
+        };
+    };
+    const auto breaks = [](ScoreDocument::Break kind) {
+        return [kind](const ScoreDocument& score) {
+            return score.caretBreak() == static_cast<int>(kind);
+        };
+    };
+    const auto locked = [](bool lock) {
+        return [lock](const ScoreDocument& score) {
+            const int found =
+                score.layoutAdjustmentCount(false).value(QStringLiteral("breaks")).toInt();
+            return lock ? found > 0 : found == 0;
+        };
+    };
+    const std::vector<Command> commands{
+        {"moreRoomItem", "Set room", room(1)},
+        {"lessRoomItem", "Remove room", room(0)},
+        {"lessRoomItem", "Set room", room(-1)},
+        {"noRoomItem", "Remove room", room(0)},
+        {"looserItem", "Change measure spacing", spacing(110)},
+        {"tighterItem", "Change measure spacing", spacing(100)},
+        {"tighterItem", "Change measure spacing", spacing(90)},
+        {"spacedAsOthersItem", "Change measure spacing", spacing(100)},
+        {"systemBreakItem", "Change breaks", breaks(ScoreDocument::Break::System)},
+        {"pageBreakItem", "Change breaks", breaks(ScoreDocument::Break::Page)},
+        {"keepItem", "Change breaks", breaks(ScoreDocument::Break::Keep)},
+        {"autoBreakItem", "Change breaks", breaks(ScoreDocument::Break::Auto)},
+        {"lockBreaksItem", "Lock system breaks", locked(true)},
+        {"unlockBreaksItem", "Unlock system breaks", locked(false)},
+        {"looserItem", "Change measure spacing", spacing(110)},
+    };
+    for (const Command& command : commands) {
+        steps_.emplace_back([this, check, command] {
+            // Breaks go before a measure after the first.
+            if (QLatin1StringView(command.item) == QLatin1StringView("systemBreakItem")) {
+                score_->caretToMeasure(1);
+            }
+            auto* item = window_->findChild<QObject*>(QLatin1StringView(command.item));
+            check(item != nullptr, QStringLiteral("there is no %1").arg(command.item));
+            if (item != nullptr) {
+                QMetaObject::invokeMethod(item, "triggered");
+            }
+            return true;
+        });
+        steps_.emplace_back([this, check, command] {
+            check(score_->undoName() == QLatin1StringView(command.edit) && command.done(*score_),
+                  QStringLiteral("%1 made \"%2\"").arg(command.item, score_->undoName()));
+            return false;
+        });
+    }
+    steps_.emplace_back([this, check] {
+        auto* item = window_->findChild<QObject*>(QStringLiteral("clearLayoutItem"));
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("clearLayoutDialog"));
+        auto* text = window_->findChild<QObject*>(QStringLiteral("clearLayoutCount"));
+        check(item != nullptr && dialog != nullptr && text != nullptr,
+              QStringLiteral("no clear dialog"));
+        if (item == nullptr || dialog == nullptr || text == nullptr) {
+            return false;
+        }
+        QMetaObject::invokeMethod(item, "triggered");
+        check(dialog->property("visible").toBool(),
+              QStringLiteral("the clear dialog did not open"));
+        // The spacing left on one measure, said in the dialog's text, a number
+        // whatever the language.
+        const QString said = text->property("text").toString();
+        check(score_->layoutAdjustmentCount(false).value(QStringLiteral("total")).toInt() == 1 &&
+                  !dialog->property("selected").toBool() && said.contains(QLatin1Char('1')),
+              QStringLiteral("the clear dialog does not count the spacing left: %1").arg(said));
+        QMetaObject::invokeMethod(dialog, "accept");
+        return true;
+    });
+    steps_.emplace_back([this, check] {
+        check(score_->undoName() == QLatin1StringView("Clear layout adjustments") &&
+                  score_->layoutAdjustmentCount(false).value(QStringLiteral("total")).toInt() == 0,
+              QStringLiteral("OK did not clear the layout adjustments"));
         return false;
     });
 }
