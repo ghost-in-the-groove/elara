@@ -42,6 +42,22 @@ notes, the moment the player hears most: the pass must start in the new song.
 - `elara-cli trainer FILE --loop FROM TO --speeds FROM TO --step S --every N
   [--passes N]` drives a player block by block with no device, handing over
   each pass's song as the app does, and reports what each pass played.
+- **In the app** the trainer belongs to the transport, as the loop does
+  (`AudioController::trainer` and its settings, in the speed popup and the
+  Sound menu). Turned on while the loop plays, or with B marked while it is
+  on, the pass under way is its first, at its first speed; changing it while
+  it plays starts it over. The next pass's song is made from the song the
+  document plays (`sequenceSong()`) once the player has the document's
+  sequence, so a speed or an edit on its way is waited for. Once the player
+  takes it, the transport, the loop and the document follow
+  (`ScoreDocument::takeSequence`: the speed and the sequence become the
+  pass's, with nothing sequenced again). An edit, a new loop or another
+  trainer drops a pass not taken yet. Off, or with the loop ended, the speed
+  stays where it is.
+- **Marking B goes back to A**, as reaching B does. By the time the mark
+  arrives the audio thread is already past B, and a loop that playback starts
+  after runs on to the end: the first pass would have been lost, the
+  trainer's first among them.
 
 ## Consequences
 
@@ -49,6 +65,8 @@ notes, the moment the player hears most: the pass must start in the new song.
   same rule for freeing songs (one let go of at a time, freed by `tidy()` on
   the control thread); nothing on the audio thread allocates or waits.
 - A fader moved while a song waits for the loop reaches it too.
+- The trainer's settings are not kept between sessions yet, as the speed is
+  not (ADR-0024).
 - A loop shorter than the time it takes to sequence and prepare the song
   (tens of milliseconds for the largest songs) changes speed a pass late;
   the trainer reads the pass count from the player, so it never drifts.
