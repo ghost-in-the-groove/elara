@@ -78,6 +78,7 @@ end, as an export does.
 - In the app the count-in and the loop belong to the transport
   (`AudioController`), not to the document: they are about playing, and the
   sequence is the same with them as without them. The loop is marked A then B
-  at the playback position, and is carried with `carriedPosition` like the
-  position, so another speed or a tempo edit keeps it on the same notes;
-  another song ends it.
+  at the playback position, playback going back to A as B is marked
+  (ADR-0195), and is carried with `carriedPosition` like the position, so
+  another speed or a tempo edit keeps it on the same notes; another song ends
+  it.

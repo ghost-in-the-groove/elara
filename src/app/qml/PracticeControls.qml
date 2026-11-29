@@ -2,7 +2,8 @@
 // Practice controls of the transport, on the command bar: the A-B loop, the
 // metronome, a measure of clicks before playing, and the playback speed as a
 // button that opens a slider in steps of 1 %, with buttons for a step either
-// way and the usual practice speeds (ADR-0024).
+// way and the usual practice speeds (ADR-0024), and the speed trainer, which
+// plays each pass of the loop at the speed it gives (ADR-0195).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -21,6 +22,19 @@ RowLayout {
                                       + speedButton.implicitWidth
 
     spacing: 2
+
+    // A setting of the speed trainer: its name, and a number to step or type.
+    component TrainerLabel: Label {
+        Layout.fillWidth: true
+        font.pixelSize: Theme.fontSmall
+        color: Theme.inkSoft
+        elide: Text.ElideRight
+    }
+    component TrainerStepper: Stepper {
+        implicitWidth: 120
+        ToolTip.visible: hovered
+        ToolTip.delay: 600
+    }
 
     AbstractButton {
         id: loopButton
@@ -300,6 +314,104 @@ RowLayout {
                             }
                         }
                     }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    implicitHeight: 1
+                    color: Theme.line
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Speed trainer")
+                        font.pixelSize: Theme.fontBody
+                        font.weight: Font.DemiBold
+                        color: Theme.ink
+                    }
+                    Chip {
+                        objectName: "trainerChip"
+                        text: root.playback.trainer ? qsTr("On") : qsTr("Off")
+                        on: root.playback.trainer
+                        tip: qsTr("While the A-B loop plays, play each pass at the next speed")
+                        onClicked: root.playback.trainer = !root.playback.trainer
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 8
+                    rowSpacing: 6
+
+                    TrainerLabel {
+                        text: qsTr("First pass (%)")
+                    }
+                    TrainerStepper {
+                        objectName: "trainerFrom"
+                        from: 25
+                        to: 200
+                        value: root.playback.trainerFrom
+                        onValueModified: root.playback.trainerFrom = value
+                        Accessible.name: qsTr("Speed of the first pass")
+                        ToolTip.text: qsTr("The speed the trainer starts at")
+                    }
+                    TrainerLabel {
+                        text: qsTr("Up to (%)")
+                    }
+                    TrainerStepper {
+                        objectName: "trainerTo"
+                        from: 25
+                        to: 200
+                        value: root.playback.trainerTo
+                        onValueModified: root.playback.trainerTo = value
+                        Accessible.name: qsTr("Speed the trainer steps towards")
+                        ToolTip.text: qsTr("The speed it steps towards and stays at; below the first, it slows down")
+                    }
+                    TrainerLabel {
+                        text: qsTr("Step (%)")
+                    }
+                    TrainerStepper {
+                        objectName: "trainerStep"
+                        from: 1
+                        to: 50
+                        value: root.playback.trainerStep
+                        onValueModified: root.playback.trainerStep = value
+                        Accessible.name: qsTr("Speed step")
+                        ToolTip.text: qsTr("How far each change goes")
+                    }
+                    TrainerLabel {
+                        text: qsTr("Passes at each speed")
+                    }
+                    TrainerStepper {
+                        objectName: "trainerEvery"
+                        from: 1
+                        to: 20
+                        value: root.playback.trainerEvery
+                        onValueModified: root.playback.trainerEvery = value
+                        Accessible.name: qsTr("Passes at each speed")
+                        ToolTip.text: qsTr("How many times the loop plays at a speed before the next")
+                    }
+                }
+
+                Label {
+                    objectName: "trainerStatus"
+                    Layout.fillWidth: true
+                    visible: root.playback.trainer
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: Theme.fontSmall
+                    color: Theme.inkSoft
+                    text: root.playback.trainerPass === 0
+                          ? qsTr("Mark an A-B loop to start (Ctrl+L)")
+                          : root.playback.trainerPass <= root.playback.trainerPasses
+                            ? qsTr("Pass %1 of %2 at %3 %").arg(root.playback.trainerPass)
+                                                        .arg(root.playback.trainerPasses)
+                                                        .arg(root.document.speed)
+                            : qsTr("Pass %1 at %2 %").arg(root.playback.trainerPass).arg(root.document.speed)
                 }
             }
         }

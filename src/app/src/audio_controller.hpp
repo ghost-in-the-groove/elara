@@ -2,6 +2,7 @@
 #pragma once
 
 #include <elara/audio/output_device.hpp>
+#include <elara/audio/speed_trainer.hpp>
 
 #include "score_document.hpp"
 #include <QFuture>
@@ -53,6 +54,15 @@ class AudioController : public QObject {
     Q_PROPERTY(bool looping READ looping NOTIFY loopChanged)
     Q_PROPERTY(double loopFrom READ loopFrom NOTIFY loopChanged)
     Q_PROPERTY(double loopTo READ loopTo NOTIFY loopChanged)
+    // The speed trainer (ADR-0195): while the loop plays, each pass at the
+    // speed the trainer gives it.
+    Q_PROPERTY(bool trainer READ trainer WRITE setTrainer NOTIFY trainerChanged)
+    Q_PROPERTY(int trainerFrom READ trainerFrom WRITE setTrainerFrom NOTIFY trainerChanged)
+    Q_PROPERTY(int trainerTo READ trainerTo WRITE setTrainerTo NOTIFY trainerChanged)
+    Q_PROPERTY(int trainerStep READ trainerStep WRITE setTrainerStep NOTIFY trainerChanged)
+    Q_PROPERTY(int trainerEvery READ trainerEvery WRITE setTrainerEvery NOTIFY trainerChanged)
+    Q_PROPERTY(int trainerPasses READ trainerPasses NOTIFY trainerChanged)
+    Q_PROPERTY(int trainerPass READ trainerPass NOTIFY trainerPassChanged)
     // The sound of the tracks (ADR-0043): a SoundFont, or the built-in
     // synthesizer, and SFZ instruments for the guitars and the basses (ADR-0066).
     Q_PROPERTY(QString soundFont READ soundFont NOTIFY soundFontChanged)
@@ -144,10 +154,39 @@ public:
     /// Seconds of B, while looping.
     [[nodiscard]] double loopTo() const { return loopTo_; }
     /// Marks A at the playback position, then B (A again when the position is
-    /// not after A), and a third time ends the loop. The loop keeps its place
-    /// in the music when the speed or a tempo changes; another song ends it.
+    /// not after A), playback going back to A as when it reaches B, and a
+    /// third time ends the loop. The loop keeps its place in the music when
+    /// the speed or a tempo changes; another song ends it.
     Q_INVOKABLE void markLoop();
     Q_INVOKABLE void clearLoop();
+
+    /// The speed trainer (ADR-0195): while it is on and the loop plays, the
+    /// speed of each pass steps from trainerFrom() towards trainerTo() by
+    /// trainerStep() every trainerEvery() passes. The next pass's song is
+    /// handed to the player while the pass before plays, so that it starts
+    /// at its speed. Turning it on while the loop plays, or marking B while it
+    /// is on, starts it at trainerFrom(); so does changing it while it plays.
+    /// Turning it off, or ending the loop, leaves the speed where it is.
+    [[nodiscard]] bool trainer() const { return training_; }
+    void setTrainer(bool on);
+    /// Speeds in percent (25 to 200), a step of 1 to 175, 1 to 100 passes at
+    /// each speed.
+    [[nodiscard]] int trainerFrom() const { return trainer_.from; }
+    [[nodiscard]] int trainerTo() const { return trainer_.to; }
+    [[nodiscard]] int trainerStep() const { return trainer_.step; }
+    [[nodiscard]] int trainerEvery() const { return trainer_.every; }
+    void setTrainerFrom(int percent);
+    void setTrainerTo(int percent);
+    void setTrainerStep(int percent);
+    void setTrainerEvery(int passes);
+    /// The pass that first plays at trainerTo(), counting from 1.
+    [[nodiscard]] int trainerPasses() const;
+    /// The pass under way while the trainer plays the loop, from 1; 0 while
+    /// it is off or there is no loop.
+    [[nodiscard]] int trainerPass() const { return trainerPass_; }
+    /// Whether the song of the trainer's next pass waits in the player, to
+    /// take over as playback goes back to A.
+    [[nodiscard]] bool nextPassWaiting() const { return nextPass_.has_value(); }
     /// The SoundFont the tracks play through; empty for the built-in synthesizer.
     [[nodiscard]] QString soundFont() const { return soundFont_.file; }
     /// Its file name without the extension.
@@ -206,6 +245,8 @@ signals:
     void countInChanged();
     void countingInChanged();
     void loopChanged();
+    void trainerChanged();
+    void trainerPassChanged();
     void soundFontChanged();
     void sfzChanged();
     void loadingSoundFontChanged();
@@ -231,6 +272,13 @@ private:
     void followDeviceRate();
     void carryLoop(const elara::audio::Sequence& from, const elara::audio::Sequence& to);
     void applyLoop();
+    void changeTrainer(elara::audio::SpeedTrainer trainer);
+    void startTraining();
+    void followTrainer();
+    void prepareNextPass(int speed);
+    void takeNextPass();
+    void dropNextPass();
+    void setTrainerPass(int pass);
 
     enum class Loop : std::uint8_t { None, Marked, Looping };
 
@@ -293,6 +341,26 @@ private:
     Loop loop_ = Loop::None;
     double loopFrom_ = 0.0;
     double loopTo_ = 0.0;
+    elara::audio::SpeedTrainer trainer_{.from = 60, .to = 100, .step = 5, .every = 1};
+    bool training_ = false;
+    std::uint64_t trainerBase_ = 0; ///< the player's loopPasses() as the first pass started
+    int trainerPass_ = 0;
+    /// The song of the trainer's next pass, handed to the player for when
+    /// playback goes back to A: the sequence, the song it was built from, its
+    /// speed in percent and its loop.
+    struct NextPass {
+        std::shared_ptr<const elara::audio::Sequence> sequence;
+        std::shared_ptr<const elara::core::Song> song;
+        int speed = 0;
+        double from = 0.0;
+        double to = 0.0;
+    };
+    std::optional<NextPass> nextPass_;
+    /// It is sequenced and prepared on a worker: the speed being prepared, 0
+    /// for none.
+    struct PreparedPass;
+    elara::app::JobLane<std::shared_ptr<PreparedPass>> nextPassLane_{this};
+    int preparingSpeed_ = 0;
     std::shared_ptr<const elara::audio::SoundBank> bank_; // null for the built-in synthesizer
     SoundPart soundFont_;
     SoundPart guitars_;

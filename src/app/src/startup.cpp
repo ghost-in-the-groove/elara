@@ -537,6 +537,19 @@ void Startup::queueLayoutMenu() {
         }
         return false;
     });
+    // The speed trainer on and off from the Sound menu (ADR-0195).
+    steps_.emplace_back([this, check] {
+        auto* audio = window_->findChild<AudioController*>();
+        auto* item = window_->findChild<QObject*>(QStringLiteral("trainerItem"));
+        check(audio != nullptr && item != nullptr, QStringLiteral("there is no trainerItem"));
+        if (audio != nullptr && item != nullptr) {
+            QMetaObject::invokeMethod(item, "triggered");
+            check(audio->trainer(), QStringLiteral("trainerItem left the trainer off"));
+            QMetaObject::invokeMethod(item, "triggered");
+            check(!audio->trainer(), QStringLiteral("trainerItem left the trainer on"));
+        }
+        return false;
+    });
     // The marks of the spacing left on measure 1: shown and hidden again,
     // neither laying out nor painting a page.
     steps_.emplace_back([this, check] {
