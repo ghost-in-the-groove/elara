@@ -596,6 +596,72 @@ TEST_CASE("A time signature change runs until the next change", "[core][document
                     std::out_of_range);
 }
 
+TEST_CASE("A shorter time signature keeps tempo and mix changes inside their measures",
+          "[core][document]") {
+    // ADR-0042, ADR-0191: what is anchored past a measure's new end moves to
+    // the start of the next measure, the last of each kind there; a change
+    // already starting that measure wins, and in the last measure it goes.
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    using elara::core::SetMixChanges;
+    Song song = smallSong(); // 4/4, 4/4, 3/4, 4/4
+    song.measureHeader(1).tempoChanges = {
+        TempoChange{.offset = Fraction(1, 2), .tempo = Tempo(100)},
+        TempoChange{.offset = Fraction(3, 4), .tempo = Tempo(90), .gradual = true}};
+    song.setMixChanges(
+        0, {{.measure = 0, .offset = Fraction(7, 8), .value = 0.5},
+            {.measure = 1, .offset = Fraction(1, 4), .parameter = MixParameter::Pan, .value = -0.5},
+            {.measure = 1, .offset = Fraction(5, 8), .value = 0.75},
+            {.measure = 1, .offset = Fraction(3, 4), .value = 0.25, .gradual = true}});
+    song.setMixChanges(
+        1,
+        {{.measure = 2, .offset = Fraction(1, 2), .value = 0.125},
+         {.measure = 3, .value = 0.875},
+         {.measure = 3, .offset = Fraction(5, 8), .parameter = MixParameter::Pan, .value = 1.0}});
+    const Song original = song;
+    Document doc(song);
+
+    doc.execute(elara::core::changeTimeSignature(doc.song(), 0, TimeSignature(2, 4)));
+    CHECK(doc.undoCount() == 1);
+    CHECK(doc.undoName() == "Change time signature");
+    const Song& fitted = doc.song();
+    CHECK(fitted.measureHeader(1).tempoChanges.empty());
+    CHECK(fitted.measureHeader(2).tempoChanges ==
+          std::vector<TempoChange>{
+              TempoChange{.offset = Fraction(0), .tempo = Tempo(90), .gradual = true}});
+    CHECK(
+        fitted.track(0).mixChanges() ==
+        std::vector<MixChange>{
+            {.measure = 1, .value = 0.5},
+            {.measure = 1, .offset = Fraction(1, 4), .parameter = MixParameter::Pan, .value = -0.5},
+            {.measure = 2, .value = 0.25, .gradual = true}});
+    CHECK(fitted.track(1).mixChanges() == original.track(1).mixChanges());
+
+    // Measure 2 alone: its volume change meets the one starting measure 3.
+    doc.execute(elara::core::changeTimeSignature(doc.song(), 2, TimeSignature(2, 4)));
+    CHECK(doc.song().track(1).mixChanges().size() == 2);
+    CHECK(doc.song().track(1).mixChanges()[0] == MixChange{.measure = 3, .value = 0.875});
+    CHECK(doc.song().measureHeader(2).tempoChanges.size() == 1); // at 0: still inside
+    // The last measure: nothing follows it.
+    doc.execute(elara::core::changeTimeSignature(doc.song(), 3, TimeSignature(2, 4)));
+    const std::vector<MixChange> last{{.measure = 3, .value = 0.875}};
+    CHECK(doc.song().track(1).mixChanges() == last);
+
+    while (doc.canUndo()) {
+        doc.undo();
+    }
+    CHECK(doc.song() == original);
+    while (doc.canRedo()) {
+        doc.redo();
+    }
+    CHECK(doc.song().track(1).mixChanges() == last);
+    // Every change is inside its measure, so the song can be set again as it is.
+    for (std::size_t t = 0; t < doc.song().trackCount(); ++t) {
+        Song copy = doc.song();
+        CHECK_NOTHROW(copy.setMixChanges(t, doc.song().track(t).mixChanges()));
+    }
+}
+
 TEST_CASE("A tempo change can be made gradual and sudden again", "[core][document]") {
     // ADR-0082: a measure without a change starts one at the tempo in force.
     const Song original = smallSong();
@@ -854,4 +920,43 @@ TEST_CASE("Mix changes are one undoable edit and come back with removed measures
     CHECK(doc.song() == original);
     doc.redo();
     CHECK(doc.song().track(1).mixChanges() == changes);
+}
+
+TEST_CASE("A mix change is set, changed or taken away at its place", "[core][document]") {
+    using elara::core::changeMix;
+    using elara::core::MixChange;
+    using elara::core::MixParameter;
+    Document doc(smallSong());
+    const Song original = doc.song();
+    const Fraction half(1, 2);
+
+    CHECK(changeMix(doc.song(), 0, 1, half, MixParameter::Volume, std::nullopt) == nullptr);
+    doc.execute(changeMix(doc.song(), 0, 1, half, MixParameter::Volume, 0.5, true));
+    doc.execute(changeMix(doc.song(), 0, 1, half, MixParameter::Pan, -1.0));
+    doc.execute(changeMix(doc.song(), 0, 0, Fraction(0), MixParameter::Volume, 0.25));
+    CHECK(doc.undoName() == "Change mix changes");
+    CHECK(doc.song().track(0).mixChanges() ==
+          std::vector<MixChange>{
+              {.measure = 0, .value = 0.25},
+              {.measure = 1, .offset = half, .value = 0.5, .gradual = true},
+              {.measure = 1, .offset = half, .parameter = MixParameter::Pan, .value = -1.0}});
+
+    // The same again changes nothing; another value or kind replaces it.
+    CHECK(changeMix(doc.song(), 0, 1, half, MixParameter::Volume, 0.5, true) == nullptr);
+    doc.execute(changeMix(doc.song(), 0, 1, half, MixParameter::Volume, 0.5, false));
+    CHECK_FALSE(doc.song().track(0).mixChanges()[1].gradual);
+    // Taking one away leaves the other parameter's change at the place.
+    doc.execute(changeMix(doc.song(), 0, 1, half, MixParameter::Volume, std::nullopt, true));
+    CHECK(doc.song().track(0).mixChanges().size() == 2);
+    CHECK(doc.song().track(0).mixChanges()[1].parameter == MixParameter::Pan);
+
+    // A place outside the song is refused when the edit runs.
+    CHECK_THROWS_AS(doc.execute(changeMix(doc.song(), 0, 9, half, MixParameter::Pan, 0.0)),
+                    std::invalid_argument);
+    CHECK_THROWS_AS((void)changeMix(doc.song(), 5, 0, half, MixParameter::Pan, 0.0),
+                    std::out_of_range);
+    while (doc.canUndo()) {
+        doc.undo();
+    }
+    CHECK(doc.song() == original);
 }
