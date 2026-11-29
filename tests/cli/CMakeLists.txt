@@ -269,6 +269,47 @@ set_tests_properties(cli.edit_fill_rests_text PROPERTIES
 add_test(NAME cli.edit_fill_rests_outside
   COMMAND elara-cli edit "add-track electric-guitar" "append-measures 2" "fill-rests 0 1 2")
 set_tests_properties(cli.edit_fill_rests_outside PROPERTIES WILL_FAIL TRUE)
+# Fretting (ADR-0196): G3 written at the 15th fret before A3, B3 and C4 in
+# the open position goes to the open G string; the report changes nothing.
+set(ELARA_CLI_FRETTING "${CMAKE_CURRENT_BINARY_DIR}/cli-fretting.elara")
+add_test(NAME cli.edit_writes_a_jump
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_FRETTING}" "add-track electric-guitar"
+    "append-measures 1" "note 0 0 6 15 4" "note 0 0 3 2 4" "note 0 0 2 0 4" "note 0 0 2 1 4")
+set_tests_properties(cli.edit_writes_a_jump PROPERTIES
+  FIXTURES_SETUP cli_fretting
+  PASS_REGULAR_EXPRESSION "\"notes\":4")
+add_test(NAME cli.fretting COMMAND elara-cli --json fretting "${ELARA_CLI_FRETTING}")
+set_tests_properties(cli.fretting PROPERTIES
+  FIXTURES_REQUIRED cli_fretting
+  PASS_REGULAR_EXPRESSION "\"before\":{\"shifts\":1,\"frets\":10,\"stretches\":0},\"after\":{\"shifts\":0,\"frets\":0,\"stretches\":0},\"moves\":\\[{\"track\":0,\"staff\":0,\"measure\":0,\"voice\":0,\"beat\":0,\"note\":0,\"from\":{\"string\":6,\"fret\":15},\"to\":{\"string\":3,\"fret\":0}}\\]}")
+add_test(NAME cli.fretting_text COMMAND elara-cli fretting "${ELARA_CLI_FRETTING}")
+set_tests_properties(cli.fretting_text PROPERTIES
+  FIXTURES_REQUIRED cli_fretting
+  PASS_REGULAR_EXPRESSION "hand before: 1 shift over 10 frets, 0 stretches.hand after: 0 shifts over 0 frets, 0 stretches.*1 note\\(s\\) moved.*track 1 measure 1 voice 1 beat 1: string 6 fret 15 -> string 3 fret 0")
+add_test(NAME cli.fretting_measures
+  COMMAND elara-cli --json fretting "${ELARA_CLI_FRETTING}" --measures 0 1 --track 0)
+set_tests_properties(cli.fretting_measures PROPERTIES
+  FIXTURES_REQUIRED cli_fretting
+  PASS_REGULAR_EXPRESSION "\"to\":{\"string\":3,\"fret\":0}")
+add_test(NAME cli.fretting_rejects_missing_track
+  COMMAND elara-cli fretting "${ELARA_CLI_FRETTING}" --track 3)
+set_tests_properties(cli.fretting_rejects_missing_track PROPERTIES
+  FIXTURES_REQUIRED cli_fretting
+  PASS_REGULAR_EXPRESSION "no such track")
+add_test(NAME cli.edit_fretting
+  COMMAND elara-cli --json edit --in "${ELARA_CLI_FRETTING}" "fretting measures 0 1 tracks 0")
+set_tests_properties(cli.edit_fretting PROPERTIES
+  FIXTURES_REQUIRED cli_fretting
+  PASS_REGULAR_EXPRESSION "\"undo\":{\"count\":1,\"next\":\"Choose strings and frets\"}.*\"fretting\":{\"moved\":1,\"before\":{\"shifts\":1,\"frets\":10,\"stretches\":0},\"after\":{\"shifts\":0,\"frets\":0,\"stretches\":0}}")
+add_test(NAME cli.edit_fretting_text
+  COMMAND elara-cli edit --in "${ELARA_CLI_FRETTING}" "fretting")
+set_tests_properties(cli.edit_fretting_text PROPERTIES
+  FIXTURES_REQUIRED cli_fretting
+  PASS_REGULAR_EXPRESSION "undo: Choose strings and frets.*fretting: 1 note\\(s\\) moved; hand before: 1 shift over 10 frets, 0 stretches; after: 0 shifts over 0 frets, 0 stretches")
+add_test(NAME cli.edit_fretting_rejects_word
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 1" "fretting bars 0")
+set_tests_properties(cli.edit_fretting_rejects_word PROPERTIES
+  PASS_REGULAR_EXPRESSION "fretting: expected measures or tracks: bars")
 # Insert mode: a fret typed on the second of two quarters goes on a new beat
 # before it, which the measure's third beat now is.
 add_test(NAME cli.edit_insert_mode

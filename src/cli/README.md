@@ -28,6 +28,8 @@ elara-cli [--json] dump <FILE>                    # with --json: the whole model
 elara-cli [--json] import <FILE> [--out FILE.elara] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3
 elara-cli [--json] export <FILE.elara> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
 elara-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
+elara-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
+                                 # strings and frets that keep the hand from jumping
 elara-cli [--json] font [--metadata FILE] [--glyph NAME]      # the notation font
 elara-cli [--json] sequence <FILE> [--notes] [--events] [--speed 100] [--metronome]
                              [--count-in-at SECONDS]
@@ -196,6 +198,7 @@ short voice of the track's staves in measures first to last, as one undo step
 `copy <m> <n> [track <t> [<count>]] [from <song>]`,
 `paste <m> [track <t>] [insert]`,
 `transpose <semitones> [measures <m> <n>] [tracks <t>...]`,
+`fretting [measures <m> <n>] [tracks <t>...]`,
 `tuning <track> [<preset>|<notes>] [capo <n>] [staff <s>] [frets]`,
 `sign <m> <segno|segno-segno|coda|double-coda|fine|to-coda|to-double-coda>...`
 or `sign <m> none`, `jump <m> <da-capo|dal-segno|dal-segno-segno|none>
@@ -282,6 +285,18 @@ every pitched track does; drums never move. A fretted note keeps its string when
 its new fret is on the neck, else takes the nearest free string; a note no
 string can play rejects the step. Chord symbols move with the notes: their root
 and bass by the same interval, their diagrams along the neck (ADR-0080).
+
+`fretting` chooses a string and fret for every note of the fretted staves,
+over every measure or `n` measures from `m`, of every track or the listed ones,
+so that the fretting hand shifts least and least far and stretches least,
+moving as few notes as it can (ADR-0196): one undo step, "Choose strings and
+frets". Natural harmonics, notes with their finger written and notes tied to or
+from a note outside the measures keep their places; the measures on either
+side are joined as they are. The output's `fretting` says how many notes it
+`moved`, and how the hand moved `before` and `after`: its `shifts`, the `frets`
+it went over and its `stretches` over more than four frets. The `fretting`
+subcommand reports the same for a song file, with every note it would move
+(`moves`: where it is, `from` and `to`), and changes nothing.
 
 `tuning` gives a fretted staff (the track's first unless `staff`) another
 tuning, a preset such as `guitar-drop-d` or open strings from the lowest

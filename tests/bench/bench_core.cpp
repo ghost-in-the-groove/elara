@@ -5,6 +5,7 @@
 #include <elara/core/document.hpp>
 #include <elara/core/duration.hpp>
 #include <elara/core/fraction.hpp>
+#include <elara/core/fretting.hpp>
 #include <elara/core/measure_layout.hpp>
 #include <elara/core/parallel.hpp>
 #include <elara/core/song.hpp>
@@ -257,6 +258,25 @@ TEST_CASE("edit benchmarks with a snapshot alive", "[benchmark][core][document]"
         doc.execute(makeTranspose(doc.song(), {.semitones = 1}));
         doc.undo();
         return snapshot.measureCount();
+    };
+}
+
+// Fretting (ADR-0196) searches the ways to play every moment of a passage:
+// one track of the large song (4 000 two-note chords), and every track.
+TEST_CASE("fretting benchmarks", "[benchmark][core][fretting]") {
+    using namespace elara::core;
+    const Song song = elara::bench::largeSong();
+
+    BENCHMARK("choose strings and frets for one track of 500 measures") {
+        return chooseFrets(song, {.tracks = {7}}).moves.size();
+    };
+
+    BENCHMARK("choose strings and frets for 20 tracks of 500 measures") {
+        return chooseFrets(song, {}).moves.size();
+    };
+
+    BENCHMARK("choose strings and frets for 8 measures of a track") {
+        return chooseFrets(song, {.first = 250, .count = 8, .tracks = {7}}).moves.size();
     };
 }
 

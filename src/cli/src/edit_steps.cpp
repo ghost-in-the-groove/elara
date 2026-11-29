@@ -8,6 +8,7 @@
 #include <elara/core/document.hpp>
 #include <elara/core/edit_session.hpp>
 #include <elara/core/entry.hpp>
+#include <elara/core/fretting.hpp>
 #include <elara/core/instrument.hpp>
 #include <elara/core/lyrics.hpp>
 #include <elara/core/names.hpp>
@@ -88,6 +89,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "copy <m> <n> [track <t> [<count>]] [from <song>]",
     "paste <m> [track <t>] [insert]",
     "transpose <semitones> [measures <m> <n>] [tracks <t>...]",
+    "fretting [measures <m> <n>] [tracks <t>...]",
     "caret <track> <m> <beat> [string]",
     "voice <1-4>",
     "right",
@@ -1253,6 +1255,31 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
             }
         }
         doc.execute(makeTranspose(song, what));
+    } else if (verb == "fretting") { // fretting [measures <m> <n>] [tracks <t>...]
+        core::Fretting what;
+        for (std::size_t i = 1; step.has(i);) {
+            if (step.word(i) == "measures") {
+                what.first = step.index(i + 1);
+                what.count = step.index(i + 2);
+                i += 3;
+            } else if (step.word(i) == "tracks") {
+                for (++i; step.has(i) && step.word(i) != "measures"; ++i) {
+                    what.tracks.push_back(step.index(i));
+                }
+                if (what.tracks.empty()) {
+                    throw StepSyntaxError("fretting: tracks needs at least one track");
+                }
+            } else {
+                throw StepSyntaxError(
+                    std::format("fretting: expected measures or tracks: {}", step.word(i)));
+            }
+        }
+        core::FrettingResult fretted = core::chooseFrets(song, what);
+        state.fretted = StepState::Fretted{
+            .moved = fretted.moves.size(), .before = fretted.before, .after = fretted.after};
+        if (fretted.command) {
+            doc.execute(std::move(fretted.command));
+        }
     } else if (verb ==
                "tuning") { // tuning <track> [<preset>|<notes>] [capo <n>] [staff <s>] [frets]
         Retuning what{.track = step.index(1)};

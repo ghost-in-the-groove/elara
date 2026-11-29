@@ -2,6 +2,7 @@
 // How subcommands describe a song: JSON values and a short text summary.
 #pragma once
 
+#include <elara/core/fretting.hpp>
 #include <elara/core/song.hpp>
 #include <elara/core/validation.hpp>
 
@@ -30,6 +31,13 @@ void writeLoops(JsonWriter& json, const core::Song& song);
 
 /// `[{"kind":"voice-incomplete","track":0,...,"beat":null,"note":null}, ...]`
 void writeIssues(JsonWriter& json, const core::Song& song, const std::vector<core::Issue>& issues);
+
+/// `{"shifts":1,"frets":10,"stretches":0}`: how the fretting hand moves
+/// (ADR-0196).
+void writeHandMoves(JsonWriter& json, const core::HandMoves& moves);
+
+/// "1 shift over 10 frets, 0 stretches".
+[[nodiscard]] std::string handMovesText(const core::HandMoves& moves);
 
 /// Title, tracks, length and validation issues, a few lines of text.
 void printSongText(const core::Song& song);

@@ -50,6 +50,7 @@ elara_add_unit_tests(core
     core/test_room_survives.cpp
     core/test_named_loops.cpp
     core/test_fill_rests.cpp
+    core/test_fretting.cpp
     core/test_voice_lengths.cpp core/test_insert_mode.cpp
   LIBRARIES elara::core)
 target_compile_definitions(elara_core_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")

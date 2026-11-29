@@ -125,6 +125,20 @@ void writeLoops(JsonWriter& json, const core::Song& song) {
     json.endArray();
 }
 
+void writeHandMoves(JsonWriter& json, const core::HandMoves& moves) {
+    json.beginObject()
+        .field("shifts", moves.shifts)
+        .field("frets", moves.frets)
+        .field("stretches", moves.stretches)
+        .endObject();
+}
+
+std::string handMovesText(const core::HandMoves& moves) {
+    return std::format("{} shift{} over {} fret{}, {} stretch{}", moves.shifts,
+                       moves.shifts == 1 ? "" : "s", moves.frets, moves.frets == 1 ? "" : "s",
+                       moves.stretches, moves.stretches == 1 ? "" : "es");
+}
+
 void writeMeasures(JsonWriter& json, const core::Song& song) {
     json.beginArray();
     for (std::size_t m = 0; m < song.measureCount(); ++m) {
