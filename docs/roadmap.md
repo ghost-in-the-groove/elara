@@ -74,6 +74,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       telling what the format leaves out
 - [x] Import warnings in the app: what opening a file approximated or dropped,
       told when it opens and listed from the status bar while it is open
+- [ ] Guitar Pro files checked against the losses players report in other
+      editors' importers, a corpus file and a test for each: consecutive bends
+      kept apart, a harmonic with vibrato, accented titles and names from
+      Guitar Pro 3-5, tenutos from Guitar Pro 6-8
 
 ## Milestone 3 - Notation engine (`elara_notation`)  -> usable as a viewer
 
@@ -228,6 +232,9 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] A clean electric guitar SFZ (FreePats, CC0) in the packages: "Use the
         included guitar" and `--included-guitar-sfz` (ADR-0072)
 - [x] Articulation rendering (bends, slides, legato, palm mute, harmonics, strums, tremolo picking; ADR-0022, ADR-0023, ADR-0025)
+- [ ] Overdriven and distortion guitar tracks keep their drive when an SFZ
+      library plays them: a drive stage after the sampler, chosen by the
+      track's instrument, in `render-audio` and the app
 - [x] Mixer (volume, pan, mute, solo): playback (ADR-0020) and the app, in the song panel (ADR-0039)
   - [x] Volume and pan changing during the song: in the model, playback and the
         native format, read from Guitar Pro 3-8, `edit` step `mix-change`
@@ -370,6 +377,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Edit ▸ Notes by click (Ctrl+Shift+N) in the app: the note under the
         pointer with its ledger lines, a click puts it, Shift and a click adds
         it to the chord
+- [ ] Keys the player chooses: every command's keys changed in one dialog,
+      a clash named before it is kept, the defaults restored, kept with the
+      window's settings; the default keys checked on AZERTY, QWERTZ and
+      Spanish layouts
 
 ## The interface
 
