@@ -3,6 +3,7 @@
 // regions of an .sfz file from samples held in memory.
 #pragma once
 
+#include <elara/audio/drive.hpp>
 #include <elara/audio/sfz.hpp>
 #include <elara/audio/sound_bank.hpp>
 
@@ -114,8 +115,15 @@ public:
     [[nodiscard]] std::unique_ptr<TrackSound> sound(const core::Instrument& instrument,
                                                     double sampleRate) const override;
 
-    /// The instrument's name, or the other bank's for the tracks it leaves.
+    /// The instrument's name, or the other bank's for the tracks it leaves;
+    /// with its drive's for a track it drives ("Clean Guitar + distortion").
     [[nodiscard]] std::string soundName(const core::Instrument& instrument) const override;
+
+    /// The drive it plays a track of `instrument` through (ADR-0203): the
+    /// one an overdriven or distortion guitar's program asks for, unless the
+    /// instrument's name says it is driven already; none for a track it leaves.
+    [[nodiscard]] std::optional<DriveKind>
+    drives(const core::Instrument& instrument) const noexcept;
 
     /// The instrument's samples, shared by every bank with() makes of it, or
     /// the other bank's source for the tracks it leaves.

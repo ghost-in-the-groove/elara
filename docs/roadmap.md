@@ -232,9 +232,9 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] A clean electric guitar SFZ (FreePats, CC0) in the packages: "Use the
         included guitar" and `--included-guitar-sfz` (ADR-0072)
 - [x] Articulation rendering (bends, slides, legato, palm mute, harmonics, strums, tremolo picking; ADR-0022, ADR-0023, ADR-0025)
-- [ ] Overdriven and distortion guitar tracks keep their drive when an SFZ
+- [x] Overdriven and distortion guitar tracks keep their drive when an SFZ
       library plays them: a drive stage after the sampler, chosen by the
-      track's instrument, in `render-audio` and the app
+      track's instrument, in `render-audio` and the app (ADR-0203)
 - [x] Mixer (volume, pan, mute, solo): playback (ADR-0020) and the app, in the song panel (ADR-0039)
   - [x] Volume and pan changing during the song: in the model, playback and the
         native format, read from Guitar Pro 3-8, `edit` step `mix-change`
@@ -439,7 +439,7 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
   - [x] Count-in and A-B loop in the player and the CLI (ADR-0024)
   - [x] Count-in and A-B loop in the app's transport; the loop keeps its place in the music when the speed changes
 - [x] Tuner: pitch detection, microphone input, the app panel, `elara-cli tune` and `listen` (ADR-0028, ADR-0029)
-- [ ] Practice that users ask for by name
+- [x] Practice that users ask for by name
   - [x] The speed in steps of 1 %: the slider, − and + beside it, and the Sound
         menu (Ctrl+Shift+Down and Up)
   - [x] Play, pause and turn pages with a MIDI pedal
