@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <elara/audio/drive.hpp>
 #include <elara/audio/flac_reader.hpp>
 #include <elara/audio/sfz_bank.hpp>
 #include <elara/core/instrument.hpp>
@@ -1029,15 +1030,29 @@ std::unique_ptr<TrackSound> SfzBank::sound(const core::Instrument& instrument,
     if (!plays(instrument)) {
         return others_->sound(instrument, sampleRate);
     }
-    return std::make_unique<SfzSound>(data_, sampleRate,
-                                      instrument.kind == core::InstrumentKind::Fretted);
+    auto sound = std::make_unique<SfzSound>(data_, sampleRate,
+                                            instrument.kind == core::InstrumentKind::Fretted);
+    if (const auto drive = drives(instrument)) {
+        return drivenSound(std::move(sound), *drive, sampleRate);
+    }
+    return sound;
 }
 
 std::string SfzBank::soundName(const core::Instrument& instrument) const {
     if (!plays(instrument)) {
         return others_->soundName(instrument);
     }
+    if (const auto drive = drives(instrument)) {
+        return std::format("{} + {}", data_->name, driveName(*drive));
+    }
     return data_->name;
+}
+
+std::optional<DriveKind> SfzBank::drives(const core::Instrument& instrument) const noexcept {
+    if (!plays(instrument) || namesADrive(data_->name)) {
+        return std::nullopt;
+    }
+    return driveFor(instrument);
 }
 
 const void* SfzBank::source(const core::Instrument& instrument) const noexcept {
