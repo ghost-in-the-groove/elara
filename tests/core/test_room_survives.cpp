@@ -167,6 +167,17 @@ std::size_t pick(std::mt19937& rng, std::size_t count) {
 
 std::vector<Edit> edits() {
     using R = std::mt19937;
+    // The edits that need nothing at random, named here: a short lambda inside
+    // the list below is laid out differently by clang-format on Windows.
+    const auto deleteNote = [](const Song& song, const Caret& c, R&) {
+        return deleteAtCaret(song, c);
+    };
+    const auto removeBeat = [](const Song& song, const Caret& c, R&) {
+        return deleteBeat(song, c);
+    };
+    const auto removeGraces = [](const Song& song, const Caret& c, R&) {
+        return removeGraceNotes(song, c);
+    };
     const auto duration = [](R& rng) {
         constexpr std::array<NoteValue, 4> kValues{NoteValue::Half, NoteValue::Quarter,
                                                    NoteValue::Eighth, NoteValue::Sixteenth};
@@ -203,10 +214,8 @@ std::vector<Edit> edits() {
          [=](const Song& song, const Caret& c, R& rng) {
              return setBeatDuration(song, c, duration(rng));
          }},
-        {"deleteAtCaret", Kind::Removes,
-         [](const Song& song, const Caret& c, R&) { return deleteAtCaret(song, c); }},
-        {"deleteBeat", Kind::Removes,
-         [](const Song& song, const Caret& c, R&) { return deleteBeat(song, c); }},
+        {"deleteAtCaret", Kind::Removes, deleteNote},
+        {"deleteBeat", Kind::Removes, removeBeat},
         {"insertRest", Kind::Keeps,
          [=](const Song& song, const Caret& c, R& rng) {
              return insertRest(song, c, duration(rng));
@@ -287,8 +296,7 @@ std::vector<Edit> edits() {
              return addGraceNote(song, c, static_cast<int>(pick(rng, 5)) - 2, kEighth,
                                  pick(rng, 2) == 0);
          }},
-        {"removeGraceNotes", Kind::Keeps,
-         [](const Song& song, const Caret& c, R&) { return removeGraceNotes(song, c); }},
+        {"removeGraceNotes", Kind::Keeps, removeGraces},
         {"setDynamic", Kind::Keeps,
          [](const Song& song, const Caret& c, R& rng) {
              return setDynamic(song, c, static_cast<Dynamic>(pick(rng, 8)));
