@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -346,8 +348,113 @@ void CommandGroup::revert(Song& song) {
 
 namespace {
 
-// One SetMeasureHeader per measure from `from` while `field` of its header
-// equals the value it had at `from`, each setting `field` to `value`.
+// New headers for some measures, by measure in ascending order.
+using NewHeaders = std::vector<std::pair<std::size_t, MeasureHeader>>;
+
+// The header `headers` give measure m, or null.
+MeasureHeader* newHeaderOf(NewHeaders& headers, std::size_t m) {
+    const auto found = std::ranges::lower_bound(headers, m, {}, &NewHeaders::value_type::first);
+    return found != headers.end() && found->first == m ? &found->second : nullptr;
+}
+
+// Moves what the new headers leave past their measures' ends (ADR-0042,
+// ADR-0191): of the tempo changes of a measure, and of a track's mix changes
+// of one parameter in it, the last one at or past the end moves to the start
+// of the next measure, unless one of its kind already starts it (that one
+// comes later and wins); in the last measure it goes, as do the others. A
+// measure a tempo change moves into gets a new header too. Returns the
+// SetMixChanges the tracks need: each list is inside its measures under the
+// old headers as under the new, so they go first in an edit that undoes in
+// reverse.
+std::vector<std::unique_ptr<Command>> fitToHeaders(const Song& song, NewHeaders& headers) {
+    const std::size_t count = song.measureCount();
+    for (std::size_t i = 0; i < headers.size(); ++i) {
+        const std::size_t m = headers[i].first;
+        std::vector<TempoChange>& tempos = headers[i].second.tempoChanges;
+        const Fraction end = headers[i].second.timeSignature.measureLength();
+        const auto past = std::ranges::lower_bound(tempos, end, {}, &TempoChange::offset);
+        if (past == tempos.end()) {
+            continue;
+        }
+        const TempoChange last = tempos.back();
+        tempos.erase(past, tempos.end());
+        if (m + 1 == count) {
+            continue;
+        }
+        MeasureHeader* next = newHeaderOf(headers, m + 1);
+        if (next == nullptr) {
+            // Only the run's end: inserting there keeps the order.
+            const auto at =
+                std::ranges::upper_bound(headers, m, {}, &NewHeaders::value_type::first);
+            next = &headers.insert(at, {m + 1, song.measureHeader(m + 1)})->second;
+        }
+        if (next->tempoChanges.empty() || next->tempoChanges.front().offset != Fraction{}) {
+            next->tempoChanges.insert(
+                next->tempoChanges.begin(),
+                TempoChange{.offset = {}, .tempo = last.tempo, .gradual = last.gradual});
+        }
+    }
+
+    std::vector<std::unique_ptr<Command>> steps;
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        const std::vector<MixChange>& changes = song.track(t).mixChanges();
+        const auto isPast = [&headers](const MixChange& change) {
+            const MeasureHeader* header = newHeaderOf(headers, change.measure);
+            return header != nullptr && change.offset >= header->timeSignature.measureLength();
+        };
+        if (std::ranges::none_of(changes, isPast)) {
+            continue;
+        }
+        std::vector<MixChange> kept;
+        std::vector<MixChange> moved;
+        for (std::size_t i = 0; i < changes.size(); ++i) {
+            const MixChange& change = changes[i];
+            if (!isPast(change)) {
+                kept.push_back(change);
+                continue;
+            }
+            // In order by measure, offset and parameter: a later one of its
+            // kind in the measure is past the end too.
+            bool lastOfItsKind = true;
+            for (std::size_t j = i + 1; j < changes.size() && changes[j].measure == change.measure;
+                 ++j) {
+                lastOfItsKind = lastOfItsKind && changes[j].parameter != change.parameter;
+            }
+            if (lastOfItsKind && change.measure + 1 < count) {
+                moved.push_back({.measure = change.measure + 1,
+                                 .offset = {},
+                                 .parameter = change.parameter,
+                                 .value = change.value,
+                                 .gradual = change.gradual});
+            }
+        }
+        for (const MixChange& change : moved) {
+            const bool taken = std::ranges::any_of(kept, [&change](const MixChange& other) {
+                return other.measure == change.measure && other.offset == change.offset &&
+                       other.parameter == change.parameter;
+            });
+            if (!taken) {
+                kept.push_back(change);
+            }
+        }
+        std::ranges::sort(kept, mixChangeBefore);
+        steps.push_back(std::make_unique<SetMixChanges>(t, std::move(kept)));
+    }
+    return steps;
+}
+
+// The new headers as one undo step named `name`, with what is anchored in
+// their measures kept inside them (fitToHeaders()).
+std::unique_ptr<Command> setHeaders(const Song& song, NewHeaders headers, std::string name) {
+    std::vector<std::unique_ptr<Command>> steps = fitToHeaders(song, headers);
+    for (auto& [m, header] : headers) {
+        steps.push_back(std::make_unique<SetMeasureHeader>(m, std::move(header)));
+    }
+    return std::make_unique<CommandGroup>(std::move(name), std::move(steps));
+}
+
+// One new header per measure from `from` while `field` of its header equals
+// the value it had at `from`, each setting `field` to `value`.
 template <typename Value, typename Field>
 std::unique_ptr<Command> changeRun(const Song& song, std::size_t from, const Value& value,
                                    Field field, std::string name) {
@@ -358,14 +465,14 @@ std::unique_ptr<Command> changeRun(const Song& song, std::size_t from, const Val
     if (old == value) {
         return nullptr;
     }
-    std::vector<std::unique_ptr<Command>> steps;
+    NewHeaders headers;
     for (std::size_t m = from; m < song.measureCount() && song.measureHeader(m).*field == old;
          ++m) {
         MeasureHeader header = song.measureHeader(m);
         header.*field = value;
-        steps.push_back(std::make_unique<SetMeasureHeader>(m, std::move(header)));
+        headers.emplace_back(m, std::move(header));
     }
-    return std::make_unique<CommandGroup>(std::move(name), std::move(steps));
+    return setHeaders(song, std::move(headers), std::move(name));
 }
 
 } // namespace
@@ -471,6 +578,37 @@ std::unique_ptr<Command> changeSection(const Song& song, std::size_t measure, st
     std::vector<std::unique_ptr<Command>> steps;
     steps.push_back(std::make_unique<SetMeasureHeader>(measure, std::move(header)));
     return std::make_unique<CommandGroup>("Change section", std::move(steps));
+}
+
+// ---- Mix changes (ADR-0191) --------------------------------------------------------
+
+std::unique_ptr<Command> changeMix(const Song& song, std::size_t track, std::size_t measure,
+                                   const Fraction& offset, MixParameter parameter,
+                                   std::optional<double> value, bool gradual) {
+    const std::vector<MixChange>& before = song.track(track).mixChanges();
+    const MixChange wanted{.measure = measure,
+                           .offset = offset,
+                           .parameter = parameter,
+                           .value = value.value_or(0.0),
+                           .gradual = value.has_value() && gradual};
+    // The one change at this place, where it is or would go.
+    const auto at = std::ranges::lower_bound(before, wanted, mixChangeBefore);
+    const bool there = at != before.end() && at->measure == measure && at->offset == offset &&
+                       at->parameter == parameter;
+    if (!value && !there) {
+        return nullptr;
+    }
+    if (value && there && *at == wanted) {
+        return nullptr;
+    }
+    std::vector<MixChange> changes;
+    changes.reserve(before.size() + 1);
+    changes.insert(changes.end(), before.begin(), at);
+    if (value) {
+        changes.push_back(wanted);
+    }
+    changes.insert(changes.end(), there ? std::next(at) : at, before.end());
+    return std::make_unique<SetMixChanges>(track, std::move(changes));
 }
 
 // ---- Measure marks (ADR-0123) ----------------------------------------------------
