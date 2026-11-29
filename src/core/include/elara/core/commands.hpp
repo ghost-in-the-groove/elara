@@ -257,6 +257,26 @@ private:
     std::string name_;
 };
 
+/// Gives a track another General MIDI program, the sound it plays with
+/// (ADR-0206; see Track::setMidiProgram()).
+class SetTrackProgram final : public Command {
+public:
+    SetTrackProgram(std::size_t track, int program) : track_(track), program_(program) {}
+    void apply(Song& song) override { swapWith(song); }
+    void revert(Song& song) override { swapWith(song); }
+    [[nodiscard]] std::string_view name() const noexcept override { return "Change sound"; }
+    /// The program is not drawn; playback plays the track with another sound.
+    [[nodiscard]] Changes changes() const noexcept override {
+        return {.notation = false, .sound = true};
+    }
+
+private:
+    void swapWith(Song& song);
+
+    std::size_t track_;
+    int program_;
+};
+
 /// Gives a staff another tuning and capo, its notes staying where they are
 /// (makeRetune moves them with it, ADR-0046).
 class SetStaffTuning final : public Command {

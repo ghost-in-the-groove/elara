@@ -68,6 +68,13 @@ struct InstrumentPreset {
 /// nullptr when there is no preset with that id.
 [[nodiscard]] const InstrumentPreset* findInstrumentPreset(std::string_view id) noexcept;
 
+/// The General MIDI name of `program`, counting from 0 ("Overdriven Guitar"
+/// is 29); empty outside 0 to 127.
+[[nodiscard]] std::string_view generalMidiName(int program) noexcept;
+/// The General MIDI family of `program`, one for each eight programs
+/// ("Guitar" for 24 to 31); empty outside 0 to 127.
+[[nodiscard]] std::string_view generalMidiFamily(int program) noexcept;
+
 /// A piece of the drum kit: its General MIDI percussion key and English name.
 struct DrumPiece {
     int key;

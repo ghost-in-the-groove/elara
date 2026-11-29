@@ -171,6 +171,11 @@ public:
     void setName(std::string name) { name_ = std::move(name); }
 
     [[nodiscard]] const Instrument& instrument() const noexcept { return instrument_; }
+    /// Gives the track another General MIDI program (ADR-0206): the sound it
+    /// plays with, its kind, staves and notes as they are. Throws
+    /// std::invalid_argument outside 0 to 127, and on a drum track, which
+    /// plays the kit whatever its program.
+    void setMidiProgram(int program);
 
     [[nodiscard]] const TrackMix& mix() const noexcept { return mix_; }
     /// Throws std::invalid_argument when the volume is outside [0, 1] or the pan

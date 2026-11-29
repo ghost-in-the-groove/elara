@@ -200,6 +200,9 @@ elara-cli --json edit "add-track electric-guitar" "append-measures 4" \n    "tim
 
 Steps: `add-track <preset> [at]`, `remove-track <i>`, `rename-track <i> [name]`
 (the name to the end of the step; none leaves the track without one),
+`program <track> <0..127>` (its General MIDI program, counted from 0; not on
+drums; each track of the output says its `kind`, `program` and `sound`,
+ADR-0206),
 `insert-measures <at> [n]`,
 `append-measures <n>`, `remove-measures <at> [n]`, `time <m> <N/D>`,
 `key <m> <key>`, `mix <track> <volume> <pan> [mute] [solo]` (volume 0 to 1,
