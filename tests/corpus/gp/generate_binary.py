@@ -712,6 +712,37 @@ def fade_gp5() -> dict:
     }
 
 
+def swell_gp5() -> dict:
+    # Mix tables that take some beats (ADR-0194): the volume falls to 4 of 16
+    # over two beats and the balance moves full left over six, into the
+    # eighths of measure 2; the volume then rises over eight beats, cut short
+    # by the table on measure 3; the last table's four beats run past the end.
+    guitar = {
+        "name": "Guitar", "channel": 1, "program": 25, "strings": STANDARD,
+        "content": [
+            [[beat(0, [note(3, 2)]),
+              beat(0, [note(3, 4)], mix={"volume": 4, "balance": 0,
+                                        "transitions": {"volume": 2, "balance": 6}}),
+              beat(0, [note(2, 3)]), beat(0, [note(2, 5)])], [EMPTY]],
+            [[beat(1, [note(1, fret)]) for fret in (0, 1, 3, 5, 7)] +
+             [beat(1, [note(1, 8)], mix={"volume": 16, "transitions": {"volume": 8}}),
+              beat(1, [note(1, 7)]), beat(1, [note(1, 5)])], [EMPTY]],
+            [[beat(-1, [note(1, 3)], mix={"volume": 8}),
+              beat(-1, [note(1, 0)], mix={"balance": 16, "transitions": {"balance": 4}})],
+             [EMPTY]],
+        ],
+    }
+    return {
+        "version": 510,
+        "info": {"title": "Corpus Swell", "subtitle": "Guitar Pro 5",
+                 "artist": "Ghost in the Groove", "copyright": "CC0 1.0",
+                 "tab": "Elara contributors"},
+        "tempo": 100, "key": 0,
+        "measures": [{"time": (4, 4)}, {}, {}],
+        "tracks": [guitar],
+    }
+
+
 def piano_gp5() -> dict:
     # Guitar Pro 3-5 keep a piano on one staff, its notes on guitar strings.
     piano = {
@@ -758,6 +789,7 @@ FILES = {
     "piano.gp5": piano_gp5,
     "dal-segno.gp5": dal_segno_gp5,
     "fade.gp5": fade_gp5,
+    "swell.gp5": swell_gp5,
     "quartet.gp4": quartet_gp4,
     "melody.gp3": melody_gp3,
 }

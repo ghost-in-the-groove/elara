@@ -281,6 +281,29 @@ struct PartInfo {
     TrackMix mix{};
 };
 
+// The mix of a <midi-instrument> (ADR-0020): the volume is a percentage, the
+// pan in degrees from -90 (hard left) to 90 (hard right); beyond is behind the
+// listener, as far to the side as its mirror in front. Nullopt when the
+// instrument has none, or one that is not a number in range.
+
+std::optional<double> midiVolume(pugi::xml_node midi) {
+    const auto volume = decimalIn(midi.child("volume"), 0.0, 100.0);
+    return volume ? std::optional(*volume / 100.0) : std::nullopt;
+}
+
+std::optional<double> midiPan(pugi::xml_node midi) {
+    auto pan = decimalIn(midi.child("pan"), -180.0, 180.0);
+    if (!pan) {
+        return std::nullopt;
+    }
+    if (*pan > 90.0) {
+        *pan = 180.0 - *pan;
+    } else if (*pan < -90.0) {
+        *pan = -180.0 - *pan;
+    }
+    return *pan / 90.0;
+}
+
 std::vector<PartInfo> readPartList(pugi::xml_node score) {
     std::vector<PartInfo> parts;
     for (pugi::xml_node part : score.child("part-list").children("score-part")) {
@@ -300,21 +323,12 @@ std::vector<PartInfo> readPartList(pugi::xml_node score) {
                 info.midiProgram = program - 1;
                 programSet = true;
             }
-            // The mix: the volume is a percentage, the pan in degrees from -90
-            // (hard left) to 90 (hard right); beyond is behind the listener,
-            // as far to the side as its mirror in front.
-            if (const auto volume = decimalIn(midi.child("volume"), 0.0, 100.0);
-                !volumeSet && volume) {
-                info.mix.volume = *volume / 100.0;
+            if (const auto volume = midiVolume(midi); !volumeSet && volume) {
+                info.mix.volume = *volume;
                 volumeSet = true;
             }
-            if (auto pan = decimalIn(midi.child("pan"), -180.0, 180.0); !panSet && pan) {
-                if (*pan > 90.0) {
-                    *pan = 180.0 - *pan;
-                } else if (*pan < -90.0) {
-                    *pan = -180.0 - *pan;
-                }
-                info.mix.pan = *pan / 90.0;
+            if (const auto pan = midiPan(midi); !panSet && pan) {
+                info.mix.pan = *pan;
                 panSet = true;
             }
             const int key = midi.child("midi-unpitched").text().as_int(0);
@@ -661,6 +675,13 @@ struct TempoMark {
     Fraction onset{};
     std::optional<Tempo> tempo{}; // none: the tempo in force
     bool gradual = false;         // "accel.", "rit." (ADR-0082)
+};
+
+/// A volume or pan a <sound> sets, and where (ADR-0191).
+struct MixMark {
+    Fraction onset{};
+    MixParameter parameter = MixParameter::Volume;
+    double value = 0.0;
 };
 
 /// A chord symbol and where it goes (ADR-0080).
@@ -1065,7 +1086,7 @@ public:
     PartReader(const PartInfo& info, PartLayout layout, bool first, ScoreState& score,
                Warnings& warnings)
         : info_(info), layout_(std::move(layout)), first_(first), score_(score),
-          warnings_(warnings), voiceIds_(layout_.staves.size()),
+          warnings_(warnings), mix_(info.mix), voiceIds_(layout_.staves.size()),
           dynamics_(layout_.staves.size(), Dynamic::MF),
           hairpins_(layout_.staves.size(), Hairpin::None),
           ottavas_(layout_.staves.size(), Ottava::None), pedals_(layout_.staves.size(), false),
@@ -1102,8 +1123,23 @@ public:
 
     [[nodiscard]] Track takeTrack() {
         Track track(info_.name, layout_.instrument, std::move(layout_.staves));
-        track.setMix(info_.mix);
+        track.setMix(mix_);
         return track;
+    }
+
+    /// The track's mix changes (ADR-0191) in a song of `measureCount`
+    /// measures: one that leaves the value in force as it was is no change.
+    [[nodiscard]] std::vector<MixChange> takeMixChanges(std::size_t measureCount) {
+        std::vector<MixChange> changes;
+        std::array<double, 2> inForce{mix_.volume, mix_.pan}; // by parameter
+        for (const MixChange& change : mixChanges_) {
+            double& value = inForce[std::to_underlying(change.parameter)];
+            if (change.measure < measureCount && change.value != value) {
+                changes.push_back(change);
+                value = change.value;
+            }
+        }
+        return changes;
     }
 
     /// Measures per staff, in order; fewer than the song's when the part is short.
@@ -1153,6 +1189,7 @@ private:
         chords.clear();
         texts.clear();
         tempos.clear();
+        mixMarks_.clear();
         Fraction cursor;
         Fraction lastOnset;
         Fraction end;
@@ -1201,6 +1238,7 @@ private:
                 if (auto tempo = readSound(child, index)) {
                     tempos.push_back(TempoMark{.onset = cursor, .tempo = *tempo});
                 }
+                readMix(child, cursor, cursor);
             } else if (name == "harmony") {
                 readHarmony(child, cursor, index, chords);
             } else if (name == "figured-bass") {
@@ -1238,6 +1276,12 @@ private:
                 }
                 for (TempoMark& mark : tempos) {
                     mark.onset += shift;
+                }
+                // A sound before the first note still sets the start mix.
+                for (MixMark& mark : mixMarks_) {
+                    if (mark.onset > Fraction(0)) {
+                        mark.onset += shift;
+                    }
                 }
                 if (first_) {
                     warnings_.add({}, "pickup measure filled with leading rests", index);
@@ -1294,6 +1338,7 @@ private:
             score_.headers.push_back(std::move(header));
         }
 
+        placeMix(index, measureLength);
         build(index, events, dynamics, hairpins, time);
         markChords(index, chords, time.measureLength());
         markTexts(index, texts, time.measureLength());
@@ -1616,6 +1661,57 @@ private:
         return std::nullopt;
     }
 
+    /// The volumes and pans a <sound> sets for the part's MIDI instruments
+    /// (ADR-0191): at `onset`, or at the sound's own offset from `cursor`,
+    /// which counts over its direction's.
+    void readMix(pugi::xml_node sound, const Fraction& cursor, const Fraction& onset) {
+        Fraction at = onset;
+        if (const pugi::xml_node offset = sound.child("offset")) {
+            at = std::max(Fraction(0), cursor + divisionsToWholes(offset.text().as_int(0)));
+        }
+        for (pugi::xml_node midi : sound.children("midi-instrument")) {
+            if (const auto volume = midiVolume(midi)) {
+                mixMarks_.push_back(
+                    MixMark{.onset = at, .parameter = MixParameter::Volume, .value = *volume});
+            }
+            if (const auto pan = midiPan(midi)) {
+                mixMarks_.push_back(
+                    MixMark{.onset = at, .parameter = MixParameter::Pan, .value = *pan});
+            }
+        }
+    }
+
+    /// The mix marks of measure `index` into the track's mix changes: at the
+    /// very start they set its mix; at or past the end of the measure they are
+    /// at the start of the next; of several at one place the last counts.
+    void placeMix(std::size_t index, const Fraction& measureLength) {
+        std::ranges::stable_sort(mixMarks_, std::less<>{}, &MixMark::onset);
+        for (const MixMark& mark : mixMarks_) {
+            const bool next = mark.onset >= measureLength;
+            const MixChange change{.measure = next ? index + 1 : index,
+                                   .offset = next ? Fraction(0) : mark.onset,
+                                   .parameter = mark.parameter,
+                                   .value = mark.value};
+            if (change.measure == 0 && change.offset.isZero()) {
+                (mark.parameter == MixParameter::Volume ? mix_.volume : mix_.pan) = mark.value;
+                continue;
+            }
+            // The changes are in order of place, so one at this place is among
+            // the last.
+            auto same = mixChanges_.rbegin();
+            while (same != mixChanges_.rend() && same->measure == change.measure &&
+                   same->offset == change.offset && same->parameter != change.parameter) {
+                ++same;
+            }
+            if (same != mixChanges_.rend() && same->measure == change.measure &&
+                same->offset == change.offset) {
+                same->value = change.value;
+            } else {
+                mixChanges_.push_back(change);
+            }
+        }
+    }
+
     std::optional<Tempo> makeTempo(double bpm, Duration unit, std::size_t index) {
         try {
             return Tempo(bpm, unit);
@@ -1754,6 +1850,7 @@ private:
             if (!tempo) {
                 tempo = soundTempo;
             }
+            readMix(sound, cursor, onset);
         }
         if (tempo || ramp) {
             tempos.push_back(TempoMark{.onset = onset, .tempo = tempo, .gradual = ramp});
@@ -2876,6 +2973,8 @@ private:
     std::vector<std::size_t> openJumps_{}; // the measures whose jump ending is inferred
     ScoreState& score_;                    // written by the first part only
     Warnings& warnings_;
+    TrackMix mix_;                        // at the start, from the part list and sounds
+    std::vector<MixChange> mixChanges_{}; // in order of place (ADR-0191)
     int divisions_ = 1;
     Fraction oneDivision_{1, 4};
     KeySignature concertKey_{};
@@ -2901,6 +3000,7 @@ private:
     std::vector<ChordMark> chordMarks_{};
     std::vector<TextMark> textMarks_{};
     std::vector<TempoMark> tempoMarks_{};
+    std::vector<MixMark> mixMarks_{};
     std::vector<ClefMark> clefMarks_{};
     std::vector<PendingGrace> pendingGraces_{};
     std::vector<std::string> verseNames_{}; // lyric numbers that are names, in order
@@ -3028,6 +3128,7 @@ std::expected<ImportResult, FormatError> importScore(pugi::xml_node score, std::
                 song.track(track).staff(staff).measure(m) = std::move(measures[staff][m]);
             }
         }
+        song.setMixChanges(track, reader->takeMixChanges(song.measureCount()));
     }
     return ImportResult{.song = std::move(song), .warnings = merged.lines()};
 }

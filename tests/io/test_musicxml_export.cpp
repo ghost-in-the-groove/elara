@@ -340,6 +340,14 @@ core::Song everythingSong() {
     song.track(g).setMix(TrackMix{.volume = 0.7, .pan = -0.4});
     song.track(d).setMix(TrackMix{.volume = 0.9});
     song.track(b).setMix(TrackMix{.volume = 0.795, .pan = 0.25});
+    // Sudden volume and pan changes (ADR-0191), one where the tempo changes.
+    song.setMixChanges(
+        g, {{.measure = 1, .offset = Fraction(1, 4), .value = 0.35},
+            {.measure = 1, .offset = Fraction(3, 8), .parameter = MixParameter::Pan, .value = 0.4},
+            {.measure = 2, .value = 0.7}});
+    song.setMixChanges(
+        d,
+        {{.measure = 3, .offset = Fraction(1, 4), .parameter = MixParameter::Pan, .value = -0.25}});
 
     fillVoices(song);
     REQUIRE(core::validate(song).empty());
@@ -509,6 +517,33 @@ core::Song randomSong(std::uint32_t seed) {
                 }
             }
         }
+    }
+    // Sudden volume and pan changes on eighths (ADR-0191), each to a new value
+    // (one that keeps the value in force is no change) and not at the very
+    // start (the start mix).
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        std::vector<MixChange> changes;
+        std::array<double, 2> inForce{song.track(t).mix().volume, song.track(t).mix().pan};
+        for (std::size_t m = 0; m < song.measureCount(); ++m) {
+            if (pick(0, 4) != 0) {
+                continue;
+            }
+            const auto eighths = static_cast<int>(
+                (song.measureHeader(m).timeSignature.measureLength() * Fraction(8)).numerator());
+            const bool volume = pick(0, 1) == 0;
+            const double value = volume ? pick(0, 20) / 20.0 : pick(-8, 8) / 8.0;
+            double& now = inForce[volume ? 0U : 1U];
+            if (value == now) {
+                continue;
+            }
+            now = value;
+            changes.push_back(
+                MixChange{.measure = m,
+                          .offset = Fraction(pick(m == 0 ? 1 : 0, eighths - 1), 8),
+                          .parameter = volume ? MixParameter::Volume : MixParameter::Pan,
+                          .value = value});
+        }
+        song.setMixChanges(t, std::move(changes));
     }
     fillVoices(song);
     REQUIRE(core::validate(song).empty());
@@ -1401,6 +1436,75 @@ TEST_CASE("MusicXML export: the mix is written as each instrument's MIDI volume 
     CHECK(back.song.track(piano).mix() == TrackMix{.volume = 1.0, .pan = -1.0});
     CHECK(back.song.track(drums).mix() == TrackMix{.volume = 0.5, .pan = 0.5});
     CHECK(back.song.track(organ).mix() == TrackMix{});
+}
+
+// A mix change (ADR-0191) is a <sound> in the music where it happens, setting
+// the volume or pan of each MIDI instrument of the part.
+TEST_CASE("MusicXML export: volume and pan changes come back as sounds where they happen",
+          "[musicxml][export]") {
+    using namespace elara::core;
+    Song song;
+    song.appendMeasures(2);
+    const std::size_t piano = song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
+    const std::size_t drums = song.addTrack(Track::fromPreset(*findInstrumentPreset("drum-kit")));
+    song.track(piano).staff(0).measure(0).voices[0].beats = {
+        beatOf(Duration(NoteValue::Half), {pitched(Pitch(Step::C, 0, 4))}),
+        beatOf(Duration(NoteValue::Half), {pitched(Pitch(Step::E, 0, 4))})};
+    song.track(drums).staff(0).measure(1).voices[0].beats = {
+        beatOf(Duration(NoteValue::Half), {pitched(Pitch::fromMidi(36))}),
+        beatOf(Duration(NoteValue::Half), {pitched(Pitch::fromMidi(38))})};
+    fillVoices(song);
+    song.track(piano).setMix(TrackMix{.volume = 0.6});
+    song.setMixChanges(piano, {{.measure = 0, .offset = Fraction(1, 8), .value = 0.5},
+                               {.measure = 1, .value = 0.25},
+                               {.measure = 1, .parameter = MixParameter::Pan, .value = -0.5}});
+    song.setMixChanges(drums, {{.measure = 1, .offset = Fraction(1, 2), .value = 0.75}});
+
+    const ExportResult exported = exportMusicXml(song);
+    // The document without its line breaks and indents.
+    std::string xml;
+    bool lineStart = false;
+    for (const char c : exported.data) {
+        lineStart = c == '\n' || (lineStart && c == ' ');
+        if (!lineStart) {
+            xml += c;
+        }
+    }
+    // Inside the first half note, eighths are one division.
+    CHECK(xml.contains(R"(<sound><midi-instrument id="P1-I1"><volume>50</volume>)"
+                       R"(</midi-instrument><offset sound="yes">1</offset></sound>)"));
+    // Changes at one place share one sound.
+    CHECK(xml.contains(R"(<sound><midi-instrument id="P1-I1"><volume>25</volume>)"
+                       R"(<pan>-45</pan></midi-instrument></sound>)"));
+    // Every drum of the kit changes with the kit, before the beat it starts.
+    CHECK(xml.contains(R"(<sound><midi-instrument id="P2-I37"><volume>75</volume>)"
+                       R"(</midi-instrument><midi-instrument id="P2-I39"><volume>75</volume>)"
+                       R"(</midi-instrument></sound><note>)"));
+    requireSame(song, roundTrip(song));
+}
+
+TEST_CASE("MusicXML export: gradual mix changes become sudden, one at the start the start mix",
+          "[musicxml][export]") {
+    using namespace elara::core;
+    Song song;
+    song.appendMeasures(2);
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
+    fillVoices(song);
+    song.setMixChanges(0, {{.measure = 0, .parameter = MixParameter::Pan, .value = 1.0},
+                           {.measure = 0, .offset = Fraction(1, 2), .value = 0.2, .gradual = true},
+                           {.measure = 1, .value = 0.9}});
+
+    const ExportResult exported = exportMusicXml(song);
+    CHECK(exported.warnings ==
+          std::vector<std::string>{
+              "Piano: a volume or pan change at the start replaces the start mix (measure 1)",
+              "Piano: gradual volume and pan changes written as sudden ones (measure 1)"});
+    const ImportResult back = reimport(exported);
+    CHECK(back.warnings.empty());
+    CHECK(back.song.track(0).mix() == TrackMix{.pan = 1.0});
+    CHECK(back.song.track(0).mixChanges() ==
+          std::vector<MixChange>{{.measure = 0, .offset = Fraction(1, 2), .value = 0.2},
+                                 {.measure = 1, .value = 0.9}});
 }
 
 TEST_CASE("MusicXML export: what MusicXML cannot hold is reported and changed predictably",
