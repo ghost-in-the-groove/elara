@@ -38,7 +38,9 @@ writes songs.
 - Plays through MuseScore General or any SoundFont, and guitars and basses
   through SFZ instruments, with bends, slides, legato, palm mutes, harmonics
   and strums.
-- A mixer with volume, pan, mute and solo per track.
+- A mixer with volume, pan, mute and solo per track; a track's volume and pan
+  changing during the song, drawn under it in the song panel and set, made
+  gradual or taken away at the caret (Edit > Volume and pan here…).
 - A metronome with count-in, an A-B loop, speeds from 25 to 200 %, and a tuner
   that listens to the microphone.
 

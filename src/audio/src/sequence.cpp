@@ -684,13 +684,11 @@ void sustain(const core::Song& song, const TempoMap& tempo, std::span<const Play
         const PlayedMeasure* before = nullptr;
         for (const PlayedMeasure& measure : played) {
             const bool follows = before != nullptr && before->measure + 1 == measure.measure;
-            const core::MeasureHeader& header = song.measureHeader(measure.measure);
             const auto at = [&](const Fraction& offset) {
                 return measure.start +
-                       tempo.secondsInto(measure.measure,
-                                         core::swung(header.tripletFeel, offset,
-                                                     header.timeSignature.measureLength())
-                                             .toDouble());
+                       tempo.secondsInto(
+                           measure.measure,
+                           core::playedOffset(song, measure.measure, offset).toDouble());
             };
             for (const core::PedalSpan& span : written[measure.measure]) {
                 const Pedalling pedalling{.start = at(span.start), .end = at(span.end)};
@@ -740,8 +738,7 @@ Sequence::Sequence(const core::Song& song, SequenceOptions options)
     // Seconds from the start of measure m to `offset` whole notes into it,
     // played with its triplet feel (ADR-0104).
     const auto secondsInto = [&](std::size_t m, const Fraction& offset) {
-        return tempo.secondsInto(
-            m, core::swung(song.measureHeader(m).tripletFeel, offset, lengths[m]).toDouble());
+        return tempo.secondsInto(m, core::playedOffset(song, m, offset).toDouble());
     };
 
     // The measures as played.

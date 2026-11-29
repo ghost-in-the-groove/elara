@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song panel, docked at the right of the score: what the whole song is
 // (title, artist, credits, tempo, signatures, length) and its tracks, each in
-// its own hue with its mix and its tuning. Every change is one edit of the
-// document, so Ctrl+Z takes it back.
+// its own hue with its mix, how its volume and pan change during the song,
+// and its tuning. Every change is one edit of the document, so Ctrl+Z takes
+// it back.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Templates as T
 import Elara.App
 
@@ -15,6 +17,9 @@ Rectangle {
     required property ScoreDocument document
 
     signal closeRequested
+    /// A change of a track's volume or pan was chosen on its lane: the caret
+    /// is on it, for the popup of the caret's volume and pan (ADR-0193).
+    signal mixRequested
 
     /// Its width while it shows.
     readonly property real fullWidth: 320
@@ -115,6 +120,116 @@ Rectangle {
             text: root.document.credits[credit.line]
             Accessible.name: credit.name
             onEditingFinished: root.document.setCredit(credit.line, text)
+        }
+    }
+
+    // How a track's volume or pan changes during the song (ADR-0193): the
+    // written song from left to right and the value as a line in the track's
+    // hue (volume up from the bottom, pan up for left), with a dot at each
+    // change. A click on a dot takes the caret to its change.
+    component MixLane: Item {
+        id: lane
+
+        /// The document's lane (ScoreDocument::tracks()' "mixLane"): "line"
+        /// and "dots", as shares of the lane.
+        required property var drawn
+        required property string parameter
+        required property color hue
+        required property int track
+
+        /// What a dot says under the pointer.
+        function describe(dot: var): string {
+            const percent = Math.round(Math.abs(dot.value) * 100);
+            const said = lane.parameter === "volume"
+                       ? qsTr("Measure %1: volume %2 %").arg(dot.measure).arg(percent)
+                       : percent === 0 ? qsTr("Measure %1: pan centre").arg(dot.measure)
+                                       : dot.value < 0
+                                         ? qsTr("Measure %1: pan %2 % left").arg(dot.measure).arg(percent)
+                                         : qsTr("Measure %1: pan %2 % right").arg(dot.measure).arg(percent);
+            return dot.gradual ? qsTr("%1, moving on to the next change").arg(said) : said;
+        }
+
+        implicitHeight: 18
+
+        Label {
+            id: laneName
+
+            width: 58
+            anchors.verticalCenter: parent.verticalCenter
+            text: lane.parameter === "volume" ? qsTr("Volume") : qsTr("Pan")
+            font.pixelSize: Theme.fontCaption
+            color: Theme.inkSoft
+            elide: Text.ElideRight
+        }
+
+        Rectangle {
+            id: groove
+
+            readonly property real inner: height - 4
+
+            x: laneName.width + 4
+            width: parent.width - x
+            height: parent.height
+            radius: 3
+            color: Qt.alpha(lane.hue, Theme.dark ? 0.1 : 0.07)
+
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeColor: lane.hue
+                    strokeWidth: 1.5
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.RoundJoin
+
+                    PathPolyline {
+                        path: (lane.drawn.line ?? []).map(p => Qt.point(p.x * groove.width,
+                                                                        2 + p.y * groove.inner))
+                    }
+                }
+            }
+
+            Repeater {
+                model: lane.drawn.dots ?? []
+
+                // A dot, with room round it for the pointer.
+                delegate: Item {
+                    id: dot
+
+                    required property var modelData
+
+                    objectName: "mixDot"
+                    x: modelData.x * groove.width - width / 2
+                    y: 2 + modelData.y * groove.inner - height / 2
+                    width: 14
+                    height: 14
+                    ToolTip.visible: pointer.hovered
+                    ToolTip.delay: 300
+                    ToolTip.text: lane.describe(modelData)
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: pointer.hovered ? 9 : 7
+                        height: width
+                        radius: width / 2
+                        color: lane.hue
+                        border.width: 1
+                        border.color: Theme.bar
+                    }
+                    HoverHandler {
+                        id: pointer
+
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: {
+                            root.document.caretToMixChange(lane.track, dot.modelData.index);
+                            root.mixRequested();
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -405,6 +520,13 @@ Rectangle {
                         readonly property color hue: Theme.trackHue(index)
                         /// While its name is being typed.
                         property bool renaming: false
+                        /// How its volume and pan change during the song, and
+                        /// which of them do (ADR-0193).
+                        readonly property var lanes: modelData.mixLane ?? ({})
+                        readonly property var changing: ["volume", "pan"].filter(p => lanes[p] !== undefined)
+                        /// Its height with the tuning closed.
+                        readonly property real closedHeight: 76 + (changing.length > 0
+                                                                   ? 2 + 22 * changing.length : 0)
 
                         // A double click on the name types another: Enter keeps
                         // it, Escape leaves the name as it was.
@@ -416,7 +538,7 @@ Rectangle {
                         }
 
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 76 + (tuningOpen ? tuning.implicitHeight + 14 : 0)
+                        Layout.preferredHeight: closedHeight + (tuningOpen ? tuning.implicitHeight + 14 : 0)
                         radius: Theme.radiusCard
                         clip: true
                         // A card of its own; the track shown wears its hue.
@@ -582,7 +704,10 @@ Rectangle {
                                 from: 0
                                 to: 1
                                 value: row.modelData.volume
-                                tip: qsTr("Volume %1 %").arg(Math.round(value * 100))
+                                // With changes during the song, it is the start.
+                                tip: row.changing.length > 0
+                                     ? qsTr("Volume at the start %1 %").arg(Math.round(value * 100))
+                                     : qsTr("Volume %1 %").arg(Math.round(value * 100))
                                 onMoved: root.document.previewTrackMix(row.index, value, pan.value)
                                 onReleased: root.document.setTrackMix(row.index, value, pan.value,
                                                                       row.modelData.mute, row.modelData.solo)
@@ -597,12 +722,41 @@ Rectangle {
                                 from: -1
                                 to: 1
                                 value: row.modelData.pan
-                                tip: value < -0.005 ? qsTr("Pan %1 % left").arg(Math.round(-value * 100))
-                                                    : value > 0.005 ? qsTr("Pan %1 % right").arg(Math.round(value * 100))
-                                                                    : qsTr("Pan centre")
+                                tip: (row.changing.length > 0 ? qsTr("At the start: %1") : "%1").arg(
+                                         value < -0.005 ? qsTr("Pan %1 % left").arg(Math.round(-value * 100))
+                                                        : value > 0.005 ? qsTr("Pan %1 % right").arg(Math.round(value * 100))
+                                                                        : qsTr("Pan centre"))
                                 onMoved: root.document.previewTrackMix(row.index, volume.value, value)
                                 onReleased: root.document.setTrackMix(row.index, volume.value, value,
                                                                       row.modelData.mute, row.modelData.solo)
+                            }
+                        }
+
+                        // How the volume and pan change during the song: only
+                        // on a track whose do (ADR-0193).
+                        Column {
+                            id: mixLanes
+
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: mixRow.bottom
+                            anchors.topMargin: row.changing.length > 0 ? 6 : 0
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            spacing: 4
+
+                            Repeater {
+                                model: row.changing
+
+                                delegate: MixLane {
+                                    required property string modelData
+
+                                    width: mixLanes.width
+                                    drawn: row.lanes[modelData]
+                                    parameter: modelData
+                                    hue: row.hue
+                                    track: row.index
+                                }
                             }
                         }
 
@@ -614,11 +768,11 @@ Rectangle {
 
                             anchors.left: parent.left
                             anchors.right: parent.right
-                            anchors.top: mixRow.bottom
+                            anchors.top: mixLanes.bottom
                             anchors.topMargin: 10
                             anchors.leftMargin: 8
                             anchors.rightMargin: 8
-                            active: row.tuningOpen || row.height > 77
+                            active: row.tuningOpen || row.height > row.closedHeight + 1
                             opacity: row.tuningOpen ? 1.0 : 0.0
 
                             sourceComponent: TuningFields {

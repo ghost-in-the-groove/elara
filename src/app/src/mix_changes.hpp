@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A track's volume and pan changing during the song (ADR-0191) as the app shows
+// and edits them (ADR-0193): the value at a place, the change a beat holds, the
+// lists of changes an edit at a beat makes, and the song panel's lanes.
+#pragma once
+
+#include <elara/core/entry.hpp>
+#include <elara/core/fraction.hpp>
+#include <elara/core/measure.hpp>
+#include <elara/core/song.hpp>
+
+#include <QVariantMap>
+
+#include <cstddef>
+#include <optional>
+#include <vector>
+
+namespace elara::app {
+
+/// The time a beat holds changes in: from `from` to `to` whole notes into
+/// `measure`. `room` is false for a beat that starts at or past the end of its
+/// measure, which can hold none.
+struct BeatTime {
+    std::size_t measure = 0;
+    core::Fraction from{};
+    core::Fraction to{};
+    bool room = false;
+};
+
+/// The time of the caret's beat: from its start to the start of the next beat
+/// of its voice, or to the end of the measure from the free slot (or in an
+/// empty measure). Nothing where the song has no such place.
+[[nodiscard]] std::optional<BeatTime> caretBeatTime(const core::Song& song,
+                                                    const core::Caret& caret);
+
+/// The beat of `voice` whose time holds `offset`, as caretBeatTime() gives a
+/// beat's time: the free slot (the number of beats) from the end of the last.
+[[nodiscard]] std::size_t beatHolding(const core::Voice& voice, const core::Fraction& offset);
+
+/// The index in track `track`'s mixChanges() of its first change of
+/// `parameter` in `time`; nothing without one.
+[[nodiscard]] std::optional<std::size_t> mixChangeIn(const core::Song& song, std::size_t track,
+                                                     core::MixParameter parameter,
+                                                     const BeatTime& time);
+
+/// The value of `parameter` of track `track` `offset` whole notes into
+/// `measure`: the last change's at or before it, moving in a straight line in
+/// the score's time after a gradual change to the next change's value, and
+/// the track's mix before the first change.
+[[nodiscard]] double mixValueAt(const core::Song& song, std::size_t track,
+                                core::MixParameter parameter, std::size_t measure,
+                                const core::Fraction& offset);
+
+/// `value` in `parameter`'s range (volume 0 to 1, pan -1 to 1), rounded to
+/// hundredths, as a fader sets it.
+[[nodiscard]] double mixValue(core::MixParameter parameter, double value);
+
+/// Track `track`'s changes with `parameter` at the beat of `time` set to
+/// `value` (mixValue()): the beat's change keeps its place and whether it is
+/// gradual, a beat without one gets a sudden one at its start. In order.
+[[nodiscard]] std::vector<core::MixChange> withMixAt(const core::Song& song, std::size_t track,
+                                                     core::MixParameter parameter,
+                                                     const BeatTime& time, double value);
+
+/// Track `track`'s changes with the beat's change of `parameter` made gradual
+/// or sudden, or taken away; as they are when the beat has none.
+[[nodiscard]] std::vector<core::MixChange> withGradualAt(const core::Song& song, std::size_t track,
+                                                         core::MixParameter parameter,
+                                                         const BeatTime& time, bool gradual);
+[[nodiscard]] std::vector<core::MixChange> withoutMixAt(const core::Song& song, std::size_t track,
+                                                        core::MixParameter parameter,
+                                                        const BeatTime& time);
+
+/// The song panel's lanes of track `track`: for "volume" and for "pan", when
+/// the track changes it, its "line" (points from the left of the song to its
+/// right, x a share of the written song and y a share of the lane from its
+/// top: volume up from the bottom, pan up for left), stepping at a sudden
+/// change and sloping after a gradual one, and its "dots", one map per change
+/// ("index" in mixChanges(), "x", "y", "measure" from 1, "value" and
+/// "gradual"). Empty for a track without changes.
+[[nodiscard]] QVariantMap mixLanes(const core::Song& song, std::size_t track);
+
+} // namespace elara::app
