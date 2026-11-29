@@ -453,6 +453,24 @@ Item {
                 ? below : Math.max(8, top - popup.implicitHeight - 12);
         popup.open();
     }
+    /// Shows the top of the next page (`step` 1) or of the one before (-1),
+    /// as a scroll by hand that following playback waits for: what Page Down,
+    /// Page Up and a foot pedal do (ADR-0199). The page is the one at the
+    /// top of the view, or the one a turn still under way goes to.
+    function turnPage(step: int) {
+        const count = tops.length - 1;
+        if (count <= 0)
+            return;
+        const y = scrollY.running ? scrollY.to : list.contentY;
+        const at = Math.floor(pagesAt(y + 1));
+        const page = Math.max(0, Math.min(count - 1, step > 0 ? at + step : (
+            y > pageY(at) + 1 ? at : at + step)));
+        const highest = list.originY - list.topMargin;
+        const lowest = list.originY + list.contentHeight + list.bottomMargin - list.height;
+        scrolledByHand();
+        scrollTo(Math.max(highest, Math.min(Math.max(highest, lowest), pageY(page))),
+                 list.contentX);
+    }
     function scrollTo(y: real, x: real) {
         scrollY.stop();
         scrollX.stop();
@@ -476,6 +494,14 @@ Item {
         const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
         if (document.pageCount === 0)
             return;
+        // Page Down and Page Up turn the pages, as a page-turner pedal that
+        // types them does (ADR-0199).
+        if (!control && !alt && !shift
+                && (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) {
+            turnPage(event.key === Qt.Key_PageDown ? 1 : -1);
+            event.accepted = true;
+            return;
+        }
         // Alt with 1 to 4 picks the voice typing goes into.
         if (alt && !control && event.key >= Qt.Key_1 && event.key <= Qt.Key_4) {
             document.setCaretVoice(event.key - Qt.Key_0);

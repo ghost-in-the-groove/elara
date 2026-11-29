@@ -86,6 +86,11 @@ loops its measures at once, from the first time they play. Save the A-B loop…
 offering the section the loop starts in; Remove a saved loop takes one away.
 They are kept in the song, so a teacher's loops come with the file.
 
+Sound ▸ MIDI pedal… takes a foot pedal (ADR-0199): the MIDI input it is
+plugged into, then for play or pause, next page and previous page, Learn and a
+press of the pedal. Page Down and Page Up turn the pages too, for the pedals
+that type keys.
+
 Narrow windows drop what is offered elsewhere, never overlap: the command bar
 gives up the file tools, then the tempo and the time readings, then the
 metronome and the count-in, which the Sound menu has, and the measure reading

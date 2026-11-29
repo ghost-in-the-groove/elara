@@ -364,6 +364,9 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         selected measures or the caret's
   - [x] A note moved to the string above or below, keeping its pitch and its
         ties (Ctrl+Up/Down, the edit step `string <up|down>`)
+- [ ] Notes put with the mouse, a way in besides the keyboard
+  - [x] The note a click puts where the staff writes it: `enterWritten()`,
+        `notePlaceAt()`, the edit step `pitch E5`, `render --note-at` (ADR-0200)
 
 ## The interface
 
@@ -418,9 +421,11 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
 - [ ] Practice that users ask for by name
   - [x] The speed in steps of 1 %: the slider, − and + beside it, and the Sound
         menu (Ctrl+Shift+Down and Up)
-  - [ ] Play, pause and turn pages with a MIDI pedal
+  - [x] Play, pause and turn pages with a MIDI pedal
     - [x] The map of triggers learned from the pedal, the MIDI input,
           `elara-cli midi-inputs` and `pedal` (ADR-0199)
+    - [x] In the app: Sound ▸ MIDI pedal…, to choose the input and learn each
+          action; Page Down and Page Up turn the pages
   - [x] A speed trainer that raises or lowers the speed of the loop pass after pass
     - [x] The schedule, the next pass's song taken as the loop goes back to A,
           and `elara-cli trainer` (ADR-0195)

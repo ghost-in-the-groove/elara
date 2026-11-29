@@ -693,6 +693,92 @@ TEST_CASE("Entry: note names need a pitched staff and the MIDI range", "[core][e
     CHECK(above.refused == Refusal::OutOfRange);
 }
 
+// ---- Notes put where they are written (ADR-0200) ---------------------------
+
+TEST_CASE("Entry: a note put where it is written keeps that octave and the key's accidental",
+          "[core][entry][written]") {
+    Song song = fluteSong();
+    song.measureHeader(0).keySignature = KeySignature(2, KeyMode::Major); // D major
+    Document doc(std::move(song));
+    // E6 (6 * 7 + 2), far from the middle line: no nearest octave is picked.
+    Entry high = enterWritten(doc.song(), at(0, 0), 44, kQuarter);
+    REQUIRE(high.command != nullptr);
+    CHECK(high.command->name() == "Enter note");
+    CHECK(run(doc, std::move(high)) == at(0, 0));
+    // F4 in D major is F sharp.
+    run(doc, enterWritten(doc.song(), at(0, 1), 31, kQuarter));
+    const Voice& voice = firstVoice(doc.song(), 0);
+    REQUIRE(voice.beats.size() == 2);
+    CHECK(voice.beats[0] ==
+          Beat{.duration = kQuarter, .notes = {Note{.pitch = Pitch(Step::E, 0, 6)}}});
+    CHECK(voice.beats[1].notes == std::vector<Note>{Note{.pitch = Pitch(Step::F, 1, 4)}});
+    // The same place again changes nothing; another replaces the note.
+    CHECK(enterWritten(doc.song(), at(0, 1), 31, kQuarter).command == nullptr);
+    run(doc, enterWritten(doc.song(), at(0, 1), 28, kQuarter));
+    CHECK(firstVoice(doc.song(), 0).beats[1].notes ==
+          std::vector<Note>{Note{.pitch = Pitch(Step::C, 1, 4)}});
+}
+
+TEST_CASE("Entry: a note put where it is written joins the chord in its place",
+          "[core][entry][written]") {
+    Document doc(fluteSong());
+    run(doc, enterWritten(doc.song(), at(0, 0), 35, kQuarter));                        // C5
+    run(doc, enterWritten(doc.song(), at(0, 0), 37, kQuarter, PitchMode::AddToChord)); // E5
+    run(doc, enterWritten(doc.song(), at(0, 0), 32, kQuarter, PitchMode::AddToChord)); // G4
+    CHECK(firstVoice(doc.song(), 0).beats[0].notes ==
+          std::vector<Note>{Note{.pitch = Pitch(Step::E, 0, 5)},
+                            Note{.pitch = Pitch(Step::C, 0, 5)},
+                            Note{.pitch = Pitch(Step::G, 0, 4)}});
+    // A note the chord has already changes nothing.
+    CHECK(enterWritten(doc.song(), at(0, 0), 35, kQuarter, PitchMode::AddToChord).command ==
+          nullptr);
+    // Typing a note name still puts it above the highest.
+    run(doc, enterPitch(doc.song(), at(0, 0), Step::C, kQuarter, PitchMode::AddToChord));
+    CHECK(firstVoice(doc.song(), 0).beats[0].notes.front().pitch == Pitch(Step::C, 0, 6));
+}
+
+TEST_CASE("Entry: a note put where it is written sounds as the staff writes it",
+          "[core][entry][written]") {
+    // A trumpet's written B4 sounds A4.
+    Song brass;
+    brass.appendMeasures(1);
+    brass.addTrack(Track::fromPreset(*findInstrumentPreset("trumpet")));
+    Document trumpet(std::move(brass));
+    run(trumpet, enterWritten(trumpet.song(), at(0, 0), 34, kQuarter));
+    CHECK(firstVoice(trumpet.song(), 0).beats.at(0).notes.at(0).pitch == Pitch(Step::A, 0, 4));
+
+    // Under an 8va line the beat's C5 sounds C6; on a new beat there is no line.
+    Song song = fluteSong();
+    song.track(0).staff(0).measure(0).voices[0].beats = {
+        Beat{.duration = kQuarter, .effects = {.ottava = Ottava::Alta}}};
+    Document doc(std::move(song));
+    run(doc, enterWritten(doc.song(), at(0, 0), 35, kQuarter));
+    run(doc, enterWritten(doc.song(), at(0, 1), 35, kQuarter));
+    const Voice& voice = firstVoice(doc.song(), 0);
+    CHECK(voice.beats.at(0).notes.at(0).pitch == Pitch(Step::C, 0, 6));
+    CHECK(voice.beats.at(1).notes.at(0).pitch == Pitch(Step::C, 0, 5));
+
+    // On a guitar, written an octave above its sound, a written E5 is the open
+    // first string; an E3 the open sixth, whatever string the caret is on.
+    Document guitar(guitarSong());
+    const Staff& staff = guitar.song().track(0).staff(0);
+    CHECK(run(guitar, enterWritten(guitar.song(), at(2, 0, 1), 37, kQuarter)) == at(2, 0, 1));
+    CHECK(firstVoice(guitar.song(), 2).beats.at(0).notes ==
+          std::vector<Note>{staff.frettedNote(1, 0)});
+    CHECK(run(guitar, enterWritten(guitar.song(), at(2, 1, 1), 23, kQuarter)) == at(2, 1, 6));
+    CHECK(firstVoice(guitar.song(), 2).beats.at(1).notes ==
+          std::vector<Note>{staff.frettedNote(6, 0)});
+}
+
+TEST_CASE("Entry: notes put where they are written need a pitched staff and the MIDI range",
+          "[core][entry][written]") {
+    Song song = fluteSong();
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("drum-kit")));
+    CHECK(enterWritten(song, Caret{.track = 1}, 35, kQuarter).refused == Refusal::NoNoteNames);
+    CHECK(enterWritten(song, at(0, 0), 7 * 11, kQuarter).refused == Refusal::OutOfRange); // C11
+    CHECK(enterWritten(song, at(0, 0), -8, kQuarter).refused == Refusal::OutOfRange);
+}
+
 TEST_CASE("Entry: a pitch moves by semitones, a fretted note along its string", "[core][entry]") {
     Document doc(fluteSong());
     run(doc, enterPitch(doc.song(), at(0, 0), Step::C, kQuarter));
