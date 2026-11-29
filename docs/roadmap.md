@@ -355,6 +355,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] A mark at a short measure's gap on the page, never printed
   - [x] Insert mode: typing a note on a beat puts a new beat before it, pushing
         what follows on; a measure pushed past its barline runs long (ADR-0021)
+- [x] Typing at anyone's pace: the second digit of a fret within 0.7 s, 1.5 s
+      or until another key (Edit menu, kept with the window's settings)
 - [ ] Strings and frets that keep the hand from jumping, suggested for a
       passage and left to the player to change
   - [x] The search, `elara-cli fretting` and the edit step (ADR-0196)
@@ -412,6 +414,9 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
 - [ ] Practice that users ask for by name
   - [x] The speed in steps of 1 %: the slider, − and + beside it, and the Sound
         menu (Ctrl+Shift+Down and Up)
+  - [ ] A speed trainer that raises or lowers the speed of the loop pass after pass
+    - [x] The schedule, the next pass's song taken as the loop goes back to A,
+          and `elara-cli trainer` (ADR-0195)
 
 ## Milestone 7 - Distribution
 

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -62,6 +63,8 @@ struct Player::Loaded {
     std::vector<float> right{};
     std::int64_t endFrame = 0;
     float headroom = 1.0f;
+    // The loop it plays when handed over with publishAtLoop(), as loop_.
+    std::uint64_t loop = 0;
     // A song track's fader and whether it sounds: written by the control
     // thread (updateMix), read by the audio thread at the start of each block.
     struct Fader {
@@ -113,7 +116,25 @@ Player::~Player() {
     delete current_;
     delete pending_.load();
     delete retired_.load();
+    delete atLoop_.load();
 }
+
+namespace {
+
+// A loop from `from` to `to` seconds of a song of `duration`, as two 32-bit
+// frames at `rate`, from in the high half; 0 for none.
+std::uint64_t loopFrames(double from, double to, double duration, double rate) noexcept {
+    const auto frame = [&](double seconds) {
+        constexpr auto kMax = static_cast<double>(std::numeric_limits<std::uint32_t>::max());
+        return static_cast<std::uint64_t>(std::min(
+            std::llround(std::clamp(seconds, 0.0, duration) * rate), static_cast<long long>(kMax)));
+    };
+    const std::uint64_t a = frame(from);
+    const std::uint64_t b = frame(to);
+    return b > a ? (a << 32U) | b : 0;
+}
+
+} // namespace
 
 struct PreparedSong::Parts {
     std::unique_ptr<Player::Loaded> loaded;
@@ -203,6 +224,7 @@ bool Player::publish(PreparedSong song) {
         return false;
     }
     PreparedSong::Parts& parts = *song.parts_;
+    settleAtLoop(true); // this song replaces it too
     kept_ = std::move(parts.kept);
     duration_ = parts.duration;
     tidy();
@@ -213,23 +235,92 @@ bool Player::publish(PreparedSong song) {
     return true;
 }
 
-void Player::updateMix(const core::Song& song) noexcept {
-    if (latest_ == nullptr || song.trackCount() != latest_->songTracks) {
+bool Player::publishAtLoop(PreparedSong song, double from, double to) {
+    if (!song.parts_ || song.parts_->sampleRate != sampleRate_) {
+        return false;
+    }
+    PreparedSong::Parts& parts = *song.parts_;
+    const std::uint64_t loop = loopFrames(from, to, parts.duration, sampleRate_);
+    if (loop == 0) {
+        return false;
+    }
+    parts.loaded->loop = loop;
+    kept_ = std::move(parts.kept);
+    tidy();
+    Loaded* handed = parts.loaded.release();
+    // The loop's frames are published with the song. One handed over before
+    // and not taken is replaced; one taken plays now.
+    if (Loaded* before = atLoop_.exchange(handed, std::memory_order_acq_rel)) {
+        delete before;
+    } else if (atLoopLatest_ != nullptr) {
+        latest_ = atLoopLatest_;
+        duration_ = atLoopDuration_;
+        tookAtLoop_ = true;
+    }
+    atLoopLatest_ = handed;
+    atLoopDuration_ = parts.duration;
+    return true;
+}
+
+void Player::settleAtLoop(bool drop) noexcept {
+    if (atLoopLatest_ == nullptr) {
         return;
     }
-    for (std::size_t t = 0; t < song.trackCount(); ++t) {
-        latest_->setFader(t, song.track(t).mix(), song.audible(t));
+    if (drop) {
+        if (Loaded* back = atLoop_.exchange(nullptr, std::memory_order_acq_rel)) {
+            delete back;
+            atLoopLatest_ = nullptr;
+            return;
+        }
+    } else if (atLoop_.load(std::memory_order_acquire) != nullptr) {
+        return; // still waiting
+    }
+    latest_ = atLoopLatest_;
+    duration_ = atLoopDuration_;
+    atLoopLatest_ = nullptr;
+    tookAtLoop_ = true;
+}
+
+Player::AtLoop Player::atLoop() noexcept {
+    settleAtLoop(false);
+    if (tookAtLoop_) {
+        tookAtLoop_ = false;
+        return AtLoop::Taken;
+    }
+    return atLoopLatest_ != nullptr ? AtLoop::Waiting : AtLoop::None;
+}
+
+Player::AtLoop Player::dropAtLoop() noexcept {
+    settleAtLoop(true);
+    return atLoop();
+}
+
+std::uint64_t Player::loopPasses() const noexcept {
+    return loopPasses_.load(std::memory_order_acquire);
+}
+
+void Player::updateMix(const core::Song& song) noexcept {
+    // The song handed over for the loop's next pass hears it too.
+    for (Loaded* loaded : {latest_, atLoopLatest_}) {
+        if (loaded == nullptr || song.trackCount() != loaded->songTracks) {
+            continue;
+        }
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            loaded->setFader(t, song.track(t).mix(), song.audible(t));
+        }
     }
 }
 
 void Player::updateMix(std::span<const core::TrackMix> mixes) noexcept {
-    if (latest_ == nullptr || mixes.size() != latest_->songTracks) {
-        return;
-    }
     const bool anySolo =
         std::ranges::any_of(mixes, [](const core::TrackMix& mix) { return mix.solo; });
-    for (std::size_t t = 0; t < mixes.size(); ++t) {
-        latest_->setFader(t, mixes[t], mixes[t].audible(anySolo));
+    for (Loaded* loaded : {latest_, atLoopLatest_}) {
+        if (loaded == nullptr || mixes.size() != loaded->songTracks) {
+            continue;
+        }
+        for (std::size_t t = 0; t < mixes.size(); ++t) {
+            loaded->setFader(t, mixes[t], mixes[t].audible(anySolo));
+        }
     }
 }
 
@@ -264,15 +355,7 @@ bool Player::isCountingIn() const noexcept {
 }
 
 void Player::setLoop(double from, double to) noexcept {
-    const auto frame = [&](double seconds) {
-        constexpr auto kMax = static_cast<double>(std::numeric_limits<std::uint32_t>::max());
-        return static_cast<std::uint64_t>(
-            std::min(std::llround(std::clamp(seconds, 0.0, duration_) * sampleRate_),
-                     static_cast<long long>(kMax)));
-    };
-    const std::uint64_t a = frame(from);
-    const std::uint64_t b = frame(to);
-    loop_.store(b > a ? (a << 32U) | b : 0, std::memory_order_release);
+    loop_.store(loopFrames(from, to, duration_, sampleRate_), std::memory_order_release);
 }
 
 void Player::seek(double seconds) noexcept {
@@ -359,8 +442,7 @@ void Player::render(std::span<float> left, std::span<float> right) noexcept {
     const std::size_t frames = std::min(left.size(), right.size());
     for (std::size_t done = 0; done < frames;) {
         const std::size_t n = std::min(frames - done, maxBlockFrames_);
-        renderBlock(left.subspan(done, n), right.subspan(done, n));
-        done += n;
+        done += renderBlock(left.subspan(done, n), right.subspan(done, n));
     }
     countingIn_.store(countedIn_ < countInEnd_, std::memory_order_release);
     position_.store(frame_, std::memory_order_release);
@@ -385,7 +467,7 @@ void renderClicks(Synth& synth, std::int64_t from, std::span<float> out, std::in
 
 } // namespace
 
-void Player::renderBlock(std::span<float> left, std::span<float> right) noexcept {
+std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) noexcept {
     // Paused with nothing ringing, the block is silent and no sound needs to
     // run for it: an idle player costs next to nothing. The sounds' own
     // clocks stand still meanwhile; no voice of theirs is there to follow them.
@@ -398,9 +480,9 @@ void Player::renderBlock(std::span<float> left, std::span<float> right) noexcept
     if (current_ == nullptr || (!wasPlaying_ && !ringing(*current_))) {
         std::ranges::fill(left, 0.0f);
         std::ranges::fill(right, 0.0f);
-        return;
+        return left.size();
     }
-    const std::size_t n = left.size();
+    std::size_t n = left.size();
     const std::uint64_t loop = loop_.load(std::memory_order_acquire);
     const auto loopFrom = static_cast<std::int64_t>(loop >> 32U);
     const auto loopTo = static_cast<std::int64_t>(loop & 0xFFFF'FFFFU);
@@ -418,7 +500,9 @@ void Player::renderBlock(std::span<float> left, std::span<float> right) noexcept
     };
 
     // The block in pieces: the count-in, the song up to the end of the loop,
-    // the song again from its start...
+    // the song again from its start... A song handed over for the loop's next
+    // pass ends the block where that pass starts.
+    Loaded* nextPass = nullptr;
     for (std::size_t done = 0; done < n;) {
         const std::size_t rest = n - done;
         if (!wasPlaying_) {
@@ -449,6 +533,15 @@ void Player::renderBlock(std::span<float> left, std::span<float> right) noexcept
         frame_ += static_cast<std::int64_t>(count);
         done += count;
         if (looping && frame_ >= loopTo) {
+            loopPasses_.fetch_add(1, std::memory_order_acq_rel);
+            // Taken once the control thread has freed the last song let go of.
+            if (retired_.load(std::memory_order_acquire) == nullptr) {
+                nextPass = atLoop_.exchange(nullptr, std::memory_order_acq_rel);
+            }
+            if (nextPass != nullptr) {
+                n = done;
+                break;
+            }
             frame_ = loopFrom;
             for (Loaded::Track& track : current_->tracks) {
                 track.sound->reset();
@@ -482,6 +575,22 @@ void Player::renderBlock(std::span<float> left, std::span<float> right) noexcept
         left[i] = detail::limit(mixLeft[i]);
         right[i] = detail::limit(mixRight[i]);
     }
+
+    if (nextPass != nullptr) {
+        // The next pass plays the song handed over, from its loop's start.
+        for (Loaded::Track& track : current_->tracks) {
+            track.sound->reset();
+        }
+        retired_.store(current_, std::memory_order_release);
+        current_ = nextPass;
+        loop_.store(current_->loop, std::memory_order_release);
+        frame_ = static_cast<std::int64_t>(current_->loop >> 32U);
+        for (Loaded::Track& track : current_->tracks) {
+            track.sound->reset();
+        }
+        current_->seat(frame_);
+    }
+    return n;
 }
 
 } // namespace elara::audio

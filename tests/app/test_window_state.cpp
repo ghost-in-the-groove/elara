@@ -41,6 +41,7 @@ TEST_CASE("Window state: nothing is read or written until it remembers", "[app][
     CHECK(state.darkPage());
     CHECK_FALSE(state.continuous());
     CHECK_FALSE(state.layoutMarks());
+    CHECK(state.secondDigit() == 700);
     CHECK_FALSE(state.geometry().isValid());
 
     state.setProperty("songPane", true);
@@ -69,6 +70,7 @@ TEST_CASE("Window state: the panels, the zoom, the page and the view come back",
         state.setProperty("darkPage", false);
         state.setProperty("continuous", true);
         state.setProperty("layoutMarks", true);
+        state.setProperty("secondDigit", 0);
         state.save();
     }
     WindowState next;
@@ -82,6 +84,7 @@ TEST_CASE("Window state: the panels, the zoom, the page and the view come back",
     CHECK_FALSE(next.darkPage());
     CHECK(next.continuous());
     CHECK(next.layoutMarks());
+    CHECK(next.secondDigit() == 0);
 }
 
 TEST_CASE("Window state: the zoom follows only what it knows", "[app][window]") {
@@ -96,11 +99,13 @@ TEST_CASE("Window state: the zoom follows only what it knows", "[app][window]") 
     {
         QSettings settings(file, QSettings::IniFormat);
         settings.setValue(QStringLiteral("window/zoomFit"), QStringLiteral("sideways"));
+        settings.setValue(QStringLiteral("window/secondDigit"), 900);
     }
     WindowState read;
     read.setSettingsFile(file);
     read.setRemember(true);
     CHECK(read.zoomFit() == QStringLiteral("page"));
+    CHECK(read.secondDigit() == 700); // a time the menu does not offer
 }
 
 TEST_CASE("Window state: the window opens where it was, at its size", "[app][window]") {

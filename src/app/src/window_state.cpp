@@ -26,6 +26,7 @@ const QString kZoom = QStringLiteral("zoom");
 const QString kDarkPage = QStringLiteral("darkPage");
 const QString kContinuous = QStringLiteral("continuous");
 const QString kLayoutMarks = QStringLiteral("layoutMarks");
+const QString kSecondDigit = QStringLiteral("secondDigit");
 
 // What the zoom may follow; anything else read back is the default.
 bool knownFit(const QString& fit) {
@@ -109,6 +110,9 @@ void WindowState::read() {
     darkPage_ = settings->value(kDarkPage, darkPage_).toBool();
     continuous_ = settings->value(kContinuous, continuous_).toBool();
     layoutMarks_ = settings->value(kLayoutMarks, layoutMarks_).toBool();
+    const int secondDigit = settings->value(kSecondDigit, secondDigit_).toInt();
+    secondDigit_ =
+        secondDigit == 0 || secondDigit == 700 || secondDigit == 1500 ? secondDigit : 700;
     emit geometryChanged();
     emit stateChanged();
 }
@@ -132,6 +136,7 @@ void WindowState::save() const {
     settings->setValue(kDarkPage, darkPage_);
     settings->setValue(kContinuous, continuous_);
     settings->setValue(kLayoutMarks, layoutMarks_);
+    settings->setValue(kSecondDigit, secondDigit_);
 }
 
 // Once the state is read and there is a window, the window goes back to

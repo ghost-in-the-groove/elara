@@ -56,6 +56,10 @@ class WindowState : public QObject {
     Q_PROPERTY(bool continuous MEMBER continuous_ NOTIFY stateChanged)
     /// The marks where the layout is adjusted (ADR-0152).
     Q_PROPERTY(bool layoutMarks MEMBER layoutMarks_ NOTIFY stateChanged)
+    /// How long after a digit, in milliseconds, a second one makes a
+    /// two-digit fret: 700 or 1500, or 0 for until another key; a time read
+    /// back that is none of these is 700.
+    Q_PROPERTY(int secondDigit MEMBER secondDigit_ NOTIFY stateChanged)
 
 public:
     /// How long the place and size must stay still to be kept: maximizing
@@ -88,6 +92,7 @@ public:
     [[nodiscard]] bool darkPage() const noexcept { return darkPage_; }
     [[nodiscard]] bool continuous() const noexcept { return continuous_; }
     [[nodiscard]] bool layoutMarks() const noexcept { return layoutMarks_; }
+    [[nodiscard]] int secondDigit() const noexcept { return secondDigit_; }
 
     /// Writes the state to the settings, while `remember` is on. Called as
     /// the app quits.
@@ -129,6 +134,7 @@ private:
     bool darkPage_ = true;
     bool continuous_ = false;
     bool layoutMarks_ = false;
+    int secondDigit_ = 700;
 };
 
 } // namespace elara::app

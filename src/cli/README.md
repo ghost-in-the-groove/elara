@@ -39,6 +39,8 @@ elara-cli [--json] render-audio <FILE> [--out FILE.wav] [--sample-rate 48000] [-
 elara-cli [--json] play <FILE> [--from 0] [--seconds S] [--speed 100] [--metronome]
                          [--count-in] [--loop FROM TO] [--soundfont FILE.sf2] [--sfz [TRACKS=]FILE.sfz]...
                          [--device "TYPE / NAME"]   # as devices lists it; NAME alone for any type
+elara-cli [--json] trainer <FILE> --loop FROM TO [--speeds 50 100] [--step 5] [--every 1]
+                            [--passes N] [--metronome]   # the speed trainer, with no device
 elara-cli [--json] soundfont <FILE.sf2>                       # a SoundFont's presets
 elara-cli [--json] sfz <FILE.sfz>                             # what Elara plays of an SFZ
 elara-cli [--json] render <FILE> [--track 0] [--staff 0 | --tracks all|0,2] [--first 0]
@@ -399,6 +401,18 @@ the written tempo) and `"metronome"`; `sequence` puts them after
 from there. `play --count-in` clicks it before playing, and `--loop FROM TO`
 loops a passage; without `--seconds`, a looped `play` stops after going round
 the loop twice.
+
+`trainer` plays a loop pass after pass with the speed trainer (ADR-0195), on a
+player rendered block by block with no device: the first pass at the first of
+`--speeds`, then a step of `--step` percent towards the second every `--every`
+passes. `--loop` is in seconds at the first pass's speed; each pass loops the
+same place in the music. The song of a pass at another speed is handed over
+while the pass before plays, as the app does. It plays up to the first pass at
+the last speed, that one too, or `--passes`. The JSON has `"trainer"` (with
+`"length"`, the first pass at the last speed), `"seconds"`, `"peak"` and
+`"passes"`: each `{"pass", "speed", "from", "to", "handedOver", "played",
+"peak"}`, `played` being the seconds the pass lasted, which is its loop's
+length at its speed.
 
 A song whose tracks change volume or pan as they play (ADR-0191) gets
 `"mixPoints"` at the end of `sequence`'s JSON: each change every time it is
