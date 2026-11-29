@@ -327,6 +327,16 @@ template <typename Value>
 /// The text above the caret's beat; empty without one and on the free slot.
 [[nodiscard]] std::string beatTextAt(const Song& song, const Caret& caret);
 
+/// Gives the caret's beat, rest or not, `quarters` quarter staff spaces of
+/// room before its column (ADR-0152), as one undo step that does not change
+/// the sound ("Set room"); 0 takes its room away ("Remove room"). Nothing
+/// changes on the free slot or when the beat has that room already. Throws
+/// std::out_of_range outside [Beat::kMinRoom, Beat::kMaxRoom].
+[[nodiscard]] Entry setRoom(const Song& song, const Caret& caret, int quarters);
+
+/// The room of the caret's beat in quarter staff spaces; 0 on the free slot.
+[[nodiscard]] int roomAt(const Song& song, const Caret& caret);
+
 /// Changes the clef of the caret's staff from the caret's measure on, as one
 /// undo step ("Change clef") (ADR-0087). The staff keeps its octave: on a staff
 /// with an octave clef (a guitar's) the treble and bass clefs become their

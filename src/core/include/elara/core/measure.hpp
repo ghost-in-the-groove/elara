@@ -86,9 +86,16 @@ struct Syllable {
 /// `chord` names its harmony, shared by the beats that name the same one
 /// (ADR-0080); `text` is written above it (ADR-0081); `lyrics` holds the
 /// syllable of each verse sung on it, verse n + 1 at index n, never ending
-/// with an empty one (ADR-0084). None of them sounds.
+/// with an empty one (ADR-0084). None of them sounds, and neither does
+/// `room` (ADR-0152): space added before the beat's column, or taken from it,
+/// in quarter staff spaces. It takes a byte of the padding after `duration`,
+/// so a beat is no larger for it.
 struct Beat {
+    static constexpr int kMinRoom = -8; ///< quarter staff spaces: -2 staff spaces
+    static constexpr int kMaxRoom = 40; ///< 10 staff spaces
+
     Duration duration{};
+    std::int8_t room = 0;
     std::vector<Note> notes{};
     BeatEffects effects{};
     std::vector<Grace> graces{};

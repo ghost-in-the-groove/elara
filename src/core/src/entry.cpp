@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <format>
 #include <map>
 #include <memory>
 #include <optional>
@@ -1097,6 +1098,29 @@ Entry setBeatText(const Song& song, const Caret& at, std::string_view text) {
     }
     beat.text = SharedOptional(std::string(text));
     return replace(caret, std::move(content), "Set beat text");
+}
+
+Entry setRoom(const Song& song, const Caret& at, int quarters) {
+    if (quarters < Beat::kMinRoom || quarters > Beat::kMaxRoom) {
+        throw std::out_of_range(
+            std::format("setRoom: room from {} to {} quarter staff spaces, not {}", Beat::kMinRoom,
+                        Beat::kMaxRoom, quarters));
+    }
+    const Caret caret = clampCaret(song, at);
+    if (onFreeSlot(song, caret) || roomAt(song, caret) == quarters) {
+        return unchanged(caret);
+    }
+    Measure content = measureAt(song, caret);
+    content.voices.at(caret.voice).beats[caret.beat].room = static_cast<std::int8_t>(quarters);
+    return replace(caret, std::move(content), quarters == 0 ? "Remove room" : "Set room");
+}
+
+int roomAt(const Song& song, const Caret& at) {
+    const Caret caret = clampCaret(song, at);
+    if (onFreeSlot(song, caret)) {
+        return 0;
+    }
+    return voiceAt(song, caret).beats[caret.beat].room;
 }
 
 Entry setClef(const Song& song, const Caret& at, Clef clef) {

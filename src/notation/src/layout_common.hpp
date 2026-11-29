@@ -66,6 +66,8 @@ struct ColumnInk {
     double aboveLeft = 0.0;
     double aboveRight = 0.0;
     bool above = false;
+    // Room before the column (ADR-0152), quarter staff spaces: see roomOf().
+    std::int8_t room = 0;
     // Syllables under the column (ADR-0084): what they reach with the hyphens
     // after them, when `below`. They keep apart from each other, not from the
     // notes over them.
@@ -79,6 +81,12 @@ struct ColumnInk {
     double pedalRight = 0.0;
     bool pedal = false;
 };
+
+/// The room of a column whose beats have rooms `a` and `b` (ADR-0152): the
+/// larger when either is positive, otherwise the more negative.
+[[nodiscard]] inline std::int8_t roomOf(std::int8_t a, std::int8_t b) {
+    return a > 0 || b > 0 ? std::max(a, b) : std::min(a, b);
+}
 
 struct ColumnPosition {
     core::Fraction start;
@@ -793,18 +801,24 @@ makeWriters(const core::Song& song, std::span<const StaffSelection> staves,
 inline constexpr double kMaxShrink = 0.2;
 
 /// A space between columns: `ideal` for the rhythm, at least `ink` for the
-/// notes on either side.
+/// notes on either side, and `room` the writer added or took away before the
+/// next column (ADR-0152), in staff spaces.
 struct Spring {
     double ideal = 0.0;
     double ink = 0.0;
+    double room = 0.0;
 };
 
 /// The spring's length at `stretch`: from 0 (natural: the ideal space unless
 /// the ink needs more) up, ideal spaces grow by `stretch` of themselves; down
-/// to -kMaxShrink they shrink, never below the ink.
+/// to -kMaxShrink they shrink, never below the ink. Room is a fixed length on
+/// top: positive room goes past the ink as well, negative room stops at it.
+/// Stretching stays linear from 0 up, as the line breaker needs, and without
+/// room the length is what it was.
 [[nodiscard]] inline double springLength(const Spring& spring, double stretch) {
-    return stretch >= 0.0 ? std::max(spring.ideal, spring.ink) + stretch * spring.ideal
-                          : std::max(spring.ideal * (1.0 + stretch), spring.ink);
+    const double floor = spring.ink + std::max(spring.room, 0.0);
+    return stretch >= 0.0 ? std::max(spring.ideal + spring.room, floor) + stretch * spring.ideal
+                          : std::max(spring.ideal * (1.0 + stretch) + spring.room, floor);
 }
 
 /// How wide a measure is at any stretch, and what goes before and after it.

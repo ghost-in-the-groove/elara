@@ -2147,3 +2147,33 @@ add_test(NAME cli.edit_rejects_layout_paper
   COMMAND elara-cli edit "layout-settings paper 210by297")
 set_tests_properties(cli.edit_rejects_layout_paper PROPERTIES
   PASS_REGULAR_EXPRESSION "paper is a4, letter or <width>x<height>, not 210by297")
+
+# Room before a beat (ADR-0152): set at the caret, saved in staff spaces, and
+# the column of that beat further right.
+set(ELARA_CLI_ROOM "${CMAKE_CURRENT_BINARY_DIR}/cli-room.elara")
+add_test(NAME cli.edit_room
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_ROOM}" "add-track electric-guitar"
+    "append-measures 1" "caret 0 0 0 5" "fret 2" right "fret 3" right "fret 5" "room 4"
+    "room 1.5")
+set_tests_properties(cli.edit_room PROPERTIES
+  FIXTURES_SETUP cli_room
+  PASS_REGULAR_EXPRESSION "\"undo\":{\"count\":[0-9]+,\"next\":\"Set room\"}")
+add_test(NAME cli.dump_room COMMAND elara-cli --json dump "${ELARA_CLI_ROOM}")
+set_tests_properties(cli.dump_room PROPERTIES
+  FIXTURES_REQUIRED cli_room
+  PASS_REGULAR_EXPRESSION "{\"duration\":\"4\",\"room\":1\\.5,\"notes\"")
+add_test(NAME cli.edit_room_none
+  COMMAND elara-cli --json edit "add-track electric-guitar" "append-measures 1"
+    "caret 0 0 0 5" "fret 2" "room -0.5" "room none")
+set_tests_properties(cli.edit_room_none PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"undo\":{\"count\":[0-9]+,\"next\":\"Remove room\"}")
+add_test(NAME cli.edit_rejects_room
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5"
+    "fret 2" "room 1.3")
+set_tests_properties(cli.edit_rejects_room PROPERTIES
+  PASS_REGULAR_EXPRESSION "room: a multiple of 0.25 from -2 to 10, or none, not 1.3")
+add_test(NAME cli.edit_rejects_wide_room
+  COMMAND elara-cli edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5"
+    "fret 2" "room 10.25")
+set_tests_properties(cli.edit_rejects_wide_room PROPERTIES
+  PASS_REGULAR_EXPRESSION "room: a multiple of 0.25 from -2 to 10, or none, not 10.25")
