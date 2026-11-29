@@ -11,6 +11,8 @@ elara-cli [--json] update-check --releases FILE [--main FILE] [--main-link LINK]
                                  # answers saved in files (ADR-0192); no network
 elara-cli [--json] render-tone --out tone.wav [--frequency 440] [--seconds 1] [--sample-rate 48000]
 elara-cli [--json] devices                         # outputs and inputs
+elara-cli [--json] midi-inputs                     # the MIDI inputs connected
+elara-cli [--json] pedal [--map ACTION=TRIGGER]... (--messages "B0 40 7F"... | --listen SECONDS [--input ID])
 elara-cli [--json] tone [--frequency 440] [--seconds 1] [--device "TYPE / NAME"]
 elara-cli [--json] tune <FILE.wav/.flac> [--a4 440] [--tuning guitar]   # the tuner's reading of a recording
 elara-cli [--json] listen [--seconds 5] [--a4 440] [--tuning guitar] # tune from the default input
@@ -68,6 +70,14 @@ with `--json`, at the end: `{"device", "sampleRate", "seconds", "peak",
 "dropped", "readings"}`, each reading `{"time", "note", "cents",
 "frequency"}` (plus `"string", "stringCents"` with `--tuning`) or `{"time",
 "note": null}` when the note stops. `devices` lists `"outputs"` and `"inputs"`.
+
+A foot pedal through MIDI (ADR-0199): `midi-inputs` lists `"inputs"`, each
+`{"name", "id"}`. `pedal` binds each `--map` action (`play-pause`,
+`next-page`, `previous-page`) to a trigger (`"cc 64 ch 1"`, `"note 60 ch
+10"`, `"program 3 ch 1"`) and reports, for each message given in hexadecimal
+or heard from an input for `--listen` seconds, `{"message", "trigger",
+"action"}`: the trigger it presses (none for a release) and the action that
+asks for (a controller presses once until it goes below 64 again).
 
 `new` creates a `.elara` song (ADR-0006) and refuses to replace a file without
 `--force`. `dump --json` prints `{"file", "warnings", "song", "durationSeconds",

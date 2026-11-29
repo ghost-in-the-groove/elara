@@ -64,6 +64,9 @@ Three targets with different rules:
 - `SpeedTrainer`, `trainerSpeed()` and `trainerLength()`: the speed of each
   pass of a loop, stepping from one speed towards another every few passes
   (ADR-0195);
+- `PedalMap`, `PedalTrigger`, `pressOf()` and `MidiMessage`: what a foot
+  pedal's MIDI messages press, and the action (play or pause, next or
+  previous page) each press asks for, once per press (ADR-0199);
 - `Player`, the same in real time: songs are handed to the audio thread through
   atomic pointers and the transport is a set of atomics (ADR-0019); a song can
   be prepared on another thread (`preparer()`, `PreparedSong`) and published
@@ -102,6 +105,9 @@ system's default, and with `outputDevices()` may run on a worker while the
 main thread leaves the object alone (ADR-0122). `MicrophoneInput` (and
 `listInputDevices()`) listens to the default input on a device of its own and
 queues the loudest channel's samples in a `SampleRing` (ADR-0029).
+`MidiInputPort` (and `listMidiInputs()`) listens to one MIDI input and queues
+its short channel messages in a lock-free ring for the interface thread
+(ADR-0199).
 
 `elara_audio_fluid` reads SoundFonts (SF2, and SF3 with compressed samples)
 through FluidSynth (ADR-0043): `SoundFont::open()` loads the presets once and

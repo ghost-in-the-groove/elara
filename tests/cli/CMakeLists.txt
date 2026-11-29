@@ -54,6 +54,36 @@ add_test(NAME cli.render_tone_file
           -P "${CMAKE_CURRENT_SOURCE_DIR}/check_file_size.cmake")
 set_tests_properties(cli.render_tone_file PROPERTIES FIXTURES_REQUIRED tone_wav)
 
+# Foot pedals through MIDI (ADR-0199). CI has no MIDI input: the list may be
+# empty, and listening to an input that is not there says so.
+add_test(NAME cli.midi_inputs COMMAND elara-cli --json midi-inputs)
+set_tests_properties(cli.midi_inputs PROPERTIES
+  PASS_REGULAR_EXPRESSION "^{\"inputs\":\\[(\\]|{\"name\":)")
+add_test(NAME cli.pedal_listen_to_no_input
+  COMMAND elara-cli pedal --listen 0.1 --input no-such-input)
+set_tests_properties(cli.pedal_listen_to_no_input PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: no MIDI input no-such-input")
+# A sustain pedal pressed, held, let go and pressed again plays and pauses
+# twice; a note starts the next page; a release and an unbound controller ask
+# for nothing.
+add_test(NAME cli.pedal_messages
+  COMMAND elara-cli --json pedal --map "play-pause=cc 64 ch 1" --map "next-page=note 60 ch 1"
+          --messages "B0 40 7F" "B0 40 7F" "B0 40 00" "B0 40 7F" "90 3C 40" "B0 01 7F")
+set_tests_properties(cli.pedal_messages PROPERTIES
+  PASS_REGULAR_EXPRESSION "^{\"messages\":\\[{\"message\":\"B0 40 7F\",\"trigger\":\"cc 64 ch 1\",\"action\":\"play-pause\"},{\"message\":\"B0 40 7F\",\"trigger\":\"cc 64 ch 1\"},{\"message\":\"B0 40 00\"},{\"message\":\"B0 40 7F\",\"trigger\":\"cc 64 ch 1\",\"action\":\"play-pause\"},{\"message\":\"90 3C 40\",\"trigger\":\"note 60 ch 1\",\"action\":\"next-page\"},{\"message\":\"B0 01 7F\",\"trigger\":\"cc 1 ch 1\"}\\]}")
+add_test(NAME cli.pedal_messages_text
+  COMMAND elara-cli pedal --map "previous-page=program 3 ch 2" --messages "C1 03" "C0 03")
+set_tests_properties(cli.pedal_messages_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "C1 03: program 3 ch 2, previous-page\r?\nC0 03: program 3 ch 1\r?\n")
+add_test(NAME cli.pedal_rejects_map
+  COMMAND elara-cli pedal --map "rewind=cc 64 ch 1" --messages "B0 40 7F")
+set_tests_properties(cli.pedal_rejects_map PROPERTIES
+  PASS_REGULAR_EXPRESSION "--map: \"rewind=cc 64 ch 1\" is not ACTION=TRIGGER")
+add_test(NAME cli.pedal_rejects_message
+  COMMAND elara-cli pedal --messages "B0 40")
+set_tests_properties(cli.pedal_rejects_message PROPERTIES
+  PASS_REGULAR_EXPRESSION "--messages: \"B0 40\" is not a MIDI message")
+
 add_test(NAME cli.rejects_bad_arguments
   COMMAND elara-cli render-tone --out "${_tone_wav}" --frequency 5)
 set_tests_properties(cli.rejects_bad_arguments PROPERTIES WILL_FAIL TRUE)
