@@ -847,17 +847,22 @@ struct MeasureWidth {
 };
 
 /// The widths of measures [first, last) of the selected staves, on up to
-/// `threads` threads.
+/// `threads` threads, their ideal spaces times `density` (ADR-0153).
 [[nodiscard]] std::vector<MeasureWidth> measureWidths(const core::Song& song,
                                                       std::span<const StaffSelection> staves,
                                                       const EngravingFont& font, std::size_t first,
-                                                      std::size_t last, unsigned threads);
+                                                      std::size_t last, unsigned threads,
+                                                      double density);
 
 /// How a system is drawn besides its measures.
 struct LineOptions {
     double stretch = 0.0;  ///< 0: natural spacing
     bool numbered = false; ///< the number of its first measure above it
     bool named = false;    ///< track names left of the staves (see nameIndent())
+    // As PageLayoutOptions has them (ADR-0153).
+    double density = 1.0;
+    double staffDistance = 4.0;
+    double staffInkGap = 1.0;
 };
 
 /// Room for the names of the tracks left of the first system's staves: 0 for

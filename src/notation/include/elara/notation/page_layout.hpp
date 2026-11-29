@@ -28,6 +28,12 @@ struct PageLayoutOptions {
     /// The last system is stretched to the full width only when its natural
     /// width is at least this share of it.
     double lastSystemFill = 0.6;
+    // The song's layout settings (ADR-0153); pageOptions() gives them all.
+    double density = 1.0;        ///< every ideal space times this
+    double staffDistance = 4.0;  ///< at least between the lines of neighbouring staves
+    double staffInkGap = 1.0;    ///< at least between their ink
+    double systemDistance = 6.0; ///< at least between the lines of neighbouring systems
+    double systemInkGap = 2.0;   ///< at least between their ink
     bool credits = true;  ///< title and credits on the first page, page numbers on the others
     unsigned threads = 0; ///< 0 lays out on every core when the song is long enough
 
@@ -48,6 +54,10 @@ inline constexpr Paper kLetter{.width = 215.9, .height = 279.4};
 /// of `margin` mm.
 [[nodiscard]] PageLayoutOptions pageOptions(const Paper& paper, double staffSpace = 1.75,
                                             double margin = 15.0);
+
+/// Page options for the song's layout settings (ADR-0153): its paper, staff
+/// space and margin, density, least distances and last system's fill.
+[[nodiscard]] PageLayoutOptions pageOptions(const core::LayoutSettings& settings);
 
 /// Lays out the selected staves on pages: the measures are broken into systems
 /// as wide as the page between its margins and stacked from the top margin to

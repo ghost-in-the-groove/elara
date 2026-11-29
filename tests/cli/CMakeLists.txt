@@ -2109,3 +2109,41 @@ add_test(NAME cli.sequence_lists_mix_points
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/band.gp")
 set_tests_properties(cli.sequence_lists_mix_points PROPERTIES
   PASS_REGULAR_EXPRESSION "\"mixPoints\":\\[{\"track\":3,\"parameter\":\"volume\",\"time\":[0-9.]+,\"value\":0.8}\\]}")
+
+# Layout settings (ADR-0153): the song's paper, staff space and margin lay out
+# its pages; render's own options win over them.
+set(ELARA_CLI_SETTINGS "${CMAKE_CURRENT_BINARY_DIR}/cli-settings.elara")
+add_test(NAME cli.edit_layout_settings
+  COMMAND elara-cli --json edit --out "${ELARA_CLI_SETTINGS}" "add-track electric-guitar"
+    "append-measures 8" "layout-settings paper letter" "layout-settings staff-space 2"
+    "layout-settings margin 20" "layout-settings density 120" "layout-settings density 120")
+set_tests_properties(cli.edit_layout_settings PROPERTIES
+  FIXTURES_SETUP cli_settings
+  PASS_REGULAR_EXPRESSION "\"undo\":{\"count\":6,\"next\":\"Change layout settings\"}")
+add_test(NAME cli.render_layout_settings
+  COMMAND elara-cli --json render --layout page "${ELARA_CLI_SETTINGS}")
+set_tests_properties(cli.render_layout_settings PROPERTIES
+  FIXTURES_REQUIRED cli_settings
+  PASS_REGULAR_EXPRESSION "\"pages\":\\[{\"width\":107\\.95,\"top\":0,\"bottom\":139\\.7,.*\"systems\":\\[{\"firstMeasure\":0,\"measureCount\":[0-9]+,\"x\":10,")
+add_test(NAME cli.render_options_over_settings
+  COMMAND elara-cli --json render --layout page --staff-space 1.75 --paper a4
+    "${ELARA_CLI_SETTINGS}")
+set_tests_properties(cli.render_options_over_settings PROPERTIES
+  FIXTURES_REQUIRED cli_settings
+  PASS_REGULAR_EXPRESSION "\"pages\":\\[{\"width\":120,\"top\":0,\"bottom\":169\\.71[0-9]*,.*\"systems\":\\[{\"firstMeasure\":0,\"measureCount\":[0-9]+,\"x\":11\\.428")
+add_test(NAME cli.dump_layout_settings COMMAND elara-cli --json dump "${ELARA_CLI_SETTINGS}")
+set_tests_properties(cli.dump_layout_settings PROPERTIES
+  FIXTURES_REQUIRED cli_settings
+  PASS_REGULAR_EXPRESSION "\"layoutSettings\":{\"paperWidth\":215\\.9,\"paperHeight\":279\\.4,\"staffSpace\":2,\"margin\":20,\"density\":120},\"measures\"")
+add_test(NAME cli.edit_rejects_layout_setting
+  COMMAND elara-cli edit "layout-settings colour blue")
+set_tests_properties(cli.edit_rejects_layout_setting PROPERTIES
+  PASS_REGULAR_EXPRESSION "layout-settings: paper, staff-space, margin, density, staff-distance, staff-gap, system-distance, system-gap or last-system-fill, not colour")
+add_test(NAME cli.edit_rejects_layout_density
+  COMMAND elara-cli edit "layout-settings density 200")
+set_tests_properties(cli.edit_rejects_layout_density PROPERTIES
+  PASS_REGULAR_EXPRESSION "the density must be from 70 to 150, not 200")
+add_test(NAME cli.edit_rejects_layout_paper
+  COMMAND elara-cli edit "layout-settings paper 210by297")
+set_tests_properties(cli.edit_rejects_layout_paper PROPERTIES
+  PASS_REGULAR_EXPRESSION "paper is a4, letter or <width>x<height>, not 210by297")

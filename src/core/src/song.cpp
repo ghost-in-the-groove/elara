@@ -392,6 +392,33 @@ const MeasureHeader& Song::measureHeader(std::size_t index) const {
 
 // ---- Layout adjustments -----------------------------------------------------
 
+void checkLayoutSettings(const LayoutSettings& settings) {
+    // Each check is written so that NaN fails too.
+    const auto within = [](double value, double min, double max, const char* what) {
+        if (!(value >= min && value <= max)) {
+            throw std::invalid_argument(std::format(
+                "layout settings: {} must be from {} to {}, not {}", what, min, max, value));
+        }
+    };
+    using S = LayoutSettings;
+    within(settings.paperWidth, S::kMinPaper, S::kMaxPaper, "the paper width");
+    within(settings.paperHeight, S::kMinPaper, S::kMaxPaper, "the paper height");
+    within(settings.staffSpace, S::kMinStaffSpace, S::kMaxStaffSpace, "the staff space");
+    within(settings.margin, 0.0, std::min(settings.paperWidth, settings.paperHeight) / 3,
+           "the margin");
+    within(settings.density, S::kMinDensity, S::kMaxDensity, "the density");
+    within(settings.staffDistance, 0.0, S::kMaxDistance, "the staff distance");
+    within(settings.staffInkGap, 0.0, S::kMaxDistance, "the staff ink gap");
+    within(settings.systemDistance, 0.0, S::kMaxDistance, "the system distance");
+    within(settings.systemInkGap, 0.0, S::kMaxDistance, "the system ink gap");
+    within(settings.lastSystemFill, 0.0, 1.0, "the last system's fill");
+}
+
+void Song::setLayoutSettings(const LayoutSettings& settings) {
+    checkLayoutSettings(settings);
+    settings_ = settings;
+}
+
 MeasureLayouts& Song::layoutsOf(LayoutScope scope) {
     return scope.track ? checkedAt(tracks_, *scope.track, "Song: no such track").layouts_
                        : layouts_;

@@ -45,6 +45,7 @@ elara_add_unit_tests(core
     core/test_transpose.cpp
     core/test_parallel.cpp
     core/test_measure_layout.cpp
+    core/test_layout_settings.cpp
   LIBRARIES elara::core)
 target_compile_definitions(elara_core_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
 
@@ -88,7 +89,7 @@ target_compile_definitions(elara_io_tests PRIVATE ELARA_CORPUS_DIR="${CMAKE_CURR
 target_include_directories(elara_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
 
 elara_add_unit_tests(notation
-  SOURCES notation/test_cursor.cpp notation/test_smufl.cpp notation/test_staff_layout.cpp notation/test_caret.cpp
+  SOURCES notation/test_cursor.cpp notation/test_layout_settings.cpp notation/test_smufl.cpp notation/test_staff_layout.cpp notation/test_caret.cpp
   notation/test_symbol.cpp notation/test_page_layout.cpp
   notation/test_tab_layout.cpp notation/test_repeat_layout.cpp notation/test_tempo_layout.cpp
   notation/test_dynamics_layout.cpp notation/test_navigation_layout.cpp

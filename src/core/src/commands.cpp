@@ -695,4 +695,18 @@ std::unique_ptr<Command> changeBreaks(const Song& song, LayoutScope scope,
     return std::make_unique<SetMeasureLayouts>(scope, std::move(layouts));
 }
 
+void SetLayoutSettings::swapWith(Song& song) {
+    const LayoutSettings current = song.layoutSettings();
+    song.setLayoutSettings(settings_); // checks before anything changes
+    settings_ = current;
+}
+
+std::unique_ptr<Command> changeLayoutSettings(const Song& song, const LayoutSettings& settings) {
+    checkLayoutSettings(settings);
+    if (settings == song.layoutSettings()) {
+        return nullptr;
+    }
+    return std::make_unique<SetLayoutSettings>(settings);
+}
+
 } // namespace elara::core
