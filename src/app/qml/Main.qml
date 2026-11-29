@@ -67,6 +67,9 @@ ApplicationWindow {
     /// The marks where the layout is adjusted (ADR-0152), over the pages of
     /// every song shown.
     property bool layoutMarks: false
+    /// How long after a digit a second one makes a two-digit fret, in
+    /// milliseconds; 0 until another key. Given to the song shown.
+    property int secondDigit: 700
 
     onHasScoreChanged: {
         if (hasScore && showTuning) {
@@ -191,6 +194,7 @@ ApplicationWindow {
             darkPage = windowState.darkPage;
             continuous = windowState.continuous;
             layoutMarks = windowState.layoutMarks;
+            secondDigit = windowState.secondDigit;
             scoreView.fit = windowState.zoomFit;
             if (windowState.zoomFit.length === 0)
                 scoreView.setZoom(windowState.zoom);
@@ -200,6 +204,7 @@ ApplicationWindow {
         windowState.darkPage = Qt.binding(() => window.darkPage);
         windowState.continuous = Qt.binding(() => window.continuous);
         windowState.layoutMarks = Qt.binding(() => window.layoutMarks);
+        windowState.secondDigit = Qt.binding(() => window.secondDigit);
         windowState.zoomFit = Qt.binding(() => scoreView.fit);
         windowState.zoom = Qt.binding(() => scoreView.zoom);
     }
@@ -356,6 +361,12 @@ ApplicationWindow {
         target: window.score
         property: "continuous"
         value: window.continuous
+    }
+    // Typing goes into the song shown, at the window's pace.
+    Binding {
+        target: window.score
+        property: "secondDigitTime"
+        value: window.secondDigit
     }
     Connections {
         target: window.score
@@ -1073,6 +1084,37 @@ ApplicationWindow {
                         keys: KeyNames.native("Ctrl+Shift+Del")
                         enabled: score.caretPage >= 0
                         onTriggered: window.edit(() => score.removeMeasure())
+                    }
+                    AppMenuItem {
+                        objectName: "insertModeItem"
+                        text: qsTr("Insert mode")
+                        keys: KeyNames.native("Ctrl+Shift+I")
+                        enabled: window.hasScore
+                        chosen: window.hasScore && score.insertMode
+                        onTriggered: score.insertMode = !score.insertMode
+                    }
+                    AppMenu {
+                        // For whoever types slowly (the competitor study): a
+                        // longer time, or none, the digits making one fret
+                        // until another key.
+                        objectName: "secondDigitMenu"
+                        title: qsTr("Second digit of a fret")
+
+                        AppMenuItem {
+                            text: qsTr("Within 0.7 seconds")
+                            chosen: window.secondDigit === 700
+                            onTriggered: window.secondDigit = 700
+                        }
+                        AppMenuItem {
+                            text: qsTr("Within 1.5 seconds")
+                            chosen: window.secondDigit === 1500
+                            onTriggered: window.secondDigit = 1500
+                        }
+                        AppMenuItem {
+                            text: qsTr("Until another key")
+                            chosen: window.secondDigit === 0
+                            onTriggered: window.secondDigit = 0
+                        }
                     }
                     AppMenuItem {
                         objectName: "fillRestsItem"
@@ -2030,6 +2072,11 @@ ApplicationWindow {
     Shortcut {
         sequence: "Ctrl+Q"
         onActivated: window.close()
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+I"
+        enabled: window.hasScore
+        onActivated: score.insertMode = !score.insertMode
     }
     Shortcut {
         sequence: "Ctrl+Shift+R"

@@ -1014,6 +1014,26 @@
         <translation>Borrar el compás</translation>
     </message>
     <message>
+        <source>Insert mode</source>
+        <translation>Modo inserción</translation>
+    </message>
+    <message>
+        <source>Second digit of a fret</source>
+        <translation>Segundo dígito de un traste</translation>
+    </message>
+    <message>
+        <source>Within 0.7 seconds</source>
+        <translation>En 0,7 segundos</translation>
+    </message>
+    <message>
+        <source>Within 1.5 seconds</source>
+        <translation>En 1,5 segundos</translation>
+    </message>
+    <message>
+        <source>Until another key</source>
+        <translation>Hasta otra tecla</translation>
+    </message>
+    <message>
         <source>Fill with rests</source>
         <translation>Rellenar con silencios</translation>
     </message>
@@ -1982,6 +2002,10 @@
 </context>
 <context>
     <name>StatusBar</name>
+    <message>
+        <source>Insert</source>
+        <translation>Inserción</translation>
+    </message>
     <message>
         <source>Page %1 of %2</source>
         <translation>Página %1 de %2</translation>

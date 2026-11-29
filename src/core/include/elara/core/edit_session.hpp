@@ -11,6 +11,7 @@
 #include <elara/core/refusal.hpp>
 #include <elara/core/song.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -53,7 +54,8 @@ public:
         InputTuplet{2, 3}, InputTuplet{3, 2}, InputTuplet{4, 3}, InputTuplet{5, 4},
         InputTuplet{6, 4}, InputTuplet{7, 4}, InputTuplet{9, 8}};
 
-    /// How long after a digit a second one makes a two-digit fret.
+    /// How long after a digit a second one makes a two-digit fret, unless
+    /// the session is given another time (setTwoDigitWindow()).
     static constexpr std::chrono::milliseconds kTwoDigitWindow{700};
     /// The clock typeDigit() is told the time by.
     using Clock = std::chrono::steady_clock;
@@ -169,12 +171,33 @@ public:
     [[nodiscard]] EntryResult enter(Document& document, Entry entry);
 
     /// Types a digit at `now`: a fret on the caret's string (enterFret()).
-    /// A second digit within kTwoDigitWindow of a first one that was not 0,
+    /// A second digit within twoDigitWindow() of a first one that was not 0,
     /// with nothing done in between, makes the two-digit fret instead, as one
     /// undo step; when that fret is off the neck the first digit stays and
     /// the second starts a fret of its own. Returns whether the song changed,
     /// or why the fret of one digit was refused (a staff without strings).
     [[nodiscard]] EntryResult typeDigit(Document& document, int digit, Clock::time_point now);
+
+    /// The time a second digit has to come in to make a two-digit fret with
+    /// the first: kTwoDigitWindow unless set, longer for whoever types slowly,
+    /// or zero for none, the digits making one fret until anything else is
+    /// done. A time below zero is none. Setting it ends the wait for a second
+    /// digit.
+    [[nodiscard]] std::chrono::milliseconds twoDigitWindow() const noexcept {
+        return twoDigitWindow_;
+    }
+    void setTwoDigitWindow(std::chrono::milliseconds window) noexcept {
+        typed_.reset();
+        twoDigitWindow_ = std::max(window, std::chrono::milliseconds::zero());
+    }
+
+    /// What typing a note does on a beat (TypingMode): overwrite it, the
+    /// default, or insert a new beat before it. Digits and note names follow it.
+    [[nodiscard]] TypingMode typing() const noexcept { return typing_; }
+    void setTyping(TypingMode typing) noexcept {
+        typed_.reset();
+        typing_ = typing;
+    }
 
     /// Ends the wait for a second digit, as every action but a digit does:
     /// for an edit at the caret that may turn out to change nothing and never
@@ -210,6 +233,8 @@ private:
     Duration input_;
     std::optional<std::size_t> shown_; ///< the track shown alone
     std::optional<Typed> typed_;
+    TypingMode typing_ = TypingMode::Overwrite;
+    std::chrono::milliseconds twoDigitWindow_ = kTwoDigitWindow;
     std::optional<std::size_t> anchor_; ///< the measure the selection started at
     /// The measures copied, maybe shared with other songs' sessions.
     std::shared_ptr<Clipboard> clipboard_ = std::make_shared<Clipboard>();

@@ -94,6 +94,15 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(int pageCount READ pageCount NOTIFY layoutChanged)
     Q_PROPERTY(QSizeF pageSize READ pageSize NOTIFY layoutChanged)
     Q_PROPERTY(bool continuous READ continuous WRITE setContinuous NOTIFY continuousChanged)
+    /// Whether typing a fret or a note name on a beat inserts a new beat
+    /// before it instead of changing it (core::TypingMode::Insert); off for a
+    /// new document.
+    Q_PROPERTY(bool insertMode READ insertMode WRITE setInsertMode NOTIFY insertModeChanged)
+    /// How long after a digit, in milliseconds, a second one makes a
+    /// two-digit fret; 0 for no time: until another key
+    /// (core::EditSession::twoDigitWindow()). kTwoDigitMilliseconds at first.
+    Q_PROPERTY(int secondDigitTime READ secondDigitTime WRITE setSecondDigitTime NOTIFY
+                   secondDigitTimeChanged)
     Q_PROPERTY(bool showsStrips READ showsStrips NOTIFY layoutChanged)
     Q_PROPERTY(QList<qreal> pageTops READ pageTops NOTIFY layoutChanged)
     Q_PROPERTY(double staffSpace READ staffSpace NOTIFY layoutChanged)
@@ -260,6 +269,14 @@ public:
     /// (ADR-0057).
     [[nodiscard]] bool continuous() const { return continuous_; }
     void setContinuous(bool continuous);
+    [[nodiscard]] bool insertMode() const noexcept {
+        return session_.typing() == core::TypingMode::Insert;
+    }
+    void setInsertMode(bool insert);
+    [[nodiscard]] int secondDigitTime() const noexcept {
+        return static_cast<int>(session_.twoDigitWindow().count());
+    }
+    void setSecondDigitTime(int milliseconds);
     /// Whether the pages shown are such strips: the layout asked for by
     /// setContinuous() once it is done.
     [[nodiscard]] bool showsStrips() const { return showsStrips_; }
@@ -807,6 +824,8 @@ signals:
     void trackChanged();
     void viewChanged();
     void continuousChanged();
+    void insertModeChanged();
+    void secondDigitTimeChanged();
     void layoutChanged();
     /// The layout issues changed: a layout changed a page that had some, or
     /// found some on a page it changed.

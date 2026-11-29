@@ -798,6 +798,23 @@ void ScoreDocument::setContinuous(bool continuous) {
     relayout();
 }
 
+void ScoreDocument::setInsertMode(bool insert) {
+    if (insert == insertMode()) {
+        return;
+    }
+    session_.setTyping(insert ? core::TypingMode::Insert : core::TypingMode::Overwrite);
+    emit insertModeChanged();
+}
+
+void ScoreDocument::setSecondDigitTime(int milliseconds) {
+    const int time = std::max(milliseconds, 0);
+    if (time == secondDigitTime()) {
+        return;
+    }
+    session_.setTwoDigitWindow(std::chrono::milliseconds(time));
+    emit secondDigitTimeChanged();
+}
+
 double ScoreDocument::staffSpace() const {
     return staffSpace_;
 }

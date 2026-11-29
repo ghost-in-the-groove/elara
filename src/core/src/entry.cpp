@@ -383,7 +383,7 @@ Caret moveCaret(const Song& song, const Caret& from, CaretMove move) {
     return caret;
 }
 
-Entry enterFret(const Song& song, const Caret& at, int fret, Duration duration) {
+Entry enterFret(const Song& song, const Caret& at, int fret, Duration duration, TypingMode typing) {
     const Caret caret = clampCaret(song, at);
     const Staff& staff = song.track(caret.track).staff(caret.staff);
     if (!staff.isFretted()) {
@@ -401,6 +401,11 @@ Entry enterFret(const Song& song, const Caret& at, int fret, Duration duration) 
     if (caret.beat == beats.size()) {
         beats.push_back(Beat{.duration = duration, .notes = {std::move(note)}});
         return replace(caret, std::move(content), "Enter note");
+    }
+    if (typing == TypingMode::Insert) {
+        beats.insert(beats.begin() + static_cast<std::ptrdiff_t>(caret.beat),
+                     Beat{.duration = duration, .notes = {std::move(note)}});
+        return replace(caret, std::move(content), "Insert note");
     }
     std::vector<Note>& notes = beats[caret.beat].notes;
     const auto same = std::ranges::find_if(
@@ -421,7 +426,8 @@ Entry enterFret(const Song& song, const Caret& at, int fret, Duration duration) 
     return replace(caret, std::move(content), "Enter note");
 }
 
-Entry enterPitch(const Song& song, const Caret& at, Step step, Duration duration, PitchMode mode) {
+Entry enterPitch(const Song& song, const Caret& at, Step step, Duration duration, PitchMode mode,
+                 TypingMode typing) {
     Caret caret = clampCaret(song, at);
     const Track& track = song.track(caret.track);
     const Staff& staff = track.staff(caret.staff);
@@ -483,6 +489,11 @@ Entry enterPitch(const Song& song, const Caret& at, Step step, Duration duration
     if (!onBeat) {
         beats.push_back(Beat{.duration = duration, .notes = {std::move(note)}});
         return replace(caret, std::move(content), "Enter note");
+    }
+    if (!chord && typing == TypingMode::Insert) {
+        beats.insert(beats.begin() + static_cast<std::ptrdiff_t>(caret.beat),
+                     Beat{.duration = duration, .notes = {std::move(note)}});
+        return replace(caret, std::move(content), "Insert note");
     }
     std::vector<Note>& notes = beats[caret.beat].notes;
     if (!chord) {
