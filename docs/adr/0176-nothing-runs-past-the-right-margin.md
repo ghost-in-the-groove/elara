@@ -40,10 +40,11 @@ problem across.
   are left alone.
 - **The app lays out, looks, and lays out again when it must.** A view
   remembers the staff space it was narrowed to and the measure that needed it
-  (`LayoutMemory`), and keeps that size while the measure is as it was, so an
-  edit elsewhere lays out only what it changed (ADR-0052). An edit of that
-  measure starts again from the staff space of the staves. The PDF export
-  does the same, and so does `render --fit-staves`.
+  (`notation::ViewLayout`), and keeps that size while the measure is as it
+  was, so an edit elsewhere lays out only what it changed (ADR-0052). An edit
+  of that measure starts again from the staff space of the staves. The PDF
+  export does the same, and so does `render --fit-staves`, all through
+  `notation::layoutFitted()` or `ViewLayout`.
 - **Words above the staff end with their system.** A section's box, a beat's
   text and a tempo mark that would run past the end of the system start early
   enough to end with it, as far back as the system's start allows; a tempo

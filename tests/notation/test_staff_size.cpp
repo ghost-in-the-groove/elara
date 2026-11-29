@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -30,17 +31,22 @@ using elara::core::TimeSignature;
 using elara::core::Track;
 using elara::core::Tuning;
 using elara::notation::EngravingFont;
+using elara::notation::FittedPages;
 using elara::notation::fittedStaffSpace;
 using elara::notation::kA4;
 using elara::notation::kLeastStaffShare;
 using elara::notation::kLeastStaffSpace;
+using elara::notation::layoutFitted;
 using elara::notation::layoutPages;
 using elara::notation::narrowedStaffSpace;
+using elara::notation::PageLayoutOptions;
 using elara::notation::pageOptions;
+using elara::notation::PaperFit;
 using elara::notation::selectTracks;
 using elara::notation::StaffSelection;
 using elara::notation::TrackView;
 using elara::notation::typicalSystemHeight;
+using elara::notation::ViewLayout;
 using elara::notation::WidthOverflow;
 using elara::notation::widthOverflow;
 
@@ -230,4 +236,80 @@ TEST_CASE("Staff size: narrowing stops at the least share of a part's staff", "[
     CHECK_THROWS_AS(narrowedStaffSpace(kA4, 1.75, 1.75, 5.0, 150.0), std::invalid_argument);
     CHECK_THROWS_AS(narrowedStaffSpace(kA4, 0.0, 1.75, 5.0), std::invalid_argument);
     CHECK_THROWS_AS(narrowedStaffSpace(kA4, 1.75, 0.0, 5.0), std::invalid_argument);
+}
+
+TEST_CASE("Fitted pages: the staves' staff space, narrowed once for a measure wider than the page",
+          "[notation]") {
+    const Song song = wideMeasure(48);
+    const auto staves = both(song);
+    const auto asked = pageOptions(kA4, 1.75);
+    const double narrowed = narrowedStaffSpace(
+        kA4, 1.75, 1.75, widthOverflow(layoutPages(song, staves, bravura(), asked), asked).amount);
+    REQUIRE(narrowed < 1.75);
+
+    const FittedPages fitted = layoutFitted(song, staves, bravura(), PaperFit{});
+    CHECK(fitted.staffSpace == narrowed);
+    CHECK(fitted.options == pageOptions(kA4, narrowed));
+    CHECK(fitted.pages == layoutPages(song, staves, bravura(), pageOptions(kA4, narrowed)));
+
+    // Not fitted: the staff space asked for, the measure past the margin.
+    PaperFit unfitted;
+    unfitted.fit = false;
+    const FittedPages asIs = layoutFitted(song, staves, bravura(), unfitted);
+    CHECK(asIs.staffSpace == 1.75);
+    CHECK(asIs.pages == layoutPages(song, staves, bravura(), asked));
+
+    // Music that fits keeps the staves' staff space.
+    const Song fits = guitars(1, 12);
+    CHECK(layoutFitted(fits, both(fits), bravura(), PaperFit{}).staffSpace == 1.75);
+}
+
+TEST_CASE("Fitted pages: the size comes from the paper, the other options are kept", "[notation]") {
+    const Song song = wideMeasure(48);
+    const auto staves = both(song);
+    PageLayoutOptions rest;
+    rest.credits = false;
+    rest.measuresPerSystem = 2;
+    rest.width = 50.0; // the paper's instead
+    rest.height = 0.0; // one endless page
+    const PaperFit fit{.paper = kA4, .staffSpace = 1.5, .margin = 10.0, .fit = true};
+    const FittedPages fitted = layoutFitted(song, staves, bravura(), fit, rest);
+    REQUIRE(fitted.staffSpace < 1.5);
+    PageLayoutOptions expected = pageOptions(kA4, fitted.staffSpace, 10.0);
+    expected.credits = false;
+    expected.measuresPerSystem = 2;
+    expected.height = 0.0;
+    CHECK(fitted.options == expected);
+    CHECK(fitted.pages.size() == 1);
+}
+
+TEST_CASE("View layout: an edit elsewhere keeps the narrowed staff space and lays out once",
+          "[notation]") {
+    const auto wide = std::make_shared<const Song>(wideMeasure(48));
+    const auto staves = both(*wide);
+    ViewLayout view;
+    const FittedPages first = view.layout(wide, staves, bravura(), PaperFit{});
+    const double narrowed = layoutFitted(*wide, staves, bravura(), PaperFit{}).staffSpace;
+    CHECK(first.staffSpace == narrowed);
+
+    // Another fret in the last measure: the same size, and only what changed
+    // measured again, in one layout at the narrowed size.
+    auto edited = std::make_shared<Song>(*wide);
+    Note& note = edited->track(0).staff(0).measure(2).voices[0].beats[0].notes[0];
+    note.position->fret = 7;
+    note.pitch = Pitch::fromMidi(Tuning::standardGuitar().midiAt(note.position->string, 7));
+    const FittedPages second =
+        view.layout(std::shared_ptr<const Song>(edited), staves, bravura(), PaperFit{});
+    CHECK(second.staffSpace == narrowed);
+    CHECK(second.pages == layoutPages(*edited, staves, bravura(), pageOptions(kA4, narrowed)));
+    CHECK(view.lastReuse().measured < view.lastReuse().measures);
+
+    // The wide measure made short: back to the staves' staff space.
+    auto shorter = std::make_shared<Song>(*edited);
+    shorter->measureHeader(1).timeSignature = TimeSignature(4, 4);
+    auto& beats = shorter->track(0).staff(0).measure(1).voices[0].beats;
+    beats.resize(16);
+    const FittedPages third =
+        view.layout(std::shared_ptr<const Song>(shorter), staves, bravura(), PaperFit{});
+    CHECK(third.staffSpace == 1.75);
 }

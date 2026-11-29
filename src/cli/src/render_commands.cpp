@@ -508,11 +508,11 @@ int runRender(bool json, RenderOptions options) {
         return usageError(
             std::format("no measure {}: the song has {}", options.first, song->measureCount()));
     }
-    const double askedStaffSpace = options.staffSpace;
-    if (options.fitStaves) {
-        options.staffSpace = notation::fittedStaffSpace(
-            *song, *selection, options.paper == "letter" ? notation::kLetter : notation::kA4,
-            options.staffSpace, options.margin);
+    const bool paged = options.layout != "line";
+    const notation::Paper paper = options.paper == "letter" ? notation::kLetter : notation::kA4;
+    if (options.fitStaves && !paged) {
+        options.staffSpace = notation::fittedStaffSpace(*song, *selection, paper,
+                                                        options.staffSpace, options.margin);
     }
     const std::filesystem::path metadata =
         options.metadata.empty() ? defaultFontMetadata() : std::filesystem::path(options.metadata);
@@ -520,41 +520,34 @@ int runRender(bool json, RenderOptions options) {
     if (!font) {
         return fail(font.error().message);
     }
-    const bool paged = options.layout != "line";
     std::vector<notation::DisplayList> pages;
     std::optional<notation::PageLayoutOptions> laidOut;
     if (paged) {
-        notation::PageLayoutOptions page = pageLayoutOptions(options);
+        const notation::PageLayoutOptions page = pageLayoutOptions(options);
         if (page.width <= 2 * page.margin) {
             return usageError("the margins leave no room on the page");
         }
-        if (options.fitStaves) {
-            // A measure wider than the page gets smaller staff spaces, on a
-            // page as wide in millimetres (ADR-0176), as the app lays it out.
-            const double narrower = notation::narrowedStaffSpace(
-                options.paper == "letter" ? notation::kLetter : notation::kA4, askedStaffSpace,
-                options.staffSpace,
-                notation::widthOverflow(notation::layoutPages(*song, *selection, *font, page), page)
-                    .amount,
-                options.margin);
-            if (narrower < options.staffSpace) {
-                options.staffSpace = narrower;
-                page = pageLayoutOptions(options);
-            }
+        // The staff space that fits the staves and the widest measure, as the
+        // app lays it out (ADR-0171, ADR-0176). A scroll as wide as asked is
+        // paper that wide.
+        notation::PaperFit fit{.paper = paper,
+                               .staffSpace = options.staffSpace,
+                               .margin = options.margin,
+                               .fit = options.fitStaves};
+        if (page.height == 0.0 && options.width > 0.0) {
+            fit.paper.width = options.width * options.staffSpace;
         }
-        laidOut = page;
+        notation::FittedPages fitted = notation::layoutFitted(*song, *selection, *font, fit, page);
+        options.staffSpace = fitted.staffSpace;
+        laidOut = fitted.options;
         if (options.layout == "strips") {
             const double height =
                 options.stripHeight > 0.0
                     ? options.stripHeight
-                    : notation::pageOptions(options.paper == "letter" ? notation::kLetter
-                                                                      : notation::kA4,
-                                            options.staffSpace, options.margin)
-                          .height;
-            pages = notation::cutIntoStrips(
-                notation::layoutPages(*song, *selection, *font, page).front(), height);
+                    : notation::pageOptions(paper, options.staffSpace, options.margin).height;
+            pages = notation::cutIntoStrips(fitted.pages.front(), height);
         } else {
-            pages = notation::layoutPages(*song, *selection, *font, page);
+            pages = std::move(fitted.pages);
         }
     } else {
         pages.push_back(
