@@ -165,7 +165,7 @@ change never moves what is beside them.
 | Part | Use it for |
 |---|---|
 | `Icon` with a path from `Icons` | Every icon: one family of line drawings on a 24 grid, round ends, one width. Add a new one to `Icons.qml`; never write a path where it is used. A sign the page prints from the music font (note values, dynamics, articulations, ornaments, fermatas, the pedal, the ottavas, the pick strokes) is that glyph, through `MusicSymbol`, so that a tool looks like what it writes. |
-| `IconButton` | A tool with an icon and a tooltip. `nightBar` on the command bar; `takesFocus: false` for tools of the score. |
+| `IconButton` | A tool with an icon and a tooltip. `keys: KeyNames.native("Ctrl+O")` names its keys after the tip, the platform's way; `nightBar` on the command bar; `takesFocus: false` for tools of the score. |
 | `SegmentedControl` | A few choices of which one is always chosen. |
 | `Picker` | One choice from a list; `swatches` puts a dot of colour before each. |
 | `Field`, `Stepper`, `Fader` | A line of text, a number, a slider (`centred` for a pan, `tint` for a track's hue). |
@@ -187,7 +187,8 @@ new panels; a stock `TextField`, `SpinBox`, `ComboBox`, `Slider`, `Button` or
 Rules that keep the parts one family:
 
 - A label keeps its weight when it becomes the chosen one.
-- Every tool has a tooltip that names it and its keys.
+- Every tool has a tooltip that names it and its keys, written the platform's way
+  as the menus write them (`KeyNames.native`, the Command sign on macOS).
 - A tool of the score never takes the keyboard from it (`focusPolicy: Qt.NoFocus`);
   the focus ring shows only for the keyboard.
 - A state under the pointer changes at once or within `quick`; nothing moves
