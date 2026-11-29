@@ -47,6 +47,13 @@ undone as one step, saved, sequenced as points in seconds and played.
   the same column, and is drawn once, over the standard notation when the
   system shows it, otherwise over the tablature. The display list's role for
   it is `sound`. Volume and pan changes are not drawn.
+- In files, a program at the very start of the song is the instrument's (in
+  MIDI, a channel's last program before its first note) and a later one is a
+  sound change; one that keeps the program in force is none. MIDI export
+  sends each as a program change before the notes struck with it, MusicXML
+  export as a `<sound>` setting the part's MIDI instrument's program. A change
+  at the very start can only be read back as the instrument's, so export says
+  so. A drum track's are dropped with a warning.
 
 ## Consequences
 
@@ -54,7 +61,6 @@ undone as one step, saved, sequenced as points in seconds and played.
   guitars (ADR-0203): the set holds one sound with the drive and one without.
 - A track with program changes holds one sound per program; a SoundFont shares
   its samples among them (ADR-0146), so each costs a synthesizer, not a copy.
-- MIDI and MusicXML import and export follow in their own change.
 - The app sets a sound change at the caret's beat (Sound ▸ Sound from here)
   and takes it away; one that would repeat the sound in force is none.
 - A sound change lays out again only the measure it is in and the one after,
