@@ -8,6 +8,7 @@
 #include <elara/core/document.hpp>
 #include <elara/core/edit_session.hpp>
 
+#include <filesystem>
 #include <span>
 #include <stdexcept>
 #include <string_view>
@@ -33,6 +34,9 @@ struct StepState {
     /// Songs open beside the one edited, numbered from 1, that a copy step
     /// copies from with `from <song>` (ADR-0160).
     std::vector<core::Song> sources;
+    /// The SMuFL metadata of the music font the steps that lay the song out
+    /// (lock-breaks) use; the edit subcommand sets the one shipped with it.
+    std::filesystem::path fontMetadata;
 };
 
 /// Every form of step runStep() runs, as the edit subcommand's help lists

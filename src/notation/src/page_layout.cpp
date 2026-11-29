@@ -306,6 +306,27 @@ core::LayoutScope layoutScope(std::span<const StaffSelection> staves) {
     return core::LayoutScope::song();
 }
 
+std::vector<std::pair<std::size_t, core::Break>>
+lockedBreaks(std::span<const DisplayList> pages, std::size_t first, std::size_t last,
+             std::span<const core::MeasureLayout> current) {
+    std::vector<std::pair<std::size_t, core::Break>> breaks;
+    for (const DisplayList& page : pages) {
+        for (const SystemBox& system : page.systems) {
+            const std::size_t end = std::min(system.firstMeasure + system.measureCount, last);
+            for (std::size_t m = std::max(system.firstMeasure, first); m < end; ++m) {
+                const bool pageBreak =
+                    m < current.size() && current[m].breakBefore == core::Break::Page;
+                if (m == 0 || pageBreak) {
+                    continue;
+                }
+                breaks.emplace_back(m, m == system.firstMeasure ? core::Break::System
+                                                                : core::Break::Keep);
+            }
+        }
+    }
+    return breaks;
+}
+
 PageLayoutOptions pageOptions(const Paper& paper, double staffSpace, double margin) {
     PageLayoutOptions options;
     options.width = paper.width / staffSpace;
