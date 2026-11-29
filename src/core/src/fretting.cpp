@@ -401,7 +401,9 @@ private:
                 };
                 if (item.start < moment.key) {
                     held[i] = at(present[i]);
-                    heldCount += held[i] >= 0 ? 1 : 0;
+                    if (held[i] >= 0) {
+                        ++heldCount;
+                    }
                 } else if (item.joined >= 0) {
                     joined[i] = at(static_cast<std::uint32_t>(item.joined));
                 }
