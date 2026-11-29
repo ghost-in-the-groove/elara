@@ -144,6 +144,11 @@ struct Measure {
     static constexpr std::size_t kMaxVoices = 4;
 
     std::array<Voice, kMaxVoices> voices{};
+    /// The tuning a fretted staff's strings change to from the start of this
+    /// measure until the next change (ADR-0201), with as many strings as the
+    /// staff's tuning; none keeps the tuning in force. Before the small fields,
+    /// so they share its padding.
+    SharedOptional<Tuning> tuning{};
     /// The clef the staff changes to from the start of this measure until the
     /// next change (ADR-0087); none keeps the clef in force.
     std::optional<Clef> clef{};

@@ -81,7 +81,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "layout-settings <key> <value>",
     "title <text>",
     "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
-    "tuning <track> [<preset>|<notes>] [capo <n>] [staff <s>] [frets]",
+    "tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]",
     "note <track> <m> <string> <fret> <duration>",
     "rest <track> <m> <duration>",
     "fill <track> <m>",
@@ -1194,8 +1194,9 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
         }
     } else if (verb == "note") { // note <track> <measure> <string> <fret> <duration>
         const std::size_t track = step.index(1);
-        const Note note =
-            song.track(track).staff(0).frettedNote(step.number<int>(3), step.number<int>(4));
+        // Under the tuning in force in the measure (ADR-0201).
+        const Note note = song.track(track).staff(0).frettedNoteAt(
+            step.index(2), step.number<int>(3), step.number<int>(4));
         const Duration duration = step.duration(5);
         doc.execute(editMeasure(song, track, step.index(2), [&](Measure& measure) {
             measure.voices[0].beats.push_back(Beat{.duration = duration, .notes = {note}});
@@ -1311,23 +1312,49 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
         if (fretted.command) {
             doc.execute(std::move(fretted.command));
         }
-    } else if (verb ==
-               "tuning") { // tuning <track> [<preset>|<notes>] [capo <n>] [staff <s>] [frets]
+    } else if (verb == "tuning") { // tuning <track> [<preset>|<notes>|none] [capo <n>]
+                                   //   [staff <s>] [from <m>] [frets]
         Retuning what{.track = step.index(1)};
         std::string notes;
         std::optional<int> capo;
+        std::optional<std::size_t> from;
         for (std::size_t i = 2; step.has(i); ++i) {
             const std::string_view word = step.word(i);
             if (word == "capo") {
                 capo = step.number<int>(++i);
             } else if (word == "staff") {
                 what.staff = step.index(++i);
+            } else if (word == "from") {
+                from = step.index(++i);
             } else if (word == "frets") {
                 what.keep = Retune::Frets;
             } else {
                 notes += notes.empty() ? "" : " ";
                 notes += word;
             }
+        }
+        if (from) { // a change from a measure on (ADR-0201)
+            if (capo) {
+                throw StepSyntaxError("a tuning change keeps the capo");
+            }
+            if (notes.empty()) {
+                throw StepSyntaxError("a tuning change needs a tuning, or none");
+            }
+            TuningChange change{
+                .track = what.track, .staff = what.staff, .measure = *from, .keep = what.keep};
+            if (notes != "none") {
+                change.tuning = Tuning::preset(notes);
+                if (!change.tuning) {
+                    change.tuning = Tuning::parse(notes);
+                }
+                if (!change.tuning) {
+                    throw StepSyntaxError(std::format("not a tuning: {}", notes));
+                }
+            }
+            if (auto command = makeTuningChange(song, change)) {
+                doc.execute(std::move(command));
+            }
+            return;
         }
         const Staff& staff = song.track(what.track).staff(what.staff);
         if (!notes.empty()) {

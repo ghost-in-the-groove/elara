@@ -184,6 +184,8 @@ core::Song richSong() {
     // piano's right hand the two before.
     using elara::core::MeasureRepeat;
     bass.measure(4).repeat = MeasureRepeat::One;
+    // The bass drops its low string to A for the last measure (ADR-0201).
+    bass.measure(4).tuning = SharedOptional<Tuning>(*Tuning::parse("A0 E1 A1 D2 G2"));
     song.track(2).staff(0).measure(3).repeat = MeasureRepeat::TwoFirst;
     song.track(2).staff(0).measure(4).repeat = MeasureRepeat::TwoSecond;
     song.track(3).staff(0).measure(4).voices[0].beats = {
@@ -267,6 +269,8 @@ TEST_CASE("song.json uses text forms and omits defaults", "[io][native]") {
             R"("clef":"bass","clefs":[{"measure":1,"clef":"treble"},{"measure":4,"clef":"tenor"}],)") !=
         std::string::npos);
     CHECK(json.find(R"("clefs":[])") == std::string::npos);
+    CHECK(json.find(R"("tunings":[{"measure":4,"tuning":"A0 E1 A1 D2 G2"}])") != std::string::npos);
+    CHECK(json.find(R"("tunings":[])") == std::string::npos);
     CHECK(json.find(R"("repeats":[{"measure":4,"repeat":"one"}])") != std::string::npos);
     CHECK(
         json.find(
@@ -405,6 +409,18 @@ TEST_CASE("Reading song.json reports what is wrong and where", "[io][native]") {
     CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","clefs":[{"measure":0,"clef":"soprano"}]}]}]})")
               .starts_with("tracks[0].staves[0].clefs[0].clef:"));
+
+    // A tuning change on a staff without strings, at the first measure, or
+    // to another number of strings (ADR-0201).
+    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
+        "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","tunings":[{"measure":1,"tuning":"D2 A2 D3 G3 B3 E4"}]}]}]})")
+              .starts_with("tracks[0].staves[0].tunings:"));
+    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
+        "instrument":{"kind":"fretted"},"staves":[{"clef":"treble","tuning":"E2 A2 D3 G3 B3 E4","tunings":[{"measure":0,"tuning":"D2 A2 D3 G3 B3 E4"}]}]}]})")
+              .starts_with("tracks[0].staves[0].tunings[0].measure:"));
+    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
+        "instrument":{"kind":"fretted"},"staves":[{"clef":"treble","tuning":"E2 A2 D3 G3 B3 E4","tunings":[{"measure":1,"tuning":"D2 A2 D3 G3"}]}]}]})")
+              .starts_with("tracks[0].staves[0].tunings[0].tuning:"));
 
     // A measure repeat past the song's end, or of no kind Elara knows.
     CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",

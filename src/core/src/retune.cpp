@@ -54,6 +54,17 @@ void soundFrets(Measure& content, const Tuning& tuning, int capo, const KeySigna
     }
 }
 
+// Moves the notes of measure `m`, in `content`, onto `tuning` above `capo`,
+// keeping what `keep` says.
+void retune(Measure& content, const Tuning& tuning, int capo, Retune keep, const Song& song,
+            detail::FollowedByVoice& followed, std::size_t m) {
+    if (keep == Retune::Frets) {
+        soundFrets(content, tuning, capo, song.measureHeader(m).keySignature, m);
+    } else {
+        detail::placeOnStrings(content, tuning, capo, followed, m);
+    }
+}
+
 } // namespace
 
 std::unique_ptr<Command> makeRetune(const Song& song, const Retuning& what) {
@@ -78,15 +89,90 @@ std::unique_ptr<Command> makeRetune(const Song& song, const Retuning& what) {
     std::vector<std::unique_ptr<Command>> commands;
     commands.push_back(
         std::make_unique<SetStaffTuning>(what.track, what.staff, what.tuning, what.capo));
+    // The staff's own tuning holds until its first change (ADR-0201); one of
+    // another number of strings drops the changes, which no longer match.
+    const bool drops = what.tuning.stringCount() != staff.tuning()->stringCount();
+    const bool capo = what.capo != staff.capo();
+    const Tuning* tuning = &what.tuning;
     detail::FollowedByVoice followed{};
     for (std::size_t m = 0; m < staff.measureCount(); ++m) {
-        Measure content = staff.measure(m);
-        if (what.keep == Retune::Frets) {
-            soundFrets(content, what.tuning, what.capo, song.measureHeader(m).keySignature, m);
-        } else {
-            detail::placeOnStrings(content, what.tuning, what.capo, followed, m);
+        const Measure& old = staff.measure(m);
+        if (old.tuning && !drops) {
+            if (!capo) {
+                break; // the changes keep their tunings, and the capo is the same
+            }
+            tuning = &*old.tuning;
         }
-        if (content != staff.measure(m)) {
+        Measure content = old;
+        if (drops) {
+            content.tuning.reset();
+        }
+        retune(content, *tuning, what.capo, what.keep, song, followed, m);
+        if (content != old) {
+            commands.push_back(
+                std::make_unique<ReplaceMeasure>(what.track, what.staff, m, std::move(content)));
+        }
+    }
+    return std::make_unique<CommandGroup>("Change tuning", std::move(commands));
+}
+
+std::unique_ptr<Command> makeTuningChange(const Song& song, const TuningChange& what) {
+    if (what.track >= song.trackCount()) {
+        throw std::out_of_range("Change tuning: no such track");
+    }
+    const Track& track = song.track(what.track);
+    if (what.staff >= track.staffCount()) {
+        throw std::out_of_range("Change tuning: no such staff");
+    }
+    const Staff& staff = track.staff(what.staff);
+    if (what.measure >= staff.measureCount()) {
+        throw std::out_of_range("Change tuning: no such measure");
+    }
+    if (!staff.tuning()) {
+        throw std::invalid_argument("Change tuning: the staff has no strings");
+    }
+    if (what.tuning && what.tuning->stringCount() != staff.tuning()->stringCount()) {
+        throw std::invalid_argument(
+            std::format("Change tuning: the staff has {} strings, the tuning {}",
+                        staff.tuning()->stringCount(), what.tuning->stringCount()));
+    }
+    if (what.measure == 0) {
+        if (!what.tuning) {
+            return nullptr;
+        }
+        return makeRetune(song, Retuning{.track = what.track,
+                                         .staff = what.staff,
+                                         .tuning = *what.tuning,
+                                         .capo = staff.capo(),
+                                         .keep = what.keep});
+    }
+
+    // The tuning in force before the measure needs no change to hold there.
+    const Tuning& before = *staff.tuningAt(what.measure - 1);
+    const bool changes = what.tuning && *what.tuning != before;
+    const Measure& first = staff.measure(what.measure);
+    if (changes ? first.tuning && *first.tuning == *what.tuning : !first.tuning) {
+        return nullptr;
+    }
+    const Tuning& was = *staff.tuningAt(what.measure);
+    const Tuning& tuning = changes ? *what.tuning : before;
+
+    std::vector<std::unique_ptr<Command>> commands;
+    detail::FollowedByVoice followed{};
+    for (std::size_t m = what.measure; m < staff.measureCount(); ++m) {
+        const Measure& old = staff.measure(m);
+        if (m > what.measure && (old.tuning || was == tuning)) {
+            break; // the next change, or nothing for the notes to move to
+        }
+        Measure content = old;
+        if (m == what.measure) {
+            content.tuning =
+                changes ? SharedOptional<Tuning>(*what.tuning) : SharedOptional<Tuning>{};
+        }
+        if (was != tuning) {
+            retune(content, tuning, staff.capo(), what.keep, song, followed, m);
+        }
+        if (m == what.measure || content != old) {
             commands.push_back(
                 std::make_unique<ReplaceMeasure>(what.track, what.staff, m, std::move(content)));
         }
