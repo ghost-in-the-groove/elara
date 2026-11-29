@@ -38,7 +38,6 @@ eventsByTrack(const Sequence& sequence, std::size_t tracks, double rate) {
     std::vector<std::vector<FrameEvent>> result(tracks);
     for (std::size_t t = 0; t < tracks; ++t) {
         const std::span<const NoteEvent> events = sequence.trackEvents(t);
-        result[t].reserve(events.size());
         // Its program changes (ADR-0208) go after the releases at their
         // frame and before the attacks.
         const std::span<const MixPoint> programs =
@@ -58,7 +57,9 @@ eventsByTrack(const Sequence& sequence, std::size_t tracks, double rate) {
         result[t].reserve(events.size() + programs.size());
         for (const NoteEvent& event : events) {
             const std::int64_t frame = std::llround(event.time * rate);
-            changesUpTo(frame, event.kind != EventKind::NoteOff);
+            if (change < programs.size()) {
+                changesUpTo(frame, event.kind != EventKind::NoteOff);
+            }
             result[t].push_back({.frame = frame,
                                  .kind = event.kind,
                                  .touch = event.touch,
