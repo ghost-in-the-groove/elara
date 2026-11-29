@@ -50,6 +50,8 @@ private:
     std::vector<MeasureLayouts> layouts_;
     // Each track's mix changes as they were (ADR-0191).
     std::vector<std::vector<MixChange>> mixChanges_;
+    // The named loops as they were (ADR-0197).
+    std::vector<NamedLoop> loops_;
 };
 
 /// Inserts a track before track `at` (see Song::insertTrack).
@@ -205,6 +207,28 @@ private:
     std::vector<MixChange> changes_;
 };
 
+/// Replaces the song's named loops (ADR-0197; see Song::setLoops), as an undo
+/// step of the given name ("Save loop", "Remove loop", "Rename loop").
+class SetLoops final : public Command {
+public:
+    SetLoops(std::vector<NamedLoop> loops, std::string name)
+        : loops_(std::move(loops)), name_(std::move(name)) {}
+    void apply(Song& song) override { swapWith(song); }
+    void revert(Song& song) override { swapWith(song); }
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    /// Neither drawn nor played.
+    [[nodiscard]] Changes changes() const noexcept override {
+        return {.notation = false, .sound = false};
+    }
+    [[nodiscard]] std::size_t heldBytes() const noexcept override;
+
+private:
+    void swapWith(Song& song);
+
+    std::vector<NamedLoop> loops_;
+    std::string name_;
+};
+
 /// Gives a track another name, as it is written left of its staves and in
 /// the lists of tracks. An empty name leaves the track without one.
 class SetTrackName final : public Command {
@@ -357,6 +381,16 @@ private:
 /// measure `measure`.
 [[nodiscard]] std::unique_ptr<Command> changeSection(const Song& song, std::size_t measure,
                                                      std::string name);
+
+/// Saves `loop` with the song's named loops (ADR-0197), in place of the one
+/// of its name: one SetLoops, "Save loop"; null when the song has it already.
+/// Throws std::invalid_argument for an empty name or measures outside the
+/// song or the wrong way round.
+[[nodiscard]] std::unique_ptr<Command> saveLoop(const Song& song, NamedLoop loop);
+
+/// Takes away the named loop `name` (ADR-0197), "Remove loop"; null when the
+/// song has none of that name.
+[[nodiscard]] std::unique_ptr<Command> removeLoop(const Song& song, std::string_view name);
 
 /// Sets the change of `parameter` at `offset` whole notes into `measure` of
 /// track `track` to `value`, sudden or `gradual`, or with no `value` takes it

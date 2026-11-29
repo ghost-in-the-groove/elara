@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace elara::core {
@@ -171,6 +172,13 @@ public:
     /// when it never is.
     [[nodiscard]] std::optional<double> secondsAt(std::size_t measure,
                                                   double fraction) const noexcept;
+
+    /// When written measures `first` to `last` play as a passage, a named
+    /// loop's (ADR-0197): from the first time `first` starts to the end of
+    /// the first `last` played from then on; nothing when either never plays
+    /// then.
+    [[nodiscard]] std::optional<std::pair<double, double>> passage(std::size_t first,
+                                                                   std::size_t last) const noexcept;
 
     /// Equal when they play the same: a song whose mix or title changed plays
     /// as before, so playback can carry on (ADR-0039).

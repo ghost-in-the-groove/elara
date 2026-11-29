@@ -113,6 +113,18 @@ void writeTracks(JsonWriter& json, const core::Song& song) {
     json.endArray();
 }
 
+void writeLoops(JsonWriter& json, const core::Song& song) {
+    json.beginArray();
+    for (const core::NamedLoop& loop : song.loops()) {
+        json.beginObject()
+            .field("name", loop.name)
+            .field("first", loop.first)
+            .field("last", loop.last)
+            .endObject();
+    }
+    json.endArray();
+}
+
 void writeHandMoves(JsonWriter& json, const core::HandMoves& moves) {
     json.beginObject()
         .field("shifts", moves.shifts)
@@ -276,6 +288,10 @@ void printSongText(const core::Song& song) {
             std::cout << std::format(", {} mix {}", changes, changes == 1 ? "change" : "changes");
         }
         std::cout << '\n';
+    }
+    for (const core::NamedLoop& loop : song.loops()) {
+        std::cout << std::format("  loop {}: measures {} to {}\n", loop.name, loop.first,
+                                 loop.last);
     }
     const auto issues = core::validate(song);
     if (issues.empty()) {
