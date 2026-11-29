@@ -102,6 +102,13 @@ void printJson(const Document& doc, const StepState& state) {
             .field("breaks", state.cleared->breaks)
             .endObject();
     }
+    if (state.restsFilled) { // what the last fill-rests step filled
+        out.key("restsFilled")
+            .beginObject()
+            .field("filled", state.restsFilled->filled)
+            .field("left", state.restsFilled->left)
+            .endObject();
+    }
     out.field("historyBytes", doc.historyBytes()).field("modified", doc.isModified()).endObject();
     std::cout << out.text() << '\n';
 }
@@ -125,6 +132,10 @@ void printText(const Document& doc, const StepState& state) {
                                  "{} break(s)\n",
                                  state.cleared->room, state.cleared->spacing,
                                  state.cleared->breaks);
+    }
+    if (state.restsFilled) {
+        std::cout << std::format("rests: {} voice(s) filled, {} left short\n",
+                                 state.restsFilled->filled, state.restsFilled->left);
     }
 }
 

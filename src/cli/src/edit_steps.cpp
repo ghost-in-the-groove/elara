@@ -82,6 +82,7 @@ constexpr auto kStepForms = std::to_array<std::string_view>({
     "note <track> <m> <string> <fret> <duration>",
     "rest <track> <m> <duration>",
     "fill <track> <m>",
+    "fill-rests <track> <first> [last]",
     "copy <m> <n> [track <t> [<count>]] [from <song>]",
     "paste <m> [track <t>] [insert]",
     "transpose <semitones> [measures <m> <n>] [tracks <t>...]",
@@ -1148,6 +1149,18 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
                 throw std::runtime_error("the voice cannot be completed with rests");
             }
         }));
+    } else if (verb == "fill-rests") { // fill-rests <track> <first> [last]
+        const std::size_t track = step.index(1);
+        const std::size_t first = step.index(2);
+        const std::size_t last = step.has(3) ? step.index(3) : first;
+        if (first > last || last >= song.measureCount()) {
+            throw std::out_of_range(std::format("fill-rests: no measures {} to {}", first, last));
+        }
+        core::RestFill fill = core::fillRests(song, track, first, last + 1);
+        state.restsFilled = StepState::RestsFilled{.filled = fill.filled, .left = fill.left};
+        if (fill.command) {
+            doc.execute(std::move(fill.command));
+        }
     } else if (verb == "copy") { // copy <m> <n> [track <t> [<count>]] [from <song>]
         std::size_t track = 0;
         std::size_t tracks = 0; // every track

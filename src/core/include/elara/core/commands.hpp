@@ -439,6 +439,23 @@ changeMeasureSpacing(const Song& song, LayoutScope scope,
                                                    std::size_t first, std::size_t last,
                                                    LayoutParts parts);
 
+/// What fillRests() makes: its command, null when it changes nothing, and how
+/// many short voices it fills and how many it leaves short because rests
+/// cannot write their gap (after an unfinished 5:3 tuplet).
+struct RestFill {
+    std::unique_ptr<Command> command;
+    std::size_t filled = 0;
+    std::size_t left = 0;
+};
+
+/// Fills with rests, as fillWithRests() does, every short voice of every
+/// staff of track `track` in measures [first, last), as one undo step, "Fill
+/// with rests". Empty voices (measure rests) and long ones are left as they
+/// are, and only the measures it changes are copied. Throws
+/// std::out_of_range for a missing track or a range outside the song.
+[[nodiscard]] RestFill fillRests(const Song& song, std::size_t track, std::size_t first,
+                                 std::size_t last);
+
 /// Gives the song the layout settings `settings` as one undo step, "Change
 /// layout settings"; null when it has them already. Throws
 /// std::invalid_argument as checkLayoutSettings() does.
