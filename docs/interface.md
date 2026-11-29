@@ -52,6 +52,7 @@ a long stretch. So:
 | Tuner | `TunerPane.qml` | The note heard, how far it is from in tune and the strings of the shown track (Ctrl+Shift+T). It docks where the song panel does, one of the two at a time, and listens only while it shows. |
 | Status bar | `StatusBar.qml` | Where the caret is, the page and the measures, what an import changed, the measures that do not add up and what the layout could not keep (each a count to click, shown only when there is one); the layout and the zoom. |
 | Command palette | `CommandPalette.qml` | Every command by name, with its keys (Ctrl+E, ADR-0135): the menus' items, the entry tools, the note effects, the places to go and the tracks. It floats at the top of the window only while asked for, like a popup of the caret. |
+| Keyboard guide | `KeyboardGuide.qml` | How a song is moved through, typed and played from the keys (Help ▸ Keyboard guide…, F1; ADR-0205): the score's own keys with what they do, the note effects with theirs, and the commands used most while typing with the keys the player gave them. |
 
 The menus are File, Edit, View, Layout, Sound and Help. Layout holds the
 layout adjustments at the caret (ADR-0152), each one undo step in the measure
@@ -220,6 +221,10 @@ Rules that keep the parts one family:
   `Shortcut` or a key handler of their own. A menu's commands are in the command palette by themselves; a
   command that lives on a tile or a tool gets a line in `CommandPalette.qml`
   (ADR-0135). Hide a menu item with `shown`, not `visible`.
+- A key the score reads itself (`ScoreView.qml`) gets a line in the keyboard
+  guide (`keyboard_guide.cpp`) and a place among `KeyMap`'s keys of the
+  score, so that no command can take it; the tests hold the guide to them
+  (ADR-0205).
 - The command palette is how a command is found by name: its rows show the
   keys, dim what cannot run and say at their foot what it waits for.
 - A field has its name before it, not inside it: a placeholder only shows an

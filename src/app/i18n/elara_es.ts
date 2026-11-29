@@ -585,6 +585,25 @@
     </message>
 </context>
 <context>
+    <name>KeyboardGuide</name>
+    <message>
+        <source>Keyboard guide</source>
+        <translation>Guía de teclado</translation>
+    </message>
+    <message>
+        <source>No keys</source>
+        <translation>Sin teclas</translation>
+    </message>
+    <message>
+        <source>Every command has its keys beside its name in the menus, and in Find a command.</source>
+        <translation>Cada comando tiene sus teclas junto a su nombre en los menús y en Buscar un comando.</translation>
+    </message>
+    <message>
+        <source>Choose keys…</source>
+        <translation>Elegir teclas…</translation>
+    </message>
+</context>
+<context>
     <name>KeysDialog</name>
     <message>
         <source>Keys</source>
@@ -898,6 +917,10 @@
     <message>
         <source>Both</source>
         <translation>Ambas</translation>
+    </message>
+    <message>
+        <source>Keyboard guide…</source>
+        <translation>Guía de teclado…</translation>
     </message>
     <message>
         <source>Check for updates…</source>
@@ -3070,6 +3093,177 @@
     <message>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>elara::app::KeyboardGuide</name>
+    <message>
+        <source>The beat before or after</source>
+        <translation>El tiempo anterior o el siguiente</translation>
+    </message>
+    <message>
+        <source>The measure before or after</source>
+        <translation>El compás anterior o el siguiente</translation>
+    </message>
+    <message>
+        <source>The page before or after</source>
+        <translation>La página anterior o la siguiente</translation>
+    </message>
+    <message>
+        <source>Select measures, one more each time</source>
+        <translation>Seleccionar compases, uno más cada vez</translation>
+    </message>
+    <message>
+        <source>Let the selected measures go</source>
+        <translation>Soltar los compases seleccionados</translation>
+    </message>
+    <message>
+        <source>Select every measure</source>
+        <translation>Seleccionar todos los compases</translation>
+    </message>
+    <message>
+        <source>A fret on the caret&apos;s string; two digits close together are one fret (Edit ▸ Second digit of a fret)</source>
+        <translation>Un traste en la cuerda del cursor; dos dígitos seguidos son un traste (Edición ▸ Segundo dígito de un traste)</translation>
+    </message>
+    <message>
+        <source>A note by its name, in the octave nearest the note before</source>
+        <translation>Una nota por su nombre, en la octava más cercana a la nota anterior</translation>
+    </message>
+    <message>
+        <source>That note added to the beat&apos;s chord</source>
+        <translation>Esa nota añadida al acorde del tiempo</translation>
+    </message>
+    <message>
+        <source>A rest</source>
+        <translation>Un silencio</translation>
+    </message>
+    <message>
+        <source>The string above or below; on drums, the lane</source>
+        <translation>La cuerda de arriba o la de abajo; en la batería, el carril</translation>
+    </message>
+    <message>
+        <source>On drums, the lane&apos;s hit added or removed</source>
+        <translation>En la batería, el golpe del carril añadido o quitado</translation>
+    </message>
+    <message>
+        <source>Delete the note</source>
+        <translation>Borrar la nota</translation>
+    </message>
+    <message>
+        <source>Delete the beat</source>
+        <translation>Borrar el tiempo</translation>
+    </message>
+    <message>
+        <source>The note moved to the string above or below</source>
+        <translation>La nota pasada a la cuerda de arriba o a la de abajo</translation>
+    </message>
+    <message>
+        <source>A semitone higher or lower, or the selected measures transposed</source>
+        <translation>Un semitono más alto o más bajo, o los compases seleccionados transpuestos</translation>
+    </message>
+    <message>
+        <source>An octave higher or lower</source>
+        <translation>Una octava más alta o más baja</translation>
+    </message>
+    <message>
+        <source>Insert mode: a note typed goes on a new beat before the caret&apos;s</source>
+        <translation>Modo inserción: una nota escrita va en un tiempo nuevo antes del del cursor</translation>
+    </message>
+    <message>
+        <source>Rests where the measure falls short</source>
+        <translation>Silencios donde al compás le falta duración</translation>
+    </message>
+    <message>
+        <source>Notes by click: a click on a staff puts the note there</source>
+        <translation>Notas con clic: un clic en un pentagrama pone allí la nota</translation>
+    </message>
+    <message>
+        <source>A longer or a shorter duration</source>
+        <translation>Una duración más larga o más corta</translation>
+    </message>
+    <message>
+        <source>Dotted, or not any more</source>
+        <translation>Con puntillo, o ya sin él</translation>
+    </message>
+    <message>
+        <source>A tuplet of that number, 3 a triplet (but 8); again for none</source>
+        <translation>Un grupo irregular de ese número, 3 un tresillo (salvo 8); otra vez para ninguno</translation>
+    </message>
+    <message>
+        <source>The voice typing goes into</source>
+        <translation>La voz en la que se escribe</translation>
+    </message>
+    <message>
+        <source>The palette of note effects, each with its key</source>
+        <translation>La paleta de efectos de nota, cada uno con su tecla</translation>
+    </message>
+    <message>
+        <source>Play from the caret, or pause</source>
+        <translation>Reproducir desde el cursor, o pausar</translation>
+    </message>
+    <message>
+        <source>Back to the start</source>
+        <translation>Volver al principio</translation>
+    </message>
+    <message>
+        <source>The A-B loop: A, then B, then its end</source>
+        <translation>El bucle A-B: A, luego B, luego su fin</translation>
+    </message>
+    <message>
+        <source>Slower</source>
+        <translation>Más lento</translation>
+    </message>
+    <message>
+        <source>Faster</source>
+        <translation>Más rápido</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Deshacer</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Rehacer</translation>
+    </message>
+    <message>
+        <source>The caret&apos;s measure: time, key, tempo, repeats…</source>
+        <translation>El compás del cursor: compás, tonalidad, tempo, repeticiones…</translation>
+    </message>
+    <message>
+        <source>A chord symbol over the beat</source>
+        <translation>Un cifrado sobre el tiempo</translation>
+    </message>
+    <message>
+        <source>A text over the beat</source>
+        <translation>Un texto sobre el tiempo</translation>
+    </message>
+    <message>
+        <source>Lyrics under the staff</source>
+        <translation>La letra bajo el pentagrama</translation>
+    </message>
+    <message>
+        <source>Find any command by its name</source>
+        <translation>Buscar cualquier comando por su nombre</translation>
+    </message>
+    <message>
+        <source>Moving through the score</source>
+        <translation>Moverse por la partitura</translation>
+    </message>
+    <message>
+        <source>Writing notes</source>
+        <translation>Escribir notas</translation>
+    </message>
+    <message>
+        <source>Durations and voices</source>
+        <translation>Duraciones y voces</translation>
+    </message>
+    <message>
+        <source>Note effects</source>
+        <translation>Efectos de nota</translation>
+    </message>
+    <message>
+        <source>Playing and the window</source>
+        <translation>Reproducción y ventana</translation>
     </message>
 </context>
 <context>

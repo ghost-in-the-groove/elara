@@ -389,6 +389,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         restored, a clash named before the key moves, the keys that type in
         the score refused, kept with the window's settings (ADR-0202)
   - [ ] The default keys checked on AZERTY, QWERTZ and Spanish layouts
+- [x] Help ▸ Keyboard guide… (F1): the score's own keys with what they do, the
+      note effects with theirs and the commands used most while typing with
+      the keys the player gave them, held by tests to the keys the score keeps
+      (ADR-0205)
 
 ## The interface
 

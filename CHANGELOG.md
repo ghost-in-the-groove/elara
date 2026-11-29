@@ -58,6 +58,8 @@ writes songs.
 - One window with menus naming every command and its keys, a song panel, a
   docked tuner, a home with the recent scores, light and dark themes with a
   dark page, English and Spanish.
+- A keyboard guide (Help ▸ Keyboard guide…, F1): how a song is moved through,
+  typed and played from the keys, with the keys the player chose.
 - The window opens as it was closed: its place and size, its panels, its zoom,
   its page and its view.
 - `elara-cli` does from a terminal what the app does, with JSON output.
