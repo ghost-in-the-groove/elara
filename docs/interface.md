@@ -50,7 +50,7 @@ a long stretch. So:
 | Score | `ScoreView.qml` | The pages on the desk, the caret, the playback cursor, the shaded measure, the A-B loop's band over its measures (ADR-0172), the popups the caret opens. With playback stopped the caret marks where it starts and the cursor hides once the score is touched; while it plays the view follows its system (ADR-0170). The caret's cell is a frame round the fret number or the note, never over it, and lines over the page take the lighter accent on the dark page (ADR-0173). |
 | Song and tracks | `SongPane.qml` | The song's own values and each track's mix and tuning (Ctrl+I); under a track whose volume or pan changes during the song, a lane for each, with a dot at each change (ADR-0193). |
 | Tuner | `TunerPane.qml` | The note heard, how far it is from in tune and the strings of the shown track (Ctrl+Shift+T). It docks where the song panel does, one of the two at a time, and listens only while it shows. |
-| Status bar | `StatusBar.qml` | Where the caret is, the page and the measures, what an import changed and what the layout could not keep (each a count to click, shown only when there is one); the layout and the zoom. |
+| Status bar | `StatusBar.qml` | Where the caret is, the page and the measures, what an import changed, the measures that do not add up and what the layout could not keep (each a count to click, shown only when there is one); the layout and the zoom. |
 | Command palette | `CommandPalette.qml` | Every command by name, with its keys (Ctrl+E, ADR-0135): the menus' items, the entry tools, the note effects, the places to go and the tracks. It floats at the top of the window only while asked for, like a popup of the caret. |
 
 The menus are File, Edit, View, Layout, Sound and Help. Layout holds the
@@ -106,8 +106,11 @@ Nothing floats over the music but what the caret opened, and the command
 palette while it is asked for. A panel docks and the score makes room; an
 error slides up over the foot of the score and goes; what an import changed
 stays in the status bar for as long as the song is open, and what the layout
-could not keep (ADR-0150) for as long as the pages have it: a click lists
-it, and choosing a line takes the caret there.
+could not keep (ADR-0150) for as long as the pages have it, and the
+measures whose voices do not add up for as long as the song has them: a
+click lists them, and choosing a line takes the caret there, after the last
+beat of a short voice. Edit ▸ Fill with rests (Ctrl+Shift+R) fills the short
+voices of the selected measures, or of the caret's.
 
 ## Colours
 

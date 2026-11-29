@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The voices of the tracks shown that do not fill their measure: counted and
+// listed from the layout, the caret taken to one, and filled with rests as one
+// undo step (ADR-0021).
+#include <elara/core/song.hpp>
+#include <elara/io/native_format.hpp>
+
+#include "score_document.hpp"
+#include "songs_to_edit.hpp"
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QTemporaryDir>
+#include <QUrl>
+#include <catch2/catch_test_macros.hpp>
+
+#include <filesystem>
+
+namespace {
+
+using elara::app::ScoreDocument;
+using elara::app::testing::SongToEdit;
+
+} // namespace
+
+TEST_CASE("short measures: counted, listed and the caret taken to one") {
+    SongToEdit song("new");
+    CHECK(song.score.measureIssueCount() == 0); // empty measures are measure rests
+    CHECK(song.score.measureIssueList().isEmpty());
+
+    song.score.setInputValue(4);
+    song.score.typeDigit(5); // a quarter at the start of measure 1
+    REQUIRE(song.laidOut());
+    REQUIRE(song.score.measureIssueCount() == 1);
+    const QStringList lines = song.score.measureIssueList();
+    REQUIRE(lines.size() == 1);
+    CHECK(lines.front().startsWith(QStringLiteral("Measure 1, ")));
+    CHECK(lines.front().endsWith(QStringLiteral(": 3/4 short")));
+
+    // Elsewhere, then back to it: after its last beat, where typing goes on.
+    song.score.caretToMeasure(2);
+    REQUIRE(song.score.caret().measure == 2);
+    song.score.showMeasureIssue(0);
+    const elara::core::Caret there = song.score.caret();
+    CHECK((there.measure == 0 && there.staff == 0 && there.voice == 0 && there.beat == 1));
+    song.score.showMeasureIssue(1); // no such issue: nothing moves
+    CHECK(song.score.caret() == there);
+
+    // An edit that changes no length finds the same list, even in the measure
+    // it replaced: the interface hears nothing.
+    int moved = 0;
+    QObject::connect(&song.score, &ScoreDocument::measureIssuesChanged, [&moved] { ++moved; });
+    song.score.caretToMeasure(0);
+    song.score.changeRoom(1); // measure 1 replaced, no length changed
+    REQUIRE(song.laidOut());
+    CHECK(moved == 0);
+    CHECK(song.score.measureIssueCount() == 1);
+}
+
+TEST_CASE("short measures: filled with rests as one undo step, the selection or the caret's") {
+    SongToEdit song("new");
+    song.score.setInputValue(4);
+    song.score.typeDigit(5); // measure 1: a quarter
+    REQUIRE(song.laidOut());
+    song.score.caretToMeasure(1);
+    song.score.setInputValue(2);
+    song.score.typeDigit(7); // measure 2: a half
+    REQUIRE(song.laidOut());
+    REQUIRE(song.score.measureIssueCount() == 2);
+
+    // The caret's measure alone.
+    song.score.fillWithRests();
+    REQUIRE(song.laidOut());
+    CHECK(song.score.measureIssueCount() == 1);
+    CHECK(song.score.undoName() == QStringLiteral("Fill with rests"));
+    CHECK(song.score.measureIssueList().front().startsWith(QStringLiteral("Measure 1, ")));
+
+    // The selection: both measures, one undo step.
+    song.score.undo();
+    REQUIRE(song.laidOut());
+    REQUIRE(song.score.measureIssueCount() == 2);
+    song.score.caretToMeasure(0);
+    song.score.extendSelection(1);
+    song.score.fillWithRests();
+    REQUIRE(song.laidOut());
+    CHECK(song.score.measureIssueCount() == 0);
+    song.score.undo(); // one step takes both back
+    REQUIRE(song.laidOut());
+    CHECK(song.score.measureIssueCount() == 2);
+
+    // Nothing short at the caret: nothing is done.
+    song.score.clearSelection();
+    song.score.caretToMeasure(3);
+    const auto before = song.score.song();
+    song.score.fillWithRests();
+    CHECK(song.score.song() == before);
+}
+
+TEST_CASE("short measures: a gap no rests write is said") {
+    // An eighth of a 5:3 tuplet, which only a file brings: no rests add up to
+    // the 7/40 left before the next beat.
+    SongToEdit song("new");
+    elara::core::Song odd = *song.score.song();
+    odd.track(0).staff(0).measure(0).voices[0].beats = {
+        elara::core::Beat{.duration = elara::core::Duration(elara::core::NoteValue::Eighth, 0,
+                                                            elara::core::Tuplet(5, 3))}};
+    const QTemporaryDir dir;
+    const QString file = dir.filePath(QStringLiteral("odd.elara"));
+    elara::io::saveNative(odd, std::filesystem::path(file.toStdU16String()));
+    song.score.open(QUrl::fromLocalFile(file));
+    REQUIRE(song.laidOut());
+    REQUIRE(song.score.measureIssueCount() == 1);
+
+    QStringList said;
+    QObject::connect(&song.score, &ScoreDocument::notice,
+                     [&said](const QString& message) { said.append(message); });
+    song.score.caretToMeasure(0);
+    const auto before = song.score.song();
+    song.score.fillWithRests();
+    CHECK(song.score.song() == before);
+    REQUIRE(said.size() == 1);
+    CHECK(said.front().startsWith(QLatin1Char('1')));
+}

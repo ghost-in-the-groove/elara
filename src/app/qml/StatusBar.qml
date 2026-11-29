@@ -19,6 +19,8 @@ Rectangle {
     signal importWarningsRequested
     /// A click on the count of layout issues asks to list them (ADR-0150).
     signal layoutIssuesRequested
+    /// A click on the count of measures that do not add up asks to list them.
+    signal measureIssuesRequested
 
     component Dot: Rectangle {
         implicitWidth: 3
@@ -121,6 +123,40 @@ Rectangle {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.importWarningsRequested()
+            }
+        }
+        // The voices that do not fill their measure (ADR-0021): made only
+        // while there are some.
+        Loader {
+            active: root.document.measureIssueCount > 0
+            visible: active
+
+            sourceComponent: Row {
+                spacing: 9
+
+                Dot {
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Label {
+                    objectName: "measureIssuesLabel"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("%n measure(s) do not add up", "",
+                               root.document.measureIssueCount)
+                    font.pixelSize: Theme.fontSmall
+                    font.underline: measureIssuesArea.containsMouse
+                    color: Theme.warning
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+
+                    MouseArea {
+                        id: measureIssuesArea
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.measureIssuesRequested()
+                    }
+                }
             }
         }
         // What the layout could not keep (ADR-0150): made only while there is
