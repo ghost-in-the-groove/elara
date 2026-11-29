@@ -1190,6 +1190,14 @@
         <translation>Cuenta previa</translation>
     </message>
     <message>
+        <source>Slower by 1 %</source>
+        <translation>Más lento un 1 %</translation>
+    </message>
+    <message>
+        <source>Faster by 1 %</source>
+        <translation>Más rápido un 1 %</translation>
+    </message>
+    <message>
         <source>Opening the SoundFont…</source>
         <translation>Abriendo la SoundFont…</translation>
     </message>
@@ -1652,6 +1660,14 @@
     <message>
         <source>Speed</source>
         <translation>Velocidad</translation>
+    </message>
+    <message>
+        <source>Slower by 1 %</source>
+        <translation>Más lento un 1 %</translation>
+    </message>
+    <message>
+        <source>Faster by 1 %</source>
+        <translation>Más rápido un 1 %</translation>
     </message>
 </context>
 <context>

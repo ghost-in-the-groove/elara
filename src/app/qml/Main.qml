@@ -1382,6 +1382,20 @@ ApplicationWindow {
                         chosen: audio.countIn
                         onTriggered: audio.countIn = !audio.countIn
                     }
+                    AppMenuItem {
+                        objectName: "slowerItem"
+                        text: qsTr("Slower by 1 %")
+                        keys: KeyNames.native("Ctrl+Shift+Down")
+                        enabled: score.speed > 25
+                        onTriggered: score.speed = score.speed - 1
+                    }
+                    AppMenuItem {
+                        objectName: "fasterItem"
+                        text: qsTr("Faster by 1 %")
+                        keys: KeyNames.native("Ctrl+Shift+Up")
+                        enabled: score.speed < 200
+                        onTriggered: score.speed = score.speed + 1
+                    }
                     AppMenuSeparator {}
                     AppMenuItem {
                         text: audio.loadingSoundFont ? qsTr("Opening the SoundFont…")
@@ -2149,6 +2163,16 @@ ApplicationWindow {
         sequence: "Ctrl+L"
         enabled: window.hasScore
         onActivated: audio.markLoop()
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+Down"
+        enabled: score.speed > 25
+        onActivated: score.speed = score.speed - 1
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+Up"
+        enabled: score.speed < 200
+        onActivated: score.speed = score.speed + 1
     }
     Shortcut {
         sequence: "Home"
