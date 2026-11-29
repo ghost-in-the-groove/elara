@@ -1694,11 +1694,25 @@ ApplicationWindow {
                         onTriggered: score.speed = score.speed + 1
                     }
                     AppMenuSeparator {}
-                    // The General MIDI program of the track shown (ADR-0206).
+                    // The General MIDI program of the track shown (ADR-0206),
+                    // and the one it plays from the caret on (ADR-0208).
                     ProgramMenu {
                         objectName: "trackSoundMenu"
                         document: score
                         track: score.track
+                    }
+                    ProgramMenu {
+                        objectName: "caretSoundMenu"
+                        document: score
+                        atCaret: true
+                        enabled: score.caretPage >= 0 && program >= 0
+                    }
+                    AppMenuItem {
+                        objectName: "removeSoundChangeItem"
+                        command: "sound.removeChange"
+                        text: qsTr("Remove the sound change here")
+                        enabled: score.caretPage >= 0 && (score.caretMix.program?.here ?? false)
+                        onTriggered: score.removeCaretSound()
                     }
                     AppMenuItem {
                         command: "sound.soundFont"
