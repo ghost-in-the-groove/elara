@@ -2210,6 +2210,26 @@ set_tests_properties(cli.render_marks_text PROPERTIES
 add_test(NAME cli.render_no_marks
   COMMAND elara-cli render "${ELARA_CORPUS}/musicxml/melody.musicxml" --layout page --marks)
 set_tests_properties(cli.render_no_marks PROPERTIES PASS_REGULAR_EXPRESSION "marks: none")
+# Where the short voices of the tracks shown leave a gap (ADR-0021): measure 1
+# of the first track lacks three quarters, measure 0 of the second a half.
+set(ELARA_CLI_GAPS "${CMAKE_CURRENT_BINARY_DIR}/cli-gaps.elara")
+add_test(NAME cli.edit_gaps
+  COMMAND elara-cli edit --out "${ELARA_CLI_GAPS}" "add-track electric-guitar"
+    "add-track electric-guitar" "append-measures 3" "note 0 1 6 3 4" "note 1 0 6 3 2")
+set_tests_properties(cli.edit_gaps PROPERTIES FIXTURES_SETUP cli_gaps)
+add_test(NAME cli.render_gaps
+  COMMAND elara-cli --json render "${ELARA_CLI_GAPS}" --track 0 --layout page --gaps)
+set_tests_properties(cli.render_gaps PROPERTIES
+  FIXTURES_REQUIRED cli_gaps
+  PASS_REGULAR_EXPRESSION "\"gaps\":\\[{\"page\":0,\"track\":0,\"staff\":0,\"measure\":1,\"voice\":0,\"x\":[0-9.]+,\"y\":[0-9.]+,\"width\":[0-9.]+,\"height\":[0-9.]+}\\]")
+add_test(NAME cli.render_gaps_text
+  COMMAND elara-cli render "${ELARA_CLI_GAPS}" --tracks all --layout page --gaps)
+set_tests_properties(cli.render_gaps_text PROPERTIES
+  FIXTURES_REQUIRED cli_gaps
+  PASS_REGULAR_EXPRESSION "gap: measure 2, track 1, staff 1, voice 1 on page 1, x [0-9.]+, y [0-9.]+, width [0-9.]+, height [0-9.]+[\r\n]+gap: measure 1, track 2, staff 1, voice 1 on page 1")
+add_test(NAME cli.render_no_gaps
+  COMMAND elara-cli render "${ELARA_CORPUS}/musicxml/melody.musicxml" --layout page --gaps)
+set_tests_properties(cli.render_no_gaps PROPERTIES PASS_REGULAR_EXPRESSION "gaps: none")
 # The page layout keeps them: the second track alone reads its own, a page
 # break at measure 5 and measure 4 kept with the one before.
 add_test(NAME cli.render_breaks

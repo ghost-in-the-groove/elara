@@ -992,6 +992,31 @@ Item {
                                 }
                             }
 
+                            // The gaps of the short voices (ADR-0021): a light band
+                            // from after the last beat to the barline, across the
+                            // staff, where the missing time goes. Over the page and
+                            // never in it, so never printed.
+                            Repeater {
+                                model: root.document.pageCount > 0
+                                       && root.document.measureIssueCount > 0
+                                       ? root.document.gapMarks(sheet.index) : []
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property real scale: root.unit * root.shownZoom
+
+                                    objectName: "gapMark"
+                                    x: modelData.x * scale
+                                    y: modelData.y * scale
+                                    width: modelData.width * scale
+                                    height: modelData.height * scale
+                                    radius: 3
+                                    color: Qt.alpha(Theme.warning, root.darkPage ? 0.24 : 0.12)
+                                    border.color: Qt.alpha(Theme.warning, 0.4)
+                                    border.width: 1
+                                }
+                            }
+
                             // The layout adjustments (ADR-0152), while they are shown:
                             // a sign above the system for each, its shape the kind's,
                             // over the page and never in it, so never printed. A
