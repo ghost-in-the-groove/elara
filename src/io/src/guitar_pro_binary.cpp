@@ -297,8 +297,9 @@ struct ChannelData {
     int balance = 8; // 0 (left) to 16 (right)
 };
 
-// A mix table's volume or balance: the value it sets at its beat and how many
-// of the voice's beats it takes to get there (0 at once).
+// A mix table's volume, balance or instrument (ADR-0208): the value it sets at
+// its beat and how many of the voice's beats it takes to get there (0 at
+// once, as an instrument always is).
 struct MixTableRead {
     std::size_t measure = 0;
     Fraction offset{};
@@ -976,9 +977,9 @@ private:
     // A beat's mix table: the instrument, volume, balance, effects and tempo
     // from there on, each -1 when it does not change, and how many beats each
     // change takes. Volume and balance count sixteenths, as the channel
-    // table's do; they are the track's mix changes (ADR-0191).
+    // table's do; they and the instrument are the track's mix changes
+    // (ADR-0191, ADR-0208).
     void readMixTable(TrackData& track, const Fraction& offset, std::size_t v, std::size_t m) {
-        const std::string& who = track.name;
         const int instrument = in_.i8();
         if (version_ >= 500) {
             in_.skip(16); // RSE instrument
@@ -1014,9 +1015,6 @@ private:
             (void)in_.intByteString(); // RSE effect
             (void)in_.intByteString(); // and its category
         }
-        if (instrument >= 0) {
-            warnings_.add(who, "instrument changes dropped", m);
-        }
         const auto change = [&](core::MixParameter parameter, double value, int beats) {
             const MixTableRead made{.measure = m,
                                     .offset = offset,
@@ -1041,6 +1039,9 @@ private:
         if (values[1] >= 0) {
             change(core::MixParameter::Pan,
                    static_cast<double>(std::clamp(values[1], 0, 16) - 8) / 8.0, transitions[1]);
+        }
+        if (instrument >= 0) {
+            change(core::MixParameter::Program, static_cast<double>(std::min(instrument, 127)), 0);
         }
         if (bpm < 0) {
             return;
@@ -1422,7 +1423,7 @@ private:
             return Place{.measure = a.measure, .offset = a.offset} <
                    Place{.measure = b.measure, .offset = b.offset};
         });
-        std::vector<core::MixChange> changes;
+        std::vector<core::MixChange> changes = programChangesOf(track);
         for (const core::MixParameter parameter :
              {core::MixParameter::Volume, core::MixParameter::Pan}) {
             std::vector<const MixTableRead*> tables;
@@ -1467,6 +1468,32 @@ private:
                     reached.offset = end.offset;
                     changes.push_back(reached);
                 }
+            }
+        }
+        return changes;
+    }
+
+    // A track's sound changes from its mix tables' instruments (ADR-0208), in
+    // order of place: one that keeps the program it plays is none, and a drum
+    // track plays its kit.
+    std::vector<core::MixChange> programChangesOf(const TrackData& track) {
+        std::vector<core::MixChange> changes;
+        int program = track.program;
+        for (const MixTableRead& table : track.mixTables) {
+            if (table.parameter != core::MixParameter::Program) {
+                continue;
+            }
+            if (track.percussion) {
+                warnings_.add(track.name, "instrument changes dropped", table.measure);
+                continue;
+            }
+            const auto to = static_cast<int>(table.value);
+            if (to != program) {
+                program = to;
+                changes.push_back({.measure = table.measure,
+                                   .offset = table.offset,
+                                   .parameter = core::MixParameter::Program,
+                                   .value = table.value});
             }
         }
         return changes;

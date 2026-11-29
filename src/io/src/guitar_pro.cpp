@@ -31,6 +31,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -1531,23 +1532,15 @@ private:
                     mixParameterOf(automation, bypassed);
                 const double value = automation.child("Value").text().as_double(std::nan(""));
                 const bool gradual = automation.child("Linear").text().as_bool(false);
-                const int bar = intOf(automation.child("Bar"), 0);
-                if (!parameter || !std::isfinite(value) || (atStart(automation) && !gradual) ||
-                    bar < 0 || static_cast<std::size_t>(bar) >= song.measureCount()) {
+                if (!parameter || !std::isfinite(value) || (atStart(automation) && !gradual)) {
                     continue;
                 }
-                auto m = static_cast<std::size_t>(bar);
-                const core::MeasureHeader& header = song.measureHeader(m);
-                Fraction offset = offsetInBar(
-                    header,
-                    std::clamp(automation.child("Position").text().as_double(0.0), 0.0, 1.0));
-                if (offset >= header.timeSignature.measureLength()) {
-                    // The very end of a measure is the start of the next one.
-                    if (++m == song.measureCount()) {
-                        continue;
-                    }
-                    offset = Fraction();
+                const std::optional<Place> place = placeOf(automation, song);
+                if (!place) {
+                    continue;
                 }
+                const std::size_t m = place->measure;
+                const Fraction offset = place->offset;
                 const core::MixChange change{.measure = m,
                                              .offset = offset,
                                              .parameter = *parameter,
@@ -1564,7 +1557,88 @@ private:
                     changes.push_back(change);
                 }
             }
+            addSoundChanges(track, song, index, changes);
             song.setMixChanges(index++, std::move(changes));
+        }
+    }
+
+    /// A measure of the song and whole notes into it.
+    struct Place {
+        std::size_t measure = 0;
+        Fraction offset;
+    };
+
+    /// Where an automation stands: its bar, and its position inside it as a
+    /// share of the bar; the very end of a measure is the start of the next.
+    /// Nothing outside the song.
+    std::optional<Place> placeOf(pugi::xml_node automation, const Song& song) const {
+        const int bar = intOf(automation.child("Bar"), 0);
+        if (bar < 0 || static_cast<std::size_t>(bar) >= song.measureCount()) {
+            return std::nullopt;
+        }
+        auto m = static_cast<std::size_t>(bar);
+        const core::MeasureHeader& header = song.measureHeader(m);
+        const Fraction offset = offsetInBar(
+            header, std::clamp(automation.child("Position").text().as_double(0.0), 0.0, 1.0));
+        if (offset < header.timeSignature.measureLength()) {
+            return Place{.measure = m, .offset = offset};
+        }
+        if (++m == song.measureCount()) {
+            return std::nullopt;
+        }
+        return Place{.measure = m, .offset = Fraction()};
+    }
+
+    /// Track `index`'s sound changes (ADR-0208): a Sound automation after the
+    /// start names one of the track's sounds by "path;name;role", and the
+    /// track plays that sound's MIDI program from there. One that keeps the
+    /// program is none; the last one at a place wins; a drum track plays its
+    /// kit.
+    void addSoundChanges(pugi::xml_node track, const Song& song, std::size_t index,
+                         std::vector<core::MixChange>& changes) {
+        std::vector<std::pair<std::string, int>> sounds; // by "path;name;role"
+        for (const pugi::xml_node sound : track.child("Sounds").children("Sound")) {
+            sounds.emplace_back(std::format("{};{};{}", trimmed(textOf(sound.child("Path"))),
+                                            trimmed(textOf(sound.child("Name"))),
+                                            trimmed(textOf(sound.child("Role")))),
+                                std::clamp(intOf(sound.child("MIDI").child("Program"), 0), 0, 127));
+        }
+        std::vector<core::MixChange> found;
+        for (const pugi::xml_node automation :
+             track.child("Automations").children("Automation")) {
+            if (trimmed(textOf(automation.child("Type"))) != "Sound" || atStart(automation)) {
+                continue;
+            }
+            const std::string named = trimmed(textOf(automation.child("Value")));
+            const auto sound = std::ranges::find(sounds, named, &std::pair<std::string, int>::first);
+            const std::optional<Place> place = placeOf(automation, song);
+            if (sound == sounds.end() || !place) {
+                continue;
+            }
+            found.push_back({.measure = place->measure,
+                             .offset = place->offset,
+                             .parameter = core::MixParameter::Program,
+                             .value = static_cast<double>(sound->second)});
+        }
+        std::ranges::stable_sort(found, [](const core::MixChange& a, const core::MixChange& b) {
+            return std::tie(a.measure, a.offset) < std::tie(b.measure, b.offset);
+        });
+        const core::Track& of = song.track(index);
+        int program = of.instrument().midiProgram;
+        for (std::size_t i = 0; i < found.size(); ++i) {
+            const core::MixChange& change = found[i];
+            if (i + 1 < found.size() && found[i + 1].measure == change.measure &&
+                found[i + 1].offset == change.offset) {
+                continue; // a later one at the same place wins
+            }
+            if (of.instrument().kind == InstrumentKind::Percussion) {
+                warnings_.add(of.name(), "instrument changes dropped", change.measure);
+                continue;
+            }
+            if (static_cast<int>(change.value) != program) {
+                program = static_cast<int>(change.value);
+                changes.push_back(change);
+            }
         }
     }
 

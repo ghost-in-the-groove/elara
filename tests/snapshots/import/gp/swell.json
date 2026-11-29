@@ -74,6 +74,12 @@
       "pan": 1
      }
     ],
+    "programChanges": [
+     {
+      "measure": 2,
+      "program": 29
+     }
+    ],
     "staves": [
      {
       "clef": "treble-8vb",

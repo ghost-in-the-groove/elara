@@ -801,6 +801,32 @@ TEST_CASE("Guitar Pro: the result does not depend on the number of threads", "[i
     }
 }
 
+// ADR-0208: a Sound automation after the start names one of the track's
+// sounds, whose program the track plays from there.
+TEST_CASE("Guitar Pro: Sound automations are the track's sound changes", "[io][guitarpro][mix]") {
+    const ImportResult result = load("sound-change.gp");
+    const core::Song& song = result.song;
+    // The kit's sound is its own.
+    CHECK(result.warnings ==
+          std::vector<std::string>{"Drums: instrument changes dropped (measure 2)"});
+    CHECK(core::validate(song).empty());
+    REQUIRE(song.trackCount() == 2);
+    // The one at the start is the instrument's sound; the one naming no sound
+    // of the track is left out.
+    CHECK(song.track(0).instrument().midiProgram == 27);
+    using core::MixParameter;
+    CHECK(song.track(0).mixChanges() ==
+          std::vector<core::MixChange>{{.measure = 1,
+                                        .offset = core::Fraction(1, 2),
+                                        .parameter = MixParameter::Program,
+                                        .value = 29},
+                                       {.measure = 2,
+                                        .offset = core::Fraction(1, 2),
+                                        .parameter = MixParameter::Program,
+                                        .value = 27}});
+    CHECK(song.track(1).mixChanges().empty());
+}
+
 // ADR-0191: a channel strip's later volume and pan automations are the
 // track's mix changes; a linear one is gradual, one the strip bypasses is
 // left out, and of two at one place the last one counts.

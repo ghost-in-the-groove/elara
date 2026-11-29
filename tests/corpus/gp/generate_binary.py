@@ -602,6 +602,7 @@ def quartet_gp4() -> dict:
             [[beat(0, [note(5, 36), note(1, 42)]), beat(0, [note(3, 38), note(1, 42)]),
               beat(0, [note(5, 36), note(1, 42)]), beat(0, [note(3, 38), note(1, 42)])]],
             [[beat(-2, [note(1, 49)], mix={"tempo": 120, "volume": 10, "balance": 12,
+                                           "instrument": 3,
                                            "transitions": {"balance": 4}})]],
         ],
     }
@@ -717,6 +718,8 @@ def swell_gp5() -> dict:
     # over two beats and the balance moves full left over six, into the
     # eighths of measure 2; the volume then rises over eight beats, cut short
     # by the table on measure 3; the last table's four beats run past the end.
+    # The table on measure 2 keeps the guitar's instrument, the one on measure
+    # 3 changes it to the overdriven guitar (ADR-0208).
     guitar = {
         "name": "Guitar", "channel": 1, "program": 25, "strings": STANDARD,
         "content": [
@@ -725,9 +728,10 @@ def swell_gp5() -> dict:
                                         "transitions": {"volume": 2, "balance": 6}}),
               beat(0, [note(2, 3)]), beat(0, [note(2, 5)])], [EMPTY]],
             [[beat(1, [note(1, fret)]) for fret in (0, 1, 3, 5, 7)] +
-             [beat(1, [note(1, 8)], mix={"volume": 16, "transitions": {"volume": 8}}),
+             [beat(1, [note(1, 8)], mix={"instrument": 25, "volume": 16,
+                                         "transitions": {"volume": 8}}),
               beat(1, [note(1, 7)]), beat(1, [note(1, 5)])], [EMPTY]],
-            [[beat(-1, [note(1, 3)], mix={"volume": 8}),
+            [[beat(-1, [note(1, 3)], mix={"instrument": 29, "volume": 8}),
               beat(-1, [note(1, 0)], mix={"balance": 16, "transitions": {"balance": 4}})],
              [EMPTY]],
         ],

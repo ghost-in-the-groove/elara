@@ -45,7 +45,7 @@ writes songs.
   gradual or taken away at the caret (Edit > Volume and pan here…).
 - A track's sound can change during the song, a clean guitar for the verse
   and an overdriven one for the chorus: notes struck after the change play
-  the new sound while those before ring on.
+  the new sound while those before ring on. Guitar Pro files keep theirs.
 - A metronome with count-in, an A-B loop, speeds from 25 to 200 %, and a tuner
   that listens to the microphone.
 
