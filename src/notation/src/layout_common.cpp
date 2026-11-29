@@ -1066,13 +1066,20 @@ void AboveRow::collect(const core::Measure& measure, std::vector<ColumnInk>& ink
 }
 
 void AboveRow::draw(std::span<const ColumnPosition> positions, double centre, std::size_t measure) {
+    // Numbered in the order of their beats, so that each is picked on its own.
+    SymbolNumber chords = 0;
+    SymbolNumber texts = 0;
     for (const Read& item : read_) {
         const double x = columnX(positions, item.start);
         if (item.symbol != nullptr) {
-            marks_.push_back(Mark{.symbol = item.symbol, .centre = x + centre, .measure = measure});
+            marks_.push_back(Mark{.symbol = item.symbol,
+                                  .centre = x + centre,
+                                  .measure = measure,
+                                  .number = ++chords});
         }
         if (item.text != nullptr) {
-            texts_.push_back(TextMark{.text = item.text, .left = x, .measure = measure});
+            texts_.push_back(
+                TextMark{.text = item.text, .left = x, .measure = measure, .number = ++texts});
         }
     }
 }
@@ -1125,10 +1132,12 @@ void AboveRow::place(DisplayList& list, double top, double width) {
                                           .align = TextAlign::Centre,
                                           .knockout = false,
                                           .role = Role::Chord,
+                                          .symbol = mark.number,
                                           .measure = mark.measure});
         }
         if (showsDiagram(*mark.symbol)) {
-            diagram(list, *mark.symbol->diagram, mark.centre, diagramTop, mark.measure);
+            diagram(list, *mark.symbol->diagram, mark.centre, diagramTop, mark.measure,
+                    mark.number);
         }
     }
     marks_.clear();
@@ -1168,13 +1177,14 @@ void AboveRow::placeTexts(DisplayList& list, double top, double width) {
                      .face = TextFace::Italic,
                      .knockout = false,
                      .role = Role::BeatText,
+                     .symbol = mark.number,
                      .measure = mark.measure});
     }
     texts_.clear();
 }
 
 void AboveRow::diagram(DisplayList& list, const core::ChordDiagram& shape, double centre,
-                       double top, std::size_t measure) const {
+                       double top, std::size_t measure, SymbolNumber number) const {
     const double markHeight = font_.metrics(Glyph::FretboardO).box.height() * kChordMarkScale;
     const double nut = top + markHeight + kChordMarkGap;
     const int frets = fretsShown(shape);
@@ -1184,6 +1194,7 @@ void AboveRow::diagram(DisplayList& list, const core::ChordDiagram& shape, doubl
                                       .to = to,
                                       .thickness = thickness,
                                       .role = Role::Chord,
+                                      .symbol = number,
                                       .measure = measure,
                                       .dash = 0.0});
     };
@@ -1210,6 +1221,7 @@ void AboveRow::diagram(DisplayList& list, const core::ChordDiagram& shape, doubl
                      .align = TextAlign::Right,
                      .knockout = false,
                      .role = Role::Chord,
+                     .symbol = number,
                      .measure = measure});
     }
     const auto mark = [&](Glyph glyph, double x, double y) {
@@ -1219,6 +1231,7 @@ void AboveRow::diagram(DisplayList& list, const core::ChordDiagram& shape, doubl
                       .origin = {x - (box.southWest.x + box.northEast.x) / 2 * kChordMarkScale,
                                  y + (box.southWest.y + box.northEast.y) / 2 * kChordMarkScale},
                       .role = Role::Chord,
+                      .symbol = number,
                       .measure = measure,
                       .scale = kChordMarkScale});
     };

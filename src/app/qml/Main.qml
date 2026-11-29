@@ -351,17 +351,20 @@ ApplicationWindow {
 
             target: document
 
-            // A new song starts at its top, at the zoom chosen last: by
-            // default its page across the view up to the reading zoom. One
-            // not shown starts there when it is. A file opened or saved goes
-            // to the top of the recent scores.
-            function onSourceChanged() {
+            // A song opened or made starts at its top, at the zoom chosen
+            // last: by default its page across the view up to the reading
+            // zoom. One not shown starts there when it is. Saving keeps the
+            // view where it is.
+            function onSongReplaced() {
                 if (document === window.score) {
                     scoreView.fitSong();
                     scoreView.toTop();
                 } else {
                     document.viewCentre = -1;
                 }
+            }
+            // A file opened or saved goes to the top of the recent scores.
+            function onSourceChanged() {
                 if (document.source.toString().length > 0)
                     recent.add(document.source);
             }

@@ -208,6 +208,42 @@ TEST_CASE("Symbol: texts over the staff are picked by their words", "[notation][
     CHECK(text->role == Role::BeatText);
 }
 
+TEST_CASE("Symbol: each chord symbol and beat text is picked on its own, however close",
+          "[notation][symbol]") {
+    // Layout keeps neighbouring chord symbols only 0.8 staff spaces apart and
+    // stacks a text that would run into the one before it just above it: each
+    // is still its own symbol, as layout drew it for its beat (ADR-0130).
+    Song laid = song();
+    Staff& staff = laid.track(0).staff(0);
+    const std::array names{"Am7", "Dm7", "G7", "Cmaj7"};
+    std::vector<Beat> beats;
+    for (const char* name : names) {
+        Beat beat{.duration = Duration(NoteValue::Eighth), .notes = {staff.frettedNote(1, 5)}};
+        beat.chord = SharedOptional(ChordSymbol{.name = name});
+        beats.push_back(std::move(beat));
+    }
+    beats[0].text = SharedOptional(std::string("let it ring"));
+    beats[1].text = SharedOptional(std::string("ad lib."));
+    staff.measure(0).voices[0].beats = std::move(beats);
+    const DisplayList list = both(laid);
+
+    for (const char* name : names) {
+        const std::optional<Symbol> chord = symbolAt(list, textOf(list, name), kEvery, bravura());
+        REQUIRE(chord);
+        CHECK(chord->role == Role::Chord);
+        for (const char* other : names) {
+            CHECK(inside(chord->box, textOf(list, other)) == (std::string(other) == name));
+        }
+    }
+    const std::optional<Symbol> ring =
+        symbolAt(list, textOf(list, "let it ring"), kEvery, bravura());
+    const std::optional<Symbol> free = symbolAt(list, textOf(list, "ad lib."), kEvery, bravura());
+    REQUIRE(ring);
+    REQUIRE(free);
+    CHECK_FALSE(inside(ring->box, textOf(list, "ad lib.")));
+    CHECK_FALSE(inside(free->box, textOf(list, "let it ring")));
+}
+
 TEST_CASE("Symbol: a text reaches as high and as low as layout makes room for",
           "[notation][symbol]") {
     const Song laid = song();
