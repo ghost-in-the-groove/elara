@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -115,6 +116,13 @@ TEST_CASE("Sounding notes move with the triplet feel of their measures",
     // 7/8 swings to 3/4 + 1/6; its end, 1/8 into a dotted measure, to 3/16.
     CHECK(notes[3].start == Fraction(11, 12));
     CHECK(notes[3].length == Fraction(1) + Fraction(3, 16) - Fraction(11, 12));
+
+    // Any place written in a measure plays where its notes would.
+    using elara::core::playedOffset;
+    CHECK(playedOffset(song, 0, Fraction(1, 8)) == Fraction(1, 6));
+    CHECK(playedOffset(song, 0, Fraction(1, 4)) == Fraction(1, 4));
+    CHECK(playedOffset(song, 1, Fraction(1, 8)) == Fraction(3, 16));
+    CHECK_THROWS_AS((void)playedOffset(song, 2, Fraction(0)), std::out_of_range);
 }
 
 TEST_CASE("Grace notes borrow their time from the beat before or their own",

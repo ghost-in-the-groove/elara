@@ -44,8 +44,15 @@ struct SoundingNote {
 /// finds them through each note's measure, beat and note.
 [[nodiscard]] std::vector<SoundingNote> soundingNotes(const Song& song);
 
+/// Where `offset` whole notes into measure `measure` is played, from the
+/// measure's start: as its triplet feel plays it (ADR-0104, swung()). The one
+/// way a place written in a measure reaches playback or a file, for notes,
+/// syllables, the pedal and mix changes alike. Throws std::out_of_range for a
+/// missing measure.
+[[nodiscard]] Fraction playedOffset(const Song& song, std::size_t measure, const Fraction& offset);
+
 /// Moves the start and the end of each of `notes` as the triplet feel of the
-/// measure each falls in plays it (ADR-0104, swung()); exact, and in the same
+/// measure each falls in plays it (playedOffset()); exact, and in the same
 /// order. Nothing moves in a song without a triplet feel.
 void applyTripletFeel(const Song& song, std::span<SoundingNote> notes);
 
