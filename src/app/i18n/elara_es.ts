@@ -3068,6 +3068,10 @@
         <translation>%1 escribe en la partitura o se mueve por ella: elige teclas con Ctrl o Alt, o una tecla de función.</translation>
     </message>
     <message>
+        <source>%1 is AltGr on many keyboards, which types a character with it: choose other keys.</source>
+        <translation>%1 es AltGr en muchos teclados, que escribe un carácter con ella: elige otras teclas.</translation>
+    </message>
+    <message>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
     </message>
