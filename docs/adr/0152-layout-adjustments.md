@@ -98,6 +98,14 @@ adjustment on.
   differs only in room is notation only. `.elara` writes `"room":1.5` on a beat
   in staff spaces, a multiple of 0.25, and nothing at 0; `elara-cli edit` has
   the step `room <spaces|none>`.
+- **Room follows the beat.** No edit rebuilds a beat from parts, so a beat
+  keeps its room through every entry edit, header change, transposition,
+  retuning, undo and redo; a removed beat takes its room with it. A beat split
+  so that another can start inside it (`splitBeatAt`, ADR-0096) keeps its room
+  on the part that starts where it started; the other parts have none.
+  Copy and paste carry the room of the beats they copy, a written-out measure
+  repeat the room of the measure it played. Measures pasted over keep their
+  measure layouts, new measures get the default. Importers write no room.
 
 ## Consequences
 
