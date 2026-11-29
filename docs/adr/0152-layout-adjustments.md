@@ -196,3 +196,11 @@ adjustment on.
   may copy one scope's into the other.
 - A song with breaks on every measure of every track holds 1 KB per track per
   500 measures, and inserting a measure copies each scope's vector once.
+- No offsets of single marks for now (decided once the grips were done).
+  Guitar Pro's page design mode, the closest model to Elara's, drags beat
+  positions and measure widths, which room and spacing cover; MuseScore,
+  Dorico and Finale move single marks too. The automatic layout leaves no
+  overlap over the corpus and songs made at random (ADR-0150), and an offset
+  would cost every song memory: a pointer in each `Beat`, whose padding is
+  spent, and a beat on the display list's movable items. A mark the rules
+  place badly that room cannot fix reopens the question.

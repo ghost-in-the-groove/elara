@@ -311,7 +311,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       bank: events, buffers and new sounds off the interface thread (ADR-0112)
   - [x] The first Play and a device's new sample rate too: playback starts once
         the song's sounds are made, a second with MuseScore General (ADR-0148)
-- [ ] Layout adjustments: the automatic layout first, then what a writer may
+- [x] Layout adjustments: the automatic layout first, then what a writer may
       change where it is not enough, stored on what it adjusts
   - [x] Layout issues: overlapping noteheads, accidentals, fret numbers,
         syllables, chord names and dynamics, and measures wider than the page,
@@ -334,6 +334,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] The caret's system keeps its place on screen after an edit
   - [x] Grips to drag room and spacing on the score; breaks stay with the
         keys and the Layout menu (ADR-0152)
+  - Offsets of single marks are not planned: room, spacing and the rules
+    cover what the layout gets wrong (ADR-0152)
 - [x] Several songs open at once, in tabs, with measures copied between them
       (ADR-0160)
   - [x] One clipboard for every song open: measures copied in one song are
