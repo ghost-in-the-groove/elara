@@ -89,6 +89,8 @@ base speaks one vocabulary. American terms follow MusicXML.
 | cuerda | string | `string` (index) | 1 = highest |
 | traste | fret | `fret` | Relative to the capo |
 | posición (cuerda/traste) | fret position | `FretPosition` | |
+| colocación en el mástil | fretting | `Fretting`, `chooseFrets()`, `HandMoves`, `FretMove` | The strings and frets chosen for a passage so that the fretting hand shifts and stretches least (ADR-0196); which finger plays a note is its fingering |
+| desplazamiento (de la mano) | shift | `HandMoves::shifts` | The fretting hand going to another position, when the next notes lie outside the four frets it covers (ADR-0196) |
 | cejilla | capo | `capo` | |
 | bend | bend | `BendCurve` | Points of (percent of the note, cents) |
 | ligado ascendente / descendente | hammer-on / pull-off | `legatoFromPrevious` | Up = hammer-on, down = pull-off |

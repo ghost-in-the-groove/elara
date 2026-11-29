@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include <elara/core/document.hpp>
+#include <elara/core/fretting.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+using elara::core::Beat;
+using elara::core::BendCurve;
+using elara::core::chooseFrets;
+using elara::core::Document;
+using elara::core::Duration;
+using elara::core::findInstrumentPreset;
+using elara::core::Finger;
+using elara::core::FretPosition;
+using elara::core::Fretting;
+using elara::core::FrettingResult;
+using elara::core::Grace;
+using elara::core::HandMoves;
+using elara::core::HarmonicKind;
+using elara::core::Note;
+using elara::core::NoteValue;
+using elara::core::Song;
+using elara::core::Staff;
+using elara::core::Track;
+using elara::core::Tuning;
+
+namespace {
+
+FretPosition at(int string, int fret) {
+    return {.string = static_cast<std::int8_t>(string), .fret = static_cast<std::int8_t>(fret)};
+}
+
+// A guitar in standard tuning (string 1 E4 to string 6 E2) and a flute, with
+// `measures` measures of 4/4.
+Song guitar(std::size_t measures) {
+    Song song;
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("electric-guitar")));
+    song.addTrack(Track::fromPreset(*findInstrumentPreset("flute")));
+    song.appendMeasures(measures);
+    return song;
+}
+
+Staff& staffOf(Song& song) {
+    return song.track(0).staff(0);
+}
+
+// Adds to voice `voice` of measure `measure` a beat of `value` with a note at
+// each (string, fret); returns the beat.
+Beat& play(Song& song, std::size_t measure, const std::vector<FretPosition>& notes,
+           NoteValue value = NoteValue::Quarter, std::size_t voice = 0) {
+    Beat beat{.duration = Duration(value)};
+    for (const FretPosition& note : notes) {
+        beat.notes.push_back(staffOf(song).frettedNote(note.string, note.fret));
+    }
+    auto& beats = staffOf(song).measure(measure).voices[voice].beats;
+    beats.push_back(std::move(beat));
+    return beats.back();
+}
+
+// Each note's position in a measure's voice, beat by beat.
+std::vector<FretPosition> positions(const Song& song, std::size_t measure, std::size_t voice = 0) {
+    std::vector<FretPosition> result;
+    for (const Beat& beat : song.track(0).staff(0).measure(measure).voices[voice].beats) {
+        for (const Note& note : beat.notes) {
+            result.push_back(note.position.value());
+        }
+    }
+    return result;
+}
+
+// Whether every fretted note of a measure sounds its pitch where it is.
+bool soundsTrue(const Song& song, std::size_t measure) {
+    const Staff& staff = song.track(0).staff(0);
+    for (const auto& voice : staff.measure(measure).voices) {
+        for (const Beat& beat : voice.beats) {
+            for (const Note& note : beat.notes) {
+                if (staff.tuning()->midiAt(note.position->string, note.position->fret) !=
+                    note.pitch.midiNumber()) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+Document fretted(const Song& song, const Fretting& what = {}) {
+    Document doc{Song(song)};
+    FrettingResult result = chooseFrets(doc.song(), what);
+    REQUIRE(result.command);
+    doc.execute(std::move(result.command));
+    return doc;
+}
+
+} // namespace
+
+TEST_CASE("Fretting brings a note the hand would jump to back to where the hand is",
+          "[core][fretting]") {
+    // G3 written at the 15th fret, then A3, B3 and C4 in the open position.
+    Song song = guitar(1);
+    play(song, 0, {at(6, 15)});
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(2, 0)});
+    play(song, 0, {at(2, 1)});
+
+    const FrettingResult result = chooseFrets(song, {});
+    CHECK(result.before == HandMoves{.shifts = 1, .frets = 10, .stretches = 0});
+    CHECK(result.after == HandMoves{});
+    REQUIRE(result.moves.size() == 1);
+    CHECK(result.moves[0].measure == 0);
+    CHECK(result.moves[0].beat == 0);
+    CHECK(result.moves[0].from == at(6, 15));
+    CHECK(result.moves[0].to == at(3, 0)); // the open G string
+
+    Document doc = fretted(song);
+    CHECK(positions(doc.song(), 0) ==
+          std::vector<FretPosition>{at(3, 0), at(3, 2), at(2, 0), at(2, 1)});
+    CHECK(soundsTrue(doc.song(), 0));
+    CHECK(doc.undoName() == "Choose strings and frets");
+    CHECK(doc.undoCount() == 1);
+    doc.undo();
+    CHECK(doc.song() == song);
+}
+
+TEST_CASE("Fretting leaves a passage the hand plays without shifting as it is",
+          "[core][fretting]") {
+    Song song = guitar(1);
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(2, 0)});
+    play(song, 0, {at(2, 1)});
+    play(song, 0, {at(2, 3)});
+
+    const FrettingResult result = chooseFrets(song, {});
+    CHECK_FALSE(result.command);
+    CHECK(result.moves.empty());
+    CHECK(result.before == result.after);
+    CHECK(result.after == HandMoves{});
+}
+
+TEST_CASE("Fretting puts a chord's notes on strings of their own within the hand's reach",
+          "[core][fretting]") {
+    // C4 at the 15th fret of the A string, E4 open, G4 at the 8th fret of the B
+    // string: seven frets apart.
+    Song song = guitar(1);
+    play(song, 0, {at(5, 15), at(1, 0), at(2, 8)}, NoteValue::Whole);
+
+    const FrettingResult result = chooseFrets(song, {});
+    CHECK(result.before.stretches == 1);
+    CHECK(result.after.stretches == 0);
+    Document doc = fretted(song);
+    const std::vector<FretPosition> chord = positions(doc.song(), 0);
+    REQUIRE(chord.size() == 3);
+    CHECK(chord[0].string != chord[1].string);
+    CHECK(chord[0].string != chord[2].string);
+    CHECK(chord[1].string != chord[2].string);
+    int low = 99;
+    int high = 0;
+    for (const FretPosition& note : chord) {
+        if (note.fret > 0) {
+            low = std::min(low, static_cast<int>(note.fret));
+            high = std::max(high, static_cast<int>(note.fret));
+        }
+    }
+    CHECK(high - low <= 3);
+    CHECK(soundsTrue(doc.song(), 0));
+}
+
+TEST_CASE("Fretting joins a passage to the measures on either side", "[core][fretting]") {
+    // Measures 1 and 3 round the 10th fret; measure 2's F4s at the 1st fret.
+    Song song = guitar(3);
+    for (const int fret : {9, 10, 12, 10}) {
+        play(song, 0, {at(1, fret)});
+    }
+    for (int i = 0; i < 4; ++i) {
+        play(song, 1, {at(1, 1)});
+    }
+    for (const int fret : {12, 10, 9, 12}) {
+        play(song, 2, {at(1, fret)});
+    }
+
+    Document doc = fretted(song, {.first = 1, .count = 1});
+    CHECK(positions(doc.song(), 1) ==
+          std::vector<FretPosition>{at(3, 10), at(3, 10), at(3, 10), at(3, 10)});
+    // The measures round it stay as they are.
+    CHECK(positions(doc.song(), 0) == positions(song, 0));
+    CHECK(positions(doc.song(), 2) == positions(song, 2));
+}
+
+TEST_CASE("Fretting keeps tied notes on one string", "[core][fretting]") {
+    // A3 and B3 open, then E4 at the 14th fret of the D string, tied over the
+    // bar line.
+    Song song = guitar(2);
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(2, 0)});
+    play(song, 0, {at(4, 14)}, NoteValue::Half);
+    play(song, 1, {at(4, 14)}, NoteValue::Whole).notes[0].effects.tiedFromPrevious = true;
+
+    SECTION("both in the measures move together") {
+        Document doc = fretted(song);
+        const FretPosition tied = positions(doc.song(), 0)[2];
+        CHECK(tied != at(4, 14));
+        CHECK(positions(doc.song(), 1) == std::vector<FretPosition>{tied});
+    }
+
+    SECTION("one tied from a note outside the measures keeps its place") {
+        const FrettingResult result = chooseFrets(song, {.first = 1, .count = 1});
+        CHECK_FALSE(result.command);
+    }
+}
+
+TEST_CASE("Fretting keeps a hammer-on on its note's string", "[core][fretting]") {
+    // A3, then B3 hammered on from it, written at the 19th fret.
+    Song song = guitar(1);
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(6, 19)}).notes[0].effects.legatoFromPrevious = true;
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(3, 2)});
+
+    SECTION("hammered on, it stays on the G string") {
+        // B3 on the G string, not the open B string, on which it would sound
+        // with no hammer.
+        Document doc = fretted(song);
+        CHECK(positions(doc.song(), 0)[1] == at(3, 4));
+    }
+
+    SECTION("picked, it takes the open string") {
+        staffOf(song).measure(0).voices[0].beats[1].notes[0].effects.legatoFromPrevious = false;
+        Document doc = fretted(song);
+        CHECK(positions(doc.song(), 0)[1] == at(2, 0));
+    }
+}
+
+TEST_CASE("Fretting keeps a bent note off the open strings", "[core][fretting]") {
+    Song song = guitar(1);
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(6, 19)}).notes[0].effects.bend = BendCurve::bend(200);
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(3, 2)});
+
+    Document doc = fretted(song);
+    const FretPosition bent = positions(doc.song(), 0)[1];
+    CHECK(bent.fret > 0);
+    CHECK(bent.fret <= 5);
+}
+
+TEST_CASE("Fretting leaves natural harmonics and notes with their fingers written alone",
+          "[core][fretting]") {
+    Song song = guitar(1);
+    play(song, 0, {at(3, 2)});
+    play(song, 0, {at(6, 15)}).notes[0].effects.fingering = Finger::Index;
+    play(song, 0, {at(3, 2)});
+    Note& harmonic = play(song, 0, {at(5, 12)}).notes[0];
+    harmonic.effects.harmonic = {.kind = HarmonicKind::Natural, .fretTenths = 120};
+
+    const FrettingResult result = chooseFrets(song, {});
+    for (const auto& move : result.moves) {
+        CHECK(move.beat != 1);
+        CHECK(move.beat != 3);
+    }
+}
+
+TEST_CASE("Fretting keeps a voice off the strings another voice holds", "[core][fretting]") {
+    // An open A held for the whole measure in voice 1, and C3s in voice 2
+    // written on the same string.
+    Song song = guitar(1);
+    play(song, 0, {at(5, 0)}, NoteValue::Whole, 0);
+    for (int i = 0; i < 4; ++i) {
+        play(song, 0, {at(5, 3)}, NoteValue::Quarter, 1);
+    }
+
+    Document doc = fretted(song);
+    const FretPosition held = positions(doc.song(), 0, 0).at(0);
+    for (const FretPosition& note : positions(doc.song(), 0, 1)) {
+        CHECK(note.string != held.string);
+    }
+    CHECK(soundsTrue(doc.song(), 0));
+}
+
+TEST_CASE("Fretting a voice that starts while another holds a note keeps it off that string",
+          "[core][fretting]") {
+    // C3 on the A string, then an open A in voice 2 while the C3 still rings.
+    Song song = guitar(1);
+    play(song, 0, {at(5, 3)}, NoteValue::Whole, 0);
+    play(song, 0, {at(3, 2)}, NoteValue::Half, 1);
+    play(song, 0, {at(5, 0)}, NoteValue::Half, 1);
+
+    Document doc = fretted(song);
+    const FretPosition held = positions(doc.song(), 0, 0).at(0);
+    for (const FretPosition& note : positions(doc.song(), 0, 1)) {
+        CHECK(note.string != held.string);
+    }
+    CHECK(soundsTrue(doc.song(), 0));
+}
+
+TEST_CASE("Fretting places grace notes too", "[core][fretting]") {
+    Song song = guitar(1);
+    play(song, 0, {at(3, 2)});
+    Beat& beat = play(song, 0, {at(1, 0)});
+    beat.graces.push_back(Grace{.duration = Duration(NoteValue::Sixteenth),
+                                .notes = {staffOf(song).frettedNote(6, 22)}}); // D4
+    play(song, 0, {at(2, 1)});
+    play(song, 0, {at(3, 2)});
+
+    Document doc = fretted(song);
+    const Note& grace =
+        doc.song().track(0).staff(0).measure(0).voices[0].beats[1].graces[0].notes[0];
+    CHECK(grace.position == at(2, 3));
+}
+
+TEST_CASE("Fretting a song keeps every note sounding what it did", "[core][fretting]") {
+    // A long line over the whole neck, written where each note is lowest.
+    Song song = guitar(8);
+    const Tuning& tuning = *staffOf(song).tuning();
+    int midi = 52;
+    int step = 3;
+    for (std::size_t m = 0; m < 8; ++m) {
+        for (int i = 0; i < 4; ++i) {
+            const auto ways = tuning.positionsFor(elara::core::Pitch::fromMidi(midi));
+            play(song, m, {ways.back()}, NoteValue::Quarter);
+            midi += step;
+            if (midi > 84 || midi < 45) {
+                step = -step;
+                midi += 2 * step;
+            }
+        }
+    }
+    const FrettingResult result = chooseFrets(song, {});
+    CHECK(result.after.shifts <= result.before.shifts);
+    CHECK(result.after.frets <= result.before.frets);
+    Document doc = fretted(song);
+    for (std::size_t m = 0; m < 8; ++m) {
+        CHECK(soundsTrue(doc.song(), m));
+    }
+}
+
+TEST_CASE("Fretting refuses a missing track or measure", "[core][fretting]") {
+    const Song song = guitar(2);
+    CHECK_THROWS_AS(chooseFrets(song, {.tracks = {2}}), std::out_of_range);
+    CHECK_THROWS_AS(chooseFrets(song, {.first = 2}), std::out_of_range);
+    CHECK_FALSE(chooseFrets(song, {.first = 0, .count = 0}).command);
+    CHECK_FALSE(chooseFrets(song, {.tracks = {1}}).command); // the flute has no strings
+}
