@@ -73,7 +73,7 @@ const std::array kDefaults{
     DefaultKeys{.command = "layout.looser", .standard = std::nullopt, .keys = {"Ctrl+Alt+Right"}},
     DefaultKeys{.command = "layout.tighter", .standard = std::nullopt, .keys = {"Ctrl+Alt+Left"}},
     DefaultKeys{
-        .command = "layout.spacedAsOthers", .standard = std::nullopt, .keys = {"Ctrl+Alt+0"}},
+        .command = "layout.spacedAsOthers", .standard = std::nullopt, .keys = {"Ctrl+Alt+Home"}},
     DefaultKeys{.command = "layout.systemBreak", .standard = std::nullopt, .keys = {"Ctrl+Return"}},
     DefaultKeys{
         .command = "layout.pageBreak", .standard = std::nullopt, .keys = {"Ctrl+Shift+Return"}},
@@ -180,10 +180,15 @@ bool isModifier(Qt::Key key) {
     }
 }
 
+// A letter, a digit or a sign of any layout.
+bool isCharacter(Qt::Key key) {
+    return key != Qt::Key_Space && key < Qt::Key_Escape;
+}
+
 // Keys that type or move the caret in the score with Shift or none.
 bool types(Qt::Key key) {
-    if (key != Qt::Key_Space && key < Qt::Key_Escape) {
-        return true; // a letter, a digit or a sign of any layout
+    if (isCharacter(key)) {
+        return true;
     }
     switch (key) {
     case Qt::Key_Escape:
@@ -348,6 +353,15 @@ QString KeyMap::refusal(const QString& key) const {
                   "or a function key.")
             .arg(label(QKeySequence(*pressed).toString(QKeySequence::PortableText)));
     }
+    // Windows takes AltGr for Ctrl and Alt: on keyboards with AltGr (French,
+    // German, Spanish...) the keys would be the character it types there, in
+    // the score and in every text field.
+    const Qt::KeyboardModifiers altGr = Qt::ControlModifier | Qt::AltModifier;
+    if ((pressed->keyboardModifiers() & altGr) == altGr && isCharacter(pressed->key())) {
+        return tr("%1 is AltGr on many keyboards, which types a character with it: choose "
+                  "other keys.")
+            .arg(label(QKeySequence(*pressed).toString(QKeySequence::PortableText)));
+    }
     return {};
 }
 
@@ -356,7 +370,16 @@ QString KeyMap::portable(int key, int modifiers) const {
     if (isModifier(code)) {
         return {};
     }
-    const QKeyCombination pressed(Qt::KeyboardModifiers(modifiers), code);
+    Qt::KeyboardModifiers held(modifiers);
+    // A digit or a sign that took Shift to type (a digit on AZERTY, "+" or
+    // "!" on most keyboards) is matched without it, as Qt matches shortcuts:
+    // kept with Shift, the keys could never be pressed again. A letter keeps
+    // its Shift.
+    const bool letter = code >= Qt::Key_A && code <= Qt::Key_Z;
+    if (isCharacter(code) && !letter && !held.testFlag(Qt::KeypadModifier)) {
+        held &= ~Qt::ShiftModifier;
+    }
+    const QKeyCombination pressed(held, code);
     return portableText(QKeySequence(pressed));
 }
 
