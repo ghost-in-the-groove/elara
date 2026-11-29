@@ -1694,6 +1694,12 @@ ApplicationWindow {
                         onTriggered: score.speed = score.speed + 1
                     }
                     AppMenuSeparator {}
+                    // The General MIDI program of the track shown (ADR-0206).
+                    ProgramMenu {
+                        objectName: "trackSoundMenu"
+                        document: score
+                        track: score.track
+                    }
                     AppMenuItem {
                         command: "sound.soundFont"
                         text: audio.loadingSoundFont ? qsTr("Opening the SoundFont…")

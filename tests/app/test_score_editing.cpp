@@ -319,6 +319,49 @@ TEST_CASE("editing: a track takes another name, as one undo step") {
     CHECK(editing.score.trackNames().at(0) == QStringLiteral("Track 1"));
 }
 
+TEST_CASE("editing: a track plays another sound, as one undo step") {
+    Editing editing;
+    const auto row = [&editing](int track) {
+        return editing.score.tracks().at(track).toMap();
+    };
+    REQUIRE(row(0).value(QStringLiteral("program")).toInt() == 27);
+    CHECK(row(0).value(QStringLiteral("sound")).toString() ==
+          QStringLiteral("Electric Guitar (clean)"));
+    const QVariantList families = editing.score.generalMidiSounds();
+    REQUIRE(families.size() == 16);
+    CHECK(families.at(3).toMap().value(QStringLiteral("name")).toString() ==
+          QStringLiteral("Guitar"));
+
+    editing.score.setTrackProgram(0, 29);
+    CHECK(row(0).value(QStringLiteral("program")).toInt() == 29);
+    CHECK(row(0).value(QStringLiteral("sound")).toString() == QStringLiteral("Overdriven Guitar"));
+    CHECK(editing.score.undoName() == QStringLiteral("Change sound"));
+    // The notes and the strings stay.
+    CHECK(row(0).value(QStringLiteral("fretted")).toBool());
+    editing.score.undo();
+    CHECK(row(0).value(QStringLiteral("program")).toInt() == 27);
+    CHECK_FALSE(editing.score.modified());
+
+    // The sound it has, a program out of range, a track the song lacks:
+    // nothing to undo.
+    editing.score.setTrackProgram(0, 27);
+    editing.score.setTrackProgram(0, 128);
+    editing.score.setTrackProgram(0, -1);
+    editing.score.setTrackProgram(4, 3);
+    editing.score.setTrackProgram(-1, 3);
+    CHECK_FALSE(editing.score.modified());
+    CHECK(editing.failures.isEmpty());
+
+    // A drum track plays the kit, and says so.
+    editing.score.addTrack(QStringLiteral("drum-kit"));
+    const auto drums = static_cast<int>(editing.score.tracks().size()) - 1;
+    CHECK(row(drums).value(QStringLiteral("program")).toInt() == -1);
+    CHECK(row(drums).value(QStringLiteral("sound")).toString().isEmpty());
+    editing.score.setTrackProgram(drums, 3);
+    CHECK(editing.failures.size() == 1);
+    CHECK(editing.score.undoName() == QStringLiteral("Add track"));
+}
+
 TEST_CASE("editing: the caret stays on the track shown") {
     Editing editing;
     editing.score.addTrack(QStringLiteral("electric-bass"));
