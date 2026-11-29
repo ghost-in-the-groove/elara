@@ -80,6 +80,12 @@ no grip: they are not lengths to drag. Last comes the song's layout settings
 spacing, the least distances between staves and between systems and the last
 system's fill, changed as one undo step on OK.
 
+Sound ▸ Saved loops lists the song's named loops (ADR-0197): choosing one
+loops its measures at once, from the first time they play. Save the A-B loop…
+(with no loop playing, Save the selected measures as a loop…) asks a name,
+offering the section the loop starts in; Remove a saved loop takes one away.
+They are kept in the song, so a teacher's loops come with the file.
+
 Narrow windows drop what is offered elsewhere, never overlap: the command bar
 gives up the file tools, then the tempo and the time readings, then the
 metronome and the count-in, which the Sound menu has, and the measure reading

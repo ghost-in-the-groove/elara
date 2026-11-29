@@ -150,6 +150,7 @@ if(TARGET elara)
     app/test_score_editing.cpp app/test_caret_editor.cpp app/test_symbols.cpp
     app/test_document_set.cpp
     app/test_mix_changes.cpp
+    app/test_named_loops.cpp
     app/test_score_layout_issues.cpp
     app/test_score_views.cpp
     app/test_score_saving.cpp
