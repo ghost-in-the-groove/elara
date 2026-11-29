@@ -46,7 +46,8 @@ struct BeatTime {
 /// The value of `parameter` of track `track` `offset` whole notes into
 /// `measure`: the last change's at or before it, moving in a straight line in
 /// the score's time after a gradual change to the next change's value, and
-/// the track's mix before the first change.
+/// the track's mix (for the program, its instrument's) before the first
+/// change.
 [[nodiscard]] double mixValueAt(const core::Song& song, std::size_t track,
                                 core::MixParameter parameter, std::size_t measure,
                                 const core::Fraction& offset);
@@ -70,6 +71,14 @@ struct BeatTime {
 [[nodiscard]] std::vector<core::MixChange> withoutMixAt(const core::Song& song, std::size_t track,
                                                         core::MixParameter parameter,
                                                         const BeatTime& time);
+
+/// Track `track`'s changes with its sound from the beat of `time` on set to
+/// General MIDI program `program` (ADR-0208): the beat's sound change keeps
+/// its place, a beat without one gets one at its start. When the program is
+/// the one in force before the beat, the beat holds none, as it would change
+/// nothing. As they are where the beat has no room. In order.
+[[nodiscard]] std::vector<core::MixChange> withSoundAt(const core::Song& song, std::size_t track,
+                                                       const BeatTime& time, int program);
 
 /// The song panel's lanes of track `track`: for "volume" and for "pan", when
 /// the track changes it, its "line" (points from the left of the song to its

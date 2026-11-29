@@ -54,7 +54,8 @@ undone as one step, saved, sequenced as points in seconds and played.
   guitars (ADR-0203): the set holds one sound with the drive and one without.
 - A track with program changes holds one sound per program; a SoundFont shares
   its samples among them (ADR-0146), so each costs a synthesizer, not a copy.
-- The importers, MIDI and MusicXML export and the app's editing follow in
-  their own changes.
+- MIDI and MusicXML import and export follow in their own change.
+- The app sets a sound change at the caret's beat (Sound ▸ Sound from here)
+  and takes it away; one that would repeat the sound in force is none.
 - A sound change lays out again only the measure it is in and the one after,
   as an edit of the measure's notes does (ADR-0052).

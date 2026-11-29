@@ -644,7 +644,10 @@ public:
     /// a map of "value" (the beat's change's, else the value in force at the
     /// beat's start, mixValueAt()), "here" (the beat holds a change of it,
     /// mixChangeIn()) and "gradual" (that change moves on to the next one).
-    /// Empty without a song.
+    /// "program" is the sound played from the beat on (ADR-0208): "value"
+    /// (the General MIDI program, from 0; -1 on a drum track, which plays the
+    /// kit), "name" (as the menus name it) and "here" (the beat changes the
+    /// sound). Empty without a song.
     [[nodiscard]] QVariantMap caretMix() const;
     /// Sets `parameter` ("volume" or "pan") at the caret's beat to `value`, as
     /// one undo step ("Change mix changes", core::SetMixChanges): the beat's
@@ -658,6 +661,15 @@ public:
     /// Takes the change of `parameter` at the caret's beat away, as one undo
     /// step; nothing without one.
     Q_INVOKABLE void removeCaretMix(const QString& parameter);
+    /// Makes the caret's track play General MIDI program `program` from the
+    /// caret's beat on (ADR-0208), as one undo step ("Change mix changes",
+    /// withSoundAt()); the pages name the sound there. The program in force
+    /// before the beat takes the beat's change away. A drum track, which
+    /// plays the kit, refuses it through editFailed().
+    Q_INVOKABLE void setCaretSound(int program);
+    /// Takes the sound change at the caret's beat away, as one undo step;
+    /// nothing without one.
+    Q_INVOKABLE void removeCaretSound();
     /// Puts the caret on the beat that holds change `index` of track `track`'s
     /// mix changes, showing that track when one other track is shown.
     Q_INVOKABLE void caretToMixChange(int track, int index);
