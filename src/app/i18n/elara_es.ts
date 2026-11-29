@@ -847,6 +847,10 @@
         <translation>Letra…</translation>
     </message>
     <message>
+        <source>Volume and pan here…</source>
+        <translation>Volumen y panorama aquí…</translation>
+    </message>
+    <message>
         <source>&amp;View</source>
         <translation>&amp;Ver</translation>
     </message>
@@ -1267,6 +1271,72 @@
     </message>
 </context>
 <context>
+    <name>MixPopup</name>
+    <message>
+        <source>C</source>
+        <comment>pan centre</comment>
+        <translation>C</translation>
+    </message>
+    <message>
+        <source>L %1</source>
+        <comment>pan left</comment>
+        <translation>I %1</translation>
+    </message>
+    <message>
+        <source>R %1</source>
+        <comment>pan right</comment>
+        <translation>D %1</translation>
+    </message>
+    <message>
+        <source>%1 %</source>
+        <translation>%1 %</translation>
+    </message>
+    <message>
+        <source>Gradual</source>
+        <translation>Gradual</translation>
+    </message>
+    <message>
+        <source>Move from here to the next change</source>
+        <translation>Ir desde aquí hasta el siguiente cambio</translation>
+    </message>
+    <message>
+        <source>Volume and pan</source>
+        <translation>Volumen y panorama</translation>
+    </message>
+    <message>
+        <source>%1 · measure %2</source>
+        <translation>%1 · compás %2</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volumen</translation>
+    </message>
+    <message>
+        <source>Remove the volume change</source>
+        <translation>Quitar el cambio de volumen</translation>
+    </message>
+    <message>
+        <source>Pan</source>
+        <translation>Panorama</translation>
+    </message>
+    <message>
+        <source>Remove the pan change</source>
+        <translation>Quitar el cambio de panorama</translation>
+    </message>
+    <message>
+        <source>From this beat on. The song panel&apos;s faders set the start of the song.</source>
+        <translation>Desde este tiempo en adelante. Los faders del panel de la canción fijan el comienzo.</translation>
+    </message>
+    <message>
+        <source>This beat starts past the end of its measure: put the caret on an earlier one.</source>
+        <translation>Este tiempo empieza pasado el final de su compás: pon el cursor en uno anterior.</translation>
+    </message>
+</context>
+<context>
     <name>PracticeControls</name>
     <message>
         <source>Metronome</source>
@@ -1424,6 +1494,34 @@
 <context>
     <name>SongPane</name>
     <message>
+        <source>Measure %1: volume %2 %</source>
+        <translation>Compás %1: volumen %2 %</translation>
+    </message>
+    <message>
+        <source>Measure %1: pan centre</source>
+        <translation>Compás %1: panorama al centro</translation>
+    </message>
+    <message>
+        <source>Measure %1: pan %2 % left</source>
+        <translation>Compás %1: panorama %2 % a la izquierda</translation>
+    </message>
+    <message>
+        <source>Measure %1: pan %2 % right</source>
+        <translation>Compás %1: panorama %2 % a la derecha</translation>
+    </message>
+    <message>
+        <source>%1, moving on to the next change</source>
+        <translation>%1, que va hasta el siguiente cambio</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volumen</translation>
+    </message>
+    <message>
+        <source>Pan</source>
+        <translation>Panorama</translation>
+    </message>
+    <message>
         <source>Song and tracks</source>
         <translation>Canción y pistas</translation>
     </message>
@@ -1541,8 +1639,16 @@
         <translation>Solo</translation>
     </message>
     <message>
+        <source>Volume at the start %1 %</source>
+        <translation>Volumen al comienzo %1 %</translation>
+    </message>
+    <message>
         <source>Volume %1 %</source>
         <translation>Volumen %1 %</translation>
+    </message>
+    <message>
+        <source>At the start: %1</source>
+        <translation>Al comienzo: %1</translation>
     </message>
     <message>
         <source>Pan %1 % left</source>
@@ -2580,6 +2686,10 @@
         <translation>Pegar</translation>
     </message>
     <message>
+        <source>Change the mix during the song</source>
+        <translation>Cambiar la mezcla durante la canción</translation>
+    </message>
+    <message>
         <source>Change barline</source>
         <translation>Cambiar barra de compás</translation>
     </message>
@@ -3005,6 +3115,10 @@
     <message>
         <source>Open the lyrics of the caret&apos;s staff at start.</source>
         <translation>Abrir la letra del pentagrama del cursor al iniciar.</translation>
+    </message>
+    <message>
+        <source>Open the volume and pan of the caret&apos;s beat at start.</source>
+        <translation>Abrir el volumen y el panorama del tiempo del cursor al iniciar.</translation>
     </message>
     <message>
         <source>Open the first track&apos;s tuning in the song panel at start.</source>
