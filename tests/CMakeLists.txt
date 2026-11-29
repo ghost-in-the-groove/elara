@@ -91,7 +91,7 @@ target_compile_definitions(elara_io_tests PRIVATE ELARA_CORPUS_DIR="${CMAKE_CURR
 target_include_directories(elara_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
 
 elara_add_unit_tests(notation
-  SOURCES notation/test_cursor.cpp notation/test_layout_settings.cpp notation/test_room_layout.cpp notation/test_breaks_layout.cpp notation/test_smufl.cpp notation/test_staff_layout.cpp notation/test_caret.cpp
+  SOURCES notation/test_cursor.cpp notation/test_layout_settings.cpp notation/test_room_layout.cpp notation/test_breaks_layout.cpp notation/test_measure_spacing.cpp notation/test_smufl.cpp notation/test_staff_layout.cpp notation/test_caret.cpp
   notation/test_symbol.cpp notation/test_page_layout.cpp
   notation/test_tab_layout.cpp notation/test_repeat_layout.cpp notation/test_tempo_layout.cpp
   notation/test_dynamics_layout.cpp notation/test_navigation_layout.cpp

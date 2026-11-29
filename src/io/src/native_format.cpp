@@ -32,9 +32,6 @@ namespace {
 using namespace core;
 
 constexpr std::string_view kFormatName = "elara";
-// A measure's spacing, in percent of its ideal spaces (ADR-0152).
-constexpr std::int64_t kMinSpacing = 50;
-constexpr std::int64_t kMaxSpacing = 200;
 // "generator" is this name and the version: "Elara 0.1.0".
 constexpr std::string_view kGeneratorName = "Elara ";
 
@@ -1221,7 +1218,8 @@ private:
                 integer(entry, "measure", 0, static_cast<std::int64_t>(count) - 1));
             layouts[m].breakBefore = enumValue(entry, "break", Break::Auto);
             layouts[m].spacing = static_cast<std::uint8_t>(
-                optionalInteger(entry, "spacing", kMinSpacing, kMaxSpacing)
+                optionalInteger(entry, "spacing", MeasureLayout::kMinSpacing,
+                                MeasureLayout::kMaxSpacing)
                     .value_or(MeasureLayout::kDefaultSpacing));
         });
         song.setMeasureLayouts(scope, MeasureLayouts(std::move(layouts)));

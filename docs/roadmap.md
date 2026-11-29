@@ -326,7 +326,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [ ] The app and PDF export read the layout settings; a dialog sets them
   - [x] Room before a beat (ADR-0152)
   - [x] Room survives edits, copy and paste (ADR-0152)
-  - [ ] A measure looser or tighter
+  - [x] A measure looser or tighter (ADR-0152)
   - [ ] Clear the layout adjustments of a range
   - [ ] A Layout menu: the commands at the caret, and marks on the score
   - [x] Layout issues found on the worker and shown in the status bar (ADR-0150)

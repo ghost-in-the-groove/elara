@@ -716,6 +716,21 @@ Changes changesBetween(const core::Song& before, const core::Song& now,
             b = is.measure(m).clef.value_or(b);
         }
     }
+    // The measures whose spacing differs (ADR-0152). A stored break changes
+    // only where the systems break, which is worked out again anyway.
+    const core::LayoutScope scope = layoutScope(staves);
+    const core::MeasureLayouts& layoutsWere = before.measureLayouts(scope);
+    const core::MeasureLayouts& layoutsAre = now.measureLayouts(scope);
+    if (layoutsWere != layoutsAre) {
+        const auto spacing = [](const core::MeasureLayouts& layouts, std::size_t m) {
+            return layouts ? (*layouts)[m].spacing : core::MeasureLayout::kDefaultSpacing;
+        };
+        for (std::size_t m = 0; m < now.measureCount(); ++m) {
+            if (spacing(layoutsWere, m) != spacing(layoutsAre, m)) {
+                changes.measures[m] = true;
+            }
+        }
+    }
     return changes;
 }
 

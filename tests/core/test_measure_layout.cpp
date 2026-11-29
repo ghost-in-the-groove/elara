@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -15,6 +16,7 @@
 using elara::core::approximateBytes;
 using elara::core::Break;
 using elara::core::changeBreaks;
+using elara::core::changeMeasureSpacing;
 using elara::core::Document;
 using elara::core::findInstrumentPreset;
 using elara::core::InsertMeasures;
@@ -31,6 +33,7 @@ using elara::core::unlockBreaks;
 namespace {
 
 using Breaks = std::vector<std::pair<std::size_t, Break>>;
+using Spacings = std::vector<std::pair<std::size_t, std::uint8_t>>;
 
 Track guitar() {
     return Track::fromPreset(*findInstrumentPreset("electric-guitar"));
@@ -48,6 +51,12 @@ Song songOf(std::size_t measures, std::size_t tracks = 2) {
 
 void setBreaks(Document& doc, LayoutScope scope, const Breaks& breaks) {
     auto command = changeBreaks(doc.song(), scope, breaks);
+    REQUIRE(command);
+    doc.execute(std::move(command));
+}
+
+void setSpacings(Document& doc, LayoutScope scope, const Spacings& spacings) {
+    auto command = changeMeasureSpacing(doc.song(), scope, spacings);
     REQUIRE(command);
     doc.execute(std::move(command));
 }
@@ -271,4 +280,68 @@ TEST_CASE("Copies of a song share its measure layouts until one changes",
     setBreaks(doc, kSong, {{2, Break::Page}});
     CHECK(breaksOf(copy, kSong) == Breaks{{1, Break::System}});
     CHECK(copy != doc.song());
+}
+
+TEST_CASE("Measure spacing is set in one scope as one undo step that does not change the sound",
+          "[core][measure_layout]") {
+    Document doc(songOf(6));
+    const Song before = doc.song();
+    setSpacings(doc, kFirst, {{2, 150}, {4, MeasureLayout::kMinSpacing}});
+
+    CHECK(doc.song().measureLayout(kFirst, 2).spacing == 150);
+    CHECK(doc.song().measureLayout(kFirst, 4).spacing == 50);
+    CHECK(doc.song().measureLayout(kFirst, 3).spacing == MeasureLayout::kDefaultSpacing);
+    CHECK(breaksOf(doc.song(), kFirst).empty());
+    CHECK_FALSE(doc.song().measureLayouts(kSong)); // the other scopes keep theirs
+    CHECK(doc.undoName() == "Change measure spacing");
+    CHECK(doc.lastChanges().notation);
+    CHECK_FALSE(doc.lastChanges().sound);
+
+    doc.undo();
+    CHECK(doc.song() == before);
+    doc.redo();
+    CHECK(doc.song().measureLayout(kFirst, 2).spacing == 150);
+}
+
+TEST_CASE("A measure keeps its spacing and its break apart", "[core][measure_layout]") {
+    Document doc(songOf(6));
+    setBreaks(doc, kSong, {{3, Break::System}});
+    setSpacings(doc, kSong, {{3, MeasureLayout::kMaxSpacing}});
+    CHECK(doc.song().measureLayout(kSong, 3) ==
+          MeasureLayout{.breakBefore = Break::System, .spacing = 200});
+
+    setBreaks(doc, kSong, {{3, Break::Auto}});
+    CHECK(doc.song().measureLayout(kSong, 3).spacing == 200);
+    REQUIRE(doc.song().measureLayouts(kSong));
+
+    // Back to the default, the scope holds nothing; the same spacing again
+    // changes nothing, and a later entry for the same measure wins.
+    setSpacings(doc, kSong, {{3, 120}, {3, MeasureLayout::kDefaultSpacing}});
+    CHECK_FALSE(doc.song().measureLayouts(kSong));
+    CHECK_FALSE(changeMeasureSpacing(doc.song(), kSong, Spacings{{3, 100}}));
+    CHECK_FALSE(changeMeasureSpacing(doc.song(), kSong, Spacings{}));
+}
+
+TEST_CASE("Measure spacing is checked before anything changes", "[core][measure_layout]") {
+    const Song song = songOf(4);
+    CHECK_THROWS_AS(changeMeasureSpacing(song, kSong, Spacings{{4, 120}}), std::out_of_range);
+    CHECK_THROWS_AS(changeMeasureSpacing(song, LayoutScope::ofTrack(2), Spacings{{0, 120}}),
+                    std::out_of_range);
+    CHECK_THROWS_AS(changeMeasureSpacing(song, kSong, Spacings{{0, 120}, {1, 49}}),
+                    std::invalid_argument);
+    CHECK_THROWS_AS(changeMeasureSpacing(song, kSong, Spacings{{0, 201}}), std::invalid_argument);
+    CHECK(changeMeasureSpacing(song, kSong, Spacings{{0, 50}, {1, 200}}));
+}
+
+TEST_CASE("A measure's spacing stays with it as measures are inserted and removed",
+          "[core][measure_layout]") {
+    Document doc(songOf(8));
+    setSpacings(doc, kFirst, {{5, 180}});
+    doc.execute(std::make_unique<InsertMeasures>(1, 2));
+    CHECK(doc.song().measureLayout(kFirst, 7).spacing == 180);
+    CHECK(doc.song().measureLayout(kFirst, 5).spacing == MeasureLayout::kDefaultSpacing);
+    doc.execute(std::make_unique<RemoveMeasures>(6, 2));
+    CHECK_FALSE(doc.song().measureLayouts(kFirst));
+    doc.undo();
+    CHECK(doc.song().measureLayout(kFirst, 7).spacing == 180);
 }

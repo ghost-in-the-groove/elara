@@ -78,6 +78,17 @@ adjustment on.
   "measure spacing dropped", for the song and for each track.
 - `elara-cli edit` has the step `break <measure> <system|page|keep|auto>
   [track <n>]`; `dump --json` shows each scope's breaks.
+- **The spacing of a measure**: `MeasureLayout::spacing`, a percent of the
+  measure's ideal spaces from 50 to 200 (100 by default), in the same two
+  scopes as the breaks. Measuring multiplies each spring's ideal length by it,
+  and by the settings' density (ADR-0153), before the ink is weighed, so a
+  tighter measure never goes under its ink, and the line breaker reads the
+  widths it gives: a looser measure moves a break when it no longer fits.
+  `changeMeasureSpacing(song, scope, {measure, percent}...)` sets one measure
+  or a selection as one undo step, "Change measure spacing", that does not
+  change the sound; it shares its checks with `changeBreaks()`. `.elara`
+  writes `"spacing":125` in the scope's `"layout"` entries; `elara-cli edit`
+  has the step `measure-spacing <measure> <percent|none> [track <n>]`.
 - **Room before a beat**: `Beat::room`, a signed byte in the padding after the
   duration, so a beat is no larger (a test pins its size on every compiler),
   in quarter staff spaces from -8 to 40 (-2 to 10 staff spaces). Whole
@@ -110,7 +121,11 @@ adjustment on.
 ## Consequences
 
 - Breaks are the first adjustment; room before a beat, the spacing of a
-  measure and the song's layout settings follow under the same rules.
+  measure and the song's layout settings follow under the same rules. The
+  incremental layout counts a measure whose spacing changed in the scope its
+  staves read as a changed measure: it and the one after are measured again,
+  as after a one-note edit; spacing in a scope the staves do not read
+  measures nothing again.
 - The page layout reads the breaks of the scope its staves call for,
   `layoutScope()`: the track's when every staff shown is of one track, the
   song's otherwise. In ADR-0014's line breaker a system or page break starts a

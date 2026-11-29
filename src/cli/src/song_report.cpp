@@ -27,24 +27,44 @@ void writeOptional(JsonWriter& json, std::string_view name,
     }
 }
 
-// A track's own breaks (ADR-0152), as `"breaks":[...]`; nothing when it holds none.
-void writeBreaks(JsonWriter& json, const core::MeasureLayouts& layouts) {
+// A track's own measure layouts (ADR-0152): its breaks as `"breaks":[...]` and
+// the measures spaced otherwise as `"spacing":[...]`; nothing when it holds none.
+void writeMeasureLayouts(JsonWriter& json, const core::MeasureLayouts& layouts) {
     if (!layouts) {
         return;
     }
-    bool any = false;
-    for (std::size_t m = 0; m < layouts->size(); ++m) {
-        if (const core::Break kind = (*layouts)[m].breakBefore; kind != core::Break::Auto) {
+    const auto list = [&](std::string_view name, auto shown, auto write) {
+        bool any = false;
+        for (std::size_t m = 0; m < layouts->size(); ++m) {
+            if (!shown((*layouts)[m])) {
+                continue;
+            }
             if (!any) {
-                json.key("breaks").beginArray();
+                json.key(name).beginArray();
                 any = true;
             }
-            json.beginObject().field("measure", m).field("break", core::nameOf(kind)).endObject();
+            json.beginObject().field("measure", m);
+            write((*layouts)[m]);
+            json.endObject();
         }
-    }
-    if (any) {
-        json.endArray();
-    }
+        if (any) {
+            json.endArray();
+        }
+    };
+    list(
+        "breaks",
+        [](const core::MeasureLayout& layout) { return layout.breakBefore != core::Break::Auto; },
+        [&](const core::MeasureLayout& layout) {
+            json.field("break", core::nameOf(layout.breakBefore));
+        });
+    list(
+        "spacing",
+        [](const core::MeasureLayout& layout) {
+            return layout.spacing != core::MeasureLayout::kDefaultSpacing;
+        },
+        [&](const core::MeasureLayout& layout) {
+            json.field("spacing", static_cast<unsigned>(layout.spacing));
+        });
 }
 
 } // namespace
@@ -87,7 +107,7 @@ void writeTracks(JsonWriter& json, const core::Song& song) {
             .field("staves", track.staffCount())
             .field("beats", beats)
             .field("notes", notes);
-        writeBreaks(json, track.measureLayouts());
+        writeMeasureLayouts(json, track.measureLayouts());
         json.endObject();
     }
     json.endArray();
@@ -153,10 +173,14 @@ void writeMeasures(JsonWriter& json, const core::Song& song) {
         if (!header.section.empty()) {
             json.field("section", header.section);
         }
-        // The song's break before the measure (ADR-0152); the tracks list their own.
-        if (const core::Break kind = song.measureLayout(core::LayoutScope::song(), m).breakBefore;
-            kind != core::Break::Auto) {
-            json.field("break", core::nameOf(kind));
+        // The song's break before the measure and its spacing (ADR-0152); the
+        // tracks list their own.
+        const core::MeasureLayout layout = song.measureLayout(core::LayoutScope::song(), m);
+        if (layout.breakBefore != core::Break::Auto) {
+            json.field("break", core::nameOf(layout.breakBefore));
+        }
+        if (layout.spacing != core::MeasureLayout::kDefaultSpacing) {
+            json.field("spacing", static_cast<unsigned>(layout.spacing));
         }
         json.endObject();
     }
