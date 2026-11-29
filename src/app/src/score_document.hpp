@@ -115,6 +115,16 @@ class ScoreDocument : public QObject {
     /// shown (ADR-0152).
     Q_PROPERTY(int caretSpacing READ caretSpacing NOTIFY caretChanged)
     Q_PROPERTY(int caretBreak READ caretBreak NOTIFY caretChanged)
+    /// The grips of the caret's measure on the caret's page (ADR-0152), which
+    /// a drag moves: one per column, then one at the closing barline. Each is
+    /// a map with its `kind` ("room" or "spacing"), `x` (the column, or the
+    /// end of the measure), `top` (its system's ink) and `value` (the room in
+    /// quarter staff spaces, or the spacing in percent); a column's has its
+    /// `column` (from 0, in time order), the barline's the measure's `left`.
+    /// `bandY` and `bandHeight` are its system's staves, which are lit over
+    /// what a grip moves. In staff spaces from the page's top-left corner;
+    /// empty while the caret is on no page shown.
+    Q_PROPERTY(QVariantList caretGrips READ caretGrips NOTIFY caretChanged)
     Q_PROPERTY(int timeNumerator READ timeNumerator NOTIFY songChanged)
     Q_PROPERTY(int timeDenominator READ timeDenominator NOTIFY songChanged)
     Q_PROPERTY(int keyFifths READ keyFifths NOTIFY songChanged)
@@ -429,6 +439,26 @@ public:
     Q_INVOKABLE QVariantMap layoutAdjustmentCount(bool selected) const;
     /// Clears what layoutAdjustmentCount() counts.
     Q_INVOKABLE void clearLayoutAdjustments(bool selected);
+    [[nodiscard]] QVariantList caretGrips() const;
+    /// Gives column `column` of the caret's measure (caretGrips()) `quarters`
+    /// quarter staff spaces of room, as one undo step (core::setColumnRoom()).
+    Q_INVOKABLE void setColumnRoom(int column, int quarters);
+    /// Spaces the caret's measure `percent`, as one undo step.
+    Q_INVOKABLE void setMeasureSpacing(int percent);
+    /// Shows column `column` of the caret's measure with `quarters` quarter
+    /// staff spaces of room, or the caret's measure spaced `percent`, without
+    /// editing the song: a copy of it that shares every measure but the one
+    /// changed is laid out through the layout lane, which runs only the newest
+    /// request (ADR-0110). The same value again asks for nothing.
+    Q_INVOKABLE void previewRoom(int column, int quarters);
+    Q_INVOKABLE void previewSpacing(int percent);
+    /// Makes what was shown last by previewRoom() or previewSpacing() one
+    /// undo step; its layout reuses what the preview laid out.
+    Q_INVOKABLE void commitPreview();
+    /// Lays out the song as it is again after a preview.
+    Q_INVOKABLE void cancelPreview();
+    /// Whether a preview is shown in place of the song.
+    [[nodiscard]] bool previewing() const noexcept { return preview_.has_value(); }
     /// Change the signature from the first measure until its next change.
     Q_INVOKABLE void setTimeSignature(int numerator, int denominator);
     Q_INVOKABLE void setKeySignature(int fifths, bool minor);
@@ -834,7 +864,20 @@ private:
     void edited();
     /// Lays out the score again; `edit` when an edit, an undo or a redo asks.
     void requestLayout(bool edit);
-    void apply(const ScoreLayout& layout, bool edit);
+    /// Takes in a layout; `preview` when it is the layout of a preview's song,
+    /// which leaves the song being edited, its sequence and its view alone.
+    void apply(const ScoreLayout& layout, bool edit, bool preview = false);
+    /// Lays out `song`, a preview of the song being edited, as an edit's
+    /// layout is laid out.
+    void requestPreview(std::shared_ptr<const core::Song> song);
+    /// Lays out the song as `command` would leave it, without executing it.
+    void preview(std::unique_ptr<core::Command> command);
+    /// Where column `column` of the caret's measure starts, from the pages
+    /// shown; none without it.
+    [[nodiscard]] std::optional<core::Fraction> gripStart(int column) const;
+    /// What `preview_` shows, made from the song being edited: null when it
+    /// changes nothing.
+    [[nodiscard]] std::unique_ptr<core::Command> previewCommand() const;
     void fail(const QString& message);
     void updateBusy();
     void resequence();
@@ -879,6 +922,15 @@ private:
         std::size_t measure = 0;
     };
     std::optional<CaretAnchor> anchor_;
+    /// What a drag of a grip shows without editing the song: room before the
+    /// column starting `start` into the caret's measure, or the measure's
+    /// spacing; `value` in quarter staff spaces or percent.
+    struct LayoutPreview {
+        bool spacing = false;
+        core::Fraction start{};
+        int value = 0;
+    };
+    std::optional<LayoutPreview> preview_;
     /// A layout asked for since the last one shown was not an edit's (a track,
     /// view or page change): the next layout holds nothing still.
     bool reshaped_ = false;

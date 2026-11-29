@@ -293,6 +293,25 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
     relayout(both, "lay out one track on A4 pages again after a change of room");
     relayout(score, "lay out all 20 staves on A4 pages again after a change of room");
 
+    // A step of a grip's drag (ADR-0152), as the app shows it before the
+    // grip is let go: a copy of the song, which shares every measure but the
+    // one the command replaces, a quarter staff space more room before one
+    // column of measure 250, and the copy laid out by the cache that laid out
+    // the step before.
+    {
+        elara::notation::PageLayoutCache cache;
+        (void)cache.layout(before, both, font, pages);
+        const elara::core::Caret caret{.measure = 250, .beat = 3};
+        const std::array tracks{std::size_t{0}};
+        int quarters = 0;
+        BENCHMARK("show a step of a drag of a grip on one track's A4 pages") {
+            quarters = quarters % 40 + 1; // never the room it has, 0
+            auto copy = std::make_shared<elara::core::Song>(song);
+            elara::core::setColumnRoom(song, caret, tracks, quarters).command->apply(*copy);
+            return cache.layout(std::move(copy), both, font, pages);
+        };
+    }
+
     // Stored breaks (ADR-0152) in the first track's measure layouts, which
     // its staves read when shown alone: a system break every 10 measures
     // splits the line breaking; a keep on every measure is the most the line

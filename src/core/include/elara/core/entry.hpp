@@ -350,11 +350,24 @@ template <typename Value>
 [[nodiscard]] Entry setColumnRoom(const Song& song, const Caret& caret,
                                   std::span<const std::size_t> tracks, int quarters);
 
+/// Like setColumnRoom(), for the column of the caret's measure that starts
+/// `start` whole notes into it, which the caret need not be in: the caret's
+/// beat holds the room when it starts there, else the first beat starting
+/// there in the caret's staff, voices in order, else in the staves of
+/// `tracks` in order. The entry leaves the caret where it is.
+[[nodiscard]] Entry setColumnRoom(const Song& song, const Caret& caret, const Fraction& start,
+                                  std::span<const std::size_t> tracks, int quarters);
+
 /// The room of the column the caret is in, as the layout reads it from the
 /// staves of `tracks` (ADR-0152): the largest positive room of its beats, or
 /// when none is positive the most negative; 0 when no beat starts there.
 /// Throws std::out_of_range for a track the song does not have.
 [[nodiscard]] int columnRoomAt(const Song& song, const Caret& caret,
+                               std::span<const std::size_t> tracks);
+
+/// The room of the column of the caret's measure that starts `start` whole
+/// notes into it, read as columnRoomAt() reads the caret's.
+[[nodiscard]] int columnRoomAt(const Song& song, const Caret& caret, const Fraction& start,
                                std::span<const std::size_t> tracks);
 
 /// Changes the clef of the caret's staff from the caret's measure on, as one

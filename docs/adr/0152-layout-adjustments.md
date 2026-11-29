@@ -110,6 +110,20 @@ adjustment on.
   asks for those of the pages it has made while its Show layout adjustments
   switch is on, and draws them over the pages; turning it on or off paints no
   page again. `elara-cli render --marks` reports them.
+- **Grips**: while the marks are shown, the caret's measure has a grip above
+  each of its columns, for its room, and one above its closing barline, for
+  its spacing, found from the caret page's boxes like the marks. A drag
+  steps a quarter staff space or 10 % and shows each step without editing
+  the song: a copy of it, which shares every measure but the one the edit
+  replaces (ADR-0051), is laid out through the layout lane, which runs only
+  the newest request (ADR-0110), with the view's own memory, so a step lays
+  out the systems of one measure. Letting go executes the step shown last
+  as one undo step; its song equals the preview's by value, so its layout
+  reuses every system. Escape before letting go lays out the song as it is.
+  `core::setColumnRoom()` and `core::columnRoomAt()` take the column's start
+  as well, so a grip edits any column of the caret's measure and the caret
+  stays. Breaks have no grip: a break is not a length, and a key or the
+  Layout menu sets it at the caret.
 - **Room before a beat**: `Beat::room`, a signed byte in the padding after the
   duration, so a beat is no larger (a test pins its size on every compiler),
   in quarter staff spaces from -8 to 40 (-2 to 10 staff spaces). Whole
