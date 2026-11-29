@@ -211,6 +211,11 @@ if(TARGET elara)
   # shows the verse as typed.
   add_test(NAME app.smoke_lyrics
     COMMAND elara --smoke-test --lyrics "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
+  # The volume and pan of the caret's beat open at the caret, and the song
+  # panel open on a song whose volume and pan change (ADR-0193): the popup
+  # and the lanes load without warnings.
+  add_test(NAME app.smoke_mix
+    COMMAND elara --smoke-test --mix --song-pane "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/fade.gp5")
   # A menu open as the window shows: its items load without warnings, and it
   # closes for the click on the playback cursor.
   add_test(NAME app.smoke_menu
@@ -246,7 +251,7 @@ if(TARGET elara)
   set_tests_properties(app.smoke app.smoke_narrow app.smoke_menu app.smoke_open_tracks
     app.smoke_open_views app.smoke_open_missing app.smoke_songs
     app.smoke_tuner app.smoke_tuner_track app.smoke_song_pane app.smoke_measure app.smoke_lyrics
-    app.smoke_effects app.hold app.smoke_hold_still app.smoke_follow app.smoke_updates
+    app.smoke_mix app.smoke_effects app.hold app.smoke_hold_still app.smoke_follow app.smoke_updates
     PROPERTIES
       ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
       ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"

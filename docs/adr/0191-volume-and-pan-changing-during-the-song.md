@@ -96,9 +96,8 @@ sets or removes one (ADR-0003).
 - A level that changes inside a block of 256 frames is reached by the end of
   that block: up to about 5 ms early, which no one hears, and the price of
   output that does not depend on the block size.
-- The app has no editor for them yet: the song panel's faders set the values
-  at the start. A track's changes come through the formats, `edit` and the
-  native format until the mixer shows them.
+- The song panel's faders set the values at the start. The app shows a
+  track's changes in the song panel and edits them at the caret (ADR-0193).
 - Guitar Pro 3 to 5 transitions and MusicXML changes are the next steps; each
   can write gradual or later changes into the same list.
 - A gradual change moves linearly in time when played and linearly in the

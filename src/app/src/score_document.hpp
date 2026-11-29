@@ -456,8 +456,9 @@ public:
     // ---- Volume and pan during the song at the caret (ADR-0191, ADR-0193) ----
 
     /// The volume and pan at the caret's beat, of the caret's track: "track"
-    /// (its name), "measure" (from 1), "room" (false on a beat at or past the
-    /// end of its measure, which holds no change), and "volume" and "pan", each
+    /// (its index) and "trackName", "measure" (from 1), "room" (false on a
+    /// beat at or past the end of its measure, which holds no change), and
+    /// "volume" and "pan", each
     /// a map of "value" (the beat's change's, else the value in force at the
     /// beat's start, mixValueAt()), "here" (the beat holds a change of it,
     /// mixChangeIn()) and "gradual" (that change moves on to the next one).

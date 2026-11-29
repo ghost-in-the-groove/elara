@@ -95,6 +95,7 @@ qt_add_qml_module(elara
     qml/EffectsPalette.qml
     qml/CommandPalette.qml
     qml/MeasurePopup.qml
+    qml/MixPopup.qml
     qml/RecoveryDialog.qml
     qml/WordsPopup.qml
     qml/LyricsPopup.qml

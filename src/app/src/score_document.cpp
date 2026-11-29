@@ -2261,7 +2261,8 @@ QVariantMap ScoreDocument::caretMix() const {
         return {};
     }
     QVariantMap mix{
-        {QStringLiteral("track"), trackNames().value(static_cast<qsizetype>(caret.track))},
+        {QStringLiteral("track"), static_cast<int>(caret.track)},
+        {QStringLiteral("trackName"), trackNames().value(static_cast<qsizetype>(caret.track))},
         {QStringLiteral("measure"), static_cast<int>(caret.measure) + 1},
         {QStringLiteral("room"), time->room}};
     for (const core::MixParameter parameter :
