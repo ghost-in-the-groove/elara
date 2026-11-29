@@ -44,9 +44,18 @@ private:
     core::Fraction start_;
 };
 
-/// The track's mix: the value before a parameter's first change.
+/// The track's mix, and its instrument's program: the value before a
+/// parameter's first change.
 double startValue(const core::Track& track, core::MixParameter parameter) {
-    return parameter == core::MixParameter::Volume ? track.mix().volume : track.mix().pan;
+    switch (parameter) {
+    case core::MixParameter::Volume:
+        return track.mix().volume;
+    case core::MixParameter::Pan:
+        return track.mix().pan;
+    case core::MixParameter::Program:
+        return static_cast<double>(track.instrument().midiProgram);
+    }
+    return 0.0;
 }
 
 /// Where `value` of `parameter` stands on its lane, from the top: volume up
@@ -190,6 +199,36 @@ std::vector<core::MixChange> withoutMixAt(const core::Song& song, std::size_t tr
     std::vector<core::MixChange> changes = song.track(track).mixChanges();
     if (const std::optional<std::size_t> here = mixChangeIn(song, track, parameter, time)) {
         changes.erase(changes.begin() + static_cast<std::ptrdiff_t>(*here));
+    }
+    return changes;
+}
+
+std::vector<core::MixChange> withSoundAt(const core::Song& song, std::size_t track,
+                                         const BeatTime& time, int program) {
+    constexpr core::MixParameter kProgram = core::MixParameter::Program;
+    if (!time.room) {
+        return song.track(track).mixChanges();
+    }
+    const std::optional<std::size_t> here = mixChangeIn(song, track, kProgram, time);
+    const core::Fraction at = here ? song.track(track).mixChanges()[*here].offset : time.from;
+    std::vector<core::MixChange> changes = withoutMixAt(song, track, kProgram, time);
+    // The program in force before the beat: the last change before its time.
+    int before = song.track(track).instrument().midiProgram;
+    for (const core::MixChange& change : changes) {
+        if (change.measure > time.measure ||
+            (change.measure == time.measure && change.offset >= time.from)) {
+            break;
+        }
+        if (change.parameter == kProgram) {
+            before = static_cast<int>(change.value);
+        }
+    }
+    if (program != before) {
+        changes.push_back({.measure = time.measure,
+                           .offset = at,
+                           .parameter = kProgram,
+                           .value = static_cast<double>(program)});
+        std::ranges::sort(changes, core::mixChangeBefore);
     }
     return changes;
 }

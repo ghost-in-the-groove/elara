@@ -2974,6 +2974,20 @@ QVariantMap ScoreDocument::caretMix() const {
                                {QStringLiteral("here"), change != nullptr},
                                {QStringLiteral("gradual"), change != nullptr && change->gradual}});
     }
+    // The sound from the beat on (ADR-0208); a drum track plays the kit.
+    const core::Track& track = song.track(caret.track);
+    const std::optional<std::size_t> here =
+        mixChangeIn(song, caret.track, core::MixParameter::Program, *time);
+    int program = -1;
+    if (track.instrument().kind != core::InstrumentKind::Percussion) {
+        program = here ? static_cast<int>(track.mixChanges()[*here].value)
+                       : static_cast<int>(mixValueAt(song, caret.track, core::MixParameter::Program,
+                                                     time->measure, time->from));
+    }
+    mix.insert(QStringLiteral("program"),
+               QVariantMap{{QStringLiteral("value"), program},
+                           {QStringLiteral("name"), program >= 0 ? soundName(program) : QString()},
+                           {QStringLiteral("here"), here.has_value()}});
     return mix;
 }
 
@@ -3008,6 +3022,32 @@ void ScoreDocument::removeCaretMix(const QString& parameter) {
     const core::Caret& caret = session_.caret();
     if (const std::optional<BeatTime> time = caretBeatTime(document_->song(), caret)) {
         changeMix(caret.track, withoutMixAt(document_->song(), caret.track, *which, *time));
+    }
+}
+
+void ScoreDocument::setCaretSound(int program) {
+    if (!document_ || !hasCaret(document_->song()) || program < 0 || program > 127) {
+        return;
+    }
+    const core::Song& song = document_->song();
+    const core::Caret& caret = session_.caret();
+    if (song.track(caret.track).instrument().kind == core::InstrumentKind::Percussion) {
+        emit editFailed(tr("A drum track plays the kit: its sound is the kit's."));
+        return;
+    }
+    if (const std::optional<BeatTime> time = caretBeatTime(song, caret)) {
+        changeMix(caret.track, withSoundAt(song, caret.track, *time, program));
+    }
+}
+
+void ScoreDocument::removeCaretSound() {
+    if (!document_ || !hasCaret(document_->song())) {
+        return;
+    }
+    const core::Caret& caret = session_.caret();
+    if (const std::optional<BeatTime> time = caretBeatTime(document_->song(), caret)) {
+        changeMix(caret.track,
+                  withoutMixAt(document_->song(), caret.track, core::MixParameter::Program, *time));
     }
 }
 

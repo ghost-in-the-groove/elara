@@ -91,6 +91,10 @@ Sound ▸ Track sound chooses the General MIDI program of the track shown
 (ADR-0206): sixteen submenus by family, the track's own marked, one undo step
 each. The button with a speaker on a track's row in the song panel opens the
 same menu for that track; a drum track has none, as it plays the kit.
+Sound ▸ Sound from here changes the sound from the caret's beat on
+(ADR-0208), the program playing there marked; the score names the new sound
+above the staff. Choosing the sound playing before the beat takes the beat's
+change away, as Sound ▸ Remove the sound change here does.
 
 Sound ▸ MIDI pedal… takes a foot pedal (ADR-0199): the MIDI input it is
 plugged into, then for play or pause, next page and previous page, Learn and a

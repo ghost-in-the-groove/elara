@@ -11,8 +11,10 @@
 #include "mix_changes.hpp"
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
+#include <QObject>
 #include <QPointF>
 #include <QString>
+#include <QStringList>
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QVariantList>
@@ -303,6 +305,88 @@ TEST_CASE("mix changes: a track's sound changes are not drawn or edited as lanes
     CHECK(elara::app::laneParameter(QStringLiteral("pan")) == MixParameter::Pan);
     CHECK_FALSE(elara::app::laneParameter(QStringLiteral("program")).has_value());
     CHECK_FALSE(elara::app::laneParameter(QStringLiteral("reverb")).has_value());
+}
+
+TEST_CASE("mix changes: a sound chosen at the caret plays from its beat, named on the pages") {
+    // ADR-0208.
+    SongToEdit song("new");
+    ScoreDocument& score = song.score;
+    const int own = score.song()->track(0).instrument().midiProgram;
+    const auto sound = [&score] {
+        return score.caretMix().value(QStringLiteral("program")).toMap();
+    };
+    const auto program = [&sound] {
+        return sound().value(QStringLiteral("value")).toInt();
+    };
+    const auto here = [&sound] {
+        return sound().value(QStringLiteral("here")).toBool();
+    };
+    CHECK(program() == own);
+    CHECK(sound().value(QStringLiteral("name")).toString() ==
+          QStringLiteral("Electric Guitar (clean)"));
+    CHECK_FALSE(here());
+
+    score.caretToMeasure(2);
+    const std::uint64_t layouts = score.layoutWork().asked;
+    const std::uint64_t sequences = score.sequenceWork().asked;
+    score.setCaretSound(29);
+    REQUIRE(
+        changesOf(score) ==
+        std::vector<MixChange>{{.measure = 2, .parameter = MixParameter::Program, .value = 29}});
+    CHECK(score.undoName() == changeName());
+    CHECK(score.layoutWork().asked > layouts); // the pages name the new sound
+    CHECK(score.sequenceWork().asked > sequences);
+    CHECK(here());
+    CHECK(program() == 29);
+    CHECK(sound().value(QStringLiteral("name")).toString() == QStringLiteral("Overdriven Guitar"));
+    REQUIRE(song.laidOut());
+    CHECK_FALSE(score.sequence()->mixPoints(0, MixParameter::Program).empty());
+
+    // Further on it plays on; before it, the track's own.
+    score.caretToMeasure(5);
+    CHECK(program() == 29);
+    CHECK_FALSE(here());
+    score.caretToMeasure(1);
+    CHECK(program() == own);
+
+    // Another program replaces the change; the one before it takes it away.
+    score.caretToMeasure(2);
+    score.setCaretSound(30);
+    REQUIRE(changesOf(score).size() == 1);
+    CHECK(changesOf(score).front().value == 30);
+    score.setCaretSound(own);
+    CHECK(changesOf(score).empty());
+    // One that would only repeat the sound in force is none.
+    score.caretToMeasure(4);
+    score.setCaretSound(own);
+    CHECK(changesOf(score).empty());
+    // Taken away at the caret; a program out of range is nothing.
+    score.setCaretSound(30);
+    REQUIRE(changesOf(score).size() == 1);
+    score.removeCaretSound();
+    CHECK(changesOf(score).empty());
+    score.setCaretSound(128);
+    score.setCaretSound(-1);
+    CHECK(changesOf(score).empty());
+
+    REQUIRE(song.undoAll());
+    CHECK(song.unchanged());
+}
+
+TEST_CASE("mix changes: a drum track has no sound to change at the caret") {
+    SongToEdit song("new");
+    ScoreDocument& score = song.score;
+    QStringList failures;
+    QObject::connect(&score, &ScoreDocument::editFailed,
+                     [&failures](const QString& message) { failures.append(message); });
+    score.addTrack(QStringLiteral("drum-kit"));
+    REQUIRE(score.caret().track == 1);
+    const QVariantMap sound = score.caretMix().value(QStringLiteral("program")).toMap();
+    CHECK(sound.value(QStringLiteral("value")).toInt() == -1);
+    CHECK(sound.value(QStringLiteral("name")).toString().isEmpty());
+    score.setCaretSound(3);
+    CHECK(failures.size() == 1);
+    CHECK(changesOf(score, 1).empty());
 }
 
 TEST_CASE("mix changes: a gradual change slopes on its lane to the next one") {

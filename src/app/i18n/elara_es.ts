@@ -1363,6 +1363,10 @@
         <translation>Más rápido un 1 %</translation>
     </message>
     <message>
+        <source>Remove the sound change here</source>
+        <translation>Quitar el cambio de sonido de aquí</translation>
+    </message>
+    <message>
         <source>Opening the SoundFont…</source>
         <translation>Abriendo la SoundFont…</translation>
     </message>
@@ -1999,6 +2003,14 @@
 </context>
 <context>
     <name>ProgramMenu</name>
+    <message>
+        <source>Sound from here: %1</source>
+        <translation>Sonido desde aquí: %1</translation>
+    </message>
+    <message>
+        <source>Sound from here</source>
+        <translation>Sonido desde aquí</translation>
+    </message>
     <message>
         <source>Track sound: %1</source>
         <translation>Sonido de la pista: %1</translation>
