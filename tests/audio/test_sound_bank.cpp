@@ -40,8 +40,10 @@ using elara::audio::Touch;
 using elara::audio::TrackSound;
 using elara::core::Beat;
 using elara::core::Duration;
+using elara::core::Fraction;
 using elara::core::Instrument;
 using elara::core::InstrumentKind;
+using elara::core::MixParameter;
 using elara::core::Note;
 using elara::core::NoteValue;
 using elara::core::Pitch;
@@ -137,6 +139,91 @@ std::vector<float> playLeft(Player& player, double seconds) {
     player.play();
     player.render(left, right);
     return left;
+}
+
+// A test sound with two channels of its own (ADR-0207): the built-in sound of
+// its instrument, `leftShare` of it on the left and the rest on the right.
+class SplitSound final : public TrackSound {
+public:
+    SplitSound(std::unique_ptr<TrackSound> sound, float leftShare)
+        : sound_(std::move(sound)), share_(leftShare) {}
+    void noteOn(int key, int velocity, Touch touch) noexcept override {
+        sound_->noteOn(key, velocity, touch);
+    }
+    void noteOff(int key) noexcept override { sound_->noteOff(key); }
+    void glide(int key, double cents, double seconds) noexcept override {
+        sound_->glide(key, cents, seconds);
+    }
+    void legato(int key, double cents, int velocity) noexcept override {
+        sound_->legato(key, cents, velocity);
+    }
+    void releaseAll() noexcept override { sound_->releaseAll(); }
+    void reset() noexcept override { sound_->reset(); }
+    void render(std::span<float> out) noexcept override { sound_->render(out); }
+    [[nodiscard]] bool stereo() const noexcept override { return true; }
+    void renderStereo(std::span<float> left, std::span<float> right) noexcept override {
+        scratch_.assign(left.size(), 0.0f); // a test: allocating here is fine
+        sound_->render(scratch_);
+        for (std::size_t i = 0; i < left.size(); ++i) {
+            left[i] += share_ * scratch_[i];
+            right[i] += (1.0f - share_) * scratch_[i];
+        }
+    }
+    [[nodiscard]] std::size_t activeVoices() const noexcept override {
+        return sound_->activeVoices();
+    }
+
+private:
+    std::unique_ptr<TrackSound> sound_;
+    float share_;
+    std::vector<float> scratch_;
+};
+
+// Makes SplitSounds of the built-in bank's.
+class SplitBank final : public SoundBank {
+public:
+    explicit SplitBank(float leftShare) : share_(leftShare) {}
+    [[nodiscard]] std::unique_ptr<TrackSound> sound(const Instrument& instrument,
+                                                    double sampleRate) const override {
+        return std::make_unique<SplitSound>(builtinBank()->sound(instrument, sampleRate), share_);
+    }
+    [[nodiscard]] std::string soundName(const Instrument& instrument) const override {
+        return builtinBank()->soundName(instrument);
+    }
+
+private:
+    float share_;
+};
+
+// Three tracks placed left, in the middle and right, the first one swept
+// from left to right over its note.
+Song placedSong() {
+    Song placed = song({25, 33, 0});
+    placed.track(0).setMix({.volume = 0.7, .pan = -0.6});
+    placed.track(2).setMix({.volume = 0.9, .pan = 1.0});
+    placed.setMixChanges(
+        0,
+        {{.measure = 0, .parameter = MixParameter::Pan, .value = -1.0, .gradual = true},
+         {.measure = 0, .offset = Fraction(1, 4), .parameter = MixParameter::Pan, .value = 1.0}});
+    return placed;
+}
+
+// Plays `player` from the start for `seconds`: both channels, interleaved.
+std::vector<float> playBoth(Player& player, double seconds) {
+    std::vector<float> left(frame(seconds));
+    std::vector<float> right(left.size());
+    player.play();
+    for (std::size_t done = 0; done < left.size(); done += 512) {
+        const std::size_t count = std::min<std::size_t>(512, left.size() - done);
+        player.render(std::span(left).subspan(done, count), std::span(right).subspan(done, count));
+    }
+    std::vector<float> both;
+    both.reserve(2 * left.size());
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        both.push_back(left[i]);
+        both.push_back(right[i]);
+    }
+    return both;
 }
 
 } // namespace
@@ -266,4 +353,65 @@ TEST_CASE("Playback: tracks play through the player's sound bank", "[audio][soun
         player.load(two, Sequence(two));
         CHECK(other->made == 2);
     }
+}
+
+TEST_CASE("Sound banks: a stereo sound is as loud as a mono one in the middle",
+          "[audio][soundbank]") {
+    // ADR-0207: its two channels add up to its mono frames, each goes in at
+    // twice the level of its side, and the track's pan balances them, so a
+    // sound split evenly mixes exactly as the mono sound does, wherever the
+    // track is placed and as its pan moves.
+    const Song placed = placedSong();
+    const Sequence sequence(placed);
+    const auto split = std::make_shared<SplitBank>(0.5f);
+    OfflineRenderer mono(placed, sequence, {.sampleRate = kRate, .tail = 0.3});
+    OfflineRenderer stereo(placed, sequence, {.sampleRate = kRate, .tail = 0.3, .bank = split});
+    const std::vector<float> expected = mono.renderRest();
+    CHECK(std::ranges::any_of(expected, [](float sample) { return sample != 0.0f; }));
+    CHECK(stereo.renderRest() == expected);
+
+    Player monoPlayer(kRate, 512);
+    Player stereoPlayer(kRate, 512);
+    stereoPlayer.setSoundBank(split);
+    monoPlayer.load(placed, sequence);
+    stereoPlayer.load(placed, sequence);
+    CHECK(playBoth(stereoPlayer, 1.0) == playBoth(monoPlayer, 1.0));
+}
+
+TEST_CASE("Sound banks: a stereo sound keeps its sides apart", "[audio][soundbank]") {
+    // All of it on the left: in the middle the right channel stays silent,
+    // and the track's pan only balances the two.
+    Song one = song({25});
+    const Sequence sequence(one);
+    const auto left = std::make_shared<SplitBank>(1.0f);
+    const auto peaks = [&] {
+        OfflineRenderer renderer(one, sequence, {.sampleRate = kRate, .bank = left});
+        const std::vector<float> out = renderer.renderRest();
+        float onLeft = 0.0f;
+        float onRight = 0.0f;
+        for (std::size_t i = 0; i < out.size(); i += 2) {
+            onLeft = std::max(onLeft, std::abs(out[i]));
+            onRight = std::max(onRight, std::abs(out[i + 1]));
+        }
+        return std::pair{onLeft, onRight};
+    };
+    const auto [middleLeft, middleRight] = peaks();
+    CHECK(middleLeft > 0.05f);
+    CHECK(middleRight == 0.0f);
+    one.track(0).setMix({.pan = 1.0});
+    CHECK(peaks().first == 0.0f);
+
+    Player player(kRate, 512);
+    player.setSoundBank(left);
+    one.track(0).setMix({});
+    player.load(one, sequence);
+    const std::vector<float> played = playBoth(player, 0.5);
+    float playedRight = 0.0f;
+    float playedLeft = 0.0f;
+    for (std::size_t i = 0; i < played.size(); i += 2) {
+        playedLeft = std::max(playedLeft, std::abs(played[i]));
+        playedRight = std::max(playedRight, std::abs(played[i + 1]));
+    }
+    CHECK(playedLeft > 0.05f);
+    CHECK(playedRight == 0.0f);
 }

@@ -266,22 +266,15 @@ public:
     }
 
     void render(std::span<float> out) noexcept override {
-        // In pieces that end on FluidSynth's blocks, moving the glides at
-        // the start of each block, so the output does not depend on the calls.
-        for (std::size_t done = 0; done < out.size();) {
-            const std::int64_t offset = frame_ % kBlock;
-            if (offset == 0) {
-                advanceGlides();
-            }
-            const std::size_t count =
-                std::min(out.size() - done, static_cast<std::size_t>(kBlock - offset));
-            float* mono = out.subspan(done).data();
-            std::array<float*, 2> buffers{mono, mono}; // left and right mixed into one
-            fluid_synth_process(synth_.get(), static_cast<int>(count), 0, nullptr, 2,
-                                buffers.data());
-            frame_ += static_cast<std::int64_t>(count);
-            done += count;
-        }
+        process(out, out); // left and right mixed into one
+    }
+
+    // FluidSynth places the voices of a preset left or right, as the
+    // SoundFont pans them (ADR-0207).
+    [[nodiscard]] bool stereo() const noexcept override { return true; }
+
+    void renderStereo(std::span<float> left, std::span<float> right) noexcept override {
+        process(left, right);
     }
 
     [[nodiscard]] std::size_t activeVoices() const noexcept override {
@@ -350,6 +343,26 @@ private:
             if (channel.done >= channel.length) {
                 channel.length = 0;
             }
+        }
+    }
+
+    // Adds the next frames of the left and right channels to `left` and
+    // `right`, which may be the same buffer. In pieces that end on
+    // FluidSynth's blocks, moving the glides at the start of each block, so
+    // the output does not depend on the calls.
+    void process(std::span<float> left, std::span<float> right) noexcept {
+        for (std::size_t done = 0; done < left.size();) {
+            const std::int64_t offset = frame_ % kBlock;
+            if (offset == 0) {
+                advanceGlides();
+            }
+            const std::size_t count =
+                std::min(left.size() - done, static_cast<std::size_t>(kBlock - offset));
+            std::array<float*, 2> buffers{left.subspan(done).data(), right.subspan(done).data()};
+            fluid_synth_process(synth_.get(), static_cast<int>(count), 0, nullptr, 2,
+                                buffers.data());
+            frame_ += static_cast<std::int64_t>(count);
+            done += count;
         }
     }
 
