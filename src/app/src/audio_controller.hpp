@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-#include <elara/audio/output_device.hpp>
-#include <elara/audio/speed_trainer.hpp>
+#include <ghostnote/audio/output_device.hpp>
+#include <ghostnote/audio/speed_trainer.hpp>
 
 #include "score_document.hpp"
 #include <QFuture>
@@ -19,12 +19,12 @@
 #include <optional>
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 class Player;
 class PreparedSong;
 class SoundBank;
 class Sequence;
-} // namespace elara::audio
+} // namespace ghostnote::audio
 
 /// QML bridge to the system audio device: the transport that plays the open
 /// score (ADR-0019) and a test tone. The device is opened lazily, on the first
@@ -33,8 +33,8 @@ class Sequence;
 class AudioController : public QObject {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(
-        elara::app::ScoreDocument* document READ document WRITE setDocument NOTIFY documentChanged)
+    Q_PROPERTY(ghostnote::app::ScoreDocument* document READ document WRITE setDocument NOTIFY
+                   documentChanged)
     Q_PROPERTY(bool playingSong READ playingSong NOTIFY playingSongChanged)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
@@ -73,18 +73,18 @@ class AudioController : public QObject {
     Q_PROPERTY(QString bassSfzName READ bassSfzName NOTIFY sfzChanged)
     Q_PROPERTY(bool loadingSoundFont READ loadingSoundFont NOTIFY loadingSoundFontChanged)
     Q_PROPERTY(bool rememberSound MEMBER rememberSound_ NOTIFY rememberSoundChanged)
-    // The SoundFont that comes with Elara, empty for none (ADR-0069).
+    // The SoundFont that comes with Ghostnote, empty for none (ADR-0069).
     Q_PROPERTY(QString includedSoundFont READ includedSoundFont CONSTANT)
-    // The guitar SFZ instrument that comes with Elara, empty for none
+    // The guitar SFZ instrument that comes with Ghostnote, empty for none
     // (ADR-0072).
     Q_PROPERTY(QString includedGuitarSfz READ includedGuitarSfz CONSTANT)
 
 public:
     /// Makes the output device, on the thread the controller lives on, when
     /// playback or the test tone first needs one (ADR-0122).
-    using DeviceFactory = std::function<std::unique_ptr<elara::audio::OutputDevice>()>;
+    using DeviceFactory = std::function<std::unique_ptr<ghostnote::audio::OutputDevice>()>;
 
-    /// Plays through the system's sound card (elara::audio::SystemAudio).
+    /// Plays through the system's sound card (ghostnote::audio::SystemAudio).
     explicit AudioController(QObject* parent = nullptr);
     /// Plays through the devices `makeDevice` makes.
     explicit AudioController(DeviceFactory makeDevice, QObject* parent = nullptr);
@@ -95,8 +95,8 @@ public:
     AudioController& operator=(AudioController&&) = delete;
 
     /// The score the transport plays.
-    [[nodiscard]] elara::app::ScoreDocument* document() const { return document_; }
-    void setDocument(elara::app::ScoreDocument* document);
+    [[nodiscard]] ghostnote::app::ScoreDocument* document() const { return document_; }
+    void setDocument(ghostnote::app::ScoreDocument* document);
 
     /// True while the score plays.
     [[nodiscard]] bool playingSong() const { return playingSong_; }
@@ -201,10 +201,10 @@ public:
     /// Their file names without the extension.
     [[nodiscard]] QString guitarSfzName() const;
     [[nodiscard]] QString bassSfzName() const;
-    /// The SoundFont that comes with Elara's packages, which the tracks play
+    /// The SoundFont that comes with Ghostnote's packages, which the tracks play
     /// through until another sound is chosen; empty when there is none.
     [[nodiscard]] QString includedSoundFont() const { return includedSoundFont_; }
-    /// The guitar SFZ instrument that comes with Elara's packages, which the
+    /// The guitar SFZ instrument that comes with Ghostnote's packages, which the
     /// guitars play through once chosen; empty when there is none.
     [[nodiscard]] QString includedGuitarSfz() const { return includedGuitarSfz_; }
     /// True while a SoundFont or an SFZ instrument opens.
@@ -224,7 +224,7 @@ public:
     Q_INVOKABLE void useBuiltinSound();
     /// The tracks play through `bank` from now on, as through a SoundFont
     /// opened from no file: for a bank made in code, as the tests' are.
-    void setSoundBank(std::shared_ptr<const elara::audio::SoundBank> bank);
+    void setSoundBank(std::shared_ptr<const ghostnote::audio::SoundBank> bank);
     /// Opens the SoundFont and the SFZ instruments chosen last time, when
     /// rememberSound is on: the included SoundFont when no sound was ever
     /// chosen or the file chosen is gone. The output device chosen last time
@@ -264,8 +264,8 @@ private:
     void makePlayer();
     void loadSong();
     void loadSequence();
-    void publishSequence(const std::shared_ptr<const elara::audio::Sequence>& sequence,
-                         elara::audio::PreparedSong prepared);
+    void publishSequence(const std::shared_ptr<const ghostnote::audio::Sequence>& sequence,
+                         ghostnote::audio::PreparedSong prepared);
     void playLoaded();
     void songEdited();
     void previewMix();
@@ -274,9 +274,9 @@ private:
     void pollPlayback();
     void pollTransport();
     void followDeviceRate();
-    void carryLoop(const elara::audio::Sequence& from, const elara::audio::Sequence& to);
+    void carryLoop(const ghostnote::audio::Sequence& from, const ghostnote::audio::Sequence& to);
     void applyLoop();
-    void changeTrainer(elara::audio::SpeedTrainer trainer);
+    void changeTrainer(ghostnote::audio::SpeedTrainer trainer);
     void startTraining();
     void followTrainer();
     void prepareNextPass(int speed);
@@ -289,23 +289,23 @@ private:
     // A sound the tracks can play through: the SoundFont, or an SFZ
     // instrument, with the file it came from.
     struct SoundPart {
-        std::shared_ptr<const elara::audio::SoundBank> bank; // null for none
+        std::shared_ptr<const ghostnote::audio::SoundBank> bank; // null for none
         QString file;
         int request = 0; // the last file asked for wins
     };
     SoundPart* sfzPart(const QString& tracks);
     void setLoading(int change);
-    void useSoundPart(SoundPart& part, std::shared_ptr<const elara::audio::SoundBank> bank,
+    void useSoundPart(SoundPart& part, std::shared_ptr<const ghostnote::audio::SoundBank> bank,
                       const QString& file);
-    void setSoundPart(SoundPart& part, std::shared_ptr<const elara::audio::SoundBank> bank,
+    void setSoundPart(SoundPart& part, std::shared_ptr<const ghostnote::audio::SoundBank> bank,
                       const QString& file);
     void useSoundBank();
 
-    QPointer<elara::app::ScoreDocument> document_;
+    QPointer<ghostnote::app::ScoreDocument> document_;
     /// Made here, opened and listed on a worker (ADR-0122). While a device job
     /// runs, only the worker uses it.
     DeviceFactory makeDevice_;
-    std::unique_ptr<elara::audio::OutputDevice> audio_;
+    std::unique_ptr<ghostnote::audio::OutputDevice> audio_;
     // What a device job finds: an error or the device opened, or the outputs.
     struct DeviceJobResult {
         QString error;
@@ -321,20 +321,20 @@ private:
     bool listWanted_ = false;            // list the outputs once the job running ends
     bool playWhenOpen_ = false;          // start playback once the device opens
     std::optional<std::pair<double, double>> toneWhenOpen_; // Hz, seconds
-    elara::audio::OutputDeviceChoice outputDevice_;         // empty: the default
-    elara::audio::OutputDeviceChoice openingDevice_;        // what the job opens
+    ghostnote::audio::OutputDeviceChoice outputDevice_;     // empty: the default
+    ghostnote::audio::OutputDeviceChoice openingDevice_;    // what the job opens
     QVariantList outputDevices_;
-    std::unique_ptr<elara::audio::Player> player_;
+    std::unique_ptr<ghostnote::audio::Player> player_;
     /// Songs prepared for player_ on a worker: only the newest is published
     /// (ADR-0112).
-    elara::app::JobLane<std::shared_ptr<elara::audio::PreparedSong>> preparing_{this};
+    ghostnote::app::JobLane<std::shared_ptr<ghostnote::audio::PreparedSong>> preparing_{this};
     bool playWhenLoaded_ = false; // start playback once player_ has the document's song
     /// A player made at the device's new rate, its song prepared on a worker
     /// before it takes over from player_.
-    std::unique_ptr<elara::audio::Player> next_;
-    elara::app::JobLane<std::shared_ptr<elara::audio::PreparedSong>> switching_{this};
-    std::shared_ptr<const elara::audio::Sequence> loaded_; // what player_ plays
-    std::shared_ptr<const elara::audio::Sequence> placed_; // what position_ counts in
+    std::unique_ptr<ghostnote::audio::Player> next_;
+    ghostnote::app::JobLane<std::shared_ptr<ghostnote::audio::PreparedSong>> switching_{this};
+    std::shared_ptr<const ghostnote::audio::Sequence> loaded_; // what player_ plays
+    std::shared_ptr<const ghostnote::audio::Sequence> placed_; // what position_ counts in
     QTimer pollTimer_;
     QTimer transportTimer_;
     bool playing_ = false;
@@ -345,7 +345,7 @@ private:
     Loop loop_ = Loop::None;
     double loopFrom_ = 0.0;
     double loopTo_ = 0.0;
-    elara::audio::SpeedTrainer trainer_{.from = 60, .to = 100, .step = 5, .every = 1};
+    ghostnote::audio::SpeedTrainer trainer_{.from = 60, .to = 100, .step = 5, .every = 1};
     bool training_ = false;
     std::uint64_t trainerBase_ = 0; ///< the player's loopPasses() as the first pass started
     int trainerPass_ = 0;
@@ -353,8 +353,8 @@ private:
     /// playback goes back to A: the sequence, the song it was built from, its
     /// speed in percent and its loop.
     struct NextPass {
-        std::shared_ptr<const elara::audio::Sequence> sequence;
-        std::shared_ptr<const elara::core::Song> song;
+        std::shared_ptr<const ghostnote::audio::Sequence> sequence;
+        std::shared_ptr<const ghostnote::core::Song> song;
         int speed = 0;
         double from = 0.0;
         double to = 0.0;
@@ -363,9 +363,9 @@ private:
     /// It is sequenced and prepared on a worker: the speed being prepared, 0
     /// for none.
     struct PreparedPass;
-    elara::app::JobLane<std::shared_ptr<PreparedPass>> nextPassLane_{this};
+    ghostnote::app::JobLane<std::shared_ptr<PreparedPass>> nextPassLane_{this};
     int preparingSpeed_ = 0;
-    std::shared_ptr<const elara::audio::SoundBank> bank_; // null for the built-in synthesizer
+    std::shared_ptr<const ghostnote::audio::SoundBank> bank_; // null for the built-in synthesizer
     SoundPart soundFont_;
     SoundPart guitars_;
     SoundPart basses_;

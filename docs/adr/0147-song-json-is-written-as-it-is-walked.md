@@ -9,7 +9,7 @@ ADR-0006 chose yyjson to read and write `song.json`, and noted that yyjson
 builds a tree of values, so a song is held twice in memory while it is saved;
 acceptable for scores, to revisit later. Saving is not rare: the app writes a
 recovery copy of the open song in the background a few seconds after each
-change (ADR-0106), and every save, export to `.elara` and `elara-cli` command
+change (ADR-0106), and every save, export to `.ghost` and `ghostnote-cli` command
 that prints a song goes through the same writer.
 
 The tree is larger than the text it becomes. On a 20-track, 1500-measure song

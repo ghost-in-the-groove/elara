@@ -8,9 +8,9 @@
   "no time signature written: 4/4 assumed"
  ],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Two Parts"
   },

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Tuning changes within a track (ADR-0201).
-#include <elara/core/clipboard.hpp>
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/fretting.hpp>
-#include <elara/core/retune.hpp>
-#include <elara/core/transpose.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/clipboard.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/retune.hpp>
+#include <ghostnote/core/transpose.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,30 +18,30 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Caret;
-using elara::core::copyMeasures;
-using elara::core::Document;
-using elara::core::Duration;
-using elara::core::enterFret;
-using elara::core::findInstrumentPreset;
-using elara::core::FretPosition;
-using elara::core::makePaste;
-using elara::core::makeRetune;
-using elara::core::makeTranspose;
-using elara::core::makeTuningChange;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::PasteMode;
-using elara::core::RemoveMeasures;
-using elara::core::Retune;
-using elara::core::SharedOptional;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::core::TuningChange;
-using elara::core::validate;
+using ghostnote::core::Beat;
+using ghostnote::core::Caret;
+using ghostnote::core::copyMeasures;
+using ghostnote::core::Document;
+using ghostnote::core::Duration;
+using ghostnote::core::enterFret;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::FretPosition;
+using ghostnote::core::makePaste;
+using ghostnote::core::makeRetune;
+using ghostnote::core::makeTranspose;
+using ghostnote::core::makeTuningChange;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::PasteMode;
+using ghostnote::core::RemoveMeasures;
+using ghostnote::core::Retune;
+using ghostnote::core::SharedOptional;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::core::TuningChange;
+using ghostnote::core::validate;
 
 namespace {
 
@@ -266,7 +266,7 @@ TEST_CASE("Edits at the caret play frets under the tuning in force", "[core][tun
         CHECK(validate(doc.song()).empty());
     }
     SECTION("choosing strings and frets") {
-        auto fretted = elara::core::chooseFrets(doc.song(), {});
+        auto fretted = ghostnote::core::chooseFrets(doc.song(), {});
         if (fretted.command) {
             doc.execute(std::move(fretted.command));
         }
@@ -279,7 +279,7 @@ TEST_CASE("Validation checks frets against the tuning in force", "[core][tuning]
     song.track(0).staff(0).measure(1).tuning = SharedOptional<Tuning>(kDropD);
     const auto issues = validate(song);
     REQUIRE(issues.size() == 1); // A2 at the fifth fret plays G2 in drop D
-    CHECK(issues[0].kind == elara::core::IssueKind::FretMismatch);
+    CHECK(issues[0].kind == ghostnote::core::IssueKind::FretMismatch);
     CHECK(issues[0].measure == 1);
 }
 

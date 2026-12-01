@@ -5,8 +5,8 @@
 // public specification; this reader follows the structure of the files.
 #include "guitar_pro_binary.hpp"
 
-#include <elara/core/lyrics.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include "chord_pool.hpp"
 #include "general_midi.hpp"
@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 namespace {
 
@@ -1724,4 +1724,4 @@ ImportResult readGuitarProBinary(std::span<const std::uint8_t> bytes) {
     return result;
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

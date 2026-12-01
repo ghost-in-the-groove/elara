@@ -96,8 +96,8 @@ gradual change is written as a sudden one ("gradual volume and pan changes
 written as sudden ones"), and one at the very start comes back as the start
 mix ("a volume or pan change at the start replaces the start mix").
 
-**Headless.** `elara-cli import` and `dump` show the changes in `song.json`
-and how many each track has in the report; `elara-cli sequence --json` lists
+**Headless.** `ghostnote-cli import` and `dump` show the changes in `song.json`
+and how many each track has in the report; `ghostnote-cli sequence --json` lists
 them as `"mixPoints"` (track, parameter, time, value, gradual); and the `edit`
 step `mix-change <track> <m> <volume|pan> <value|none> [at <n/d>] [gradual]`
 sets or removes one (ADR-0003).

@@ -5,23 +5,23 @@
 
 ## Context
 
-Elara needs its own file format before anything else can be saved: imported
+Ghostnote needs its own file format before anything else can be saved: imported
 Guitar Pro or MusicXML files are converted into the model (ADR-0004) and saved
-as Elara songs. The format must store everything the model holds, survive
+as Ghostnote songs. The format must store everything the model holds, survive
 future versions of the model, be inspectable when debugging, stay small for
 large scores and load quickly. Later it will also carry attachments (audio
 tracks, images).
 
-`elara_core` may only use the standard library, so encoding and compression
+`ghostnote_core` may only use the standard library, so encoding and compression
 cannot live there.
 
 ## Decision
 
-**Container.** A `.elara` file is a zip archive (like `.mscz` and `.gp`):
+**Container.** A `.ghost` file is a zip archive (like `.mscz` and `.gp`):
 
 | Entry | Content |
 |---|---|
-| `mimetype` | `application/vnd.elara.song+zip`, stored uncompressed as the first entry so tools can identify the file from its first bytes |
+| `mimetype` | `application/vnd.ghostnote.song+zip`, stored uncompressed as the first entry so tools can identify the file from its first bytes |
 | `song.json` | The song, deflate-compressed |
 
 Further entries (attachments, a manifest) can be added without breaking
@@ -29,7 +29,7 @@ readers, which ignore entries they do not know.
 
 **`song.json`** is one JSON object:
 
-- `format: "elara"` and `formatVersion: 1`. A reader refuses a newer
+- `format: "ghostnote"` and `formatVersion: 1`. A reader refuses a newer
   `formatVersion` with a clear message; within a version, unknown keys are
   ignored so newer writers can add optional data.
 - Keys use the model's names (`timeSignature`, `tiedFromPrevious`); values use
@@ -52,7 +52,7 @@ and write, reading only since ADR-0147; one of the fastest parsers, small, no
 exceptions) and **miniz** (zip and deflate in one source file, no zlib
 dependency).
 
-**Module.** The format lives in `elara_io` with the importers. Errors are
+**Module.** The format lives in `ghostnote_io` with the importers. Errors are
 returned as `std::expected<Song, FormatError>` whose message names the JSON
 path (`tracks[0].staves[0].measures[3][0][2].notes[0].pitch: not a pitch`).
 

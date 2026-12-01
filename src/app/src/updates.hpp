@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Whether a newer Elara is out (ADR-0192): asks GitHub what elara::update's
+// Whether a newer Ghostnote is out (ADR-0192): asks GitHub what ghostnote::update's
 // check needs, at start and from the Help menu, and remembers whether to ask
 // at start and which news it has told already.
 #pragma once
 
-#include <elara/update/check.hpp>
+#include <ghostnote/update/check.hpp>
 
 #include <QObject>
 #include <QString>
@@ -16,9 +16,9 @@
 class QNetworkAccessManager;
 class QNetworkReply;
 
-namespace elara::app {
+namespace ghostnote::app {
 
-/// A check for a newer Elara, one at a time. Its choices are kept in the
+/// A check for a newer Ghostnote, one at a time. Its choices are kept in the
 /// settings for the next start only while `remember` is on (off for checks
 /// and screenshots); they are read when it turns on.
 class Updates : public QObject {
@@ -73,7 +73,7 @@ public:
     [[nodiscard]] QUrl download() const;
     [[nodiscard]] QString error() const { return error_; }
 
-    /// Asks GitHub whether a newer Elara is out; a check under way goes on
+    /// Asks GitHub whether a newer Ghostnote is out; a check under way goes on
     /// instead of starting again.
     Q_INVOKABLE void check();
     /// Whether the last check found news not told before, which it then
@@ -107,4 +107,4 @@ private:
     bool checkAtStart_ = true;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

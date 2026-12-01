@@ -4,10 +4,10 @@
 // lists of changes an edit at a beat makes, and the song panel's lanes.
 #pragma once
 
-#include <elara/core/entry.hpp>
-#include <elara/core/fraction.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <QVariantMap>
 
@@ -15,7 +15,7 @@
 #include <optional>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The time a beat holds changes in: from `from` to `to` whole notes into
 /// `measure`. `room` is false for a beat that starts at or past the end of its
@@ -97,4 +97,4 @@ struct BeatTime {
 /// Whether `track` has volume or pan changes, which mixLanes() draws.
 [[nodiscard]] bool hasMixLane(const core::Track& track);
 
-} // namespace elara::app
+} // namespace ghostnote::app

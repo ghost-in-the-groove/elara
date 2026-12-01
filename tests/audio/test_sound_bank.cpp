@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sound banks: where the tracks of a song get their sound (ADR-0043).
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sfz.hpp>
-#include <elara/audio/sfz_bank.hpp>
-#include <elara/audio/sound_bank.hpp>
-#include <elara/audio/synth.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sfz.hpp>
+#include <ghostnote/audio/sfz_bank.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/audio/synth.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -26,30 +26,30 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::builtinBank;
-using elara::audio::OfflineRenderer;
-using elara::audio::Player;
-using elara::audio::Sequence;
-using elara::audio::SequenceOptions;
-using elara::audio::SfzBank;
-using elara::audio::SfzTracks;
-using elara::audio::SoundBank;
-using elara::audio::Synth;
-using elara::audio::Timbre;
-using elara::audio::Touch;
-using elara::audio::TrackSound;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Fraction;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::MixParameter;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
+using ghostnote::audio::builtinBank;
+using ghostnote::audio::OfflineRenderer;
+using ghostnote::audio::Player;
+using ghostnote::audio::Sequence;
+using ghostnote::audio::SequenceOptions;
+using ghostnote::audio::SfzBank;
+using ghostnote::audio::SfzTracks;
+using ghostnote::audio::SoundBank;
+using ghostnote::audio::Synth;
+using ghostnote::audio::Timbre;
+using ghostnote::audio::Touch;
+using ghostnote::audio::TrackSound;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Fraction;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::MixParameter;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
 
 namespace {
 
@@ -101,7 +101,7 @@ public:
 
 // An SFZ instrument of one generated sample, read from `text`.
 std::shared_ptr<const SfzBank> sfzOf(std::string_view text) {
-    auto program = elara::audio::parseSfz(
+    auto program = ghostnote::audio::parseSfz(
         text, [](std::string_view) -> std::expected<std::string, std::string> {
             return std::unexpected(std::string("no includes here"));
         });

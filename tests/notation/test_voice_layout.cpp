@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two voices on one staff whose notes start together (ADR-0151).
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/layout_issues.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/layout_issues.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -21,27 +21,27 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutIssues;
-using elara::notation::layoutPages;
-using elara::notation::layoutSystem;
-using elara::notation::LineItem;
-using elara::notation::PageLayoutOptions;
-using elara::notation::Role;
-using elara::notation::StaffSelection;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutIssues;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::LineItem;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffSelection;
 
 namespace {
 
@@ -49,8 +49,8 @@ constexpr double kEpsilon = 1e-6;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "drum_map.hpp"
 
-namespace elara::notation::detail {
+namespace ghostnote::notation::detail {
 
 DrumNote drumNote(int key) noexcept {
     // Steps count down from the top line (F5 in treble-clef terms): A5 is -2,
@@ -42,4 +42,4 @@ DrumNote drumNote(int key) noexcept {
     }
 }
 
-} // namespace elara::notation::detail
+} // namespace ghostnote::notation::detail

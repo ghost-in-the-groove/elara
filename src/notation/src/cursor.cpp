@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where the playback cursor stands on laid-out pages.
-#include <elara/notation/cursor.hpp>
+#include <ghostnote/notation/cursor.hpp>
 
 #include <algorithm>
 #include <iterator>
 #include <limits>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -69,4 +69,4 @@ std::optional<MeasurePosition> measurePositionAt(const DisplayList& page, double
     return MeasurePosition{.measure = nearest->index, .fraction = fraction};
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

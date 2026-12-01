@@ -4,7 +4,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
-import Elara.App
+import Ghostnote.App
 
 Item {
     id: root

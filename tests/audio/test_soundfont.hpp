@@ -16,7 +16,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::audio::test {
+namespace ghostnote::audio::test {
 
 struct TestPreset {
     std::string name;
@@ -214,4 +214,4 @@ inline void writeTestSoundFont(const std::filesystem::path& path,
     out.write(file.data().data(), static_cast<std::streamsize>(file.size()));
 }
 
-} // namespace elara::audio::test
+} // namespace ghostnote::audio::test

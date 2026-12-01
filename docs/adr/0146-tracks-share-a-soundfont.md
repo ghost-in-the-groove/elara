@@ -39,7 +39,7 @@ counts.
   takes no lock.
 - The overlay port patches FluidSynth 2.6.2 (`share-soundfonts.patch`):
   the voices of a sample are counted atomically, the zone flag is written only
-  when it is set (legato, which Elara never uses), and when the file can no
+  when it is set (legato, which Ghostnote never uses), and when the file can no
   longer be opened every sample of a preset is still counted, and disabled,
   instead of only the first, as dropping the preset later expects.
 - A sound whose samples cannot be read, the file gone, plays on the built-in
@@ -51,7 +51,7 @@ counts.
 - Making a sound no longer parses the file, and no longer loads and drops a
   piano first.
 - The patch is ours to carry to the next FluidSynth: three small hunks in
-  `src/sfloader`, each marked "patched for Elara".
+  `src/sfloader`, each marked "patched for Ghostnote".
 - A SoundFont now holds its zones while it is open, even with no sound made:
   the app keeps the chosen SoundFont open, so this costs one copy while no
   song is loaded.

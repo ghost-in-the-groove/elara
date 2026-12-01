@@ -22,7 +22,7 @@ to keep in step with the measures.
   starts no section.
 - The native format writes `"section"` only when a measure has one.
 - **Guitar Pro 3-5**: the marker's name; its colour is dropped without a
-  warning, as Elara chooses its own colours.
+  warning, as Ghostnote chooses its own colours.
 - **Guitar Pro 6-8**: the section mark's text, or its letter when it has no
   text ("A", "B").
 - **MusicXML**: a `<rehearsal>` mark at the start of the measure, in the first
@@ -30,13 +30,13 @@ to keep in step with the measures.
   first rehearsal mark in the measure names it.
 - **MIDI**: a marker meta event at the start of the measure; on import, the
   first marker that falls in a measure names it.
-- `elara-cli edit "section <m> [name]"` names a section headlessly.
+- `ghostnote-cli edit "section <m> [name]"` names a section headlessly.
 
 ## Consequences
 
 - Sections come in from the files that have them and go out to MusicXML and
-  MIDI, so a song keeps its form through Elara.
+  MIDI, so a song keeps its form through Ghostnote.
 - The score draws them (ADR-0063), and the measure popup names the section
   the caret's measure starts.
 - A section name is free text: "Chorus 2" and "Chorus" are different sections
-  to Elara, and nothing groups repeated sections.
+  to Ghostnote, and nothing groups repeated sections.

@@ -2,7 +2,7 @@
 // Internal helpers shared by the readers and writers: zip archives and files.
 #pragma once
 
-#include <elara/io/result.hpp>
+#include <ghostnote/io/result.hpp>
 
 #include <miniz.h>
 
@@ -16,7 +16,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 /// Largest entry read from an archive (zip-bomb guard).
 inline constexpr std::size_t kMaxEntryBytes = std::size_t{512} * 1024 * 1024;
@@ -88,4 +88,4 @@ readFile(const std::filesystem::path& path);
 /// The path as UTF-8 text, for messages.
 [[nodiscard]] std::string displayPath(const std::filesystem::path& path);
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

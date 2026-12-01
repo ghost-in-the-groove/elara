@@ -8,7 +8,7 @@
 Milestone 6 needs a tuner: play a string, see the note and how far it is from
 in tune. The part that listens to the microphone needs the system audio input
 (through JUCE, ADR-0002), but the part that turns samples into a pitch is pure
-signal processing that can live in `elara_audio` and be tested without a sound
+signal processing that can live in `ghostnote_audio` and be tested without a sound
 card (ADR-0003).
 
 A tuner for guitars and basses has to hear from a five-string bass's low B
@@ -31,7 +31,7 @@ Common methods:
 
 ## Decision
 
-**YIN in `elara_audio`.** `PitchDetector` implements the published method's
+**YIN in `ghostnote_audio`.** `PitchDetector` implements the published method's
 steps: the difference function, its cumulative mean normalisation, the
 absolute threshold (0.15), following the first dip under it to its bottom,
 and parabolic interpolation of that lag on the raw difference function. It
@@ -48,14 +48,14 @@ callback. Below a mean square of 10⁻⁸ (-80 dBFS) the frame counts as silent.
 equal-tempered note (spelled with sharps), its distance in cents and, given a
 tuning, the nearest open string and its distance. A4 is 440 Hz unless given.
 
-**A recording can be tuned from the command line.** `elara-cli tune FILE.wav
+**A recording can be tuned from the command line.** `ghostnote-cli tune FILE.wav
 [--a4 440] [--tuning guitar]` reads a WAV file (`readWav()`: PCM of 8, 16, 24
 and 32 bits and 32 or 64-bit float, plain or extensible, any channels mixed to
 mono), runs the detector on windows half a window apart and reports the median
 pitch of the windows where it heard one, with their mean clarity.
 
 **Microphone input is later.** Opening the input device belongs in
-`elara_audio_juce`, next to output; the app's tuner panel will feed its
+`ghostnote_audio_juce`, next to output; the app's tuner panel will feed its
 callback's samples to a `PitchDetector`.
 
 ## Consequences
@@ -66,7 +66,7 @@ callback's samples to a `PitchDetector`.
   5 cents, and silence, noise, a faint note and too short a frame, which give
   nothing.
 - A frequency above the range is reported as one of its subharmonics, as YIN
-  only looks at lags of the range; the range covers the instruments Elara
+  only looks at lags of the range; the range covers the instruments Ghostnote
   writes for, and a caller can widen it.
 - The difference function costs one multiply-add per window sample and lag,
   and lags past the bottom of the first dip are not computed: a 48 kHz window

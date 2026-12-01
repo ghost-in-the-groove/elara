@@ -32,7 +32,7 @@ the lane's piece only.
 in the core, as General MIDI keys and English names; the notation module
 already places those keys, and the app translates the names.
 
-`elara-cli edit` gains `drum` (the caret's lane) and `drum <key>` (that piece's
+`ghostnote-cli edit` gains `drum` (the caret's lane) and `drum <key>` (that piece's
 lane, which the caret moves to).
 
 ## Consequences

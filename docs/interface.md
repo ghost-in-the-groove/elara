@@ -1,6 +1,6 @@
 # The interface
 
-How Elara's window is laid out and what its parts are made of. Read this before
+How Ghostnote's window is laid out and what its parts are made of. Read this before
 adding a control, a panel or a colour; the decisions behind it are in
 ADR-0108.
 
@@ -261,9 +261,9 @@ Rules that keep the parts one family:
 The app runs without a screen (`CONTRIBUTING.md`). For the interface:
 
 ```
-python scripts/elara.py test -R app.smoke     # the window loads with no QML warnings,
+python scripts/ghostnote.py test -R app.smoke     # the window loads with no QML warnings,
                                               # no group of a bar overlaps another
-python scripts/elara.py app -- song.gp --screenshot shot.png [--size 760x480]
+python scripts/ghostnote.py app -- song.gp --screenshot shot.png [--size 760x480]
                                               # the window as an image, at a size
 ```
 

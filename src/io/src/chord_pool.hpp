@@ -2,13 +2,13 @@
 // One shared chord symbol for the beats that name the same chord (ADR-0080).
 #pragma once
 
-#include <elara/core/measure.hpp>
+#include <ghostnote/core/measure.hpp>
 
 #include <algorithm>
 #include <utility>
 #include <vector>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 /// Hands out one shared symbol for equal chord symbols, so the beats of a song
 /// that name the same chord point to one. Not for use from several threads.
@@ -28,4 +28,4 @@ private:
     std::vector<core::SharedOptional<core::ChordSymbol>> chords_;
 };
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

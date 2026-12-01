@@ -14,8 +14,8 @@
 
 #include <utility>
 
-using elara::app::keyboardGuide;
-using elara::app::KeyMap;
+using ghostnote::app::keyboardGuide;
+using ghostnote::app::KeyMap;
 
 TEST_CASE("key map: every key of the defaults runs one command and none types") {
     const KeyMap keys;

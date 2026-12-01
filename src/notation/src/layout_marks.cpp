@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/notation/layout_marks.hpp>
-#include <elara/notation/page_layout.hpp>
+#include <ghostnote/notation/layout_marks.hpp>
+#include <ghostnote/notation/page_layout.hpp>
 
 #include "layout_common.hpp"
 
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -134,4 +134,4 @@ std::vector<LayoutMark> layoutMarks(const DisplayList& page, const core::Song& s
     return marks;
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

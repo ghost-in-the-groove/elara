@@ -2,8 +2,8 @@
 // The songs open in the window (ADR-0160): new ones and files go into tabs of
 // their own, files opened together load in parallel, a file that does not open
 // closes again, and measures copied in one song are pasted in another.
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "document_set.hpp"
 #include "recovery_store.hpp"
@@ -22,9 +22,9 @@
 
 namespace {
 
-using elara::app::DocumentSet;
-using elara::app::RecoveryStore;
-using elara::app::ScoreDocument;
+using ghostnote::app::DocumentSet;
+using ghostnote::app::RecoveryStore;
+using ghostnote::app::ScoreDocument;
 using Move = ScoreDocument::CaretMove;
 
 template <typename Done>
@@ -38,7 +38,8 @@ bool settle(Done done) {
 }
 
 QUrl corpus(const char* file) {
-    return QUrl::fromLocalFile(QStringLiteral(ELARA_CORPUS_DIR "/gp/") + QString::fromLatin1(file));
+    return QUrl::fromLocalFile(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/gp/") +
+                               QString::fromLatin1(file));
 }
 
 /// Whether every song of `songs` is laid out.
@@ -54,11 +55,11 @@ bool allReady(const DocumentSet& songs) {
 }
 
 /// A song of one guitar and one measure, titled `title`.
-elara::core::Song songTitled(const char* title) {
-    elara::core::Song song;
+ghostnote::core::Song songTitled(const char* title) {
+    ghostnote::core::Song song;
     song.info().title = title;
-    song.addTrack(
-        elara::core::Track::fromPreset(*elara::core::findInstrumentPreset("electric-guitar")));
+    song.addTrack(ghostnote::core::Track::fromPreset(
+        *ghostnote::core::findInstrumentPreset("electric-guitar")));
     song.appendMeasures(1);
     return song;
 }

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// File subcommands: new (create a .elara song), dump (print one), import (read a
-// foreign format, optionally saving it as .elara) and export (write one).
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/io/guitar_pro.hpp>
-#include <elara/io/midi.hpp>
-#include <elara/io/musicxml.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/io/text_tab.hpp>
+// File subcommands: new (create a .ghost song), dump (print one), import (read a
+// foreign format, optionally saving it as .ghost) and export (write one).
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/guitar_pro.hpp>
+#include <ghostnote/io/midi.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/io/text_tab.hpp>
 
 #include "common.hpp"
 #include "song_report.hpp"
@@ -25,7 +25,7 @@
 #include <system_error>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -106,7 +106,7 @@ void writeSong(JsonWriter& json, const core::Song& song) {
     writeIssues(json, song, core::validate(song));
 }
 
-// A native file's song, and what this Elara may not keep of it (ADR-0139).
+// A native file's song, and what this Ghostnote may not keep of it (ADR-0139).
 int runDump(bool json, const std::string& file) {
     const auto opened = io::openNative(file);
     if (!opened) {
@@ -255,7 +255,7 @@ struct ExportOptions {
 int runExport(bool json, const ExportOptions& options) {
     const std::filesystem::path out(options.out);
     const auto format = foreignFormat(out);
-    // Karaoke files are read for their words; Elara writes lyrics as plain MIDI.
+    // Karaoke files are read for their words; Ghostnote writes lyrics as plain MIDI.
     if (!format || *format == Foreign::GuitarPro || *format == Foreign::TextTab ||
         lowercase(displayPath(out.extension())) == ".kar") {
         return usageError(
@@ -306,8 +306,8 @@ int runExport(bool json, const ExportOptions& options) {
 
 void addFileCommands(CLI::App& app, Context& context) {
     auto created = std::make_shared<NewOptions>();
-    auto* newCommand = app.add_subcommand("new", "Create a .elara song");
-    newCommand->add_option("file", created->file, "File to create, e.g. song.elara")->required();
+    auto* newCommand = app.add_subcommand("new", "Create a .ghost song");
+    newCommand->add_option("file", created->file, "File to create, e.g. song.ghost")->required();
     newCommand->add_option("--title", created->title, "Song title");
     newCommand->add_option("--track", created->tracks,
                            "Instrument preset for a new track (repeatable), e.g. electric-guitar");
@@ -326,8 +326,8 @@ void addFileCommands(CLI::App& app, Context& context) {
 
     auto dumped = std::make_shared<std::string>();
     auto* dumpCommand = app.add_subcommand(
-        "dump", "Print a .elara song: with --json, its complete model, length and issues");
-    dumpCommand->add_option("file", *dumped, "A .elara file")->required();
+        "dump", "Print a .ghost song: with --json, its complete model, length and issues");
+    dumpCommand->add_option("file", *dumped, "A .ghost file")->required();
     dumpCommand->callback(
         [&context, dumped] { context.exitCode = runDump(context.json, *dumped); });
 
@@ -337,20 +337,20 @@ void addFileCommands(CLI::App& app, Context& context) {
                   "(.gp, .gpx, .gp5, .gp4, .gp3) or text tablature (.txt) file: with --json, the "
                   "song, what was dropped or guessed (warnings) and issues");
     importCommand->add_option("file", imported->file, "File to import")->required();
-    importCommand->add_option("--out", imported->out, "Also save the song as a .elara file");
+    importCommand->add_option("--out", imported->out, "Also save the song as a .ghost file");
     importCommand->add_flag("--force", imported->force, "Replace the --out file if it exists");
     importCommand->callback(
         [&context, imported] { context.exitCode = runImport(context.json, *imported); });
 
     auto exported = std::make_shared<ExportOptions>();
     auto* exportCommand = app.add_subcommand(
-        "export", "Write a .elara song as MusicXML (.musicxml, .xml, or compressed .mxl) or MIDI "
+        "export", "Write a .ghost song as MusicXML (.musicxml, .xml, or compressed .mxl) or MIDI "
                   "(.mid, .midi): with --json, what the format could not hold (warnings)");
-    exportCommand->add_option("file", exported->file, "A .elara file")->required();
+    exportCommand->add_option("file", exported->file, "A .ghost file")->required();
     exportCommand->add_option("out", exported->out, "File to write")->required();
     exportCommand->add_flag("--force", exported->force, "Replace the file if it exists");
     exportCommand->callback(
         [&context, exported] { context.exitCode = runExport(context.json, *exported); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

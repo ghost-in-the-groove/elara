@@ -22,7 +22,7 @@ Guitar Pro's sudden jump back to the start of a repeat is a complaint, and
 - While that measure plays, the score outlines the measure playback goes to,
   across its system, with "Next" over its corner
   (`ScoreDocument::jumpAt(seconds)`). It goes once playback is there.
-- `elara-cli render --cursor-at SECONDS` adds `"jumpsTo"` to the cursor when
+- `ghostnote-cli render --cursor-at SECONDS` adds `"jumpsTo"` to the cursor when
   a jump follows the measure played then, and the text "then measure N".
 
 ## Consequences

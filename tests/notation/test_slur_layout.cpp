@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Slurs over the beats slurred in a row (ADR-0086), and over notes played
 // legato (ADR-0097).
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -19,26 +19,26 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Grace;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::SlideOut;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::notation::CurveItem;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::GlyphItem;
-using elara::notation::layoutStaff;
-using elara::notation::Point;
-using elara::notation::Role;
-using elara::notation::StaffLayoutOptions;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Grace;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::SlideOut;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::notation::CurveItem;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutStaff;
+using ghostnote::notation::Point;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffLayoutOptions;
 
 namespace {
 
@@ -46,8 +46,8 @@ constexpr double kEpsilon = 1e-6;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -313,13 +313,13 @@ TEST_CASE("Slurs: hammer-ons, pull-offs and legato slides slur their notes",
         // A slides legato to the B four beats on, on its string; the C on
         // another string is not slurred to it. D is hammered on from C.
         Beat a = sliding(beat("A4"), SlideOut::Legato);
-        a.notes[0].position = elara::core::FretPosition{.string = 3, .fret = 2};
+        a.notes[0].position = ghostnote::core::FretPosition{.string = 3, .fret = 2};
         Beat c = beat("C5");
-        c.notes[0].position = elara::core::FretPosition{.string = 2, .fret = 1};
+        c.notes[0].position = ghostnote::core::FretPosition{.string = 2, .fret = 1};
         Beat d = legato(beat("D5"));
-        d.notes[0].position = elara::core::FretPosition{.string = 2, .fret = 3};
+        d.notes[0].position = ghostnote::core::FretPosition{.string = 2, .fret = 3};
         Beat b = beat("B4");
-        b.notes[0].position = elara::core::FretPosition{.string = 3, .fret = 4};
+        b.notes[0].position = ghostnote::core::FretPosition{.string = 3, .fret = 4};
         const DisplayList list = layout(treble({{a, c, d, b}}));
         const auto found = slurs(list);
         REQUIRE(found.size() == 1);

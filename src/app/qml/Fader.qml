@@ -4,7 +4,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Templates as T
-import Elara.App
+import Ghostnote.App
 
 T.Slider {
     id: root

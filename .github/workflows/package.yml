@@ -1,7 +1,7 @@
 name: package
 
 # Packages of the app and the CLI for each platform (ADR-0048), built from main
-# and from pull requests that change how Elara installs, with the installers:
+# and from pull requests that change how Ghostnote installs, with the installers:
 # the MSI package on Windows and the AppImage on Linux (ADR-0065). Each is
 # smoke-tested from what it installs and kept as a workflow artifact; nothing is
 # published. release.yml calls it to build a release's packages (ADR-0138).
@@ -11,10 +11,10 @@ on:
   pull_request:
     paths:
       - CMakeLists.txt
-      - cmake/ElaraPackaging.cmake
+      - cmake/GhostnotePackaging.cmake
       - src/app/CMakeLists.txt
       - src/cli/CMakeLists.txt
-      - scripts/elara.py
+      - scripts/ghostnote.py
       - .github/workflows/package.yml
       - .github/actions/**
   workflow_call:
@@ -81,7 +81,7 @@ jobs:
           echo "APPIMAGETOOL=$tool" >> "$GITHUB_ENV"
 
       # The SoundFont and the guitar SFZ instrument that come with the
-      # packages (ADR-0069, ADR-0072), downloaded and checked by elara.py
+      # packages (ADR-0069, ADR-0072), downloaded and checked by ghostnote.py
       # package: kept between runs.
       - name: Cache the included sounds
         uses: actions/cache@v6
@@ -89,21 +89,21 @@ jobs:
           path: |
             build/downloads/soundfont
             build/downloads/guitar-sfz
-          key: sounds-${{ hashFiles('scripts/elara.py') }}
+          key: sounds-${{ hashFiles('scripts/ghostnote.py') }}
           restore-keys: sounds-
 
       - name: Build, install, smoke-test and pack
-        run: python scripts/elara.py package --installers
+        run: python scripts/ghostnote.py package --installers
 
       - uses: actions/upload-artifact@v7
         with:
-          name: elara-${{ matrix.name }}
+          name: ghostnote-${{ matrix.name }}
           path: |
-            build/package/Elara-*.zip
-            build/package/Elara-*.msi
-            build/package/Elara-*.dmg
-            build/package/Elara-*.tar.gz
-            build/package/Elara-*.AppImage
-            build/package/Elara-*.sha256
+            build/package/Ghostnote-*.zip
+            build/package/Ghostnote-*.msi
+            build/package/Ghostnote-*.dmg
+            build/package/Ghostnote-*.tar.gz
+            build/package/Ghostnote-*.AppImage
+            build/package/Ghostnote-*.sha256
           if-no-files-found: error
           retention-days: 14

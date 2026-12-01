@@ -71,7 +71,7 @@ gradual or sudden again ("Change tempo"); on a measure without one it starts
 one at the tempo in force, as Guitar Pro does, and `changeTempo()` keeps a
 change gradual when its tempo changes. The command line types `tempo-gradual
 <m> on|off`; the app's measure popup has a Gradual chip under the tempo. The
-measures of `elara-cli edit --json` show `"gradual": true`.
+measures of `ghostnote-cli edit --json` show `"gradual": true`.
 
 ## Consequences
 

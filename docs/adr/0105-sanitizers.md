@@ -5,7 +5,7 @@
 
 ## Context
 
-The importers read Guitar Pro, MusicXML, MIDI and `.elara` files from anywhere:
+The importers read Guitar Pro, MusicXML, MIDI and `.ghost` files from anywhere:
 byte offsets, counts and lengths come from the file. A read one byte past a
 buffer, a shift by a count the file chose or a signed overflow in a duration
 passes the ordinary tests whenever it happens to land on readable memory, and
@@ -22,17 +22,17 @@ for it.
 
 ## Decision
 
-- A CMake cache variable `ELARA_SANITIZE` lists sanitizers for GCC or Clang
-  ("address,undefined"). `elara_target_warnings()` and
-  `elara_source_warnings()`, which every Elara target and source already go
+- A CMake cache variable `GHOSTNOTE_SANITIZE` lists sanitizers for GCC or Clang
+  ("address,undefined"). `ghostnote_target_warnings()` and
+  `ghostnote_source_warnings()`, which every Ghostnote target and source already go
   through, add `-fsanitize=<list> -fno-sanitize-recover=all
   -fno-omit-frame-pointer` and `_GLIBCXX_ASSERTIONS` (bounds checks in
-  libstdc++'s containers) to Elara's own code only, and the sanitizer runtime to
+  libstdc++'s containers) to Ghostnote's own code only, and the sanitizer runtime to
   what links it. JUCE's sources and the vcpkg packages are not instrumented. With
   MSVC the variable is an error.
 - A `sanitize` preset (Debug, without the app, `address,undefined`, its tests
   failing at the first report and on leaks) runs with
-  `python scripts/elara.py test --preset sanitize`.
+  `python scripts/ghostnote.py test --preset sanitize`.
 - CI's `sanitize` workflow runs it on Linux with GCC 14 for pushes to main and
   for pull requests that change the libraries, the CLI, the tests or the build.
   It is not a required check: the three platform jobs stay the gate, and a

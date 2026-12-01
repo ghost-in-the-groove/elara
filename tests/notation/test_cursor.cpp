@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where the playback cursor stands on laid-out pages.
-#include <elara/notation/cursor.hpp>
-#include <elara/notation/display_list.hpp>
+#include <ghostnote/notation/cursor.hpp>
+#include <ghostnote/notation/display_list.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -9,11 +9,11 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::notation::cursorAt;
-using elara::notation::DisplayList;
-using elara::notation::MeasureBox;
-using elara::notation::MeasureOnset;
-using elara::notation::measurePositionAt;
+using ghostnote::notation::cursorAt;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::MeasureBox;
+using ghostnote::notation::MeasureOnset;
+using ghostnote::notation::measurePositionAt;
 
 namespace {
 

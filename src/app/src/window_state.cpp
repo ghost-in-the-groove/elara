@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <memory>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -237,4 +237,4 @@ QRect WindowState::placed(const QRect& saved, std::span<const QRect> screens) {
     return place;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

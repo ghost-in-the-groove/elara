@@ -64,7 +64,7 @@ played note:
   at the same pitch or a chord's notes written in another order, makes a new
   sequence for playback, as the piano roll needs it to point at the notes as
   they are now. A mix, a title or a loop still keeps the sequence (ADR-0039).
-- **Headless.** `elara-cli sequence --notes` prints, after each note's voice,
+- **Headless.** `ghostnote-cli sequence --notes` prints, after each note's voice,
   `measure`, `beat`, `grace` for a grace note, `note` and `string` on a
   fretted staff: counted from 1 in the text, as measures and beats are named
   to a player, and from 0 in `--json`, as the model counts. Without `--notes`

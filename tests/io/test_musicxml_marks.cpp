@@ -2,8 +2,8 @@
 // The MusicXML marks the reader and the writer share (src/io/src/musicxml_shared.hpp):
 // every mark the writer writes reads back as itself, and every alias only the
 // reader accepts reads as the marks it stands for.
-#include <elara/io/musicxml.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "musicxml_shared.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -15,10 +15,10 @@
 #include <string>
 #include <string_view>
 
-namespace core = elara::core;
-namespace detail = elara::io::detail;
-using elara::io::exportMusicXml;
-using elara::io::importMusicXml;
+namespace core = ghostnote::core;
+namespace detail = ghostnote::io::detail;
+using ghostnote::io::exportMusicXml;
+using ghostnote::io::importMusicXml;
 
 namespace {
 
@@ -48,7 +48,8 @@ void checkRoundTrip(const core::Song& song, std::string_view written) {
     CHECK(back->warnings.empty());
     if (back->song != song) {
         FAIL_CHECK(std::format("read back as\n{}\ninstead of\n{}",
-                               elara::io::songToJson(back->song), elara::io::songToJson(song)));
+                               ghostnote::io::songToJson(back->song),
+                               ghostnote::io::songToJson(song)));
     }
 }
 

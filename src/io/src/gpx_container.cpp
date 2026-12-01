@@ -6,13 +6,13 @@
 // public specification; this reader follows the structure of the files.
 #include "gpx_container.hpp"
 
-#include <elara/io/result.hpp>
+#include <ghostnote/io/result.hpp>
 
 #include <algorithm>
 #include <format>
 #include <vector>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 namespace {
 
@@ -203,4 +203,4 @@ std::optional<std::string> GpxContainer::entry(std::string_view name) const {
     return findFile(fs.subspan(4), name);
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

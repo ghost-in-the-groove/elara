@@ -12,7 +12,7 @@
 #include <array>
 #include <functional>
 
-using elara::app::WindowState;
+using ghostnote::app::WindowState;
 
 namespace {
 

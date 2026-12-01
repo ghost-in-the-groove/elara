@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/performance.hpp>
-#include <elara/core/song.hpp>
-#include <elara/io/midi.hpp>
+#include <ghostnote/core/performance.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/midi.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -21,34 +21,34 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Accent;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Dynamic;
-using elara::core::Fraction;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pedal;
-using elara::core::PedalSpan;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Syllable;
-using elara::core::Tempo;
-using elara::core::TempoChange;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::TrackMix;
-using elara::core::Tuplet;
-using elara::io::exportMidi;
-using elara::io::ExportResult;
-using elara::io::importMidi;
-using elara::io::ImportResult;
-using elara::io::MidiOptions;
+using ghostnote::core::Accent;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Dynamic;
+using ghostnote::core::Fraction;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pedal;
+using ghostnote::core::PedalSpan;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Syllable;
+using ghostnote::core::Tempo;
+using ghostnote::core::TempoChange;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::TrackMix;
+using ghostnote::core::Tuplet;
+using ghostnote::io::exportMidi;
+using ghostnote::io::ExportResult;
+using ghostnote::io::importMidi;
+using ghostnote::io::ImportResult;
+using ghostnote::io::MidiOptions;
 
 namespace {
 
@@ -73,7 +73,7 @@ Song pianoSong(std::size_t measures) {
 }
 
 Track presetTrack(const char* id) {
-    return Track::fromPreset(*elara::core::findInstrumentPreset(id));
+    return Track::fromPreset(*ghostnote::core::findInstrumentPreset(id));
 }
 
 Beat noteBeat(Duration duration, int midi) {
@@ -207,7 +207,7 @@ Event metaText(std::int64_t tick, int type, const std::string& text) {
     return {tick, bytes({0xFF, type}) + varLength(static_cast<std::uint32_t>(text.size())) + text};
 }
 
-std::vector<Duration> durationsOf(const elara::core::Voice& voice) {
+std::vector<Duration> durationsOf(const ghostnote::core::Voice& voice) {
     std::vector<Duration> result;
     for (const Beat& beat : voice.beats) {
         result.push_back(beat.duration);
@@ -215,7 +215,7 @@ std::vector<Duration> durationsOf(const elara::core::Voice& voice) {
     return result;
 }
 
-std::vector<int> keysOf(const elara::core::Voice& voice) {
+std::vector<int> keysOf(const ghostnote::core::Voice& voice) {
     std::vector<int> result;
     for (const Beat& beat : voice.beats) {
         result.push_back(beat.notes.empty() ? -1 : beat.notes.front().pitch.midiNumber());
@@ -224,7 +224,7 @@ std::vector<int> keysOf(const elara::core::Voice& voice) {
 }
 
 // "v0: 4 C4, 8 D4 | v1: ..." for failure messages.
-std::string describe(const elara::core::Measure& measure) {
+std::string describe(const ghostnote::core::Measure& measure) {
     std::string text;
     for (std::size_t v = 0; v < measure.voices.size(); ++v) {
         if (measure.voices[v].isEmpty()) {
@@ -252,7 +252,7 @@ using Played = std::tuple<std::size_t, Fraction, Fraction, int, int>;
 
 std::vector<Played> played(const Song& song) {
     std::vector<Played> result;
-    for (const auto& note : elara::core::soundingNotes(song)) {
+    for (const auto& note : ghostnote::core::soundingNotes(song)) {
         const bool drums = song.track(note.track).instrument().kind == InstrumentKind::Percussion;
         result.emplace_back(note.track, note.start, drums ? Fraction(0) : note.length, note.key,
                             note.velocity);
@@ -265,7 +265,7 @@ std::vector<Played> played(const Song& song) {
 // staff (drums: hands and feet), chords, ties, rests, tuplets on beats, meter,
 // key and tempo changes.
 Song randomSong(std::uint32_t seed) {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     std::mt19937 random(seed);
     const auto pick = [&random](int low, int high) {
         return std::uniform_int_distribution<int>(low, high)(random);
@@ -478,7 +478,7 @@ TEST_CASE("MIDI export plays a triplet feel's pairs long and short", "[io][midi]
     // ADR-0104: two swung eighths and a quarter, exact at 960 ticks a quarter;
     // read back, the pair is the triplet quarter and eighth it was played as.
     Song song = pianoSong(1);
-    song.measureHeader(0).tripletFeel = elara::core::TripletFeel::Eighth;
+    song.measureHeader(0).tripletFeel = ghostnote::core::TripletFeel::Eighth;
     const Duration eighth(NoteValue::Eighth);
     song.track(0).staff(0).measure(0).voices[0].beats = {noteBeat(eighth, 60), noteBeat(eighth, 62),
                                                          noteBeat(Duration(NoteValue::Quarter), 64),
@@ -499,7 +499,7 @@ TEST_CASE("MIDI export swings the pedal and mix changes as it swings notes", "[i
     // plays it (audio::Sequence): the pedal and a mix change on the second
     // eighth of a swung pair come with that eighth, at two thirds of a quarter.
     Song song = pianoSong(1);
-    song.measureHeader(0).tripletFeel = elara::core::TripletFeel::Eighth;
+    song.measureHeader(0).tripletFeel = ghostnote::core::TripletFeel::Eighth;
     const Duration eighth(NoteValue::Eighth);
     auto& beats = song.track(0).staff(0).measure(0).voices[0].beats;
     beats = {noteBeat(eighth, 60), noteBeat(eighth, 62), noteBeat(Duration(NoteValue::Quarter), 64),
@@ -539,13 +539,13 @@ TEST_CASE("MIDI export lists what MIDI cannot hold", "[io][midi]") {
     const std::size_t guitar = song.addTrack(presetTrack("electric-guitar"));
     auto& staff = song.track(guitar).staff(0);
     Note bent = staff.frettedNote(2, 7);
-    bent.effects.bend = elara::core::BendCurve::bend(200);
+    bent.effects.bend = ghostnote::core::BendCurve::bend(200);
     Note muted = staff.frettedNote(6, 0);
     muted.effects.palmMute = true;
     staff.measure(1).voices[0].beats = {
         Beat{.duration = Duration(NoteValue::Half), .notes = {bent}},
         Beat{.duration = Duration(NoteValue::Half), .notes = {muted}}};
-    staff.measure(1).voices[0].beats[1].graces = {elara::core::Grace{
+    staff.measure(1).voices[0].beats[1].graces = {ghostnote::core::Grace{
         .duration = Duration(NoteValue::Eighth), .notes = {staff.frettedNote(6, 2)}}};
     song.addTrack(Track(
         "Banjo", Instrument{.name = "Banjo", .kind = InstrumentKind::Fretted, .midiProgram = 105},
@@ -624,7 +624,7 @@ TEST_CASE("MIDI export plays what fermatas hold at a slower tempo", "[io][midi]"
     Song song = pianoSong(2);
     auto& staff = song.track(0).staff(0);
     Beat held = noteBeat(Duration(NoteValue::Half), 64);
-    held.effects.fermata = elara::core::Fermata::Normal;
+    held.effects.fermata = ghostnote::core::Fermata::Normal;
     staff.measure(0).voices[0].beats = {noteBeat(Duration(NoteValue::Quarter), 60),
                                         noteBeat(Duration(NoteValue::Quarter), 62), held};
     staff.measure(1).voices[0].beats = {noteBeat(Duration(NoteValue::Whole), 65)};
@@ -676,7 +676,7 @@ TEST_CASE("MIDI export writes repeats and jumps as they are played", "[io][midi]
     const Song& played = imported->song;
     REQUIRE(played.measureCount() == 6); // 1, 2, first ending, 1, 2, second ending
     std::vector<std::pair<Fraction, int>> notes;
-    for (const auto& note : elara::core::soundingNotes(played)) {
+    for (const auto& note : ghostnote::core::soundingNotes(played)) {
         notes.emplace_back(note.start, note.key);
     }
     CHECK(notes == std::vector<std::pair<Fraction, int>>{{Fraction(0), 60},
@@ -757,19 +757,19 @@ TEST_CASE("MIDI export gives drums channel 10 and skips it for other tracks", "[
 }
 
 TEST_CASE("MIDI files are written atomically", "[io][midi]") {
-    const auto folder = std::filesystem::temp_directory_path() / "elara-midi-test";
+    const auto folder = std::filesystem::temp_directory_path() / "ghostnote-midi-test";
     std::filesystem::remove_all(folder);
     std::filesystem::create_directories(folder);
     Song song = pianoSong(1);
     song.track(0).staff(0).measure(0).voices[0].beats = {noteBeat(Duration(NoteValue::Whole), 64)};
     const auto path = folder / "song.mid";
-    CHECK(elara::io::exportMidiFile(song, path).empty());
-    const auto imported = elara::io::importMidiFile(path);
+    CHECK(ghostnote::io::exportMidiFile(song, path).empty());
+    const auto imported = ghostnote::io::importMidiFile(path);
     REQUIRE(imported.has_value());
     CHECK(keysOf(imported->song.track(0).staff(0).measure(0).voices[0]) == std::vector<int>{64});
     CHECK_FALSE(std::filesystem::exists(folder / "song.mid.saving"));
     const auto missing = folder / "no-such-folder" / "song.mid";
-    CHECK_THROWS_AS(elara::io::exportMidiFile(song, missing), std::runtime_error);
+    CHECK_THROWS_AS(ghostnote::io::exportMidiFile(song, missing), std::runtime_error);
     CHECK_FALSE(std::filesystem::exists(missing));
     std::filesystem::remove_all(folder);
 }
@@ -925,7 +925,7 @@ TEST_CASE("MIDI import quantizes played music to the written rhythm", "[io][midi
 }
 
 // The dynamic, accent and ghost flag of each note of a voice, in order.
-std::vector<std::tuple<Dynamic, Accent, bool>> loudnessOf(const elara::core::Voice& voice) {
+std::vector<std::tuple<Dynamic, Accent, bool>> loudnessOf(const ghostnote::core::Voice& voice) {
     std::vector<std::tuple<Dynamic, Accent, bool>> result;
     for (const Beat& beat : voice.beats) {
         for (const Note& note : beat.notes) {
@@ -948,7 +948,7 @@ std::vector<Event> quartersAt(const std::vector<int>& velocities) {
 }
 
 TEST_CASE("MIDI import keeps velocities written from dynamics note by note", "[io][midi]") {
-    // Elara's own velocities, and others' within two of them (pp 33, p 49, fff 126).
+    // Ghostnote's own velocities, and others' within two of them (pp 33, p 49, fff 126).
     const auto imported =
         importMidi(bytesOf(smf(0, 96, {quartersAt({48, 80, 112, 96, 33, 49, 126, 64})})));
     REQUIRE(imported.has_value());
@@ -1124,8 +1124,8 @@ TEST_CASE("MIDI import reads each channel's volume and pan into its track's mix 
     REQUIRE(song.trackCount() == 2);
     CHECK(song.track(0).mix() == TrackMix{.volume = 1.0, .pan = -1.0});
     CHECK(song.track(1).mix() == TrackMix{.volume = TrackMix::kDefaultVolume, .pan = 1.0});
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     CHECK(song.track(0).mixChanges() ==
           std::vector<MixChange>{
               {.measure = 0, .offset = Fraction(3, 4), .parameter = MixParameter::Pan}});
@@ -1146,8 +1146,8 @@ TEST_CASE("MIDI export writes sound changes as program changes, and reads them b
           "[io][midi]") {
     // ADR-0208: each before the notes struck with it, every time its measure
     // is played.
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     Song song = pianoSong(3);
     for (std::size_t m = 0; m < 3; ++m) {
         song.track(0).staff(0).measure(m).voices[0].beats = {
@@ -1179,8 +1179,8 @@ TEST_CASE("MIDI export writes sound changes as program changes, and reads them b
 }
 
 TEST_CASE("MIDI export writes mix changes as controllers, and reads them back", "[io][midi]") {
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     Song song = pianoSong(3);
     for (std::size_t m = 0; m < 3; ++m) {
         song.track(0).staff(0).measure(m).voices[0].beats = {
@@ -1271,8 +1271,8 @@ TEST_CASE("MIDI import lists what the model cannot hold", "[io][midi]") {
 TEST_CASE("MIDI import keeps a channel's later programs as its sound changes", "[io][midi]") {
     // ADR-0208: the last program before the channel's first note is its
     // instrument's; one after changes its sound from there, unless it keeps it.
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     const std::vector<Event> events{
         program(0, 0, 24), program(0, 0, 25), // the second counts
         on(0, 0, 60),      off(480, 0, 60),   program(480, 0, 29),
@@ -1409,7 +1409,7 @@ TEST_CASE("MIDI import counts a warning of tracks with the same name once", "[io
 
 // The first verse of each beat, "-" after a syllable joined to the next and
 // "_" after a held one; "" for a beat that sings nothing.
-std::vector<std::string> lyricsOf(const elara::core::Voice& voice, std::size_t verse = 0) {
+std::vector<std::string> lyricsOf(const ghostnote::core::Voice& voice, std::size_t verse = 0) {
     std::vector<std::string> out;
     for (const Beat& beat : voice.beats) {
         std::string text;
@@ -1485,12 +1485,12 @@ TEST_CASE("MIDI export sings each pass of a repeat with its verse", "[io][midi][
     auto& staff = song.track(0).staff(0);
     auto& first = staff.measure(0).voices[0].beats;
     first = {noteBeat(Duration(NoteValue::Half), 60), noteBeat(Duration(NoteValue::Half), 62)};
-    first[0].lyrics = elara::core::SharedOptional(Verses{{.text = "one"}, {.text = "two"}});
+    first[0].lyrics = ghostnote::core::SharedOptional(Verses{{.text = "one"}, {.text = "two"}});
     auto& second = staff.measure(1).voices[0].beats;
     second = {noteBeat(Duration(NoteValue::Half), 64), noteBeat(Duration(NoteValue::Half), 65)};
-    second[0].lyrics = elara::core::SharedOptional(Verses{{.text = "end", .hyphen = true}});
+    second[0].lyrics = ghostnote::core::SharedOptional(Verses{{.text = "end", .hyphen = true}});
     second[1].lyrics =
-        elara::core::SharedOptional(Verses{{.text = "ing", .extend = true}, {.text = "x"}});
+        ghostnote::core::SharedOptional(Verses{{.text = "ing", .extend = true}, {.text = "x"}});
     song.measureHeader(0).repeatStart = true;
     song.measureHeader(0).repeatTimes = 2;
 
@@ -1576,21 +1576,23 @@ TEST_CASE("MIDI import leaves the text events of other files alone", "[io][midi]
 
 TEST_CASE("MIDI export names stored system and page breaks as left out", "[io][midi]") {
     // ADR-0152: only the native format keeps the layout adjustments.
-    using elara::core::LayoutScope;
-    using elara::core::MeasureLayouts;
-    elara::core::Song song;
+    using ghostnote::core::LayoutScope;
+    using ghostnote::core::MeasureLayouts;
+    ghostnote::core::Song song;
     song.appendMeasures(4);
-    song.addTrack(
-        elara::core::Track::fromPreset(*elara::core::findInstrumentPreset("electric-guitar")));
-    std::vector<elara::core::MeasureLayout> layouts(4);
-    layouts[0].breakBefore = elara::core::Break::Page; // before the first measure: means nothing
-    layouts[2].breakBefore = elara::core::Break::System;
-    song.setMeasureLayouts(elara::core::LayoutScope::song(), elara::core::MeasureLayouts(layouts));
-    layouts = std::vector<elara::core::MeasureLayout>(4);
-    layouts[1].breakBefore = elara::core::Break::Page;
-    layouts[3].breakBefore = elara::core::Break::Keep;
-    song.setMeasureLayouts(elara::core::LayoutScope::ofTrack(0),
-                           elara::core::MeasureLayouts(layouts));
+    song.addTrack(ghostnote::core::Track::fromPreset(
+        *ghostnote::core::findInstrumentPreset("electric-guitar")));
+    std::vector<ghostnote::core::MeasureLayout> layouts(4);
+    layouts[0].breakBefore =
+        ghostnote::core::Break::Page; // before the first measure: means nothing
+    layouts[2].breakBefore = ghostnote::core::Break::System;
+    song.setMeasureLayouts(ghostnote::core::LayoutScope::song(),
+                           ghostnote::core::MeasureLayouts(layouts));
+    layouts = std::vector<ghostnote::core::MeasureLayout>(4);
+    layouts[1].breakBefore = ghostnote::core::Break::Page;
+    layouts[3].breakBefore = ghostnote::core::Break::Keep;
+    song.setMeasureLayouts(ghostnote::core::LayoutScope::ofTrack(0),
+                           ghostnote::core::MeasureLayouts(layouts));
     const std::vector<std::string> warnings = exportMidi(song).warnings;
     CHECK(std::ranges::count(warnings, std::string("system and page breaks dropped (measure 3)")) ==
           1);

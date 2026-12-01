@@ -32,18 +32,18 @@ class Reading(unittest.TestCase):
         [read] = cases_from("""
             [[case]]
             name = "dump_song"
-            run = '--json dump {out}/song.elara'
+            run = '--json dump {out}/song.ghost'
             exit = 1
             stderr = 'error: .*'
             json_has = ['{"a":1}', '{"b":[2]}']
-            makes = 'song.elara'
+            makes = 'song.ghost'
             needs = ['cli_sfz']
             """)
         self.assertEqual(read.test, "cli.dump_song")
         self.assertEqual(read.exit, 1)
         self.assertEqual(read.stderr, ["error: .*"])
         self.assertEqual(read.json_has, ['{"a":1}', '{"b":[2]}'])
-        self.assertEqual((read.makes, read.needs), (["song.elara"], ["cli_sfz"]))
+        self.assertEqual((read.makes, read.needs), (["song.ghost"], ["cli_sfz"]))
 
     def test_refuses_what_is_not_a_case(self):
         refused = {
@@ -73,8 +73,8 @@ class Reading(unittest.TestCase):
 
 class Chaining(unittest.TestCase):
     def test_a_case_runs_after_the_case_that_makes_a_file_it_names(self):
-        maker = case(name="write", run="edit --out {out}/song.elara", makes=["song.elara"])
-        reader = case(name="read", run="dump {out}/song.elara", needs=["cli_sfz"])
+        maker = case(name="write", run="edit --out {out}/song.ghost", makes=["song.ghost"])
+        reader = case(name="read", run="dump {out}/song.ghost", needs=["cli_sfz"])
         folder = case(name="pages", run="render x --svg {out}/pages/p.svg", makes=["pages"])
         page = case(name="page", read="{out}/pages/p-1.svg")
         alone = case(name="alone", run="version")
@@ -90,13 +90,13 @@ class Chaining(unittest.TestCase):
                                     case(name="b", run="y", makes=["f"])])
 
     def test_generated_tests_carry_the_fixtures(self):
-        maker = case(name="write", run="edit --out {out}/s.elara", makes=["s.elara"])
-        reader = case(name="read", run="dump {out}/s.elara")
+        maker = case(name="write", run="edit --out {out}/s.ghost", makes=["s.ghost"])
+        reader = case(name="read", run="dump {out}/s.ghost")
         text = cli_cases.generate([maker, reader], pathlib.Path("/r/cli_cases.py"), pathlib.Path("/r/c.json"))
         self.assertIn("add_test(NAME cli.write COMMAND", text)
         self.assertIn("set_tests_properties(cli.write PROPERTIES FIXTURES_SETUP cli_case_write)", text)
         self.assertIn("set_tests_properties(cli.read PROPERTIES FIXTURES_REQUIRED [[cli_case_write]])", text)
-        self.assertIn('"$<TARGET_FILE:elara-cli>"', text)
+        self.assertIn('"$<TARGET_FILE:ghostnote-cli>"', text)
 
 
 class Matching(unittest.TestCase):
@@ -129,14 +129,14 @@ class Matching(unittest.TestCase):
         self.assertEqual(cli_cases.check(case(run="x", exit=2, output=["saved 3\nerror"]), outcome, VALUES), [])
 
     def test_placeholders_match_literally(self):
-        outcome = Outcome(exit=0, stdout='elara 1.2.3 {"file":"/o/a.elara"}')
-        self.assertEqual(cli_cases.check(case(run="x", stdout=["^elara {version}"]), outcome, VALUES), [])
-        self.assertNotEqual(cli_cases.check(case(run="x", stdout=["^elara {version}"]),
-                                            Outcome(exit=0, stdout="elara 1x2y3"), VALUES), [])
+        outcome = Outcome(exit=0, stdout='ghostnote 1.2.3 {"file":"/o/a.ghost"}')
+        self.assertEqual(cli_cases.check(case(run="x", stdout=["^ghostnote {version}"]), outcome, VALUES), [])
+        self.assertNotEqual(cli_cases.check(case(run="x", stdout=["^ghostnote {version}"]),
+                                            Outcome(exit=0, stdout="ghostnote 1x2y3"), VALUES), [])
 
     def test_json_of_stdout(self):
-        outcome = Outcome(exit=0, stdout='{"file":"/o/a.elara","song":{"tracks":[{"name":"A"}]}}\n')
-        self.assertEqual(cli_cases.check(case(run="x", json='{"file":"{out}/a.elara"}',
+        outcome = Outcome(exit=0, stdout='{"file":"/o/a.ghost","song":{"tracks":[{"name":"A"}]}}\n')
+        self.assertEqual(cli_cases.check(case(run="x", json='{"file":"{out}/a.ghost"}',
                                               json_has=['{"name":"A"}']), outcome, VALUES), [])
         self.assertEqual(cli_cases.check(case(run="x", json='{"song":{"tracks":[]}}'), outcome, VALUES),
                          ["json differs at $.song.tracks: expected 0 items, got 1"])
@@ -150,10 +150,10 @@ class Running(unittest.TestCase):
             fake = pathlib.Path(folder) / "fake_cli.py"
             fake.write_text("import sys, json\nprint(json.dumps(sys.argv[1:]))\nsys.exit(3)\n", encoding="utf-8")
             values = dict(VALUES, out=folder)
-            ran = cli_cases.execute(case(script=f'{fake.name} edit "add-track piano" {{out}}/s.elara'),
+            ran = cli_cases.execute(case(script=f'{fake.name} edit "add-track piano" {{out}}/s.ghost'),
                                     dict(values, src=folder), cli="unused")
             self.assertEqual(ran.exit, 3)
-            self.assertEqual(json.loads(ran.stdout), ["edit", "add-track piano", f"{folder}/s.elara"])
+            self.assertEqual(json.loads(ran.stdout), ["edit", "add-track piano", f"{folder}/s.ghost"])
 
     def test_reads_a_file_and_its_size(self):
         with tempfile.TemporaryDirectory() as folder:

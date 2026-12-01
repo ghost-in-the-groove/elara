@@ -99,7 +99,7 @@ and checks that every result is a song the native format accepts.
 
 ## Consequences
 
-- `elara-cli import song.txt` reads text tabs, with every guess in its
+- `ghostnote-cli import song.txt` reads text tabs, with every guess in its
   warnings; `openFile()` reads `.txt` too, so the app opens them.
 - The app's side is left for later: Edit ▸ Paste tablature, and the
   "Reading options" that would let the player change a guess (the time

@@ -2,22 +2,22 @@
 // Render subcommand: staves in standard notation, tablature or both, as the
 // notation engine lays them out on one line (ADR-0012) or on pages (ADR-0014),
 // printed as display lists or written as SVG.
-#include <elara/audio/sequence.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/io/compression.hpp>
-#include <elara/notation/caret.hpp>
-#include <elara/notation/cursor.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/font_outlines.hpp>
-#include <elara/notation/layout_issues.hpp>
-#include <elara/notation/layout_marks.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/pdf.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
-#include <elara/notation/staff_size.hpp>
-#include <elara/notation/svg.hpp>
-#include <elara/notation/symbol.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/compression.hpp>
+#include <ghostnote/notation/caret.hpp>
+#include <ghostnote/notation/cursor.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/font_outlines.hpp>
+#include <ghostnote/notation/layout_issues.hpp>
+#include <ghostnote/notation/layout_marks.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/pdf.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
+#include <ghostnote/notation/svg.hpp>
+#include <ghostnote/notation/symbol.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -39,7 +39,7 @@
 #include <system_error>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -903,7 +903,7 @@ void addRenderCommands(CLI::App& app, Context& context) {
         "render", "Lay out staves of a song in standard notation, tablature or both, on one line "
                   "or on pages: print the display list (glyphs, lines, beams, text and curves in "
                   "staff spaces) or write it as SVG or PDF");
-    render->add_option("file", options->file, "A .elara file or any file import reads")->required();
+    render->add_option("file", options->file, "A .ghost file or any file import reads")->required();
     auto* track = render->add_option("--track", options->track, "Track index (0 = first)")
                       ->capture_default_str();
     auto* staff = render->add_option("--staff", options->staff, "Staff index in the track")
@@ -995,8 +995,8 @@ void addRenderCommands(CLI::App& app, Context& context) {
                        "Also write a PDF document of every page (or of the line), the glyphs "
                        "drawn from the music font next to the metadata (Bravura.otf)");
     render->add_option("--metadata", options->metadata,
-                       "SMuFL metadata file (default: fonts/Bravura.json next to elara-cli)");
+                       "SMuFL metadata file (default: fonts/Bravura.json next to ghostnote-cli)");
     render->callback([&context, options] { context.exitCode = runRender(context.json, *options); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

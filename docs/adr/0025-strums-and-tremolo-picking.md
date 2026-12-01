@@ -50,5 +50,5 @@ then track, staff, voice and key. Songs without them skip that sort.
   tempo change inside the note does not change their spacing.
 - Pick strokes (`PickStroke`) on single notes still sound alike: the
   built-in synthesizer makes no difference between a down and an up stroke.
-- `elara-cli sequence --events` shows the spread and repeated attacks. The
+- `ghostnote-cli sequence --events` shows the spread and repeated attacks. The
   `cli.sequence_strums` test checks them on a test file.

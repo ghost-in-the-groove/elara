@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "recovery_store.hpp"
 
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include <QDir>
 #include <QFile>
@@ -19,11 +19,11 @@
 #include <system_error>
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
-constexpr char kSongExtension[] = "elara";  // the song
+constexpr char kSongExtension[] = "ghost";  // the song
 constexpr char kSourceExtension[] = "json"; // where it came from
 constexpr char kLockExtension[] = "lock";   // held by the run that writes it
 // Added to the files a write prepares before renaming them into place.
@@ -210,4 +210,4 @@ RecoveryStore::Taken::iterator RecoveryStore::takenCopy(const QString& file) {
     return taken;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

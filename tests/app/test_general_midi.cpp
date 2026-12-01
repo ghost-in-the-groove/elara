@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The General MIDI sounds as the interface names them (ADR-0206).
-#include <elara/core/instrument.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include "general_midi.hpp"
 #include <QString>
@@ -8,9 +8,9 @@
 #include <QVariantMap>
 #include <catch2/catch_test_macros.hpp>
 
-using elara::app::generalMidiSounds;
-using elara::app::soundFamily;
-using elara::app::soundName;
+using ghostnote::app::generalMidiSounds;
+using ghostnote::app::soundFamily;
+using ghostnote::app::soundName;
 
 namespace {
 
@@ -24,8 +24,8 @@ TEST_CASE("general MIDI: the interface names every program as the core does") {
     // Without a translation the names are the core's, so the two tables agree.
     for (int program = 0; program < 128; ++program) {
         INFO(program);
-        CHECK(soundName(program) == latin1(elara::core::generalMidiName(program)));
-        CHECK(soundFamily(program) == latin1(elara::core::generalMidiFamily(program)));
+        CHECK(soundName(program) == latin1(ghostnote::core::generalMidiName(program)));
+        CHECK(soundFamily(program) == latin1(ghostnote::core::generalMidiFamily(program)));
     }
     CHECK(soundName(-1).isEmpty());
     CHECK(soundName(128).isEmpty());

@@ -3,7 +3,7 @@
 // document: a file holds the song as it was when its save started, an edit
 // made meanwhile stays unsaved, and a copy holds the unsaved changes until
 // they are undone.
-#include <elara/io/native_format.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "recovery_store.hpp"
 #include "score_document.hpp"
@@ -22,8 +22,8 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
 
 template <typename Done>
 bool settle(Done done) {
@@ -37,7 +37,7 @@ bool settle(Done done) {
 
 // The title a song file holds, empty if it does not read.
 std::string titleIn(const QString& file) {
-    const auto song = elara::io::loadNative(std::filesystem::path(file.toStdU16String()));
+    const auto song = ghostnote::io::loadNative(std::filesystem::path(file.toStdU16String()));
     return song ? song->info().title : std::string();
 }
 
@@ -70,7 +70,7 @@ TEST_CASE(
     // Before the save can be done: its result comes through the event loop.
     score.setSongTitle(QStringLiteral("Edited while saving"));
     REQUIRE(saves.finished());
-    const QString file = folder.filePath(QStringLiteral("saved.elara"));
+    const QString file = folder.filePath(QStringLiteral("saved.ghost"));
     CHECK(*saves.saved);
     CHECK_FALSE(score.saving());
     CHECK(score.source() == QUrl::fromLocalFile(file));
@@ -96,7 +96,7 @@ TEST_CASE("saving: a save that ends after another song replaced the one it wrote
     score.newSong(QStringLiteral("electric-guitar"));
     REQUIRE(saves.finished());
     CHECK(*saves.saved);
-    CHECK(titleIn(folder.filePath(QStringLiteral("replaced.elara"))) == "Replaced");
+    CHECK(titleIn(folder.filePath(QStringLiteral("replaced.ghost"))) == "Replaced");
     CHECK(score.source().isEmpty());
     CHECK_FALSE(score.modified());
 }
@@ -107,7 +107,7 @@ TEST_CASE("saving: the recovery copy holds the song's unsaved changes, and goes 
     SongToEdit song("new");
     ScoreDocument& score = song.score;
     score.setRecoveryFolder(folder.path());
-    const elara::app::RecoveryStore* store = score.recovery();
+    const ghostnote::app::RecoveryStore* store = score.recovery();
     REQUIRE(store != nullptr);
     bool written = false;
     QObject::connect(&score, &ScoreDocument::recoveryWritten, [&written] { written = true; });

@@ -5,9 +5,9 @@
   "Voice: chord symbols between beats dropped (measure 4)"
  ],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Lead Sheet",
    "music": "Ghost in the Groove",

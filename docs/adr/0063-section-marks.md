@@ -26,7 +26,7 @@ printed.
 ## Consequences
 
 - A section reads at a glance where it starts, in every view that draws the
-  first staff's marks: pages, the continuous view and `elara-cli render`.
+  first staff's marks: pages, the continuous view and `ghostnote-cli render`.
 - A system with sections is taller by one line of boxes; systems without them
   are unchanged.
 - The name is written as given; a long name makes a wide box.

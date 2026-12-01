@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-// The app icon (ADR-0064): drawn from icons/elara.svg at build time and packed
+// The app icon (ADR-0064): drawn from icons/ghostnote.svg at build time and packed
 // as the icon of the window, the Windows executable and the macOS bundle.
 
 #include <QByteArray>
@@ -10,7 +10,7 @@
 #include <array>
 #include <span>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The sizes the build draws the icon at, in pixels: the window takes those up
 /// to 256, the Windows icon file too, and the macOS one those it names.
@@ -29,4 +29,4 @@ inline constexpr std::array<int, 9> kIconSizes{16, 24, 32, 48, 64, 128, 256, 512
 /// density); sizes macOS has no name for are left out.
 [[nodiscard]] QByteArray icnsFile(std::span<const QImage> images);
 
-} // namespace elara::app
+} // namespace ghostnote::app

@@ -5,7 +5,7 @@
 // palette of their own (EffectsPalette).
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Item {
     id: root

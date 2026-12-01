@@ -1,4 +1,4 @@
-# Pinned to clang-format 23 (LLVM 23). scripts/elara.py doctor checks the version.
+# Pinned to clang-format 23 (LLVM 23). scripts/ghostnote.py doctor checks the version.
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: Latest
@@ -18,7 +18,7 @@ FixNamespaceComments: true
 IncludeBlocks: Regroup
 IncludeCategories:
   # The header that matches the source file is placed first automatically.
-  - Regex: '^<elara/'
+  - Regex: '^<ghostnote/'
     Priority: 1
   - Regex: '^<(Q|qq|CLI/|catch2/|juce_)'
     Priority: 2

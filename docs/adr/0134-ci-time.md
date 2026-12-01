@@ -21,7 +21,7 @@ Behind those numbers:
 - **Tests.** Every job built and tested the debug preset. On Windows that means
   Qt's debug DLLs and the debug C runtime: each app smoke test took 17 to 25 s
   there and 3 s on Linux, and the tests used 470 s of CPU. On macOS, whose Qt
-  is a release build anyway, Elara's own unoptimised code still took 423 s of
+  is a release build anyway, Ghostnote's own unoptimised code still took 423 s of
   CPU; `notation.Laying` alone took 19 s.
 - **vcpkg.** Each job cloned vcpkg's whole history to check out the baseline.
   Its install then downloaded and unpacked the CMake it requires (15 s on

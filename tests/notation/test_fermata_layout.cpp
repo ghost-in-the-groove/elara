@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Fermatas over the beats that hold one (ADR-0085).
-#include <elara/core/effects.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tuning.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tuning.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -22,29 +22,29 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Fermata;
-using elara::core::FretPosition;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutStaff;
-using elara::notation::layoutSystem;
-using elara::notation::Role;
-using elara::notation::StaffBox;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Fermata;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutStaff;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffBox;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
 
 namespace {
 
@@ -53,8 +53,8 @@ constexpr double kGap = 0.5; // between a fermata and the ink or staff by it
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -185,7 +185,7 @@ TEST_CASE("Fermatas: over the standard notation, or over tablature shown alone",
     REQUIRE(tabMarks.size() == 1);
     CHECK(bottom(tabMarks[0]) < tab.staves.front().y);
     const auto frets =
-        std::ranges::find(tab.texts, Role::FretNumber, &elara::notation::TextItem::role);
+        std::ranges::find(tab.texts, Role::FretNumber, &ghostnote::notation::TextItem::role);
     REQUIRE(frets != tab.texts.end());
     CHECK_THAT(centre(tabMarks[0]), WithinAbs(frets->origin.x, 0.3));
 }

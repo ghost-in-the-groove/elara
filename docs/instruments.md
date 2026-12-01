@@ -1,6 +1,6 @@
 # Instruments
 
-How Elara models instruments, and what each family needs. The model is
+How Ghostnote models instruments, and what each family needs. The model is
 described in ADR-0004; this page is the plan for supporting each family.
 
 ## Principle: instruments are data

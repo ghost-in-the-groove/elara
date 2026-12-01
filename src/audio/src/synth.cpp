@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The built-in synthesizer (ADR-0018).
-#include <elara/audio/synth.hpp>
-#include <elara/core/instrument.hpp>
+#include <ghostnote/audio/synth.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -885,4 +885,4 @@ void Synth::renderBlock(std::span<float> out) noexcept {
     }
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

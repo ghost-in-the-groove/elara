@@ -10,7 +10,7 @@ index 5b972d2..8c9251c 100644
 -    range->ignore = FALSE;
 +    /* Reset the 'ignore' request, only when made: the zones of a SoundFont
 +     * that several synthesizers share are read on several threads
-+     * (patched for Elara). */
++     * (patched for Ghostnote). */
 +    if(ignore_zone)
 +    {
 +        range->ignore = FALSE;
@@ -30,7 +30,7 @@ index 5b972d2..8c9251c 100644
 +                    /* Without the file, the sample is disabled like one that
 +                     * cannot be read, and the preset's other samples are still
 +                     * counted, as unload_preset_samples() expects
-+                     * (patched for Elara). */
++                     * (patched for Ghostnote). */
 +                    if(sffile != NULL
 +                            && fluid_defsfont_load_sampledata(defsfont, sffile, sample) == FLUID_OK)
                      {
@@ -47,7 +47,7 @@ index 56904fb..dc9b3f7 100644
 -#define fluid_sample_incr_ref(_sample) { (_sample)->refcount++; }
 +/* Synthesizers that share a SoundFont start and end voices of the same
 + * samples on different threads, so a sample's count of voices changes
-+ * atomically (patched for Elara). */
++ * atomically (patched for Ghostnote). */
 +#if defined(_MSC_VER)
 +#include <intrin.h>
 +#define fluid_sample_refcount_add(_sample, _n) \

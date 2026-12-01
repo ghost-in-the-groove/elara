@@ -5,7 +5,7 @@
 
 ## Context
 
-The guitars play SFZ instruments through Elara's own sampler (ADR-0066), which
+The guitars play SFZ instruments through Ghostnote's own sampler (ADR-0066), which
 bends each note on its own and maps palm mutes, dead notes, harmonics and
 legato to a library's samples (ADR-0068, ADR-0070). But a new install has no
 SFZ instrument: the user must find one with a licence they can use, download
@@ -24,20 +24,20 @@ files of 2.9 MB. The sampler reads it with no unknown opcode but `width`, in
 SFZ instrument the guitars can play; MuseScore General stays the starting
 sound (ADR-0069).**
 
-- `elara.py package` downloads the instrument, its licence and its 13 samples
+- `ghostnote.py package` downloads the instrument, its licence and its 13 samples
   file by file from the library's repository at a pinned commit into
   `build/downloads/guitar-sfz`, checks each against a pinned SHA-256 digest,
-  and configures the release build with `ELARA_GUITAR_SFZ_DIR`. The SFZ file
+  and configures the release build with `GHOSTNOTE_GUITAR_SFZ_DIR`. The SFZ file
   is saved as `FreePats Clean Guitar.sfz`, the name the app shows. The
   repository holds none of the files; CI keeps the folder in its cache.
   `--no-guitar-sfz` packs without it, with no download.
-- CMake installs that folder as `share/elara/sfz/freepats-clean-guitar` next to
+- CMake installs that folder as `share/ghostnote/sfz/freepats-clean-guitar` next to
   `bin` (Windows, Linux, the AppImage) and `Resources/sfz/freepats-clean-guitar`
   in the macOS bundle. The app takes the first SFZ file of the first folder
   there (`includedGuitarSfz()`), so each instrument keeps its samples in a
   folder of its own.
 - "Use the included guitar" in the menu plays the guitars through it, kept for
-  the next start like any SFZ instrument chosen. `elara --included-guitar-sfz`
+  the next start like any SFZ instrument chosen. `ghostnote --included-guitar-sfz`
   does the same from the command line, or fails with a message when the build
   has none. The package smoke test plays a guitar song through it from the
   installed tree.

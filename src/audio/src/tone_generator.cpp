@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/tone_generator.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 constexpr double kTwoPi = 2.0 * std::numbers::pi;
@@ -64,4 +64,4 @@ float peakLevel(std::span<const float> samples) noexcept {
     return peak;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

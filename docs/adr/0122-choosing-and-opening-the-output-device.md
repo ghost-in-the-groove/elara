@@ -5,7 +5,7 @@
 
 ## Context
 
-Elara played through the system's default output device, the first device of
+Ghostnote played through the system's default output device, the first device of
 the first driver type JUCE lists. Nothing in the app or the CLI chose another.
 On a laptop with a monitor attached by HDMI or DisplayPort, Windows often makes
 the monitor's audio the default; with no speakers in the monitor, Play played
@@ -19,7 +19,7 @@ not answer for that time. ADR-0112 moved preparing the player to a worker but
 left this first Play on the interface thread.
 
 JUCE needs COM on Windows, and starts it only on its message thread, which in
-Elara is the interface thread (`SystemAudio` sets up the JUCE runtime where it
+Ghostnote is the interface thread (`SystemAudio` sets up the JUCE runtime where it
 is made). JUCE's device manager is not safe to use from two threads at once.
 
 ## Decision

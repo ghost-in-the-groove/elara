@@ -1,6 +1,6 @@
-# elara_notation
+# ghostnote_notation
 
-The notation engine (ADR-0011): it turns the `elara_core` model into what a
+The notation engine (ADR-0011): it turns the `ghostnote_core` model into what a
 reader sees. Lengths are in staff spaces; renderers (the app's Qt scene graph,
 SVG and PDF) choose how big a staff space is.
 
@@ -18,11 +18,11 @@ SVG and PDF) choose how big a staff space is.
 | `symbol.hpp` | Picking a symbol with the pointer (ADR-0130): `symbolAt()` gives the symbol of the roles asked for that is drawn at a point, or within `kPickSlack` of it: its role, the measure it was laid out for, the box round its ink (a text's where layout and the layout issues assume it is) and the staff it is on. A symbol is everything of one role drawn together for one measure (the sharps of a key signature, the note and the number of a tempo mark), or, for chord symbols and beat texts, the items layout numbered as one (`SymbolNumber`) for a beat. `kEditedRoles` are the ones that are edited where they are drawn. |
 | `layout_marks.hpp` | Where laid-out pages hold layout adjustments (ADR-0152): `layoutMarks()` gives each `LayoutMark`, room before a column as the layout reads it, a measure's spacing, a system or page break or a keep, standing on the top of its system's ink, from the page's boxes and the song; nothing is laid out. |
 | `layout_issues.hpp` | What laid-out pages could not keep (ADR-0150): `layoutIssues()` and `overlaps()` give each `LayoutIssue`, ink of two roles that must never touch (`mustNotTouch()`: noteheads, accidentals, fret numbers, syllables, chord names, dynamics) going into each other by more than `kOverlapTolerance`, or a measure wider than the page, and a system that starts at a measure kept with the one before (`keepBroken`, ADR-0152). A sweep per system over finished pages; layout is not changed. |
-| `smufl.hpp` | SMuFL music fonts: `Glyph`, the symbols Elara draws, with their SMuFL names and code points (`glyphName()`, `codepoint()`, `glyphNamed()`); `EngravingFont`, read from a font's SMuFL metadata (`fromMetadata()`, `fromMetadataFile()`), with each glyph's bounding box, advance width and anchors (`metrics()`) and the font's engraving defaults (`defaults()`). |
+| `smufl.hpp` | SMuFL music fonts: `Glyph`, the symbols Ghostnote draws, with their SMuFL names and code points (`glyphName()`, `codepoint()`, `glyphNamed()`); `EngravingFont`, read from a font's SMuFL metadata (`fromMetadata()`, `fromMetadataFile()`), with each glyph's bounding box, advance width and anchors (`metrics()`) and the font's engraving defaults (`defaults()`). |
 
 The build downloads Bravura (the SMuFL reference font, SIL OFL 1.1) and puts
 `Bravura.json`, `Bravura.otf` and the licence in `bin/fonts/` next to the
-executables (`cmake/ElaraDependencies.cmake`). Code points are checked against
+executables (`cmake/GhostnoteDependencies.cmake`). Code points are checked against
 the SMuFL specification's glyph list before a glyph is added to the enum.
 
 Engraving rules (spacing, stems, beams, accidentals) and their constants are
@@ -34,9 +34,9 @@ system (`system_layout.cpp`) gives them; `page_layout.cpp` measures every
 measure, picks the line breaks and stacks the systems; tuplets are in ADR-0040.
 Incremental relayout comes next in milestone 3 (`docs/roadmap.md`).
 
-- **May depend on:** `elara_core`, the standard library (threads included) and
+- **May depend on:** `ghostnote_core`, the standard library (threads included) and
   yyjson (private: it never appears in public headers).
-- **Must not include:** Qt, JUCE, `elara_io`, `elara_audio`.
+- **Must not include:** Qt, JUCE, `ghostnote_io`, `ghostnote_audio`.
 
-Public headers live in `include/elara/notation/`, sources in `src/`, tests in
+Public headers live in `include/ghostnote/notation/`, sources in `src/`, tests in
 `tests/notation/`.

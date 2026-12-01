@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Releases of Elara (ADR-0138): the version the sources carry, the sections
+"""Releases of Ghostnote (ADR-0138): the version the sources carry, the sections
 of CHANGELOG.md, and a release prepared in the sources.
 
 Nothing here tags, pushes or publishes. A release is drafted by
 .github/workflows/release.yml from a version tag and published by hand
-(docs/releasing.md). `scripts/elara.py release` runs these:
+(docs/releasing.md). `scripts/ghostnote.py release` runs these:
 
     release version           the version, the same in CMakeLists.txt and vcpkg.json
     release notes [VERSION]   the changelog's section for VERSION (default: Unreleased)
@@ -23,7 +23,7 @@ UNRELEASED = "Unreleased"
 
 # A version is major.minor.patch, as CMake's project() holds it: no labels.
 _VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
-_CMAKE_VERSION = re.compile(r"(project\(\s*elara\s+VERSION\s+)([0-9][0-9.]*)")
+_CMAKE_VERSION = re.compile(r"(project\(\s*ghostnote\s+VERSION\s+)([0-9][0-9.]*)")
 _VCPKG_VERSION = re.compile(r'(\n\s*"version"\s*:\s*")([^"]*)(")')
 _HEADING = re.compile(r"^## +(.+?)[ \t]*$", re.MULTILINE)
 
@@ -42,7 +42,7 @@ def parse_version(text: str) -> tuple[int, int, int]:
 def cmake_version(text: str) -> str:
     match = _CMAKE_VERSION.search(text)
     if match is None:
-        raise ReleaseError("CMakeLists.txt has no project(elara VERSION ...)")
+        raise ReleaseError("CMakeLists.txt has no project(ghostnote VERSION ...)")
     return match[2]
 
 

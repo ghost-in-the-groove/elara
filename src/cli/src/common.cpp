@@ -13,7 +13,7 @@
 #include <mach-o/dyld.h>
 #endif
 
-#include <elara/io/open.hpp>
+#include <ghostnote/io/open.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -23,7 +23,7 @@
 #include <iostream>
 #include <system_error>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 std::filesystem::path executableDirectory() {
 #if defined(_WIN32)
@@ -97,4 +97,4 @@ int usageError(std::string_view message) {
     return kExitUsage;
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

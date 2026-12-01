@@ -2,7 +2,7 @@
 // The menus, on the command bar: every command by name, with its keys.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 MenuBar {
     id: root

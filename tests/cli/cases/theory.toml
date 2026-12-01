@@ -1,4 +1,4 @@
-# End-to-end cases of elara-cli: music theory: pitches, keys, meters, frets, positions and rests.
+# End-to-end cases of ghostnote-cli: music theory: pitches, keys, meters, frets, positions and rests.
 # One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
 
 [[case]]

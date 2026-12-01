@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-#include <elara/audio/pedal.hpp>
+#include <ghostnote/audio/pedal.hpp>
 
 #include <QObject>
 #include <QString>
@@ -12,9 +12,9 @@
 
 #include <memory>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 class MidiInputPort;
-} // namespace elara::audio
+} // namespace ghostnote::audio
 
 /// QML bridge to a foot pedal through MIDI (ADR-0199): listens to the MIDI
 /// input chosen, learns which press asks for each action, and says when a
@@ -77,7 +77,7 @@ public:
 
     /// One message from the pedal: learned while learning, else the action
     /// it asks for, if any, is said by pressed().
-    void receive(const elara::audio::MidiMessage& message);
+    void receive(const ghostnote::audio::MidiMessage& message);
 
 signals:
     void rememberChanged();
@@ -94,8 +94,8 @@ private:
     void open();
     void save() const;
 
-    std::unique_ptr<elara::audio::MidiInputPort> port_; // made when first needed
-    elara::audio::PedalMap map_;
+    std::unique_ptr<ghostnote::audio::MidiInputPort> port_; // made when first needed
+    ghostnote::audio::PedalMap map_;
     QTimer poll_;
     QVariantList inputs_;
     QString input_;

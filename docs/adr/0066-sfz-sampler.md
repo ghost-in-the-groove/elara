@@ -1,4 +1,4 @@
-# 0066. SFZ instruments through Elara's own sampler
+# 0066. SFZ instruments through Ghostnote's own sampler
 
 - Status: Accepted
 - Date: 2026-11-25
@@ -15,7 +15,7 @@ Looking at sfizz before using it:
 - Its repository was archived in 2026 and has no maintained fork; it is not
   in vcpkg. Building it means carrying its bundled Abseil and a dozen other
   libraries, and every fix, on three compilers.
-- It plays one MIDI channel per synthesizer. Elara bends, slides and vibrates
+- It plays one MIDI channel per synthesizer. Ghostnote bends, slides and vibrates
   each note on its own (ADR-0023): the FluidSynth backend gives every note a
   channel of its own (ADR-0043). With sfizz each note would need a whole
   synthesizer, with its own copy of the samples' heads in memory.
@@ -24,11 +24,11 @@ What a guitar library needs of SFZ is small: regions picked by key, velocity,
 controllers, keyswitch and round robin, an envelope, loops, release samples,
 exclusive groups, and controllers at fixed values. The modulation sfizz adds
 (LFOs, curves, filters, effects) is what the libraries use for vibrato and
-expression, which Elara plays itself from the score.
+expression, which Ghostnote plays itself from the score.
 
 ## Decision
 
-**Elara plays SFZ with a sampler of its own, in `elara_audio`.** It needs
+**Ghostnote plays SFZ with a sampler of its own, in `ghostnote_audio`.** It needs
 only the standard library, like the built-in synthesizer, so no new target,
 dependency or guard rule.
 
@@ -36,7 +36,7 @@ dependency or guard rule.
   `<global>`, `<master>`, `<group>` and `<region>` headers, `#include`,
   `#define`, comments, sample paths with spaces and `default_path`. A region
   folds in the opcodes of the headers above it. Opcodes it does not play are
-  kept, each once with their numbers as "N", so `elara-cli sfz` can say what
+  kept, each once with their numbers as "N", so `ghostnote-cli sfz` can say what
   a library loses.
 - Played opcodes: key and velocity ranges, key centre, tune, transpose, pitch
   key tracking, volume, amplitude, velocity tracking and curve points,
@@ -54,7 +54,7 @@ dependency or guard rule.
   MIDI guitar or bass (`SfzTracks`), and leaves the others to the bank behind
   it, so instruments stack: a SoundFont, a bass library in front of it and a
   guitar library in front of both. The app offers one instrument for the
-  guitars and one for the basses; `elara-cli` takes `--sfz` as often as needed,
+  guitars and one for the basses; `ghostnote-cli` takes `--sfz` as often as needed,
   `guitars=FILE`, `basses=FILE` or `FILE` for every pitched track.
 - Its `TrackSound` has 64 voices made in advance. A note plays every region
   that matches it, read with four-point Hermite interpolation at the key's
@@ -64,8 +64,8 @@ dependency or guard rule.
   shorten and darken a note and harmonics soften it, as the built-in
   synthesizer does, since libraries map these touches in their own ways.
   Everything happens per frame, so the output never depends on block sizes.
-- `elara-cli render-audio --sfz` and `play --sfz` play a song with an SFZ
-  instrument, and `elara-cli sfz FILE` reports its regions, key range,
+- `ghostnote-cli render-audio --sfz` and `play --sfz` play a song with an SFZ
+  instrument, and `ghostnote-cli sfz FILE` reports its regions, key range,
   samples, memory, missing samples and opcodes not played.
 
 ## Consequences
@@ -75,7 +75,7 @@ dependency or guard rule.
   controller curves, pitch envelopes on controllers and pan: the first three
   are mostly idle at the controllers' default values, and a track is mono
   before the mixer places it.
-- Elara owns a sampler: a feature a library needs and the sampler lacks is
+- Ghostnote owns a sampler: a feature a library needs and the sampler lacks is
   ours to add, test first, as the voice and envelope tests do now.
 - Samples are held whole in memory as floats: a 500 MB library of 24-bit
   stereo WAV takes about 330 MB. Streaming from disk, FLAC and Ogg samples

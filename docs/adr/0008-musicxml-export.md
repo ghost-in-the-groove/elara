@@ -5,10 +5,10 @@
 
 ## Context
 
-MusicXML is how scores move between notation programs, so Elara must write it
+MusicXML is how scores move between notation programs, so Ghostnote must write it
 as well as read it (ADR-0007). Two forces pull on the writer: other programs
 must show a score a musician recognises (a guitar with its tablature, drums on
-a drum staff, transposing instruments in their written key), and Elara must be
+a drum staff, transposing instruments in their written key), and Ghostnote must be
 able to read its own output back without losing anything MusicXML can hold.
 The model (ADR-0004) is richer than MusicXML in a few guitar techniques, and
 poorer in many notation features, which do not exist in it yet.
@@ -86,7 +86,7 @@ on the number of threads (tested).
 
 ## Consequences
 
-- Elara scores open in other notation programs, and the round-trip tests make
+- Ghostnote scores open in other notation programs, and the round-trip tests make
   every importer or exporter change prove that nothing else was lost.
 - Writing the tablature twice roughly doubles the size of guitar parts; `.mxl`
   archives are the compact choice for large scores.
@@ -94,5 +94,5 @@ on the number of threads (tested).
   documented extension) can carry them. Notation features added to the model
   (lyrics, grace notes...) need both directions and a round-trip case, as
   repeats and alternate endings got (ADR-0016).
-- `elara-cli export <song.elara> <out.musicxml|.mxl>` writes the file and prints
+- `ghostnote-cli export <song.ghost> <out.musicxml|.mxl>` writes the file and prints
   the warnings.

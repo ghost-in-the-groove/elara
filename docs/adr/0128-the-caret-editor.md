@@ -39,7 +39,7 @@ the document: the song being edited, the caret, and a way to put an edit in.
 - What the song refuses is still told by the document's `editFailed`, so the
   window listens in one place.
 - The editor's texts are translated in its own context,
-  `elara::app::CaretEditor`; the translations moved with them.
+  `ghostnote::app::CaretEditor`; the translations moved with them.
 - `score_common.hpp` has what both classes need: the model's text as the
   interface's, the translated names, and what kind of staff a caret is on.
 

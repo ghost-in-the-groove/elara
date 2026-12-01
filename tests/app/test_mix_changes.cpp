@@ -4,9 +4,9 @@
 // made gradual and taken away as one undo step each that plays at once and
 // lays nothing out, the change a beat holds wherever it stands, the song
 // panel's lanes, and the caret taken to a change.
-#include <elara/core/fraction.hpp>
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "mix_changes.hpp"
 #include "score_document.hpp"
@@ -30,11 +30,11 @@
 namespace {
 
 using Catch::Matchers::WithinAbs;
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
-using elara::core::Fraction;
-using elara::core::MixChange;
-using elara::core::MixParameter;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
+using ghostnote::core::Fraction;
+using ghostnote::core::MixChange;
+using ghostnote::core::MixParameter;
 using Move = ScoreDocument::CaretMove;
 
 // What the mix popup shows of `parameter` ("volume" or "pan") at the caret.
@@ -177,7 +177,7 @@ TEST_CASE("mix changes: a beat holds the change in its time, wherever the change
     score.setInputValue(2);
     score.typeDigit(5);
     REQUIRE(song.laidOut());
-    elara::core::Song made = *score.song();
+    ghostnote::core::Song made = *score.song();
     REQUIRE(made.track(0).staff(0).measure(1).voices[0].beats.size() == 1);
     made.setMixChanges(0, {{.measure = 1,
                             .offset = Fraction(1, 4),
@@ -187,8 +187,8 @@ TEST_CASE("mix changes: a beat holds the change in its time, wherever the change
     QTemporaryDir folder;
     REQUIRE(folder.isValid());
     const std::filesystem::path file =
-        std::filesystem::path(folder.path().toStdWString()) / "pan.elara";
-    elara::io::saveNative(made, file);
+        std::filesystem::path(folder.path().toStdWString()) / "pan.ghost";
+    ghostnote::io::saveNative(made, file);
     score.open(QUrl::fromLocalFile(QString::fromStdWString(file.wstring())));
     REQUIRE(song.laidOut());
     REQUIRE(changesOf(score).size() == 1);
@@ -248,7 +248,7 @@ TEST_CASE("mix changes: a beat past the end of an overfull measure has no room f
 TEST_CASE("mix changes: the song panel's lanes draw a track's changes across the song") {
     SongToEdit song("fade.gp5");
     ScoreDocument& score = song.score;
-    const elara::core::Song& fade = *score.song();
+    const ghostnote::core::Song& fade = *score.song();
     REQUIRE(changesOf(score).size() == 2); // volume and pan, a quarter into the first measure
     const double x = 0.25 / fade.length().toDouble();
     const double start = fade.track(0).mix().volume;
@@ -293,18 +293,19 @@ TEST_CASE("mix changes: the song panel's lanes draw a track's changes across the
 }
 
 TEST_CASE("mix changes: a track's sound changes are not drawn or edited as lanes") {
-    elara::core::Song song;
-    song.addTrack(elara::core::Track::fromPreset(*elara::core::findInstrumentPreset("piano")));
+    ghostnote::core::Song song;
+    song.addTrack(
+        ghostnote::core::Track::fromPreset(*ghostnote::core::findInstrumentPreset("piano")));
     song.appendMeasures(2);
     song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4}});
-    CHECK_FALSE(elara::app::hasMixLane(song.track(0))); // ADR-0208
+    CHECK_FALSE(ghostnote::app::hasMixLane(song.track(0))); // ADR-0208
     song.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Program, .value = 4},
                            {.measure = 1, .value = 0.5}});
-    CHECK(elara::app::hasMixLane(song.track(0)));
-    CHECK(elara::app::laneParameter(QStringLiteral("volume")) == MixParameter::Volume);
-    CHECK(elara::app::laneParameter(QStringLiteral("pan")) == MixParameter::Pan);
-    CHECK_FALSE(elara::app::laneParameter(QStringLiteral("program")).has_value());
-    CHECK_FALSE(elara::app::laneParameter(QStringLiteral("reverb")).has_value());
+    CHECK(ghostnote::app::hasMixLane(song.track(0)));
+    CHECK(ghostnote::app::laneParameter(QStringLiteral("volume")) == MixParameter::Volume);
+    CHECK(ghostnote::app::laneParameter(QStringLiteral("pan")) == MixParameter::Pan);
+    CHECK_FALSE(ghostnote::app::laneParameter(QStringLiteral("program")).has_value());
+    CHECK_FALSE(ghostnote::app::laneParameter(QStringLiteral("reverb")).has_value());
 }
 
 TEST_CASE("mix changes: a sound chosen at the caret plays from its beat, named on the pages") {

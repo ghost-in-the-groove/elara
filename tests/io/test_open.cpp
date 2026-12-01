@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
-#include <elara/core/version.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/io/open.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/version.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/io/open.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <miniz.h>
@@ -18,18 +18,19 @@
 
 namespace {
 
-const std::filesystem::path kCorpus = ELARA_CORPUS_DIR;
+const std::filesystem::path kCorpus = GHOSTNOTE_CORPUS_DIR;
 
-// `song` in a native file as Elara 99.0.0 would save it.
-void saveAsNewer(const elara::core::Song& song, const std::filesystem::path& path) {
-    std::string json = elara::io::songToJson(song);
-    const std::string mine = std::format(R"("generator":"Elara {}")", elara::core::version());
+// `song` in a native file as Ghostnote 99.0.0 would save it.
+void saveAsNewer(const ghostnote::core::Song& song, const std::filesystem::path& path) {
+    std::string json = ghostnote::io::songToJson(song);
+    const std::string mine =
+        std::format(R"("generator":"Ghostnote {}")", ghostnote::core::version());
     const std::size_t at = json.find(mine);
     REQUIRE(at != std::string::npos);
-    json.replace(at, mine.size(), R"("generator":"Elara 99.0.0")");
+    json.replace(at, mine.size(), R"("generator":"Ghostnote 99.0.0")");
     mz_zip_archive zip{};
     REQUIRE(mz_zip_writer_init_heap(&zip, 0, 4096) != 0);
-    const std::string_view mime = elara::io::kNativeMimeType;
+    const std::string_view mime = ghostnote::io::kNativeMimeType;
     REQUIRE(mz_zip_writer_add_mem(&zip, "mimetype", mime.data(), mime.size(), 0) != 0);
     REQUIRE(mz_zip_writer_add_mem(&zip, "song.json", json.data(), json.size(),
                                   static_cast<mz_uint>(MZ_DEFAULT_LEVEL)) != 0);
@@ -49,7 +50,7 @@ TEST_CASE("Open: every format by its extension", "[io]") {
          {"gp/guitar-techniques.gp", "gp/duet.gpx", "gp/techniques.gp5", "gp/quartet.gp4",
           "gp/melody.gp3", "musicxml/melody.musicxml", "midi/drums.mid", "text/riff.txt"}) {
         INFO(file);
-        const auto opened = elara::io::openFile(kCorpus / file);
+        const auto opened = ghostnote::io::openFile(kCorpus / file);
         REQUIRE(opened.has_value());
         CHECK(opened->song.trackCount() > 0);
         CHECK(opened->song.measureCount() > 0);
@@ -57,58 +58,58 @@ TEST_CASE("Open: every format by its extension", "[io]") {
 }
 
 TEST_CASE("Open: native files, and extensions in any case", "[io]") {
-    const auto imported = elara::io::openFile(kCorpus / "gp/band.gp");
+    const auto imported = ghostnote::io::openFile(kCorpus / "gp/band.gp");
     REQUIRE(imported.has_value());
-    const auto native = std::filesystem::temp_directory_path() / "elara-open-test.ELARA";
-    elara::io::saveNative(imported->song, native);
-    const auto opened = elara::io::openFile(native);
+    const auto native = std::filesystem::temp_directory_path() / "ghostnote-open-test.GHOST";
+    ghostnote::io::saveNative(imported->song, native);
+    const auto opened = ghostnote::io::openFile(native);
     REQUIRE(opened.has_value());
     CHECK(opened->song == imported->song);
     CHECK(opened->warnings.empty());
     std::filesystem::remove(native);
 }
 
-TEST_CASE("Open: a native file from a newer Elara says what saving here loses", "[io]") {
-    const auto imported = elara::io::openFile(kCorpus / "gp/band.gp");
+TEST_CASE("Open: a native file from a newer Ghostnote says what saving here loses", "[io]") {
+    const auto imported = ghostnote::io::openFile(kCorpus / "gp/band.gp");
     REQUIRE(imported.has_value());
-    const auto newer = std::filesystem::temp_directory_path() / "elara-open-test-newer.elara";
+    const auto newer = std::filesystem::temp_directory_path() / "ghostnote-open-test-newer.ghost";
     saveAsNewer(imported->song, newer);
-    const auto opened = elara::io::openFile(newer);
+    const auto opened = ghostnote::io::openFile(newer);
     REQUIRE(opened.has_value());
     CHECK(opened->song == imported->song);
     REQUIRE(opened->warnings.size() == 1);
-    CHECK(opened->warnings[0].starts_with("saved by Elara 99.0.0, newer than this one"));
+    CHECK(opened->warnings[0].starts_with("saved by Ghostnote 99.0.0, newer than this one"));
     std::filesystem::remove(newer);
 }
 
 TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]") {
-    const auto document = std::filesystem::temp_directory_path() / "elara-open-test.doc";
+    const auto document = std::filesystem::temp_directory_path() / "ghostnote-open-test.doc";
     std::ofstream(document) << "not music";
-    const auto unsupported = elara::io::openFile(document);
+    const auto unsupported = ghostnote::io::openFile(document);
     REQUIRE_FALSE(unsupported.has_value());
     CHECK(unsupported.error().message.find("unsupported") != std::string::npos);
     std::filesystem::remove(document);
 
     // Text is read as tablature (ADR-0209): without a staff, it says so.
-    const auto text = std::filesystem::temp_directory_path() / "elara-open-test.txt";
+    const auto text = std::filesystem::temp_directory_path() / "ghostnote-open-test.txt";
     std::ofstream(text) << "not music";
-    const auto prose = elara::io::openFile(text);
+    const auto prose = ghostnote::io::openFile(text);
     REQUIRE_FALSE(prose.has_value());
     CHECK(prose.error().message.starts_with("no tablature found"));
     std::filesystem::remove(text);
 
-    const auto broken = std::filesystem::temp_directory_path() / "elara-open-test.gp5";
+    const auto broken = std::filesystem::temp_directory_path() / "ghostnote-open-test.gp5";
     std::ofstream(broken) << "not a guitar pro file";
-    CHECK_FALSE(elara::io::openFile(broken).has_value());
+    CHECK_FALSE(ghostnote::io::openFile(broken).has_value());
     std::filesystem::remove(broken);
 
-    CHECK_FALSE(elara::io::openFile(kCorpus / "gp/missing.gp").has_value());
+    CHECK_FALSE(ghostnote::io::openFile(kCorpus / "gp/missing.gp").has_value());
 }
 
 TEST_CASE("Open: the extensions it reads", "[io]") {
-    const auto extensions = elara::io::openExtensions();
+    const auto extensions = ghostnote::io::openExtensions();
     for (const std::string_view extension :
-         {".elara", ".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".musicxml", ".xml", ".mxl", ".mid",
+         {".ghost", ".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".musicxml", ".xml", ".mxl", ".mid",
           ".midi", ".txt"}) {
         INFO(extension);
         CHECK(std::ranges::find(extensions, extension) != extensions.end());
@@ -117,7 +118,7 @@ TEST_CASE("Open: the extensions it reads", "[io]") {
 
 TEST_CASE("Open: no importer gives a beat room", "[io][room]") {
     // Room is the writer's adjustment (ADR-0152): imported music has none.
-    const auto extensions = elara::io::openExtensions();
+    const auto extensions = ghostnote::io::openExtensions();
     std::size_t files = 0;
     std::size_t beats = 0;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(kCorpus)) {
@@ -127,21 +128,20 @@ TEST_CASE("Open: no importer gives a beat room", "[io][room]") {
             continue;
         }
         INFO(entry.path().filename().string());
-        const auto opened = elara::io::openFile(entry.path());
+        const auto opened = ghostnote::io::openFile(entry.path());
         REQUIRE(opened.has_value());
         ++files;
         std::size_t roomy = 0;
-        const elara::core::Song& song = opened->song;
+        const ghostnote::core::Song& song = opened->song;
         for (std::size_t t = 0; t < song.trackCount(); ++t) {
             for (std::size_t s = 0; s < song.track(t).staffCount(); ++s) {
                 for (std::size_t m = 0; m < song.measureCount(); ++m) {
-                    for (const elara::core::Voice& voice :
+                    for (const ghostnote::core::Voice& voice :
                          song.track(t).staff(s).measure(m).voices) {
                         beats += voice.beats.size();
-                        roomy += static_cast<std::size_t>(
-                            std::ranges::count_if(voice.beats, [](const elara::core::Beat& beat) {
-                                return beat.room != 0;
-                            }));
+                        roomy += static_cast<std::size_t>(std::ranges::count_if(
+                            voice.beats,
+                            [](const ghostnote::core::Beat& beat) { return beat.room != 0; }));
                     }
                 }
             }

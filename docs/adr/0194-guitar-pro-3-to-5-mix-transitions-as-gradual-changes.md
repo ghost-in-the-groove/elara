@@ -53,6 +53,6 @@ Tempo transitions in mix tables stay sudden (ADR-0082 already reads Guitar Pro
 - Where a transition is cut short, the value reached at the next table is that
   table's rather than the cut one's: the shape differs from Guitar Pro's
   only where tables overlap, which writers rarely do.
-- `elara-cli import` reports the transition warning only for transitions that
+- `ghostnote-cli import` reports the transition warning only for transitions that
   cannot be kept.
 - The work is done once per import and walks each transition's beats once.

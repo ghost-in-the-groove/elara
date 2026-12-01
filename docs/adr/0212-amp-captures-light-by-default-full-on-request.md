@@ -31,7 +31,7 @@ project's own machine (`docs/performance.md`, "Amp captures"):
 
 ## Decision
 
-- **Sizes.** A capture Elara includes is an A2 file with both sizes, as the
+- **Sizes.** A capture Ghostnote includes is an A2 file with both sizes, as the
   trainer writes it. A track plays its A2-Lite unless the player asks for
   the full one. A1 captures the player brings play at their own size.
 - **Choice.** The rig's face shows no size. One door deeper, its capture has
@@ -45,7 +45,7 @@ project's own machine (`docs/performance.md`, "Amp captures"):
   the song and never overridden.
 - **Real time.** A model is loaded, prepared with `Reset(48000, the largest
   block the device may give)` and given its size on a worker thread; the
-  audio thread receives it ready through Elara's own hand-over and hands the
+  audio thread receives it ready through Ghostnote's own hand-over and hands the
   old one back to be freed off the audio thread. The audio thread calls only
   `process()`, with blocks no longer than that maximum; a larger device block
   is split. Changing size means preparing the other size off the audio thread

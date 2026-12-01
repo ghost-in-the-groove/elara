@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The staff size that lets the staves shown fit a page (ADR-0171).
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
-#include <elara/notation/staff_size.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,47 +17,47 @@
 #include <stdexcept>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::FretPosition;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::EngravingFont;
-using elara::notation::FittedPages;
-using elara::notation::fittedStaffSpace;
-using elara::notation::kA4;
-using elara::notation::kLeastStaffShare;
-using elara::notation::kLeastStaffSpace;
-using elara::notation::kLetter;
-using elara::notation::layoutFitted;
-using elara::notation::layoutPages;
-using elara::notation::narrowedStaffSpace;
-using elara::notation::PageLayoutOptions;
-using elara::notation::pageOptions;
-using elara::notation::PaperFit;
-using elara::notation::paperFit;
-using elara::notation::selectTracks;
-using elara::notation::StaffSelection;
-using elara::notation::TrackView;
-using elara::notation::typicalSystemHeight;
-using elara::notation::ViewLayout;
-using elara::notation::WidthOverflow;
-using elara::notation::widthOverflow;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::FittedPages;
+using ghostnote::notation::fittedStaffSpace;
+using ghostnote::notation::kA4;
+using ghostnote::notation::kLeastStaffShare;
+using ghostnote::notation::kLeastStaffSpace;
+using ghostnote::notation::kLetter;
+using ghostnote::notation::layoutFitted;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::narrowedStaffSpace;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::pageOptions;
+using ghostnote::notation::PaperFit;
+using ghostnote::notation::paperFit;
+using ghostnote::notation::selectTracks;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::TrackView;
+using ghostnote::notation::typicalSystemHeight;
+using ghostnote::notation::ViewLayout;
+using ghostnote::notation::WidthOverflow;
+using ghostnote::notation::widthOverflow;
 
 namespace {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -286,8 +286,8 @@ TEST_CASE("Fitted pages: the size comes from the paper, the other options are ke
 }
 
 TEST_CASE("Fitted pages: the paper of the song's layout settings", "[notation]") {
-    CHECK(paperFit(elara::core::LayoutSettings{}) == PaperFit{});
-    elara::core::LayoutSettings letter;
+    CHECK(paperFit(ghostnote::core::LayoutSettings{}) == PaperFit{});
+    ghostnote::core::LayoutSettings letter;
     letter.paperWidth = kLetter.width;
     letter.paperHeight = kLetter.height;
     letter.staffSpace = 2.0;

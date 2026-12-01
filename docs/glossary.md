@@ -56,7 +56,7 @@ base speaks one vocabulary. American terms follow MusicXML.
 | modo inserción | insert mode | `TypingMode::Insert` | Typing a note on a beat puts a new beat before it, pushing what follows on, instead of changing the beat (overwrite, the default) |
 | rechazo | refusal | `Refusal`, `Entry::refused`, `EntryResult` | Why an edit at the caret was not made: nothing at the caret takes it, it needs strings or drums, the note would leave the neck, ...; returned as a value, never thrown (ADR-0180) |
 | punto de guardado | save point | `markSaved()`, `isModified()` | |
-| archivo nativo | native file | `.elara`, `saveNative()`, `loadNative()` | Zip with `song.json` (ADR-0006) |
+| archivo nativo | native file | `.ghost`, `saveNative()`, `loadNative()` | Zip with `song.json` (ADR-0006) |
 | importación / aviso | import / warning | `ImportResult`, `warnings` | A foreign file read into the model; each warning is a feature it had that the model cannot hold yet (ADR-0007) |
 | exportación | export | `ExportResult`, `exportMusicXml()` | The song written in a foreign format; each warning is a feature that format cannot hold (ADR-0008) |
 | GPIF | GPIF | `importGpif()` | The XML score inside Guitar Pro 6-8 files: master bars, bars, voices, beats and notes linked by id (ADR-0010). Guitar Pro 3-5 files are a binary stream instead |

@@ -3,7 +3,7 @@
 // chosen one. The labels keep one weight, so that choosing never moves them.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Rectangle {
     id: root

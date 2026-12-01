@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// Ends the process at once with `code`, as a crash would: no destructor,
 /// handler or DLL notification runs. Flush what must be read first.
@@ -11,4 +11,4 @@ namespace elara::app {
 /// included, and one that waits for a thread already stopped hangs forever.
 [[noreturn]] void quitAsCrash(int code) noexcept;
 
-} // namespace elara::app
+} // namespace ghostnote::app

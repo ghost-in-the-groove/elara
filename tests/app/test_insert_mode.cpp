@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Insert mode in the document: typing a fret or a note name on a beat puts a
 // new beat before it, and turning it off types over beats again.
-#include <elara/core/entry.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
@@ -12,8 +12,8 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
 
 std::size_t beatsOfFirstMeasure(const ScoreDocument& score) {
     return score.song()->track(0).staff(0).measure(0).voices[0].beats.size();
@@ -34,7 +34,7 @@ TEST_CASE("insert mode: typing goes on a new beat before the caret's, until turn
     song.score.setInsertMode(true);
     song.score.setInsertMode(true); // already on: nothing said
     CHECK(song.score.insertMode());
-    CHECK(song.score.session().typing() == elara::core::TypingMode::Insert);
+    CHECK(song.score.session().typing() == ghostnote::core::TypingMode::Insert);
     CHECK(told == 1);
 
     // On the quarter: a fret goes on a new beat before it.

@@ -4,7 +4,7 @@ Part of the resource study of 2026-12-01 (see `README.md` in this folder); a sta
 
 ## How this area uses the machine today
 
-Processor. `main()` in `src/app/src/main.cpp` makes the `QGuiApplication`, sets the window icon (PNG sizes added by name, read when a size is asked for), installs the translators, parses the command line, registers `Bravura.otf` from the resources on the interface thread, and loads `Elara.App/Main` in one `QQmlApplicationEngine`. `src/app/qml/Main.qml` (about 2370 lines) builds everything at once: the document set, `AudioController`, `PedalController`, `Updates`, 7 `FileDialog`, 7 `AppDialog`, `PedalDialog`, `CommandPalette`, `RecoveryDialog`, `LayoutSettingsDialog`, `KeysDialog`, `KeyboardGuide`, `UpdatesDialog`, the six menus, `WelcomePane`, `ScoreView`, `EffectsPalette`, `SongPane` and `TunerPane`. `Main.qml` has no `Loader`; nine inner files use one each for small parts.
+Processor. `main()` in `src/app/src/main.cpp` makes the `QGuiApplication`, sets the window icon (PNG sizes added by name, read when a size is asked for), installs the translators, parses the command line, registers `Bravura.otf` from the resources on the interface thread, and loads `Ghostnote.App/Main` in one `QQmlApplicationEngine`. `src/app/qml/Main.qml` (about 2370 lines) builds everything at once: the document set, `AudioController`, `PedalController`, `Updates`, 7 `FileDialog`, 7 `AppDialog`, `PedalDialog`, `CommandPalette`, `RecoveryDialog`, `LayoutSettingsDialog`, `KeysDialog`, `KeyboardGuide`, `UpdatesDialog`, the six menus, `WelcomePane`, `ScoreView`, `EffectsPalette`, `SongPane` and `TunerPane`. `Main.qml` has no `Loader`; nine inner files use one each for small parts.
 
 Recorded (2026-11-27, Windows package): start, show the welcome pane, quit takes 1.63 s wall and 0.72 s of processor time over all threads. Idle on the welcome pane uses 0.0 % of a core. About 0.9 s of the wall time, or more, is not processor time; nothing recorded says where it goes.
 
@@ -12,9 +12,9 @@ A real start does more than the recorded one. The checks (`--smoke-test`, `--scr
 
 Well deferred already: the audio device (first play, on a worker), the network manager (first update check, 3 s after the window), the music font metrics and the painter's fonts (function statics, first layout or paint), SoundFont samples (dynamic sample loading).
 
-Memory. Recorded: 159 MiB peak working set and 150 MiB peak private for start, welcome pane, quit; 132 MiB working set idle on the welcome pane. How this splits between Qt, the graphics device and Elara's own objects is not recorded. The fonts are read from compressed resources into heap copies on first use.
+Memory. Recorded: 159 MiB peak working set and 150 MiB peak private for start, welcome pane, quit; 132 MiB working set idle on the welcome pane. How this splits between Qt, the graphics device and Ghostnote's own objects is not recorded. The fonts are read from compressed resources into heap copies on first use.
 
-Disk. Recorded: install folder 112.7 MiB in 120 files, zip 68.4 MiB of which the SoundFont is 38.1 MiB; `elara.exe` 8.7 MiB, `elara-cli.exe` 3.1 MiB. What ships is built `RelWithDebInfo` with the flags of ADR-0144; debug information is not installed; Qt's deployment is trimmed (ADR-0145). The vcpkg `bin` folder is installed whole on Windows, and the five font files ship twice (in `elara.exe` and beside `elara-cli`). The staged install folder was not on disk for either reading, so what is said about deployed files comes from the build scripts.
+Disk. Recorded: install folder 112.7 MiB in 120 files, zip 68.4 MiB of which the SoundFont is 38.1 MiB; `ghostnote.exe` 8.7 MiB, `ghostnote-cli.exe` 3.1 MiB. What ships is built `RelWithDebInfo` with the flags of ADR-0144; debug information is not installed; Qt's deployment is trimmed (ADR-0145). The vcpkg `bin` folder is installed whole on Windows, and the five font files ship twice (in `ghostnote.exe` and beside `ghostnote-cli`). The staged install folder was not on disk for either reading, so what is said about deployed files comes from the build scripts.
 
 ## Findings
 
@@ -23,8 +23,8 @@ Disk. Recorded: install folder 112.7 MiB in 120 files, zip 68.4 MiB of which the
 | START-5 | Start-up has one whole-process number and no breakdown | startup | medium | S | confirmed | `src/app/src/main.cpp:463` |
 | START-2 | The recorded start is not the start a person gets | design | medium | S | confirmed | `src/app/src/main.cpp:462` |
 | START-1 | The whole window is built before the first frame | startup | medium | M | partial | `src/app/qml/Main.qml:2132` |
-| START-4 | Every DLL vcpkg built is installed | disk | low | S | partial | `cmake/ElaraPackaging.cmake:38` |
-| START-3 | The fonts ship twice | disk | low | S | partial | `cmake/ElaraPackaging.cmake:20` |
+| START-4 | Every DLL vcpkg built is installed | disk | low | S | partial | `cmake/GhostnotePackaging.cmake:38` |
+| START-3 | The fonts ship twice | disk | low | S | partial | `cmake/GhostnotePackaging.cmake:20` |
 
 ### START-5 · Start-up has one whole-process number and no breakdown
 
@@ -35,14 +35,14 @@ Axis, impact, effort, verdict: startup, medium, S, confirmed.
 Evidence:
 
 ```cpp
-    engine.loadFromModule("Elara.App", "Main");
+    engine.loadFromModule("Ghostnote.App", "Main");
 
     auto* window = engine.rootObjects().isEmpty()
                        ? nullptr
                        : qobject_cast<QQuickWindow*>(engine.rootObjects().front());
 ```
 
-Why it matters: Recorded: 1.63 s wall against 0.72 s of processor time for start, welcome pane, quit. The rest is not attributed anywhere in `docs/performance.md`. It can be DLL loading (Qt Quick, Controls, Dialogs, Network, FluidSynth and its codecs are all imported by `elara.exe`), the graphics device, the first frame, or the quit path, which the scenario includes. Without the split, any start-up work, START-1 included, is aimed blind.
+Why it matters: Recorded: 1.63 s wall against 0.72 s of processor time for start, welcome pane, quit. The rest is not attributed anywhere in `docs/performance.md`. It can be DLL loading (Qt Quick, Controls, Dialogs, Network, FluidSynth and its codecs are all imported by `ghostnote.exe`), the graphics device, the first frame, or the quit path, which the scenario includes. Without the split, any start-up work, START-1 included, is aimed blind.
 
 Proposal: Under the checks only, print the milliseconds since process start at four points: `QGuiApplication` made, engine about to load, `loadFromModule` returned, first `frameSwapped`. One `QElapsedTimer` and four `printf` lines in `main.cpp` and `startup.cpp`; nothing in a normal run. Record the four numbers warm and cold. Only then decide what to try: delay-loading DLLs the welcome pane does not need if the time is before `main`, the pipeline cache if it is in the first frame.
 
@@ -100,15 +100,15 @@ Second reading: The code is as quoted and `Main.qml` has no `Loader`. Impact low
 
 ### START-4 · Every DLL vcpkg built is installed
 
-Where: `cmake/ElaraPackaging.cmake:38`
+Where: `cmake/GhostnotePackaging.cmake:38`
 
 Axis, impact, effort, verdict: disk, low, S, partial.
 
 Evidence:
 
 ```cmake
-  file(GLOB _elara_vcpkg_dlls "${_elara_vcpkg_dir}/bin/*.dll")
-  install(FILES ${_elara_vcpkg_dlls} DESTINATION "${CMAKE_INSTALL_BINDIR}")
+  file(GLOB _ghostnote_vcpkg_dlls "${_ghostnote_vcpkg_dir}/bin/*.dll")
+  install(FILES ${_ghostnote_vcpkg_dlls} DESTINATION "${CMAKE_INSTALL_BINDIR}")
 ```
 
 Why it matters: Disk, once per install. The glob takes the whole vcpkg `bin` folder because FluidSynth loads libsndfile, which loads its codecs. It also takes what the manifest builds only for tests: `vcpkg.json` lists `catch2`, which no shipped program uses. The size is part of the recorded 112.7 MiB in 120 files and is not recorded on its own. Estimate: 1 to 3 MiB removable.
@@ -121,23 +121,23 @@ Second reading: The code is as quoted and ADR-0145 does not cover this folder. T
 
 ### START-3 · The fonts ship twice
 
-Where: `cmake/ElaraPackaging.cmake:20`; `src/app/CMakeLists.txt:161`
+Where: `cmake/GhostnotePackaging.cmake:20`; `src/app/CMakeLists.txt:161`
 
 Axis, impact, effort, verdict: disk, low, S, partial.
 
 Evidence:
 
 ```cmake
-install(DIRECTORY "${ELARA_FONT_DIR}/" DESTINATION "${ELARA_INSTALL_TOOLS_DIR}/fonts")
+install(DIRECTORY "${GHOSTNOTE_FONT_DIR}/" DESTINATION "${GHOSTNOTE_INSTALL_TOOLS_DIR}/fonts")
 ```
 
-Why it matters: `src/app/CMakeLists.txt:161-169` builds `Bravura.otf`, `Bravura.json`, `Arimo.ttf`, `Arimo-Italic.ttf` and `Arimo-Bold.ttf` into the executable, and the package installs the same folder beside `elara-cli`. Disk: the five files twice (estimate 2 to 4 MiB each time; sizes not read). Memory: a compressed resource is inflated to the heap on each read, so the metrics (`score_document.cpp:188`), the music font read again for outlines (`score_document.cpp:208`) and the painter's four fonts (`score_painter.cpp:268`, kept for the session) are private copies.
+Why it matters: `src/app/CMakeLists.txt:161-169` builds `Bravura.otf`, `Bravura.json`, `Arimo.ttf`, `Arimo-Italic.ttf` and `Arimo-Bold.ttf` into the executable, and the package installs the same folder beside `ghostnote-cli`. Disk: the five files twice (estimate 2 to 4 MiB each time; sizes not read). Memory: a compressed resource is inflated to the heap on each read, so the metrics (`score_document.cpp:188`), the music font read again for outlines (`score_document.cpp:208`) and the painter's four fonts (`score_painter.cpp:268`, kept for the session) are private copies.
 
 Proposal: Measure before choosing. Either store these five resources uncompressed, so that reads use the executable's pages, or have the app read the installed `fonts` folder and keep the resources only as a fallback for the build tree.
 
-How to measure it: Size of `elara.exe` and of the install folder as recorded in `docs/performance.md`; private bytes of the app with the large song open (recorded 250 MiB working set idle) before and after.
+How to measure it: Size of `ghostnote.exe` and of the install folder as recorded in `docs/performance.md`; private bytes of the app with the large song open (recorded 250 MiB working set idle) before and after.
 
-Second reading: Both places are as quoted. The comment above the resources says why they are built in: "so that it finds them wherever it is installed". Reading the installed folder gives that up and adds a way to fail at start, for a few MiB of a 112.7 MiB folder; the uncompressed-resource variant is the safer one, and it makes `elara.exe` larger on disk. The saving is small either way, so this stays low and last.
+Second reading: Both places are as quoted. The comment above the resources says why they are built in: "so that it finds them wherever it is installed". Reading the installed folder gives that up and adds a way to fail at start, for a few MiB of a 112.7 MiB folder; the uncompressed-resource variant is the safer one, and it makes `ghostnote.exe` larger on disk. The saving is small either way, so this stays low and last.
 
 ## Already solved
 
@@ -145,8 +145,8 @@ Second reading: Both places are as quoted. The comment above the resources says 
 - Update check: the network manager is made on the first check, which waits 3 s after the window and runs only when settings are remembered (`Main.qml:115`).
 - Music font metrics and the painter's fonts are function statics read on first layout or paint (`score_document.cpp:184`, `1073`).
 - SoundFont samples: dynamic sample loading, and one loaded copy shared by the tracks (ADR-0146).
-- Build flags of what ships (ADR-0144): recorded `elara.exe` 16.7 to 8.4 MiB, `elara-cli.exe` 9.1 to 3.1 MiB.
-- Link-time optimisation: measured and left off as the `ELARA_IPO` option. Reopen only with a measurement on another toolchain.
+- Build flags of what ships (ADR-0144): recorded `ghostnote.exe` 16.7 to 8.4 MiB, `ghostnote-cli.exe` 9.1 to 3.1 MiB.
+- Link-time optimisation: measured and left off as the `GHOSTNOTE_IPO` option. Reopen only with a measurement on another toolchain.
 - Debug information does not ship: no `.pdb` files on Windows, stripped on Linux (`CPACK_STRIP_FILES`), ADR-0145.
 - Qt deployment trimmed (ADR-0145): recorded 162.2 MiB in 172 files to 112.4 MiB in 120.
 - QML goes through `qt_add_qml_module`, which compiles it at build time; nothing turns that off.

@@ -22,7 +22,7 @@ rest as they were, so one edit serves every beat effect, present and future.
 Nothing changes when the beat has those effects already, on a rest (no notes
 to strike) or on the free slot.
 
-**CLI.** `elara-cli edit` gains `strum <down|up|none>`, `pick <down|up|none>`
+**CLI.** `ghostnote-cli edit` gains `strum <down|up|none>`, `pick <down|up|none>`
 and `tremolo <8|16|32|none>`, each changing only its own effect on the caret's
 beat.
 

@@ -7,7 +7,7 @@
 #include <QVariant>
 #include <QVariantList>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The tracks the song panel lists, one row each, as a model whose rows the
 /// view keeps: a new list of tracks changes, inserts or removes only the rows
@@ -34,4 +34,4 @@ private:
     QVariantList rows_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

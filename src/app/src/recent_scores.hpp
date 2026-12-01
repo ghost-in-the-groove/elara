@@ -9,7 +9,7 @@
 #include <QUrl>
 #include <QVariantList>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The files of the scores opened or saved last, the latest first, each once.
 /// Kept in the settings for the next start only while `remember` is on (off
@@ -57,4 +57,4 @@ private:
     QString settingsFile_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

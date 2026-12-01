@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Checks Elara's FLAC decoder against libFLAC: signals made here are encoded
+// Checks Ghostnote's FLAC decoder against libFLAC: signals made here are encoded
 // by libFLAC (through libsndfile) at several bit depths, channel counts and
-// compression levels, then decoded by elara::audio::readFlac, which must give
+// compression levels, then decoded by ghostnote::audio::readFlac, which must give
 // every sample back exactly. Leaves a440.flac, a second of A4, for the CLI
-// tests. Usage: elara_check_flac DIRECTORY
-#include <elara/audio/flac_reader.hpp>
+// tests. Usage: ghostnote_check_flac DIRECTORY
+#include <ghostnote/audio/flac_reader.hpp>
 
 #include <sndfile.h>
 
@@ -98,7 +98,7 @@ bool write(const std::filesystem::path& path, const Case& c, const std::vector<i
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        std::fprintf(stderr, "usage: elara_check_flac DIRECTORY\n");
+        std::fprintf(stderr, "usage: ghostnote_check_flac DIRECTORY\n");
         return 2;
     }
     const std::filesystem::path directory = argv[1];
@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         const auto start = std::chrono::steady_clock::now();
-        const auto decoded = elara::audio::readFlac(path);
+        const auto decoded = ghostnote::audio::readFlac(path);
         const double seconds =
             std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
         if (!decoded) {
@@ -145,7 +145,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    // A second of A4 for `elara-cli tune`.
+    // A second of A4 for `ghostnote-cli tune`.
     const Case a440{"a440", 44100, 1, 16, 0.5, 1.0};
     std::vector<int> tone(44100);
     for (std::size_t i = 0; i < tone.size(); ++i) {

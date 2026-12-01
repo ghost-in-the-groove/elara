@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/output_device.hpp>
+#include <ghostnote/audio/output_device.hpp>
 
 #include <string>
 #include <string_view>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 OutputDeviceChoice parseOutputDeviceChoice(std::string_view text) {
     constexpr std::string_view kSeparator = " / ";
@@ -15,4 +15,4 @@ OutputDeviceChoice parseOutputDeviceChoice(std::string_view text) {
     return {.type = {}, .name = std::string(text)};
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

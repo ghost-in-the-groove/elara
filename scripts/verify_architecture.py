@@ -20,7 +20,7 @@ QT = re.compile(r"^(Q[A-Za-z]|Qt[A-Za-z]*/|qqml)")
 JUCE = re.compile(r"^juce_")
 FLUID = re.compile(r"^fluidsynth")
 
-# (path prefix relative to src/, allowed Elara modules, forbidden third-party patterns)
+# (path prefix relative to src/, allowed Ghostnote modules, forbidden third-party patterns)
 # The first matching prefix wins, so list sub-directories before their parents.
 RULES: list[tuple[str, set[str], list[tuple[str, re.Pattern[str]]]]] = [
     ("audio/backend_juce/", {"core", "audio"}, [("Qt", QT)]),
@@ -42,7 +42,7 @@ PUBLIC_HEADER_EXTRA = {
 
 
 def module_of(include: str) -> str | None:
-    match = re.match(r"^elara/([a-z_]+)/", include)
+    match = re.match(r"^ghostnote/([a-z_]+)/", include)
     return match.group(1) if match else None
 
 

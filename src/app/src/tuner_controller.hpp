@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-#include <elara/core/tuning.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include <QObject>
 #include <QString>
@@ -13,13 +13,13 @@
 #include <optional>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 class MicrophoneInput;
 class Tuner;
-} // namespace elara::audio
+} // namespace ghostnote::audio
 
 /// QML bridge to the tuner (ADR-0029): listens to the default audio input
-/// while `active` and shows what elara::audio::Tuner reads. The input is
+/// while `active` and shows what ghostnote::audio::Tuner reads. The input is
 /// opened only when the tuner is shown, so the app and its smoke test start
 /// without touching audio hardware.
 class TunerController : public QObject {
@@ -106,10 +106,10 @@ private:
     void showReading();
     void setErrorMessage(const QString& message);
     /// The tuning of entry `index` of tuningLabels(); none for chromatic.
-    [[nodiscard]] std::optional<elara::core::Tuning> tuningAt(int index) const;
+    [[nodiscard]] std::optional<ghostnote::core::Tuning> tuningAt(int index) const;
 
-    std::unique_ptr<elara::audio::MicrophoneInput> input_;
-    std::unique_ptr<elara::audio::Tuner> tuner_;
+    std::unique_ptr<ghostnote::audio::MicrophoneInput> input_;
+    std::unique_ptr<ghostnote::audio::Tuner> tuner_;
     std::vector<float> block_;
     QTimer pollTimer_;
     bool active_ = false;
@@ -123,7 +123,7 @@ private:
     double level_ = 0.0;
     int tuning_ = 1; // standard guitar
     // A track's tuning that no preset has, the entry after the presets.
-    std::optional<elara::core::Tuning> trackTuning_;
+    std::optional<ghostnote::core::Tuning> trackTuning_;
     QString trackName_;
     QStringList stringNames_;
     int a4_ = 440;

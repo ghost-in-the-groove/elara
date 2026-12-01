@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/document.hpp>
+#include <ghostnote/core/document.hpp>
 
 #include <stdexcept>
 #include <utility>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 Document::Document(Song song, std::size_t undoLimit, std::size_t undoBytes)
     : song_(std::move(song)), undoLimit_(undoLimit), undoBytes_(undoBytes) {}
@@ -82,4 +82,4 @@ void Document::redo() {
     undone_.pop_back();
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

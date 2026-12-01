@@ -1,22 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The end-to-end cases of elara-cli, written as data (ADR-0213).
+"""The end-to-end cases of ghostnote-cli, written as data (ADR-0213).
 
-Every file in tests/cli/cases/ holds `[[case]]` tables. A case runs elara-cli
+Every file in tests/cli/cases/ holds `[[case]]` tables. A case runs ghostnote-cli
 with its arguments (or a helper script, or reads a file an earlier case wrote)
 and checks its exit code and its output. CMake registers one CTest test per
 case, named `cli.<name>`, so `ctest -R` selects them and they run in parallel.
 
     cli_cases.py generate --cases DIR --cmake FILE --config FILE --var NAME=VALUE...
-    cli_cases.py run --config FILE --file CASES --case NAME --cli ELARA_CLI
+    cli_cases.py run --config FILE --file CASES --case NAME --cli GHOSTNOTE_CLI
 
 A case's keys:
 
     name      the test is cli.<name>; letters, digits and underscores
-    run       the arguments of elara-cli, quoted as in a POSIX shell
+    run       the arguments of ghostnote-cli, quoted as in a POSIX shell
     script    instead of run: a Python helper next to this file and its arguments
     read      instead of run: a file an earlier case wrote, checked as the output
     size      the byte size the file of `read` must have
-    exit      the exit code elara-cli must give: 0 (the default), 1 (an error)
+    exit      the exit code ghostnote-cli must give: 0 (the default), 1 (an error)
               or 2 (a bad argument)
     stdout    regular expressions (Python, `.` matching newlines too) that must
     stderr    be found in standard output, standard error, or both one after
@@ -32,7 +32,7 @@ A case's keys:
 
 `run`, `script`, `read` and the expressions may use {corpus} (tests/corpus),
 {out} (where the cases write their files), {src} (tests/cli), {build} (the build
-directory) and {version} (the version of Elara). In expressions the value is
+directory) and {version} (the version of Ghostnote). In expressions the value is
 matched literally.
 """
 
@@ -222,7 +222,7 @@ def generate(cases: list[Case], runner: pathlib.Path, config: pathlib.Path) -> s
             "--config", cmake_bracket(config.as_posix()),
             "--file", cmake_bracket(case.file.as_posix()),
             "--case", case.name,
-            "--cli", '"$<TARGET_FILE:elara-cli>"'])
+            "--cli", '"$<TARGET_FILE:ghostnote-cli>"'])
         lines.append(f"add_test(NAME {case.test} COMMAND {command})")
         properties = []
         if case.makes:

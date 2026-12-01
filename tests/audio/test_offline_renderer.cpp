@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Offline rendering with the built-in synthesizer (ADR-0018).
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/tone_generator.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "counting_bank.hpp"
 #include "pitch_detection.hpp"
@@ -19,26 +19,26 @@
 #include <vector>
 
 using Catch::Matchers::WithinRel;
-using elara::audio::EventKind;
-using elara::audio::LoggedEvent;
-using elara::audio::OfflineRenderer;
-using elara::audio::peakLevel;
-using elara::audio::RenderOptions;
-using elara::audio::Sequence;
-using elara::audio::Timbre;
-using elara::audio::Touch;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Dynamic;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::TrackMix;
+using ghostnote::audio::EventKind;
+using ghostnote::audio::LoggedEvent;
+using ghostnote::audio::OfflineRenderer;
+using ghostnote::audio::peakLevel;
+using ghostnote::audio::RenderOptions;
+using ghostnote::audio::Sequence;
+using ghostnote::audio::Timbre;
+using ghostnote::audio::Touch;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Dynamic;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::TrackMix;
 
 namespace {
 
@@ -299,16 +299,16 @@ TEST_CASE("OfflineRenderer: a bent note sounds at the pitch it bends to",
     Song s = song({track("Guitar", InstrumentKind::Fretted, 25)}, 1);
     beats(s, 0, 0) = {beat(NoteValue::Whole, {57})};
     beats(s, 0, 0)[0].notes[0].effects.bend =
-        elara::core::BendCurve({{.position = 0, .cents = 0}, {.position = 5, .cents = 200}});
+        ghostnote::core::BendCurve({{.position = 0, .cents = 0}, {.position = 5, .cents = 200}});
     const std::vector<float> stereo = render(s);
     std::vector<float> left;
     for (std::size_t i = 0; i < stereo.size(); i += 2) {
         left.push_back(stereo[i]);
     }
     const auto from = static_cast<std::size_t>(frame(0.5));
-    const double pitch = elara::audio::test::pitchOf(
+    const double pitch = ghostnote::audio::test::pitchOf(
         std::span<const float>(left).subspan(from, static_cast<std::size_t>(frame(0.3))), kRate);
-    const double expected = elara::audio::test::keyFrequency(59);
+    const double expected = ghostnote::audio::test::keyFrequency(59);
     CHECK(std::abs(pitch - expected) < 0.01 * expected);
 }
 
@@ -331,8 +331,9 @@ TEST_CASE("OfflineRenderer: the metronome clicks on a track of its own, the song
             clicks.push_back(event.key);
         }
     }
-    CHECK(clicks == std::vector<int>{elara::audio::kMetronomeAccentKey, elara::audio::kMetronomeKey,
-                                     elara::audio::kMetronomeKey, elara::audio::kMetronomeKey});
+    CHECK(clicks ==
+          std::vector<int>{ghostnote::audio::kMetronomeAccentKey, ghostnote::audio::kMetronomeKey,
+                           ghostnote::audio::kMetronomeKey, ghostnote::audio::kMetronomeKey});
     // A click is heard, and over before the next beat: between clicks the
     // song is exactly as it is without them.
     std::vector<float> click;
@@ -352,8 +353,8 @@ TEST_CASE("OfflineRenderer: the metronome clicks on a track of its own, the song
 // at its fader's.
 TEST_CASE("OfflineRenderer: a track's mix changes move its level as it plays",
           "[audio][render][mix]") {
-    using elara::core::Fraction;
-    using elara::core::MixParameter;
+    using ghostnote::core::Fraction;
+    using ghostnote::core::MixParameter;
     Song s = song({track("Organ", InstrumentKind::Keyboard, 16)}, 3);
     for (std::size_t m = 0; m < 3; ++m) {
         beats(s, 0, m) = {beat(NoteValue::Whole, {60}, Dynamic::P)};
@@ -411,7 +412,7 @@ TEST_CASE("OfflineRenderer: a muted or soloed-out track's sound does not run",
     constexpr int kBass = 33;
     constexpr int kDrums = 0;
     const auto rendered = [](const Song& s) {
-        const auto bank = std::make_shared<elara::audio::test::CountingBank>();
+        const auto bank = std::make_shared<ghostnote::audio::test::CountingBank>();
         const Sequence sequence(s);
         OfflineRenderer renderer(s, sequence, {.sampleRate = kRate, .tail = 0.5, .bank = bank});
         static_cast<void>(renderer.renderRest());

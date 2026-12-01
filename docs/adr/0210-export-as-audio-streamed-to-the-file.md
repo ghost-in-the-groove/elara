@@ -6,7 +6,7 @@
 ## Context
 
 Export as audio (roadmap, Milestone 4) writes what the app plays to a file,
-through the same code as playback. `elara-cli render-audio` already rendered
+through the same code as playback. `ghostnote-cli render-audio` already rendered
 with the offline renderer (ADR-0018) a second at a time into a 16-bit WAV
 file, but it logged every event it dispatched whether or not they were asked
 for, so its memory grew with the song, and it could write neither another

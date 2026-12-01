@@ -2,11 +2,11 @@
 // Internal: runs independent jobs (parts, tracks) on several threads.
 #pragma once
 
-#include <elara/core/parallel.hpp>
+#include <ghostnote/core/parallel.hpp>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 using core::forEachIndex;
 using core::threadsFor;
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

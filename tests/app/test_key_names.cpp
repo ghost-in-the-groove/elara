@@ -6,7 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 TEST_CASE("key names: in the platform's own words") {
-    const elara::app::KeyNames names;
+    const ghostnote::app::KeyNames names;
 #ifdef Q_OS_MACOS
     // The Command sign stands for Ctrl, and no word is spelt out.
     CHECK(names.native(QStringLiteral("Ctrl+O")) == QStringLiteral("⌘O"));

@@ -4,7 +4,7 @@
 // drawn behind it.
 import QtQuick
 import QtQuick.Effects
-import Elara.App
+import Ghostnote.App
 
 RectangularShadow {
     anchors.fill: parent

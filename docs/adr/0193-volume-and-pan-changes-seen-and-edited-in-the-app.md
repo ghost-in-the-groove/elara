@@ -7,7 +7,7 @@
 
 A track's volume and pan can change during the song (ADR-0191): Guitar Pro's
 automations and mix tables and MIDI's controllers come in as
-`core::MixChange`s, playback follows them, and `elara-cli edit` sets them.
+`core::MixChange`s, playback follows them, and `ghostnote-cli edit` sets them.
 The app showed only the song panel's faders (ADR-0039), which set the values
 at the start, so the fades of an imported song could be heard but not seen,
 changed or taken away. Three things shape how the app shows them:

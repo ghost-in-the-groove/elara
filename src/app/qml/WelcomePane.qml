@@ -5,7 +5,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Elara.App
+import Ghostnote.App
 
 Item {
     id: root
@@ -99,7 +99,7 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Guitar Pro 3 to 8 · MusicXML · MIDI · Elara")
+                    text: qsTr("Guitar Pro 3 to 8 · MusicXML · MIDI · Ghostnote")
                     font.pixelSize: Theme.fontSmall
                     color: Theme.inkSoft
                     wrapMode: Text.Wrap

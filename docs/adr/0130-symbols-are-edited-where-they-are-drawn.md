@@ -28,7 +28,7 @@ staff it stands on.
   (`SymbolNumber`, in padding the items already have), since it keeps
   neighbouring chord symbols closer than any distance that would still join
   a name to its diagram. It reads the display list and the font's metrics, nothing of
-  the song; `elara-cli render --symbol-at` prints what it finds.
+  the song; `ghostnote-cli render --symbol-at` prints what it finds.
 - A double click on a symbol edits it. A click still puts the caret under it
   and moves playback there, so a double click does that and then edits.
   Under the pointer, the symbol a double click would edit is lit and the

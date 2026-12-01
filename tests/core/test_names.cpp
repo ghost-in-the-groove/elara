@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/effects.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tempo.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tempo.hpp>
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -19,7 +19,7 @@
 #include <string_view>
 #include <vector>
 
-namespace core = elara::core;
+namespace core = ghostnote::core;
 
 namespace {
 
@@ -69,7 +69,7 @@ TEMPLATE_TEST_CASE("every enumerator goes through its name and back", "[names]",
 }
 
 TEST_CASE("names keep the spellings files and the command line use", "[names]") {
-    // The native file format (ADR-0006) and `elara-cli` read and write these:
+    // The native file format (ADR-0006) and `ghostnote-cli` read and write these:
     // changing one breaks files already saved and scripts already written.
     using List = std::vector<std::string_view>;
     CHECK(namesOf<core::SlideIn>() == List{"none", "from-below", "from-above"});

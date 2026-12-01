@@ -18,16 +18,16 @@ owner decides, so the automation must not publish anything on its own.
 ## Decision
 
 - The version is `major.minor.patch`, numbers only, in `CMakeLists.txt` and
-  `vcpkg.json`. `scripts/release.py` reads it, and `elara.py release version`
+  `vcpkg.json`. `scripts/release.py` reads it, and `ghostnote.py release version`
   fails when the two differ; the gate runs it with the scripts' own tests
   (`scripts/test_*.py`, a new `scripts` step).
 - `CHANGELOG.md` keeps an `Unreleased` section written for the people who use
-  Elara. It is written when a release is prepared, from the commits since the
+  Ghostnote. It is written when a release is prepared, from the commits since the
   last tag, not in every pull request.
-- `elara.py release prepare X.Y.Z` sets the version in the sources and turns
+- `ghostnote.py release prepare X.Y.Z` sets the version in the sources and turns
   Unreleased into the version's dated section. It refuses a version older than
   the sources', a version already in the changelog and an empty Unreleased,
-  and never commits, tags or pushes. `elara.py release notes [X.Y.Z]` prints a
+  and never commits, tags or pushes. `ghostnote.py release notes [X.Y.Z]` prints a
   section.
 - `.github/workflows/release.yml` runs on a `v*` tag: it checks that the tag
   names the sources' version and that the changelog has its section, calls

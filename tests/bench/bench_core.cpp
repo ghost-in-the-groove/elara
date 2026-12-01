@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Micro-benchmarks for elara_core hot paths. Run optimised builds only:
-//   python scripts/elara.py bench
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/duration.hpp>
-#include <elara/core/fraction.hpp>
-#include <elara/core/fretting.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/parallel.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/transpose.hpp>
-#include <elara/core/validation.hpp>
+// Micro-benchmarks for ghostnote_core hot paths. Run optimised builds only:
+//   python scripts/ghostnote.py bench
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/transpose.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include "bench_songs.hpp"
 #include <catch2/benchmark/catch_benchmark.hpp>
@@ -25,10 +25,10 @@
 #include <thread>
 #include <vector>
 
-using elara::core::Duration;
-using elara::core::Fraction;
-using elara::core::NoteValue;
-using elara::core::Tuplet;
+using ghostnote::core::Duration;
+using ghostnote::core::Fraction;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Tuplet;
 
 namespace {
 
@@ -82,26 +82,26 @@ TEST_CASE("parallel job benchmarks", "[benchmark][core]") {
     const unsigned cores = std::max(1U, std::thread::hardware_concurrency());
     BENCHMARK("run 64 empty jobs on every core") {
         std::atomic<std::size_t> sum{0};
-        elara::core::forEachIndex(0, 64, cores, [&](std::size_t i) { sum += i; });
+        ghostnote::core::forEachIndex(0, 64, cores, [&](std::size_t i) { sum += i; });
         return sum.load();
     };
 }
 
 TEST_CASE("song benchmarks", "[benchmark][core][song]") {
     BENCHMARK("build a 20-track x 500-measure song") {
-        return elara::bench::largeSong().measureCount();
+        return ghostnote::bench::largeSong().measureCount();
     };
 
-    const elara::core::Song song = elara::bench::largeSong();
+    const ghostnote::core::Song song = ghostnote::bench::largeSong();
 
     BENCHMARK("copy the large song (snapshot)") {
-        elara::core::Song copy = song;
+        ghostnote::core::Song copy = song;
         return copy.trackCount();
     };
 
     BENCHMARK_ADVANCED("insert a measure at the start of the large song")
     (Catch::Benchmark::Chronometer meter) {
-        std::vector<elara::core::Song> songs(static_cast<std::size_t>(meter.runs()), song);
+        std::vector<ghostnote::core::Song> songs(static_cast<std::size_t>(meter.runs()), song);
         meter.measure([&](int i) {
             songs[static_cast<std::size_t>(i)].insertMeasures(0);
             return songs[static_cast<std::size_t>(i)].measureCount();
@@ -109,16 +109,16 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
     };
 
     // Layout adjustments (ADR-0152): the song's and every track's.
-    const elara::core::Song broken = elara::bench::withBreaksEverywhere(song);
+    const ghostnote::core::Song broken = ghostnote::bench::withBreaksEverywhere(song);
 
     BENCHMARK("copy the large song, a break before every measure of every scope") {
-        elara::core::Song copy = broken;
+        ghostnote::core::Song copy = broken;
         return copy.trackCount();
     };
 
     BENCHMARK_ADVANCED("insert a measure at the start of the same")
     (Catch::Benchmark::Chronometer meter) {
-        std::vector<elara::core::Song> songs(static_cast<std::size_t>(meter.runs()), broken);
+        std::vector<ghostnote::core::Song> songs(static_cast<std::size_t>(meter.runs()), broken);
         meter.measure([&](int i) {
             songs[static_cast<std::size_t>(i)].insertMeasures(0);
             return songs[static_cast<std::size_t>(i)].measureCount();
@@ -127,28 +127,29 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
 
     // Room before every beat (ADR-0152): in the beats, so a copy shares the
     // measures as it does without it.
-    const elara::core::Song roomy = elara::bench::withRoomEverywhere(song);
+    const ghostnote::core::Song roomy = ghostnote::bench::withRoomEverywhere(song);
     BENCHMARK("copy the large song, room before every beat") {
-        elara::core::Song copy = roomy;
+        ghostnote::core::Song copy = roomy;
         return copy.trackCount();
     };
 
     // Clearing layout adjustments (ADR-0152): the count reads a byte per beat;
     // clearing the room of one track copies its measures that hold room.
-    const elara::core::LayoutScope everyTrack = elara::core::LayoutScope::song();
+    const ghostnote::core::LayoutScope everyTrack = ghostnote::core::LayoutScope::song();
     BENCHMARK("count the layout adjustments of the large song, room before every beat") {
-        return elara::core::layoutAdjustmentCount(roomy, everyTrack, 0, roomy.measureCount(),
-                                                  elara::core::LayoutParts::all())
+        return ghostnote::core::layoutAdjustmentCount(roomy, everyTrack, 0, roomy.measureCount(),
+                                                      ghostnote::core::LayoutParts::all())
             .total();
     };
     BENCHMARK("count them in the large song without any") {
-        return elara::core::layoutAdjustmentCount(song, everyTrack, 0, song.measureCount(),
-                                                  elara::core::LayoutParts::all())
+        return ghostnote::core::layoutAdjustmentCount(song, everyTrack, 0, song.measureCount(),
+                                                      ghostnote::core::LayoutParts::all())
             .total();
     };
     BENCHMARK("clear the room of one track of the large song") {
-        return elara::core::resetLayout(roomy, elara::core::LayoutScope::ofTrack(0), 0,
-                                        roomy.measureCount(), elara::core::LayoutParts::all());
+        return ghostnote::core::resetLayout(roomy, ghostnote::core::LayoutScope::ofTrack(0), 0,
+                                            roomy.measureCount(),
+                                            ghostnote::core::LayoutParts::all());
     };
 
     BENCHMARK("seconds at the end of the large song (tempo map walk)") {
@@ -156,7 +157,7 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
     };
 
     BENCHMARK("sum every voice length of the large song") {
-        elara::core::Fraction total;
+        ghostnote::core::Fraction total;
         for (std::size_t t = 0; t < song.trackCount(); ++t) {
             const auto& staff = song.track(t).staff(0);
             for (std::size_t m = 0; m < song.measureCount(); ++m) {
@@ -167,7 +168,7 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
     };
 
     BENCHMARK("validate the large song (fills, frets, ties)") {
-        return elara::core::validate(song).size();
+        return ghostnote::core::validate(song).size();
     };
 
     // The short and long voices of every track, as the app finds them after a
@@ -178,23 +179,23 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
         shown[t] = t;
     }
     BENCHMARK("find the short and long voices of the large song's 20 tracks") {
-        return elara::core::voiceLengthIssues(song, shown).size();
+        return ghostnote::core::voiceLengthIssues(song, shown).size();
     };
     {
-        const auto found = elara::core::voiceLengthIssues(song, shown);
-        elara::core::Song edited = song;
+        const auto found = ghostnote::core::voiceLengthIssues(song, shown);
+        ghostnote::core::Song edited = song;
         edited.track(0).staff(0).measure(250).voices[0].beats.pop_back();
         BENCHMARK("find them again after an edit of one measure") {
-            return elara::core::voiceLengthIssues(edited, shown, &song, found).size();
+            return ghostnote::core::voiceLengthIssues(edited, shown, &song, found).size();
         };
     }
 
     // Song::tempoAt() walks the headers from the start: asking it at every
     // measure of a song with a change in each is the worst case.
-    elara::core::Song changing = song;
+    ghostnote::core::Song changing = song;
     for (std::size_t m = 0; m < changing.measureCount(); ++m) {
         changing.measureHeader(m).tempoChanges.push_back(
-            {.tempo = elara::core::Tempo(100.0 + static_cast<double>(m % 40))});
+            {.tempo = ghostnote::core::Tempo(100.0 + static_cast<double>(m % 40))});
     }
     BENCHMARK("the tempo at each of 500 measures, a change in every one") {
         double sum = 0.0;
@@ -206,8 +207,8 @@ TEST_CASE("song benchmarks", "[benchmark][core][song]") {
 }
 
 TEST_CASE("edit benchmarks", "[benchmark][core][document]") {
-    using namespace elara::core;
-    Document doc(elara::bench::largeSong());
+    using namespace ghostnote::core;
+    Document doc(ghostnote::bench::largeSong());
     const Measure edited = doc.song().track(7).staff(0).measure(250);
 
     // Each run applies an edit and undoes it, so the document is the same after
@@ -235,8 +236,8 @@ TEST_CASE("edit benchmarks", "[benchmark][core][document]") {
 // snapshot for the layout and the sequence does (ADR-0051). Each run takes a
 // new copy first: "copy the large song (snapshot)" is what that costs.
 TEST_CASE("edit benchmarks with a snapshot alive", "[benchmark][core][document]") {
-    using namespace elara::core;
-    Document doc(elara::bench::largeSong());
+    using namespace ghostnote::core;
+    Document doc(ghostnote::bench::largeSong());
     const Measure edited = doc.song().track(7).staff(0).measure(250);
 
     BENCHMARK("edit one measure and undo, a snapshot alive") {
@@ -264,8 +265,8 @@ TEST_CASE("edit benchmarks with a snapshot alive", "[benchmark][core][document]"
 // Fretting (ADR-0196) searches the ways to play every moment of a passage:
 // one track of the large song (4 000 two-note chords), and every track.
 TEST_CASE("fretting benchmarks", "[benchmark][core][fretting]") {
-    using namespace elara::core;
-    const Song song = elara::bench::largeSong();
+    using namespace ghostnote::core;
+    const Song song = ghostnote::bench::largeSong();
 
     BENCHMARK("choose strings and frets for one track of 500 measures") {
         return chooseFrets(song, {.tracks = {7}}).moves.size();
@@ -281,15 +282,15 @@ TEST_CASE("fretting benchmarks", "[benchmark][core][fretting]") {
 }
 
 // Not a timing: prints the size of the model's value types so memory changes show
-// up next to the benchmarks (python scripts/elara.py bench -- "[memory]").
+// up next to the benchmarks (python scripts/ghostnote.py bench -- "[memory]").
 TEST_CASE("model memory footprint", "[benchmark][core][memory]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     std::printf("sizeof: Note %zu, NoteEffects %zu, BendCurve %zu, Harmonic %zu, Beat %zu, "
                 "BeatEffects %zu, Voice %zu, Measure %zu\n",
                 sizeof(Note), sizeof(NoteEffects), sizeof(BendCurve), sizeof(Harmonic),
                 sizeof(Beat), sizeof(BeatEffects), sizeof(Voice), sizeof(Measure));
     // What a song holds, vectors by capacity (approximateBytes, ADR-0121).
-    const Song song = elara::bench::largeSong();
+    const Song song = ghostnote::bench::largeSong();
     std::size_t bytes = 0;
     std::size_t beats = 0;
     std::size_t notes = 0;

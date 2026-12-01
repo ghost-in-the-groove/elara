@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Elara logo, one word drawn with one pen: a calligraphic e crossed by the
+// The Ghostnote logo, one word drawn with one pen: a calligraphic e crossed by the
 // strings of a tablature (the frets 0 2 2 0 0 0 climbing them as an arpeggio),
 // which leave it and are tied to the l; a; an eighth rest for the r; a. Drawn
-// on a 440 x 150 grid, the shapes of icons/elara-logo.svg. Its height sets its
+// on a 440 x 150 grid, the shapes of icons/ghostnote-logo.svg. Its height sets its
 // size.
 import QtQuick
 import QtQuick.Shapes
@@ -28,7 +28,7 @@ Item {
     implicitHeight: 150
     implicitWidth: implicitHeight * aspect
     Accessible.role: Accessible.Graphic
-    Accessible.name: "Elara"
+    Accessible.name: "Ghostnote"
 
     Item {
         width: 427

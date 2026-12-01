@@ -13,7 +13,7 @@
 #include <optional>
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// What a lane did since it was made.
 struct LaneWork {
@@ -121,4 +121,4 @@ private:
     LaneWork work_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

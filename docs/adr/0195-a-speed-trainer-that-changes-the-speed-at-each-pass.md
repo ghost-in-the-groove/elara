@@ -10,7 +10,7 @@ speed a little every pass or every few passes, and some warm down by lowering
 it. Guitar Pro, Songsterr and the dedicated slow-downers offer such a trainer;
 players ask for it by name, and for one that can also slow down.
 
-Elara's speed scales the tempo when the song is sequenced (ADR-0024): another
+Ghostnote's speed scales the tempo when the song is sequenced (ADR-0024): another
 speed is another `Sequence`, prepared for the player off the control thread
 (ADR-0112) and published, after which the app seeks to the same place in the
 music (`audio::carriedPosition`). Done when the loop goes back to A, that path
@@ -39,7 +39,7 @@ notes, the moment the player hears most: the pass must start in the new song.
 - **Late is next pass.** A song that is not ready when the pass ends, or that
   arrives while the last song let go of is not yet freed, is taken at the next
   pass: the trainer is never ahead of its schedule, at worst a pass behind.
-- `elara-cli trainer FILE --loop FROM TO --speeds FROM TO --step S --every N
+- `ghostnote-cli trainer FILE --loop FROM TO --speeds FROM TO --step S --every N
   [--passes N]` drives a player block by block with no device, handing over
   each pass's song as the app does, and reports what each pass played.
 - **In the app** the trainer belongs to the transport, as the loop does
@@ -71,5 +71,5 @@ notes, the moment the player hears most: the pass must start in the new song.
   (tens of milliseconds for the largest songs) changes speed a pass late;
   the trainer reads the pass count from the player, so it never drifts.
 - The tests compare the new pass with a player that loaded the new song and
-  played from its A, sample for sample, and `elara-cli trainer` shows each
+  played from its A, sample for sample, and `ghostnote-cli trainer` shows each
   pass lasting its loop's length at its speed.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/measure.hpp>
+#include <ghostnote/core/measure.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,37 +8,37 @@
 #include <string>
 #include <vector>
 
-using elara::core::Accent;
-using elara::core::Beat;
-using elara::core::BeatEffects;
-using elara::core::BendCurve;
-using elara::core::BendPoint;
-using elara::core::Dynamic;
-using elara::core::dynamicVelocity;
-using elara::core::Finger;
-using elara::core::fingeringText;
-using elara::core::fingerOfText;
-using elara::core::Fraction;
-using elara::core::Harmonic;
-using elara::core::HarmonicKind;
-using elara::core::naturalHarmonicSemitones;
-using elara::core::nextFingering;
-using elara::core::nextPluck;
-using elara::core::Note;
-using elara::core::NoteEffects;
-using elara::core::NoteValue;
-using elara::core::Ornament;
-using elara::core::ornamentSteps;
-using elara::core::Ottava;
-using elara::core::ottavaOctaves;
-using elara::core::Pedal;
-using elara::core::PickStroke;
-using elara::core::pluckOfText;
-using elara::core::pluckText;
-using elara::core::SlideIn;
-using elara::core::SlideOut;
-using elara::core::Trill;
-using elara::core::Vibrato;
+using ghostnote::core::Accent;
+using ghostnote::core::Beat;
+using ghostnote::core::BeatEffects;
+using ghostnote::core::BendCurve;
+using ghostnote::core::BendPoint;
+using ghostnote::core::Dynamic;
+using ghostnote::core::dynamicVelocity;
+using ghostnote::core::Finger;
+using ghostnote::core::fingeringText;
+using ghostnote::core::fingerOfText;
+using ghostnote::core::Fraction;
+using ghostnote::core::Harmonic;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::naturalHarmonicSemitones;
+using ghostnote::core::nextFingering;
+using ghostnote::core::nextPluck;
+using ghostnote::core::Note;
+using ghostnote::core::NoteEffects;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Ornament;
+using ghostnote::core::ornamentSteps;
+using ghostnote::core::Ottava;
+using ghostnote::core::ottavaOctaves;
+using ghostnote::core::Pedal;
+using ghostnote::core::PickStroke;
+using ghostnote::core::pluckOfText;
+using ghostnote::core::pluckText;
+using ghostnote::core::SlideIn;
+using ghostnote::core::SlideOut;
+using ghostnote::core::Trill;
+using ghostnote::core::Vibrato;
 
 TEST_CASE("A plain note and beat carry no effects", "[core][effects]") {
     const Note note;
@@ -137,9 +137,9 @@ TEST_CASE("Beat effects describe picking and bass techniques", "[core][effects]"
 }
 
 TEST_CASE("A bend's form is read from the shape of its curve", "[core][effects]") {
-    using elara::core::bendCurve;
-    using elara::core::BendForm;
-    using elara::core::bendForm;
+    using ghostnote::core::bendCurve;
+    using ghostnote::core::BendForm;
+    using ghostnote::core::bendForm;
     using Points = std::vector<BendPoint>;
     CHECK(bendForm(BendCurve{}) == BendForm::None);
     CHECK(bendForm(BendCurve::bend(200)) == BendForm::Bend);
@@ -178,10 +178,10 @@ TEST_CASE("A bend's form is read from the shape of its curve", "[core][effects]"
 }
 
 TEST_CASE("A whammy bar's form and depth go down or up from the written pitch", "[core][effects]") {
-    using elara::core::BendForm;
-    using elara::core::whammyCents;
-    using elara::core::whammyCurve;
-    using elara::core::whammyForm;
+    using ghostnote::core::BendForm;
+    using ghostnote::core::whammyCents;
+    using ghostnote::core::whammyCurve;
+    using ghostnote::core::whammyForm;
     using Points = std::vector<BendPoint>;
     CHECK(whammyForm(BendCurve{}) == BendForm::None);
     CHECK(whammyCents(BendCurve{}) == 0);

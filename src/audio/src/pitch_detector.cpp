@@ -3,14 +3,14 @@
 // fundamental frequency estimator for speech and music", JASA 111(4), 2002:
 // the difference function, its cumulative mean normalisation, an absolute
 // threshold and parabolic interpolation of the chosen lag.
-#include <elara/audio/pitch_detector.hpp>
+#include <ghostnote/audio/pitch_detector.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -135,4 +135,4 @@ std::optional<TunerReading> tunerReading(double frequency, double a4,
     return reading;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

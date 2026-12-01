@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/commands.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/lyrics.hpp>
-#include <elara/core/transpose.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/transpose.hpp>
 
 #include "fret_placement.hpp"
 
@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -1805,4 +1805,4 @@ bool hasEffectAtCaret(const Song& song, const Caret& at, NoteEffect effect) {
     return any;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

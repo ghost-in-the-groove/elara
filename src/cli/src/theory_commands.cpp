@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Music-theory subcommands: pitch, fret, positions, tunings, key, spell, meter, rests.
-#include <elara/core/duration.hpp>
-#include <elara/core/pitch.hpp>
-#include <elara/core/signature.hpp>
-#include <elara/core/tempo.hpp>
-#include <elara/core/tuning.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/pitch.hpp>
+#include <ghostnote/core/signature.hpp>
+#include <ghostnote/core/tempo.hpp>
+#include <ghostnote/core/tuning.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -490,4 +490,4 @@ void addTheoryCommands(CLI::App& app, Context& context) {
         [&context, rests] { context.exitCode = runRests(context.json, *rests); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

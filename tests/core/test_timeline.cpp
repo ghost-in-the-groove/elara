@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -11,27 +11,27 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Fermata;
-using elara::core::FermataHold;
-using elara::core::Fraction;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pedal;
-using elara::core::PedalSpan;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Tempo;
-using elara::core::TempoChange;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::TripletFeel;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Fermata;
+using ghostnote::core::FermataHold;
+using ghostnote::core::Fraction;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pedal;
+using ghostnote::core::PedalSpan;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Tempo;
+using ghostnote::core::TempoChange;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::TripletFeel;
 
 TEST_CASE("Measures start in 4/4, C major, at 120 quarter notes per minute", "[core][timeline]") {
     Song song;
@@ -103,7 +103,7 @@ TEST_CASE("Seconds follow the tempo map", "[core][timeline]") {
 TEST_CASE("A triplet feel plays the pairs of its note value long and short",
           "[core][timeline][feel]") {
     // ADR-0104, in a 4/4 measure.
-    using elara::core::swung;
+    using ghostnote::core::swung;
     const Fraction bar(1);
     // Eighths as a triplet quarter and eighth: the second of each pair comes
     // two thirds into it.

@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Micro-benchmarks for elara_audio: the sequencer, the built-in synthesizer and
+// Micro-benchmarks for ghostnote_audio: the sequencer, the built-in synthesizer and
 // offline rendering, the player (also through a SoundFont), the tuner's pitch
 // detector, the SFZ sampler and the FLAC decoder. Run optimised builds only:
-//   python scripts/elara.py bench -- "[audio]"
+//   python scripts/ghostnote.py bench -- "[audio]"
 // The SoundFont rows play the tests' small SoundFont, or the file the
-// environment variable ELARA_BENCH_SOUNDFONT names.
-#include <elara/audio/flac_reader.hpp>
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/pitch_detector.hpp>
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sfz_bank.hpp>
-#include <elara/audio/sound_bank.hpp>
-#include <elara/audio/sound_font.hpp>
-#include <elara/audio/synth.hpp>
-#include <elara/audio/wav_reader.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/performance.hpp>
-#include <elara/core/song.hpp>
+// environment variable GHOSTNOTE_BENCH_SOUNDFONT names.
+#include <ghostnote/audio/flac_reader.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/pitch_detector.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sfz_bank.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/audio/sound_font.hpp>
+#include <ghostnote/audio/synth.hpp>
+#include <ghostnote/audio/wav_reader.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/performance.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "../audio/test_soundfont.hpp"
 #include "bench_songs.hpp"
@@ -41,12 +41,12 @@
 #include <vector>
 
 TEST_CASE("sequencer benchmarks", "[benchmark][audio]") {
-    elara::core::Song song = elara::bench::largeSong();
+    ghostnote::core::Song song = ghostnote::bench::largeSong();
     BENCHMARK("sounding notes of the large song (what the sequencer starts from)") {
-        return elara::core::soundingNotes(song).size();
+        return ghostnote::core::soundingNotes(song).size();
     };
     BENCHMARK("sequence the large song (500 measures, 160k notes)") {
-        return elara::audio::Sequence(song).eventCount();
+        return ghostnote::audio::Sequence(song).eventCount();
     };
     // Every four measures repeated: 1000 measures and 320k notes played.
     for (std::size_t m = 0; m < song.measureCount(); m += 4) {
@@ -54,20 +54,20 @@ TEST_CASE("sequencer benchmarks", "[benchmark][audio]") {
         song.measureHeader(m + 3).repeatTimes = 2;
     }
     BENCHMARK("sequence the large song with every four measures repeated") {
-        return elara::audio::Sequence(song).eventCount();
+        return ghostnote::audio::Sequence(song).eventCount();
     };
 }
 
 // Not a timing: what a sequence of the large song holds, so that a change to a
-// played note's size shows up next to the model's (python scripts/elara.py
+// played note's size shows up next to the model's (python scripts/ghostnote.py
 // bench -- "[memory]"; ADR-0211).
 TEST_CASE("sequence memory footprint", "[benchmark][audio][memory]") {
-    using elara::audio::NoteEvent;
-    using elara::audio::PlayedMeasure;
-    using elara::audio::PlayedNote;
+    using ghostnote::audio::NoteEvent;
+    using ghostnote::audio::PlayedMeasure;
+    using ghostnote::audio::PlayedNote;
     std::printf("sizeof: PlayedNote %zu, NoteEvent %zu, PlayedMeasure %zu\n", sizeof(PlayedNote),
                 sizeof(NoteEvent), sizeof(PlayedMeasure));
-    const auto print = [](const char* name, const elara::audio::Sequence& sequence) {
+    const auto print = [](const char* name, const ghostnote::audio::Sequence& sequence) {
         // Notes and measures by capacity, events by count.
         const double notes =
             static_cast<double>(sequence.notes().capacity() * sizeof(PlayedNote)) / 1e6;
@@ -79,19 +79,19 @@ TEST_CASE("sequence memory footprint", "[benchmark][audio][memory]") {
                     name, sequence.notes().size(), notes, sequence.eventCount(), events,
                     sequence.measures().size(), measures, notes + events + measures);
     };
-    elara::core::Song song = elara::bench::largeSong();
-    print("large song", elara::audio::Sequence(song));
+    ghostnote::core::Song song = ghostnote::bench::largeSong();
+    print("large song", ghostnote::audio::Sequence(song));
     for (std::size_t m = 0; m < song.measureCount(); m += 4) {
         song.measureHeader(m).repeatStart = true;
         song.measureHeader(m + 3).repeatTimes = 2;
     }
-    print("every four measures repeated", elara::audio::Sequence(song));
+    print("every four measures repeated", ghostnote::audio::Sequence(song));
     SUCCEED();
 }
 
 TEST_CASE("synthesizer benchmarks", "[benchmark][audio]") {
-    using elara::audio::Synth;
-    using elara::audio::Timbre;
+    using ghostnote::audio::Synth;
+    using ghostnote::audio::Timbre;
     constexpr double kRate = 48000.0;
     // One second at 48 kHz in 512-frame buffers, all 32 voices sounding.
     const auto second = [&](Timbre timbre, int lowestKey) {
@@ -120,12 +120,12 @@ TEST_CASE("synthesizer benchmarks", "[benchmark][audio]") {
 }
 
 TEST_CASE("offline rendering benchmarks", "[benchmark][audio]") {
-    const elara::core::Song song = elara::bench::largeSong();
-    const elara::audio::Sequence sequence(song);
+    const ghostnote::core::Song song = ghostnote::bench::largeSong();
+    const ghostnote::audio::Sequence sequence(song);
     // The first 10 s: 20 guitar tracks, each striking two-note chords.
     const auto tenSeconds = [&](unsigned threads) {
-        elara::audio::OfflineRenderer renderer(song, sequence,
-                                               {.sampleRate = 48000.0, .threads = threads});
+        ghostnote::audio::OfflineRenderer renderer(song, sequence,
+                                                   {.sampleRate = 48000.0, .threads = threads});
         std::vector<float> block(2 * 48000);
         for (int s = 0; s < 10; ++s) {
             static_cast<void>(renderer.render(block));
@@ -143,7 +143,7 @@ TEST_CASE("offline rendering benchmarks", "[benchmark][audio]") {
 namespace {
 
 // One second of `player` in 512-frame blocks, as an audio device asks for it.
-float playSecond(elara::audio::Player& player, std::vector<float>& left,
+float playSecond(ghostnote::audio::Player& player, std::vector<float>& left,
                  std::vector<float>& right) {
     for (int b = 0; b < 94; ++b) {
         player.render(left, right);
@@ -153,15 +153,15 @@ float playSecond(elara::audio::Player& player, std::vector<float>& left,
 
 // A player of `song` through `bank`, playing its first minute again and
 // again: every track heard, or only the first, the others muted.
-std::unique_ptr<elara::audio::Player>
-playingPlayer(const elara::core::Song& song, const elara::audio::Sequence& sequence,
-              std::shared_ptr<const elara::audio::SoundBank> bank, bool onlyFirst) {
-    auto player = std::make_unique<elara::audio::Player>(48000.0);
+std::unique_ptr<ghostnote::audio::Player>
+playingPlayer(const ghostnote::core::Song& song, const ghostnote::audio::Sequence& sequence,
+              std::shared_ptr<const ghostnote::audio::SoundBank> bank, bool onlyFirst) {
+    auto player = std::make_unique<ghostnote::audio::Player>(48000.0);
     player->setSoundBank(std::move(bank));
     player->load(song, sequence);
     if (onlyFirst) {
-        std::vector<elara::core::TrackMix> mixes(song.trackCount(),
-                                                 elara::core::TrackMix{.mute = true});
+        std::vector<ghostnote::core::TrackMix> mixes(song.trackCount(),
+                                                     ghostnote::core::TrackMix{.mute = true});
         mixes.front().mute = false;
         player->updateMix(mixes);
     }
@@ -171,7 +171,7 @@ playingPlayer(const elara::core::Song& song, const elara::audio::Sequence& seque
 }
 
 // One second at 48 kHz in 512-frame buffers of a sound with no voice sounding.
-float idleSecond(elara::audio::TrackSound& sound) {
+float idleSecond(ghostnote::audio::TrackSound& sound) {
     sound.reset();
     std::vector<float> left(512);
     std::vector<float> right(512);
@@ -184,9 +184,9 @@ float idleSecond(elara::audio::TrackSound& sound) {
 } // namespace
 
 TEST_CASE("player benchmarks", "[benchmark][audio][player]") {
-    const elara::core::Song song = elara::bench::largeSong();
-    const elara::audio::Sequence sequence(song);
-    elara::audio::Player player(48000.0);
+    const ghostnote::core::Song song = ghostnote::bench::largeSong();
+    const ghostnote::audio::Sequence sequence(song);
+    ghostnote::audio::Player player(48000.0);
     player.load(song, sequence);
     std::vector<float> left(512);
     std::vector<float> right(512);
@@ -209,25 +209,25 @@ TEST_CASE("player benchmarks", "[benchmark][audio][player]") {
 
     // Playing, every track heard, then all but one muted: the sound of a
     // track that mute or solo keeps quiet does not run (ADR-0222).
-    const auto allHeard = playingPlayer(song, sequence, elara::audio::builtinBank(), false);
+    const auto allHeard = playingPlayer(song, sequence, ghostnote::audio::builtinBank(), false);
     BENCHMARK("1 s of the large song playing, all 20 tracks heard (512-frame blocks)") {
         return playSecond(*allHeard, left, right);
     };
-    const auto oneHeard = playingPlayer(song, sequence, elara::audio::builtinBank(), true);
+    const auto oneHeard = playingPlayer(song, sequence, ghostnote::audio::builtinBank(), true);
     BENCHMARK("1 s of the large song playing, 19 of its 20 tracks muted") {
         return playSecond(*oneHeard, left, right);
     };
 
     // A track's sound while no voice of it sounds: what a track resting for
     // a while costs as the song plays.
-    const auto idle = elara::audio::builtinBank()->sound(song.track(0).instrument(), 48000.0);
+    const auto idle = ghostnote::audio::builtinBank()->sound(song.track(0).instrument(), 48000.0);
     BENCHMARK("1 s of a built-in synthesizer with no voice sounding") {
         return idleSecond(*idle);
     };
 
     // What adopting a new sequence costs once the sounds are made: the
     // events put on each track, in frames.
-    elara::audio::Player loading(48000.0);
+    ghostnote::audio::Player loading(48000.0);
     loading.load(song, sequence);
     BENCHMARK("load the large song's sequence into a player, its sounds kept") {
         loading.load(song, sequence);
@@ -237,7 +237,7 @@ TEST_CASE("player benchmarks", "[benchmark][audio][player]") {
 
 namespace {
 
-// The SoundFont the SoundFont benchmarks play: the file ELARA_BENCH_SOUNDFONT
+// The SoundFont the SoundFont benchmarks play: the file GHOSTNOTE_BENCH_SOUNDFONT
 // names (MuseScore General, as the packages hold it), or else the tests' small
 // one, a looped sine, written to the temporary folder.
 std::filesystem::path benchSoundFont() {
@@ -245,20 +245,20 @@ std::filesystem::path benchSoundFont() {
 #ifdef _MSC_VER
     char* value = nullptr;
     std::size_t length = 0;
-    if (_dupenv_s(&value, &length, "ELARA_BENCH_SOUNDFONT") == 0 && value != nullptr) {
+    if (_dupenv_s(&value, &length, "GHOSTNOTE_BENCH_SOUNDFONT") == 0 && value != nullptr) {
         named = value;
         std::free(value);
     }
 #else
-    if (const char* value = std::getenv("ELARA_BENCH_SOUNDFONT")) {
+    if (const char* value = std::getenv("GHOSTNOTE_BENCH_SOUNDFONT")) {
         named = value;
     }
 #endif
     if (!named.empty()) {
         return named;
     }
-    const auto path = std::filesystem::temp_directory_path() / "elara-bench-soundfont.sf2";
-    elara::audio::test::writeTestSoundFont(path, elara::audio::test::defaultTestPresets());
+    const auto path = std::filesystem::temp_directory_path() / "ghostnote-bench-soundfont.sf2";
+    ghostnote::audio::test::writeTestSoundFont(path, ghostnote::audio::test::defaultTestPresets());
     return path;
 }
 
@@ -267,11 +267,11 @@ std::filesystem::path benchSoundFont() {
 // The player through a SoundFont, one FluidSynth for each track (ADR-0146).
 TEST_CASE("SoundFont player benchmarks", "[benchmark][audio][player][soundfont]") {
     const std::filesystem::path path = benchSoundFont();
-    const auto font = elara::audio::SoundFont::open(path);
+    const auto font = ghostnote::audio::SoundFont::open(path);
     REQUIRE(font.has_value());
     WARN("SoundFont: " << path.string());
-    const elara::core::Song song = elara::bench::largeSong();
-    const elara::audio::Sequence sequence(song);
+    const ghostnote::core::Song song = ghostnote::bench::largeSong();
+    const ghostnote::audio::Sequence sequence(song);
     std::vector<float> left(512);
     std::vector<float> right(512);
     {
@@ -292,7 +292,7 @@ TEST_CASE("SoundFont player benchmarks", "[benchmark][audio][player][soundfont]"
 
 TEST_CASE("pitch detector benchmarks", "[benchmark][audio][tuner]") {
     // A tuner listening at 48 kHz looks at one window every half window (33 ms).
-    elara::audio::PitchDetector detector(48000.0);
+    ghostnote::audio::PitchDetector detector(48000.0);
     const auto sine = [&](double frequency) {
         std::vector<float> window(detector.frameSize());
         for (std::size_t i = 0; i < window.size(); ++i) {
@@ -371,7 +371,7 @@ bool writeSndFile(const std::filesystem::path& path, int format, const std::vect
 
 TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
     constexpr double kRate = 48000.0;
-    const auto folder = std::filesystem::temp_directory_path() / "elara-bench-sfz";
+    const auto folder = std::filesystem::temp_directory_path() / "ghostnote-bench-sfz";
     std::filesystem::create_directories(folder);
     // 64 samples of 2 s at 48 kHz, 16-bit mono: one region per key from 30 on,
     // as a library with a sample for every fret.
@@ -389,19 +389,19 @@ TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
         out << text;
     }
     BENCHMARK("read an SFZ of 64 samples (12 MB of WAV) on every core") {
-        return elara::audio::SfzBank::open(sfzPath).has_value();
+        return ghostnote::audio::SfzBank::open(sfzPath).has_value();
     };
 
-    const auto bank = elara::audio::SfzBank::open(sfzPath);
+    const auto bank = ghostnote::audio::SfzBank::open(sfzPath);
     REQUIRE(bank.has_value());
-    const elara::core::Instrument guitar{
-        .name = "Guitar", .kind = elara::core::InstrumentKind::Fretted, .midiProgram = 25};
+    const ghostnote::core::Instrument guitar{
+        .name = "Guitar", .kind = ghostnote::core::InstrumentKind::Fretted, .midiProgram = 25};
     const auto clean = (*bank)->sound(guitar, kRate);
     // One second at 48 kHz in 512-frame buffers, `voices` voices sounding.
-    const auto second = [&](elara::audio::TrackSound& sound, int voices, bool bent) {
+    const auto second = [&](ghostnote::audio::TrackSound& sound, int voices, bool bent) {
         sound.reset();
         for (int v = 0; v < voices; ++v) {
-            sound.noteOn(40 + v, 100, elara::audio::Touch::Normal);
+            sound.noteOn(40 + v, 100, ghostnote::audio::Touch::Normal);
             if (bent) {
                 sound.glide(40 + v, 200.0, 0.5);
             }
@@ -421,8 +421,8 @@ TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
     };
     // A strummed chord, clean and through the distortion a distortion
     // guitar's track plays through (ADR-0203).
-    const elara::core::Instrument distortion{
-        .name = "Distortion", .kind = elara::core::InstrumentKind::Fretted, .midiProgram = 30};
+    const ghostnote::core::Instrument distortion{
+        .name = "Distortion", .kind = ghostnote::core::InstrumentKind::Fretted, .midiProgram = 30};
     const auto driven = (*bank)->sound(distortion, kRate);
     BENCHMARK("1 s of 6 sampled voices (a chord)") {
         return second(*clean, 6, false);
@@ -441,7 +441,7 @@ TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
 }
 
 TEST_CASE("FLAC benchmarks", "[benchmark][audio][flac]") {
-    const auto folder = std::filesystem::temp_directory_path() / "elara-bench-flac";
+    const auto folder = std::filesystem::temp_directory_path() / "ghostnote-bench-flac";
     std::filesystem::create_directories(folder);
     // A minute of a plucked chord, stereo at 44.1 kHz in 16 bits, as libFLAC
     // encodes it at its default level, and the same as WAV.
@@ -457,11 +457,11 @@ TEST_CASE("FLAC benchmarks", "[benchmark][audio][flac]") {
     const auto flac = fileBytes(folder / "minute.flac");
     const auto wav = fileBytes(folder / "minute.wav");
     std::filesystem::remove_all(folder);
-    REQUIRE(elara::audio::decodeFlac(flac).has_value());
+    REQUIRE(ghostnote::audio::decodeFlac(flac).has_value());
     BENCHMARK("decode 1 min of 16-bit stereo FLAC") {
-        return elara::audio::decodeFlac(flac)->samples.size();
+        return ghostnote::audio::decodeFlac(flac)->samples.size();
     };
     BENCHMARK("decode the same minute as WAV") {
-        return elara::audio::decodeWav(wav)->samples.size();
+        return ghostnote::audio::decodeWav(wav)->samples.size();
     };
 }

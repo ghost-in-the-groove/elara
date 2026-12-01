@@ -48,10 +48,10 @@ alternate endings plays only its last ending, as players read "D.S." without
 "con ripetizione". Fine and To Coda mean nothing before a jump. The order is
 still capped at 256 times the measures.
 
-**In files and the CLI.** `.elara` stores the signs as flags (`"segno":true`)
+**In files and the CLI.** `.ghost` stores the signs as flags (`"segno":true`)
 and the jump as `"jump":"dal-segno"` with `"jumpThen":"al-coda"`, both left out
 when unset, so format version 1 still reads every older file (ADR-0006).
-`elara-cli edit` sets them with `sign <m> <segno|segno-segno|coda|double-coda|
+`ghostnote-cli edit` sets them with `sign <m> <segno|segno-segno|coda|double-coda|
 fine|to-coda|to-double-coda>... | none` and `jump <m> <da-capo|dal-segno|
 dal-segno-segno|none> [al-fine|al-coda|al-double-coda]`, one undo step each
 ("Change navigation marks"); `dump` and `edit` report them per measure and

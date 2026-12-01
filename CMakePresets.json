@@ -11,7 +11,7 @@
       "cacheVariables": {
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "CMAKE_PREFIX_PATH": "$env{QT_ROOT_DIR}",
-        "ELARA_WARNINGS_AS_ERRORS": "ON"
+        "GHOSTNOTE_WARNINGS_AS_ERRORS": "ON"
       }
     },
     {
@@ -32,9 +32,9 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "ELARA_BUILD_APP": "OFF",
-        "ELARA_SANITIZE": "address,undefined",
-        "ELARA_WARNINGS_AS_ERRORS": "OFF"
+        "GHOSTNOTE_BUILD_APP": "OFF",
+        "GHOSTNOTE_SANITIZE": "address,undefined",
+        "GHOSTNOTE_WARNINGS_AS_ERRORS": "OFF"
       }
     }
   ],

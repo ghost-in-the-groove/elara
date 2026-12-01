@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/sample_ring.hpp>
+#include <ghostnote/audio/sample_ring.hpp>
 
 #include <algorithm>
 #include <bit>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 SampleRing::SampleRing(std::size_t capacity)
     : buffer_(std::bit_ceil(std::max<std::size_t>(capacity, 2))), mask_(buffer_.size() - 1) {}
@@ -40,4 +40,4 @@ std::size_t SampleRing::available() const noexcept {
     return written_.load(std::memory_order_acquire) - read_.load(std::memory_order_relaxed);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

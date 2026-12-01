@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/layout_settings.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/layout_settings.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,11 +10,11 @@
 #include <stdexcept>
 #include <string>
 
-using elara::core::changeLayoutSettings;
-using elara::core::checkLayoutSettings;
-using elara::core::Document;
-using elara::core::LayoutSettings;
-using elara::core::Song;
+using ghostnote::core::changeLayoutSettings;
+using ghostnote::core::checkLayoutSettings;
+using ghostnote::core::Document;
+using ghostnote::core::LayoutSettings;
+using ghostnote::core::Song;
 
 TEST_CASE("A song's layout settings start as the layout's defaults", "[core][layout_settings]") {
     const Song song;

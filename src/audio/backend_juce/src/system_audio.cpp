@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/audio_source.hpp>
-#include <elara/audio/system_audio.hpp>
-#include <elara/audio/tone_generator.hpp>
+#include <ghostnote/audio/audio_source.hpp>
+#include <ghostnote/audio/system_audio.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_events/juce_events.h>
@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -308,4 +308,4 @@ bool SystemAudio::isPlaying() const noexcept {
     return impl_->callback.isPlaying();
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

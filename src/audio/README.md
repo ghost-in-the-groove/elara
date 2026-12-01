@@ -1,14 +1,14 @@
-# elara_audio / elara_audio_juce / elara_audio_fluid
+# ghostnote_audio / ghostnote_audio_juce / ghostnote_audio_fluid
 
 Three targets with different rules:
 
 | Target | Files | May depend on | Must not include |
 |---|---|---|---|
-| `elara_audio` | `include/`, `src/` | std, `elara_core` | Qt, JUCE |
-| `elara_audio_juce` | `backend_juce/` | std, `elara_core`, `elara_audio`, JUCE | Qt; JUCE types in its public header |
-| `elara_audio_fluid` | `backend_fluid/` | std, `elara_core`, `elara_audio`, FluidSynth | Qt, JUCE; FluidSynth types in its public header |
+| `ghostnote_audio` | `include/`, `src/` | std, `ghostnote_core` | Qt, JUCE |
+| `ghostnote_audio_juce` | `backend_juce/` | std, `ghostnote_core`, `ghostnote_audio`, JUCE | Qt; JUCE types in its public header |
+| `ghostnote_audio_fluid` | `backend_fluid/` | std, `ghostnote_core`, `ghostnote_audio`, FluidSynth | Qt, JUCE; FluidSynth types in its public header |
 
-`elara_audio` holds code that is easy to test without a sound card:
+`ghostnote_audio` holds code that is easy to test without a sound card:
 
 - the sequencer (`Sequence`: a song's measures in play order, its notes and
   note events in seconds, kept by track as playback reads them, ADR-0017, and
@@ -68,7 +68,7 @@ Three targets with different rules:
   set while the programs stay the same;
 - SFZ instruments (ADR-0066): `parseSfz()`/`readSfz()` read the text format
   into regions (`SfzProgram`, `SfzRegion`), listing the opcodes not played,
-  and `SfzBank` plays them through a sampler of Elara's own: WAV and FLAC
+  and `SfzBank` plays them through a sampler of Ghostnote's own: WAV and FLAC
   samples read into memory on every core, each averaged to one channel in
   place by the task that read it (`WavAudio::intoMono()`), so that loading
   holds the final samples and only the files in flight, regions picked by
@@ -124,15 +124,15 @@ Three targets with different rules:
   block by block with `WavFileWriter`; 16 or 24 bits, with TPDF dither or
   without, or 32-bit floats, ADR-0210), `readWav()`/`decodeWav()` for
   PCM and float WAV files, `readFlac()`/`decodeFlac()` for FLAC files, decoded
-  by Elara from RFC 9639 (ADR-0067), and `readAudioFile()` for either;
+  by Ghostnote from RFC 9639 (ADR-0067), and `readAudioFile()` for either;
 - the tuner's `PitchDetector` (YIN, ADR-0028) and `tunerReading()`, which names
   the nearest note, its cents and the nearest open string; `Tuner`, which
   turns a stream of samples into steady readings, and `SampleRing`, the
   lock-free queue the audio input fills (ADR-0029).
 
-`elara_audio_juce` opens the
+`ghostnote_audio_juce` opens the
 system audio device through JUCE (ADR-0002) and exposes a plain C++ API
-(`elara::audio::SystemAudio`, an `OutputDevice`, and `listOutputDevices()`);
+(`ghostnote::audio::SystemAudio`, an `OutputDevice`, and `listOutputDevices()`);
 `SystemAudio::setSource()` plays an `AudioSource` such as a `Player`. `open()`
 takes an `OutputDeviceChoice`, a driver type and a device name or the
 system's default, and with `outputDevices()` may run on a worker while the
@@ -143,7 +143,7 @@ queues the loudest channel's samples in a `SampleRing` (ADR-0029).
 its short channel messages in a lock-free ring for the interface thread
 (ADR-0199).
 
-`elara_audio_fluid` reads SoundFonts (SF2, and SF3 with compressed samples)
+`ghostnote_audio_fluid` reads SoundFonts (SF2, and SF3 with compressed samples)
 through FluidSynth (ADR-0043): `SoundFont::open()` loads the presets once and
 lists them, and `presetFor()` picks each instrument's General MIDI preset. A
 track's sound is a FluidSynth synth of its own that plays the SoundFont's one
@@ -165,15 +165,15 @@ Exchange data with the audio thread through atomics or lock-free queues only.
 
 ## Verifying without listening
 
-`elara-cli render-tone --json --out tone.wav` renders the same DSP offline and
-reports frames and peak level; `elara-cli sequence FILE --json --events` prints
-what the sequencer would play; `elara-cli render-audio FILE --json --events
+`ghostnote-cli render-tone --json --out tone.wav` renders the same DSP offline and
+reports frames and peak level; `ghostnote-cli sequence FILE --json --events` prints
+what the sequencer would play; `ghostnote-cli render-audio FILE --json --events
 [--out song.wav]` plays it through the built-in synthesizer (or a SoundFont
 with `--soundfont FILE.sf2`) and prints the level, each track's timbre and
-sound and every event with the frame it was dispatched at. `elara-cli
-soundfont FILE.sf2 --json` lists a SoundFont's presets. `elara-cli play FILE` plays it on the default device. All three take
+sound and every event with the frame it was dispatched at. `ghostnote-cli
+soundfont FILE.sf2 --json` lists a SoundFont's presets. `ghostnote-cli play FILE` plays it on the default device. All three take
 `--speed PERCENT` and `--metronome`; `sequence --count-in-at SECONDS` prints a
-count-in, and `play` takes `--count-in` and `--loop FROM TO`. `elara-cli tune
+count-in, and `play` takes `--count-in` and `--loop FROM TO`. `ghostnote-cli tune
 FILE.wav --json [--tuning guitar]` reports the pitch a tuner would show for a
 recording. Tests in
 `tests/audio/` check pitch, glides, envelopes, touches, voice stealing, event frames and the

@@ -46,7 +46,7 @@ The side is the stems' side: the beam's direction for a beamed group, the first
 note's stem otherwise, and the voice's direction for a group of rests.
 
 **Output.** Numbers and brackets carry a new `Role::Tuplet` ("tuplet" in JSON
-and SVG), so `elara-cli render --json` counts them and renderers draw them with
+and SVG), so `ghostnote-cli render --json` counts them and renderers draw them with
 the rest of the page. They count in the staff's ink, so systems make room for
 them.
 

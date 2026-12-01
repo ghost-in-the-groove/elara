@@ -5,8 +5,8 @@
 // show them, and the adjustments of a range counted and cleared. Each is one
 // undo step, in the measure layouts of the staves shown: the track's when one
 // track is shown, the song's when every track is.
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
@@ -21,11 +21,11 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
-using elara::core::Break;
-using elara::core::LayoutScope;
-using elara::core::MeasureLayout;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
+using ghostnote::core::Break;
+using ghostnote::core::LayoutScope;
+using ghostnote::core::MeasureLayout;
 
 // The layout of measure `measure` in `scope`, as the song holds it.
 MeasureLayout layoutOf(const ScoreDocument& score, LayoutScope scope, std::size_t measure) {
@@ -36,7 +36,7 @@ MeasureLayout layoutOf(const ScoreDocument& score, LayoutScope scope, std::size_
 std::vector<std::size_t> systemStarts(const ScoreDocument& score) {
     std::vector<std::size_t> starts;
     for (int p = 0; p < score.pageCount(); ++p) {
-        for (const elara::notation::SystemBox& system : score.page(p)->systems) {
+        for (const ghostnote::notation::SystemBox& system : score.page(p)->systems) {
             starts.push_back(system.firstMeasure);
         }
     }
@@ -68,7 +68,7 @@ TEST_CASE("layout adjustments: room before the caret's column, a quarter staff s
         song.score.changeRoom(-1);
     }
     REQUIRE(song.laidOut());
-    CHECK(song.score.caretRoom() == elara::core::Beat::kMinRoom);
+    CHECK(song.score.caretRoom() == ghostnote::core::Beat::kMinRoom);
 
     song.score.removeRoom();
     REQUIRE(song.laidOut());
@@ -76,7 +76,7 @@ TEST_CASE("layout adjustments: room before the caret's column, a quarter staff s
     CHECK(song.score.undoName() == QStringLiteral("Remove room"));
     song.score.undo();
     REQUIRE(song.laidOut());
-    CHECK(song.score.caretRoom() == elara::core::Beat::kMinRoom);
+    CHECK(song.score.caretRoom() == ghostnote::core::Beat::kMinRoom);
 }
 
 TEST_CASE("layout adjustments: the caret's measure, or the selected ones, looser or tighter") {
@@ -293,7 +293,7 @@ TEST_CASE("layout adjustments: a preview shows a change without making it, then 
     song.score.typeDigit(5);
     REQUIRE(song.laidOut());
     const QString before = song.score.undoName();
-    const elara::core::Song edited = *song.score.song();
+    const ghostnote::core::Song edited = *song.score.song();
     const auto asked = song.score.layoutWork().asked;
 
     // Eight steps of a drag: the song is not edited, the pages show the room.

@@ -12,7 +12,7 @@
 #include <span>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// How many commands used last the palette keeps, the latest first.
 inline constexpr qsizetype kRecentCommands = 8;
@@ -104,4 +104,4 @@ private:
     QString settingsFile_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

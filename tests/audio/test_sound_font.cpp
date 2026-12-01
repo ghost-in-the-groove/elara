@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SoundFonts as sound banks, played through FluidSynth (ADR-0043).
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sound_font.hpp>
-#include <elara/audio/tone_generator.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sound_font.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "counting_bank.hpp"
 #include "pitch_detection.hpp"
@@ -29,30 +29,30 @@
 
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::WithinRel;
-using elara::audio::builtinBank;
-using elara::audio::OfflineRenderer;
-using elara::audio::peakLevel;
-using elara::audio::Player;
-using elara::audio::Sequence;
-using elara::audio::SoundFont;
-using elara::audio::SoundFontPreset;
-using elara::audio::Touch;
-using elara::audio::TrackSound;
-using elara::audio::test::defaultTestPresets;
-using elara::audio::test::keyFrequency;
-using elara::audio::test::pitchOf;
-using elara::audio::test::TestPreset;
-using elara::audio::test::writeTestSoundFont;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
+using ghostnote::audio::builtinBank;
+using ghostnote::audio::OfflineRenderer;
+using ghostnote::audio::peakLevel;
+using ghostnote::audio::Player;
+using ghostnote::audio::Sequence;
+using ghostnote::audio::SoundFont;
+using ghostnote::audio::SoundFontPreset;
+using ghostnote::audio::Touch;
+using ghostnote::audio::TrackSound;
+using ghostnote::audio::test::defaultTestPresets;
+using ghostnote::audio::test::keyFrequency;
+using ghostnote::audio::test::pitchOf;
+using ghostnote::audio::test::TestPreset;
+using ghostnote::audio::test::writeTestSoundFont;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
 
 namespace {
 
@@ -64,7 +64,7 @@ class TemporaryFile {
 public:
     explicit TemporaryFile(const std::string& extension)
         : path_(std::filesystem::temp_directory_path() /
-                ("elara-test-" + std::to_string(std::random_device{}()) + extension)) {}
+                ("ghostnote-test-" + std::to_string(std::random_device{}()) + extension)) {}
     ~TemporaryFile() {
         std::error_code ignored;
         std::filesystem::remove(path_, ignored);
@@ -414,7 +414,7 @@ TEST_CASE("SoundFont: a preset panned to one side plays there, through the track
         .duration = Duration(NoteValue::Whole), .notes = {Note{.pitch = Pitch::fromMidi(57)}}}};
     const Sequence sequence(song);
     const auto sides = [&](double pan) {
-        song.track(0).setMix({.volume = elara::core::TrackMix::kDefaultVolume, .pan = pan});
+        song.track(0).setMix({.volume = ghostnote::core::TrackMix::kDefaultVolume, .pan = pan});
         OfflineRenderer renderer(song, sequence, {.sampleRate = kRate, .tail = 0.0, .bank = font});
         const std::vector<float> stereo = renderer.renderRest();
         std::vector<float> left;
@@ -440,7 +440,7 @@ TEST_CASE("SoundFont: a preset panned to one side plays there, through the track
 // running every track's sound.
 TEST_CASE("Player: a track muted while its SoundFont sounds lets its voices go",
           "[audio][soundfont][player][mix]") {
-    const auto bank = std::make_shared<elara::audio::test::CountingBank>(testFont());
+    const auto bank = std::make_shared<ghostnote::audio::test::CountingBank>(testFont());
     // A guitar holding A4 through its first measure (two seconds), and a bass
     // resting.
     Song song;

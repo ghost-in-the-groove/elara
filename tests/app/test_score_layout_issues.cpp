@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The layout issues of the pages shown (ADR-0150): found on the layout worker
 // for the pages a layout changed, and kept for the others.
-#include <elara/core/measure.hpp>
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "score_document.hpp"
 #include <QCoreApplication>
@@ -18,19 +18,19 @@
 #include <filesystem>
 #include <vector>
 
-using elara::app::PageIssues;
-using elara::app::ScoreDocument;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
+using ghostnote::app::PageIssues;
+using ghostnote::app::ScoreDocument;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
 
 namespace {
 
@@ -67,8 +67,8 @@ Song tooWide(std::size_t count) {
 TEST_CASE("layout issues: an edit checks again only the pages it changed") {
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
-    const QString file = folder.filePath(QStringLiteral("wide.elara"));
-    elara::io::saveNative(tooWide(30), std::filesystem::path(file.toStdU16String()));
+    const QString file = folder.filePath(QStringLiteral("wide.ghost"));
+    ghostnote::io::saveNative(tooWide(30), std::filesystem::path(file.toStdU16String()));
 
     ScoreDocument score;
     CHECK(score.layoutIssueCount() == 0);

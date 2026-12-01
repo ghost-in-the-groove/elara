@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MIDI export (ADR-0009): the song's sounding notes as a format 1 Standard MIDI File.
-#include <elara/core/lyrics.hpp>
-#include <elara/core/performance.hpp>
-#include <elara/io/midi.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/performance.hpp>
+#include <ghostnote/io/midi.hpp>
 
 #include "archive.hpp"
 #include "midi_shared.hpp"
@@ -24,7 +24,7 @@
 #include <tuple>
 #include <vector>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
@@ -910,4 +910,4 @@ std::vector<std::string> exportMidiFile(const Song& song, const std::filesystem:
     return std::move(result.warnings);
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

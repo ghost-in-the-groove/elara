@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/update/check.hpp>
+#include <ghostnote/update/check.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-using namespace elara::update;
+using namespace ghostnote::update;
 
 namespace {
 
@@ -25,16 +25,16 @@ Build build(std::string version = "0.2.0", std::string commit = kCommit) {
 // GitHub's list of releases, shortened to what a check reads.
 constexpr std::string_view kReleases = R"([
   {"tag_name": "v0.4.0", "draft": true, "prerelease": true,
-   "html_url": "https://github.com/ghost-in-the-groove/elara/releases/tag/untagged-1",
+   "html_url": "https://github.com/ghost-in-the-groove/ghostnote/releases/tag/untagged-1",
    "published_at": null},
   {"tag_name": "v0.3.0", "draft": false, "prerelease": true,
-   "html_url": "https://github.com/ghost-in-the-groove/elara/releases/tag/v0.3.0",
+   "html_url": "https://github.com/ghost-in-the-groove/ghostnote/releases/tag/v0.3.0",
    "published_at": "2026-12-01T10:00:00Z"},
   {"tag_name": "nightly", "draft": false, "prerelease": true,
-   "html_url": "https://github.com/ghost-in-the-groove/elara/releases/tag/nightly",
+   "html_url": "https://github.com/ghost-in-the-groove/ghostnote/releases/tag/nightly",
    "published_at": "2026-12-02T10:00:00Z"},
   {"tag_name": "v0.2.0", "draft": false, "prerelease": true,
-   "html_url": "https://github.com/ghost-in-the-groove/elara/releases/tag/v0.2.0",
+   "html_url": "https://github.com/ghost-in-the-groove/ghostnote/releases/tag/v0.2.0",
    "published_at": "2026-11-20T10:00:00Z"}
 ])";
 
@@ -49,7 +49,7 @@ constexpr std::string_view kMainLink =
     R"(<https://api.github.com/repositories/1/commits?sha=main&per_page=1&since=2026-11-20T09%3A15%3A31Z&page=2>; rel="next", )"
     R"(<https://api.github.com/repositories/1/commits?sha=main&per_page=1&since=2026-11-20T09%3A15%3A31Z&page=37>; rel="last")";
 
-const std::string kMainUrl = "https://api.github.com/repos/ghost-in-the-groove/elara/commits"
+const std::string kMainUrl = "https://api.github.com/repos/ghost-in-the-groove/ghostnote/commits"
                              "?sha=main&per_page=1&since=2026-11-20T09:15:31Z";
 
 } // namespace
@@ -77,7 +77,7 @@ TEST_CASE("Statuses have the names JSON and QML use", "[update]") {
 
 TEST_CASE("This build knows its version and, in a checkout, its commit", "[update]") {
     const Build self = thisBuild();
-    CHECK(self.version == ELARA_EXPECTED_VERSION);
+    CHECK(self.version == GHOSTNOTE_EXPECTED_VERSION);
     if (self.commit.empty()) {
         CHECK(self.commitTime == 0);
     } else {
@@ -91,12 +91,12 @@ TEST_CASE("This build knows its version and, in a checkout, its commit", "[updat
 TEST_CASE("A check asks for the releases first", "[update]") {
     const Check check(build());
     CHECK(check.next() ==
-          "https://api.github.com/repos/ghost-in-the-groove/elara/releases?per_page=30");
+          "https://api.github.com/repos/ghost-in-the-groove/ghostnote/releases?per_page=30");
     CHECK_FALSE(check.result().has_value());
 
     const Check local(build(), "http://127.0.0.1:8080");
     CHECK(local.next() ==
-          "http://127.0.0.1:8080/repos/ghost-in-the-groove/elara/releases?per_page=30");
+          "http://127.0.0.1:8080/repos/ghost-in-the-groove/ghostnote/releases?per_page=30");
 }
 
 TEST_CASE("A newer release: the highest version published, drafts left out", "[update]") {
@@ -108,7 +108,7 @@ TEST_CASE("A newer release: the highest version published, drafts left out", "[u
     CHECK(found.status == Status::newRelease);
     CHECK(found.version == "0.3.0");
     CHECK(found.date == "2026-12-01");
-    CHECK(found.page == "https://github.com/ghost-in-the-groove/elara/releases/tag/v0.3.0");
+    CHECK(found.page == "https://github.com/ghost-in-the-groove/ghostnote/releases/tag/v0.3.0");
     CHECK(found.download == found.page);
 }
 
@@ -156,8 +156,8 @@ TEST_CASE("Main has changes this build lacks: how many, the newest and where to 
     // The day as GitHub wrote it.
     CHECK(found.date == "2026-11-28");
     CHECK(found.page ==
-          "https://github.com/ghost-in-the-groove/elara/compare/" + kCommit + "..." + kHead);
-    CHECK(found.download == "https://github.com/ghost-in-the-groove/elara/actions/workflows/"
+          "https://github.com/ghost-in-the-groove/ghostnote/compare/" + kCommit + "..." + kHead);
+    CHECK(found.download == "https://github.com/ghost-in-the-groove/ghostnote/actions/workflows/"
                             "package.yml?query=branch%3Amain");
     CHECK(found.version.empty());
 }

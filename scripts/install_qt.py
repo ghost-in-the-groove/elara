@@ -59,7 +59,7 @@ def detect_host() -> str:
 
 
 def fetch(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "elara-install-qt"})
+    req = urllib.request.Request(url, headers={"User-Agent": "ghostnote-install-qt"})
     with urllib.request.urlopen(req, timeout=120) as resp:
         return resp.read()
 
@@ -132,7 +132,7 @@ def extract(archive: Path, outdir: Path, version: str, arch: str) -> None:
     Older archives carry the "<version>/<arch>/" prefix themselves; the 6.12
     per-kit archives do not, so stage first and place the content explicitly.
     """
-    with tempfile.TemporaryDirectory(prefix="elara-qt-stage-", dir=outdir) as stage:
+    with tempfile.TemporaryDirectory(prefix="ghostnote-qt-stage-", dir=outdir) as stage:
         staged = Path(stage)
         extract_raw(archive, staged)
         if (staged / version).is_dir():
@@ -218,7 +218,7 @@ def main() -> int:
     packages = select_packages(root, vnum, pkg_prefix + arch, modules)
 
     outdir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="elara-qt-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ghostnote-qt-") as tmp:
         for name, (version, archives) in sorted(packages.items()):
             for archive in archives:
                 url = f"{base}/{name}/{version}{archive}"

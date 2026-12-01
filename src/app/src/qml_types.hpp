@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// QML types whose classes live in elara_app_view, where the app tests reach
+// QML types whose classes live in ghostnote_app_view, where the app tests reach
 // them without a QML engine.
 #pragma once
 
@@ -12,16 +12,16 @@
 #include <updates.hpp>
 #include <window_state.hpp>
 
-namespace elara::app {
+namespace ghostnote::app {
 
-/// CommandSearch, as `CommandSearch` in Elara.App (ADR-0135).
+/// CommandSearch, as `CommandSearch` in Ghostnote.App (ADR-0135).
 struct CommandSearchForeign {
     Q_GADGET
     QML_FOREIGN(CommandSearch)
     QML_NAMED_ELEMENT(CommandSearch)
 };
 
-/// KeyMap, as the singleton `KeyMap` in Elara.App (ADR-0202): one map of
+/// KeyMap, as the singleton `KeyMap` in Ghostnote.App (ADR-0202): one map of
 /// keys for every window and dialog.
 struct KeyMapForeign {
     Q_GADGET
@@ -33,25 +33,25 @@ public:
     static KeyMap* create(QQmlEngine*, QJSEngine*) { return new KeyMap; }
 };
 
-/// RecentScores, as `RecentScores` in Elara.App.
+/// RecentScores, as `RecentScores` in Ghostnote.App.
 struct RecentScoresForeign {
     Q_GADGET
     QML_FOREIGN(RecentScores)
     QML_NAMED_ELEMENT(RecentScores)
 };
 
-/// Updates, as `Updates` in Elara.App (ADR-0192).
+/// Updates, as `Updates` in Ghostnote.App (ADR-0192).
 struct UpdatesForeign {
     Q_GADGET
     QML_FOREIGN(Updates)
     QML_NAMED_ELEMENT(Updates)
 };
 
-/// WindowState, as `WindowState` in Elara.App.
+/// WindowState, as `WindowState` in Ghostnote.App.
 struct WindowStateForeign {
     Q_GADGET
     QML_FOREIGN(WindowState)
     QML_NAMED_ELEMENT(WindowState)
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

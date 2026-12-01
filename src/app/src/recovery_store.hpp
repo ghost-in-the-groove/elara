@@ -15,16 +15,16 @@
 
 class QLockFile;
 
-namespace elara::core {
+namespace ghostnote::core {
 class Song;
 }
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The recovery copies in one folder: this run's own copy of the song being
 /// edited, and the copies earlier runs left behind.
 ///
-/// Each run writes one copy, an `.elara` file beside a small JSON file that
+/// Each run writes one copy, a `.ghost` file beside a small JSON file that
 /// says where the song came from, and holds a lock file for as long as it
 /// runs. A run that ends without removing its copy, as a crash does, leaves
 /// it there with nobody holding its lock: left() finds such copies, and holds
@@ -42,7 +42,7 @@ class RecoveryStore {
 public:
     /// A copy an earlier run left behind.
     struct Copy {
-        QString file;      ///< the copy: an .elara file
+        QString file;      ///< the copy: a .ghost file
         QUrl source;       ///< the song's own file; empty for a song never saved
         QString title;     ///< the song's title as the window showed it
         QDateTime written; ///< when the copy was written
@@ -103,4 +103,4 @@ private:
     std::uint64_t removals_ = 0;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

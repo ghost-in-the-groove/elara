@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/lyrics.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <algorithm>
 #include <string>
 #include <utility>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -215,4 +215,4 @@ VerseText verseText(const Staff& staff, std::size_t verse) {
     return typed;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

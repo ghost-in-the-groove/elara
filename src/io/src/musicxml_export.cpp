@@ -2,10 +2,10 @@
 // MusicXML export (ADR-0008), written from the MusicXML 4.0 specification. It is
 // the reverse of the import mapping: what MusicXML can hold imports back
 // unchanged, the rest is listed in the warnings.
-#include <elara/core/chord_name.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/version.hpp>
-#include <elara/io/musicxml.hpp>
+#include <ghostnote/core/chord_name.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/version.hpp>
+#include <ghostnote/io/musicxml.hpp>
 
 #include "archive.hpp"
 #include "musicxml_shared.hpp"
@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
@@ -2281,7 +2281,7 @@ void writeHeader(XmlWriter& xml, std::string& out, const SongInfo& info) {
         xml.text("rights", info.copyright);
     }
     xml.open("encoding");
-    xml.text("software", std::format("Elara {}", core::version()));
+    xml.text("software", std::format("Ghostnote {}", core::version()));
     for (const char* element : {"accidental", "beam", "stem"}) {
         xml.start("supports");
         xml.attribute("element", element);
@@ -2518,4 +2518,4 @@ std::vector<std::string> exportMusicXmlFile(const Song& song, const std::filesys
     return std::move(document.warnings);
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

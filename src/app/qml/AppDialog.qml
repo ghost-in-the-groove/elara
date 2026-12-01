@@ -4,7 +4,7 @@
 // one that discards in the danger colour.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Dialog {
     id: root

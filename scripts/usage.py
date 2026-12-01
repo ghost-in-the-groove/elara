@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Measure Elara under heavy use, as a person would run it.
+"""Measure Ghostnote under heavy use, as a person would run it.
 
-The micro-benchmarks (`elara.py bench`) time one function on a song built in
+The micro-benchmarks (`ghostnote.py bench`) time one function on a song built in
 memory. This runs the real programs on large songs written to disk and reports
 what each run cost the machine: wall time, processor time (all threads), peak
 memory (working set and committed private bytes), bytes read and written, and
 the size of what it wrote. It also sizes the programs and, given a package's
 install folder, what that folder holds.
 
-    python scripts/elara.py usage                       # build, then measure
+    python scripts/ghostnote.py usage                       # build, then measure
     python scripts/usage.py --bin build/release/bin     # measure these programs
     python scripts/usage.py --bin build/package/stage/bin --stage build/package/stage
 
@@ -363,8 +363,8 @@ def _stage_part(relative: str) -> str:
         return "SoundFont"
     if "/sfz/" in name:
         return "guitar SFZ"
-    if base in (f"elara{EXE}", f"elara-cli{EXE}"):
-        return "Elara programs"
+    if base in (f"ghostnote{EXE}", f"ghostnote-cli{EXE}"):
+        return "Ghostnote programs"
     if "/fonts/" in name:
         return "fonts for the CLI"
     if name.startswith(("qml/", "lib/qml/")) or "/qml/" in name:
@@ -386,7 +386,7 @@ def _stage_part(relative: str) -> str:
 
 def sizes(bin_dir: Path, stage: Path | None) -> dict:
     report: dict = {"programs": {}}
-    for name in (f"elara{EXE}", f"elara-cli{EXE}"):
+    for name in (f"ghostnote{EXE}", f"ghostnote-cli{EXE}"):
         path = bin_dir / name
         if path.exists():
             report["programs"][name] = path.stat().st_size / MIB
@@ -403,7 +403,7 @@ def sizes(bin_dir: Path, stage: Path | None) -> dict:
         report["stage_files"] = len(files)
         report["stage_parts"] = dict(sorted(parts.items(), key=lambda kv: -kv[1]))
         report["largest"] = [(round(s, 2), n) for s, n in sorted(files, reverse=True)[:25]]
-        archives = sorted(stage.parent.glob("Elara-*.zip")) + sorted(stage.parent.glob("*.msi"))
+        archives = sorted(stage.parent.glob("Ghostnote-*.zip")) + sorted(stage.parent.glob("*.msi"))
         report["archives"] = {a.name: a.stat().st_size / MIB for a in archives}
     return report
 
@@ -414,7 +414,7 @@ def sizes(bin_dir: Path, stage: Path | None) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--bin", type=Path, default=ROOT / "build" / "release" / "bin",
-                        help="folder holding elara and elara-cli")
+                        help="folder holding ghostnote and ghostnote-cli")
     parser.add_argument("--stage", type=Path, help="a package's install folder, to size it")
     parser.add_argument("--work", type=Path, help="folder for the songs and outputs "
                         "(default: a temporary one)")
@@ -434,10 +434,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     bin_dir = args.bin.resolve()
-    cli = bin_dir / f"elara-cli{EXE}"
-    app = bin_dir / f"elara{EXE}"
+    cli = bin_dir / f"ghostnote-cli{EXE}"
+    app = bin_dir / f"ghostnote{EXE}"
     if not cli.exists():
-        print(f"[usage] {cli} is missing: build it first (elara.py usage does)", file=sys.stderr)
+        print(f"[usage] {cli} is missing: build it first (ghostnote.py usage does)", file=sys.stderr)
         return 1
     env = dict(os.environ)
     qt_root = env.get("QT_ROOT_DIR")
@@ -448,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
 
     temporary = None
     if args.work is None:
-        temporary = tempfile.TemporaryDirectory(prefix="elara-usage-")
+        temporary = tempfile.TemporaryDirectory(prefix="ghostnote-usage-")
         work = Path(temporary.name)
     else:
         work = args.work.resolve()
@@ -468,7 +468,7 @@ def main(argv: list[str] | None = None) -> int:
                      "notes": write_song(huge_xml, args.tracks, args.huge_measures),
                      "musicxml_mib": huge_xml.stat().st_size / MIB},
         }
-        large, huge = work / "large.elara", work / "huge.elara"
+        large, huge = work / "large.ghost", work / "huge.ghost"
         for xml, song in ((large_xml, large), (huge_xml, huge)):
             done = subprocess.run([str(cli), "import", str(xml), "--out", str(song), "--force"],
                                   env=env, capture_output=True, text=True)
@@ -479,7 +479,7 @@ def main(argv: list[str] | None = None) -> int:
         subprocess.run([str(cli), "export", str(huge), str(huge_mid), "--force"], env=env,
                        check=True, capture_output=True)
         for key, song in (("large", large), ("huge", huge)):
-            report["songs"][key]["elara_mib"] = song.stat().st_size / MIB
+            report["songs"][key]["ghostnote_mib"] = song.stat().st_size / MIB
 
         out = work / "out"
         out.mkdir(exist_ok=True)
@@ -487,13 +487,13 @@ def main(argv: list[str] | None = None) -> int:
         transposes = [f"transpose {1 if i % 2 == 0 else -1}" for i in range(20)]
         scenarios = [
             Scenario("cli: version (start and quit)", [c, "--json", "version"]),
-            Scenario("cli: import huge MusicXML, save .elara",
-                     [c, "import", str(huge_xml), "--out", str(out / "i.elara"), "--force"],
-                     out / "i.elara"),
+            Scenario("cli: import huge MusicXML, save .ghost",
+                     [c, "import", str(huge_xml), "--out", str(out / "i.ghost"), "--force"],
+                     out / "i.ghost"),
             Scenario("cli: import huge MIDI", [c, "import", str(huge_mid)]),
-            Scenario("cli: open huge .elara, save again",
-                     [c, "edit", "--in", str(huge), "--out", str(out / "s.elara")],
-                     out / "s.elara"),
+            Scenario("cli: open huge .ghost, save again",
+                     [c, "edit", "--in", str(huge), "--out", str(out / "s.ghost")],
+                     out / "s.ghost"),
             Scenario("cli: transpose huge song 20 times",
                      [c, "edit", "--in", str(huge), *transposes]),
             Scenario("cli: export huge as MusicXML",
@@ -510,7 +510,7 @@ def main(argv: list[str] | None = None) -> int:
                      [c, "render", str(large), "--layout", "page", "--pdf",
                       str(out / "t.pdf")], out / "t.pdf"),
         ]
-        share = bin_dir.parent / "share" / "elara"
+        share = bin_dir.parent / "share" / "ghostnote"
         soundfonts = sorted((share / "soundfonts").glob("*.sf[23]")) if share.is_dir() else []
         sfzs = sorted((share / "sfz").rglob("*.sfz")) if share.is_dir() else []
         if soundfonts:
@@ -577,7 +577,7 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print("Songs: " + "; ".join(
         f"{k} {v['tracks']} tracks x {v['measures']} measures, {v['notes']} notes, "
-        f"{_fmt(v['musicxml_mib'])} MiB MusicXML, {_fmt(v['elara_mib'], 2)} MiB .elara"
+        f"{_fmt(v['musicxml_mib'])} MiB MusicXML, {_fmt(v['ghostnote_mib'], 2)} MiB .ghost"
         for k, v in report["songs"].items()))
     print()
     print(markdown(report["results"]))

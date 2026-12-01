@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Insert mode: typing a note on a beat puts a new beat before it, which pushes
 // the rest of the measure on (ADR-0021 lets the voice run long).
-#include <elara/core/document.hpp>
-#include <elara/core/edit_session.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/edit_session.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +14,7 @@
 #include <cstddef>
 #include <utility>
 
-using namespace elara::core;
+using namespace ghostnote::core;
 
 namespace {
 

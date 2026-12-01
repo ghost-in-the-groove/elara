@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/measure.hpp>
+#include <ghostnote/core/measure.hpp>
 
 #include "held_bytes.hpp"
 
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 ChordDiagram ChordDiagram::ofFrets(std::vector<std::int8_t> frets) {
     constexpr int kFretsFromNut = 4; // a diagram shows four frets at least
@@ -105,4 +105,4 @@ bool Measure::isEmpty() const noexcept {
     return std::ranges::all_of(voices, &Voice::isEmpty);
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

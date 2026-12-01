@@ -20,7 +20,7 @@ too.
 
 ## Decision
 
-**A separate input device.** `elara_audio_juce` gets `MicrophoneInput`, with
+**A separate input device.** `ghostnote_audio_juce` gets `MicrophoneInput`, with
 its own JUCE device manager, independent of `SystemAudio`. It opens the
 default input device only when asked, so the app and its tests start without
 touching audio hardware, and `listInputDevices()` lists inputs as
@@ -31,11 +31,11 @@ samples of the loudest input channel, so that a guitar plugged into one input
 of an interface is not mixed with the noise of the others. Another channel
 takes over only when it is twice as loud (6 dB). The samples go into a
 `SampleRing`, a single-producer single-consumer queue of floats in
-`elara_audio`: `write()` and `read()` never allocate, lock or block, and
+`ghostnote_audio`: `write()` and `read()` never allocate, lock or block, and
 samples that do not fit are dropped and counted. The callback also keeps the
 peak level in an atomic for the level meter.
 
-**Readings on the reading thread.** `elara_audio`'s `Tuner` takes the samples
+**Readings on the reading thread.** `ghostnote_audio`'s `Tuner` takes the samples
 from whichever thread reads them (the app's main thread every 30 ms, the
 command line's loop every 20 ms). It looks for a pitch in the latest window
 each time half a window has arrived. It shows the median of the last five
@@ -48,7 +48,7 @@ takes detections directly, so the smoothing is tested without audio.
 how far it is from its pitch, which is what a player turns the peg by.
 Chromatic, it shows the nearest note. A note within 5 cents is in tune. The
 panel opens from the toolbar or with Ctrl+Shift+T and listens only while
-open. `elara --tuner` opens it at start. `elara-cli listen` prints each change
+open. `ghostnote --tuner` opens it at start. `ghostnote-cli listen` prints each change
 of the reading.
 
 **macOS.** The app bundle's `Info.plist` gives the reason the system shows

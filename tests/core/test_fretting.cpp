@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/document.hpp>
-#include <elara/core/fretting.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/fretting.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,25 +10,25 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::BendCurve;
-using elara::core::chooseFrets;
-using elara::core::Document;
-using elara::core::Duration;
-using elara::core::findInstrumentPreset;
-using elara::core::Finger;
-using elara::core::FretPosition;
-using elara::core::Fretting;
-using elara::core::FrettingResult;
-using elara::core::Grace;
-using elara::core::HandMoves;
-using elara::core::HarmonicKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
+using ghostnote::core::Beat;
+using ghostnote::core::BendCurve;
+using ghostnote::core::chooseFrets;
+using ghostnote::core::Document;
+using ghostnote::core::Duration;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::Finger;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Fretting;
+using ghostnote::core::FrettingResult;
+using ghostnote::core::Grace;
+using ghostnote::core::HandMoves;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
 
 namespace {
 
@@ -321,7 +321,7 @@ TEST_CASE("Fretting a song keeps every note sounding what it did", "[core][frett
     int step = 3;
     for (std::size_t m = 0; m < 8; ++m) {
         for (int i = 0; i < 4; ++i) {
-            const auto ways = tuning.positionsFor(elara::core::Pitch::fromMidi(midi));
+            const auto ways = tuning.positionsFor(ghostnote::core::Pitch::fromMidi(midi));
             play(song, m, {ways.back()}, NoteValue::Quarter);
             midi += step;
             if (midi > 84 || midi < 45) {

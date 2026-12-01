@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The app's check for a newer Elara (ADR-0192) against a web server on this
+// The app's check for a newer Ghostnote (ADR-0192) against a web server on this
 // machine that answers as GitHub's API does: no test goes online.
 #include <QByteArray>
 #include <QCoreApplication>
@@ -22,8 +22,8 @@
 #include <functional>
 #include <utility>
 
-using elara::app::Updates;
-using elara::update::Build;
+using ghostnote::app::Updates;
+using ghostnote::update::Build;
 
 namespace {
 
@@ -31,12 +31,12 @@ const Build kBuild{.version = "0.2.0",
                    .commit = "1111111111111111111111111111111111111111",
                    .commitTime = 1795166130};
 
-const QByteArray kReleasesPath = "/repos/ghost-in-the-groove/elara/releases";
-const QByteArray kCommitsPath = "/repos/ghost-in-the-groove/elara/commits";
+const QByteArray kReleasesPath = "/repos/ghost-in-the-groove/ghostnote/releases";
+const QByteArray kCommitsPath = "/repos/ghost-in-the-groove/ghostnote/commits";
 
 const QByteArray kReleases = R"([
   {"tag_name": "v0.3.0", "draft": false, "prerelease": true,
-   "html_url": "https://github.com/ghost-in-the-groove/elara/releases/tag/v0.3.0",
+   "html_url": "https://github.com/ghost-in-the-groove/ghostnote/releases/tag/v0.3.0",
    "published_at": "2026-12-01T10:00:00Z"}
 ])";
 
@@ -154,12 +154,12 @@ TEST_CASE("Updates: a newer release, read from GitHub's API", "[app][updates]") 
     CHECK(updates.newVersion() == "0.3.0");
     CHECK(updates.date() == "2026-12-01");
     CHECK(updates.page() ==
-          QUrl("https://github.com/ghost-in-the-groove/elara/releases/tag/v0.3.0"));
+          QUrl("https://github.com/ghost-in-the-groove/ghostnote/releases/tag/v0.3.0"));
     CHECK(updates.download() == updates.page());
     CHECK(updates.error().isEmpty());
     // One request, which says who asks.
     CHECK(github.requests == QList<QByteArray>{kReleasesPath + "?per_page=30"});
-    CHECK(github.userAgent == "Elara/0.2.0");
+    CHECK(github.userAgent == "Ghostnote/0.2.0");
 }
 
 TEST_CASE("Updates: nothing released, main's changes counted from the Link header",
@@ -178,7 +178,7 @@ TEST_CASE("Updates: nothing released, main's changes counted from the Link heade
     CHECK(updates.changes() == 5);
     CHECK(updates.summary() == "Keep the caret where it was after an undo");
     CHECK(updates.date() == "2026-11-28");
-    CHECK(updates.page() == QUrl("https://github.com/ghost-in-the-groove/elara/compare/"
+    CHECK(updates.page() == QUrl("https://github.com/ghost-in-the-groove/ghostnote/compare/"
                                  "1111111111111111111111111111111111111111..."
                                  "2222222222222222222222222222222222222222"));
     REQUIRE(github.requests.size() == 2);

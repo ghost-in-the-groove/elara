@@ -14,12 +14,12 @@
 
 namespace {
 
-using elara::app::icnsFile;
-using elara::app::icoFile;
-using elara::app::renderIcon;
+using ghostnote::app::icnsFile;
+using ghostnote::app::icoFile;
+using ghostnote::app::renderIcon;
 
 QByteArray iconSvg() {
-    QFile file(QStringLiteral(ELARA_APP_ICON_SVG));
+    QFile file(QStringLiteral(GHOSTNOTE_APP_ICON_SVG));
     REQUIRE(file.open(QIODevice::ReadOnly));
     return file.readAll();
 }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The editing session (ADR-0127): the caret and the input duration from one
 // action to the next.
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/edit_session.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/edit_session.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,7 +16,7 @@
 #include <stdexcept>
 #include <string_view>
 
-using namespace elara::core;
+using namespace ghostnote::core;
 
 namespace {
 

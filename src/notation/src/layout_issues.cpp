@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/notation/layout_issues.hpp>
+#include <ghostnote/notation/layout_issues.hpp>
 
 #include "ink.hpp"
 #include "layout_common.hpp"
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -295,4 +295,4 @@ std::vector<LayoutIssue> layoutIssues(std::span<const DisplayList> pages, const 
     return issues;
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

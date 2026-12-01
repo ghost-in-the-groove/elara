@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/midi_input.hpp>
+#include <ghostnote/audio/midi_input.hpp>
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_events/juce_events.h>
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -145,4 +145,4 @@ std::size_t MidiInputPort::dropped() const noexcept {
     return impl_->ring.dropped();
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

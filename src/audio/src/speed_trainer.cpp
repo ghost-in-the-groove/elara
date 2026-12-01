@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/speed_trainer.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/speed_trainer.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -49,4 +49,4 @@ std::uint64_t trainerLength(const SpeedTrainer& trainer) noexcept {
     return ((s.distance + s.step - 1) / s.step) * s.every;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

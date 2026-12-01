@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/wav_reader.hpp>
-#include <elara/audio/wav_writer.hpp>
+#include <ghostnote/audio/wav_reader.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -13,10 +13,10 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::decodeWav;
-using elara::audio::encodeWavPcm16;
-using elara::audio::WavAudio;
-using elara::audio::WavFormat;
+using ghostnote::audio::decodeWav;
+using ghostnote::audio::encodeWavPcm16;
+using ghostnote::audio::WavAudio;
+using ghostnote::audio::WavFormat;
 
 namespace {
 
@@ -80,7 +80,7 @@ std::vector<std::byte> wav(const Layout& layout, const std::vector<std::byte>& d
 
 } // namespace
 
-TEST_CASE("A WAV file written by Elara reads back", "[audio][wav]") {
+TEST_CASE("A WAV file written by Ghostnote reads back", "[audio][wav]") {
     const std::vector<float> samples{0.0f, 0.5f, -0.5f, 1.0f, -1.0f, 0.25f};
     const auto decoded =
         decodeWav(encodeWavPcm16(samples, WavFormat{.sampleRate = 48000, .channels = 2}));
@@ -150,7 +150,7 @@ TEST_CASE("WAV sample formats decode to the same scale", "[audio][wav]") {
     }
 }
 
-TEST_CASE("What is not a WAV file Elara can read is refused", "[audio][wav]") {
+TEST_CASE("What is not a WAV file Ghostnote can read is refused", "[audio][wav]") {
     CHECK_FALSE(decodeWav({}));
     std::vector<std::byte> notRiff(44, std::byte{0});
     CHECK_FALSE(decodeWav(notRiff));
@@ -158,5 +158,5 @@ TEST_CASE("What is not a WAV file Elara can read is refused", "[audio][wav]") {
     std::vector<std::byte> truncated = wav({}, {std::byte{0}, std::byte{0}});
     truncated.resize(truncated.size() - 1);
     CHECK_FALSE(decodeWav(truncated));
-    CHECK_FALSE(elara::audio::readWav("no/such/file.wav"));
+    CHECK_FALSE(ghostnote::audio::readWav("no/such/file.wav"));
 }

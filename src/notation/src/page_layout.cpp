@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Line breaking, justification and pages (ADR-0014).
-#include <elara/core/parallel.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tempo.hpp>
-#include <elara/notation/page_layout.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tempo.hpp>
+#include <ghostnote/notation/page_layout.hpp>
 
 #include "layout_common.hpp"
 
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -1021,4 +1021,4 @@ std::vector<DisplayList> cutIntoStrips(const DisplayList& page, double height) {
     return strips;
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

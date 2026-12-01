@@ -7,9 +7,9 @@
   "Melody: lyrics after the last note dropped"
  ],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Band",
    "subtitle": "Guitar Pro 4",
@@ -17,7 +17,7 @@
    "words": "Ghost in the Groove",
    "music": "Ghost in the Groove",
    "copyright": "CC0 1.0",
-   "transcriber": "Elara contributors"
+   "transcriber": "Ghostnote contributors"
   },
   "tempo": {
    "bpm": 90

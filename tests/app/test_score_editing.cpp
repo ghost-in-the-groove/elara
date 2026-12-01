@@ -3,15 +3,15 @@
 // (ADR-0021, ADR-0027, ADR-0032): where the caret goes, what the input
 // duration follows, what a selection covers and what copy, paste and undo do
 // to them.
-#include <elara/core/duration.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/pitch.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tuning.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/notation/display_list.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/pitch.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tuning.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/notation/display_list.hpp>
 
 #include "caret_editor.hpp"
 #include "score_document.hpp"
@@ -39,16 +39,16 @@
 
 namespace {
 
-using elara::app::CaretEditor;
-using elara::app::ScoreDocument;
-using elara::app::testing::kSongsToEdit;
-using elara::app::testing::SongToEdit;
-using elara::core::Beat;
-using elara::core::Caret;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::SpellingPreference;
-using elara::core::Tuning;
+using ghostnote::app::CaretEditor;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::kSongsToEdit;
+using ghostnote::app::testing::SongToEdit;
+using ghostnote::core::Beat;
+using ghostnote::core::Caret;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::SpellingPreference;
+using ghostnote::core::Tuning;
 using Move = ScoreDocument::CaretMove;
 
 template <typename Done>
@@ -464,7 +464,7 @@ TEST_CASE("editing: another song starts without a selection, at its first beat")
 TEST_CASE("editing: a shorter song opened over another does not keep its selection") {
     Editing editing;
     editing.score.selectAll(); // it started at the eighth measure
-    editing.score.open(QUrl::fromLocalFile(QStringLiteral(ELARA_CORPUS_DIR "/gp/melody.gp3")));
+    editing.score.open(QUrl::fromLocalFile(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/gp/melody.gp3")));
     REQUIRE(settle([&editing] {
         return editing.score.status() == ScoreDocument::Status::Ready && editing.measures() < 8;
     }));
@@ -612,16 +612,17 @@ TEST_CASE("editing: measure spans are a rectangle a system, over the measures as
 TEST_CASE("editing: the song's tempo keeps the beat it counts in") {
     // ADR-0042: in 6/8 counted in dotted quarters, the song pane's tempo and
     // the first measure's set the dotted quarters a minute.
-    using elara::core::Tempo;
-    const elara::core::Duration dottedQuarter(NoteValue::Quarter, 1);
-    elara::core::Song song;
+    using ghostnote::core::Tempo;
+    const ghostnote::core::Duration dottedQuarter(NoteValue::Quarter, 1);
+    ghostnote::core::Song song;
     song.appendMeasures(2);
-    song.addTrack(elara::core::Track::fromPreset(*elara::core::findInstrumentPreset("piano")));
+    song.addTrack(
+        ghostnote::core::Track::fromPreset(*ghostnote::core::findInstrumentPreset("piano")));
     song.setStartTempo(Tempo(60, dottedQuarter));
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
-    const QString file = folder.filePath(QStringLiteral("dotted.elara"));
-    elara::io::saveNative(song, std::filesystem::path(file.toStdU16String()));
+    const QString file = folder.filePath(QStringLiteral("dotted.ghost"));
+    ghostnote::io::saveNative(song, std::filesystem::path(file.toStdU16String()));
 
     ScoreDocument score;
     score.open(QUrl::fromLocalFile(file));
@@ -638,16 +639,17 @@ TEST_CASE("editing: the song's tempo is the one its first measure plays") {
     // ADR-0042: a change written at the very start of the first measure, as
     // Guitar Pro files have, replaces the song's own tempo. The song pane
     // shows that one and changes it, and the tempo it shows is no edit.
-    using elara::core::Tempo;
-    elara::core::Song song;
+    using ghostnote::core::Tempo;
+    ghostnote::core::Song song;
     song.appendMeasures(2);
-    song.addTrack(elara::core::Track::fromPreset(*elara::core::findInstrumentPreset("piano")));
+    song.addTrack(
+        ghostnote::core::Track::fromPreset(*ghostnote::core::findInstrumentPreset("piano")));
     song.measureHeader(0).tempoChanges = {
-        elara::core::TempoChange{.offset = {}, .tempo = Tempo(90)}};
+        ghostnote::core::TempoChange{.offset = {}, .tempo = Tempo(90)}};
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
-    const QString file = folder.filePath(QStringLiteral("changed-at-start.elara"));
-    elara::io::saveNative(song, std::filesystem::path(file.toStdU16String()));
+    const QString file = folder.filePath(QStringLiteral("changed-at-start.ghost"));
+    ghostnote::io::saveNative(song, std::filesystem::path(file.toStdU16String()));
 
     ScoreDocument score;
     score.open(QUrl::fromLocalFile(file));
@@ -666,7 +668,7 @@ TEST_CASE("editing: the song's tempo is the one its first measure plays") {
 // ---- The song's and the measures' edits, on each song the window opens ------
 
 TEST_CASE("editing: a credit, a track and a time signature are each one edit, undone and redone") {
-    using elara::core::Credit;
+    using ghostnote::core::Credit;
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);
     SongToEdit song(source);

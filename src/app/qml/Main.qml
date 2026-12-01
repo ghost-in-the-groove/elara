@@ -4,7 +4,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import Elara.App
+import Ghostnote.App
 
 ApplicationWindow {
     id: window
@@ -95,7 +95,7 @@ ApplicationWindow {
     minimumWidth: 760
     minimumHeight: 480
     visible: true
-    title: hasScore ? qsTr("%1 — Elara").arg((score.modified ? "• " : "") + score.title) : "Elara"
+    title: hasScore ? qsTr("%1 — Ghostnote").arg((score.modified ? "• " : "") + score.title) : "Ghostnote"
     color: Theme.desk
 
     // Every surface takes its colours from the theme.
@@ -494,7 +494,7 @@ ApplicationWindow {
         id: recent
     }
 
-    // Whether a newer Elara is out (ADR-0192): asked a moment after the
+    // Whether a newer Ghostnote is out (ADR-0192): asked a moment after the
     // window shows, unless turned off, and from the Help menu. News is told
     // once, in the dialog when it is open, else in a notice.
     Updates {
@@ -503,7 +503,7 @@ ApplicationWindow {
         onChecked: {
             if (updates.tell() && !updatesDialog.visible)
                 toast.offer(updates.status === "new-release"
-                            ? qsTr("Elara %1 is out.").arg(updates.newVersion)
+                            ? qsTr("Ghostnote %1 is out.").arg(updates.newVersion)
                             : qsTr("Main has %n change(s) this build lacks.", "", updates.changes),
                             qsTr("Details"), () => updatesDialog.open());
         }
@@ -515,7 +515,7 @@ ApplicationWindow {
         onTriggered: updates.check()
     }
 
-    /// Asks GitHub whether a newer Elara is out and shows the answer.
+    /// Asks GitHub whether a newer Ghostnote is out and shows the answer.
     function checkForUpdates() {
         updates.check();
         updatesDialog.open();
@@ -652,8 +652,8 @@ ApplicationWindow {
 
         title: qsTr("Save the song")
         fileMode: FileDialog.SaveFile
-        nameFilters: [qsTr("Elara (*.elara)")]
-        defaultSuffix: "elara"
+        nameFilters: [qsTr("Ghostnote (*.ghost)")]
+        defaultSuffix: "ghost"
         onAccepted: score.save(selectedFile)
         onRejected: window.savedAction = null
     }
@@ -945,7 +945,7 @@ ApplicationWindow {
 
         anchors.centerIn: parent
         modal: true
-        title: qsTr("About Elara")
+        title: qsTr("About Ghostnote")
         standardButtons: Dialog.Close
 
         ColumnLayout {
@@ -1725,7 +1725,7 @@ ApplicationWindow {
                     }
                     AppMenuItem {
                         command: "sound.includedSoundFont"
-                        // The SoundFont that comes with Elara (ADR-0069), back
+                        // The SoundFont that comes with Ghostnote (ADR-0069), back
                         // after another sound was chosen.
                         shown: audio.includedSoundFont.length > 0
                         text: qsTr("Use the included SoundFont")
@@ -1746,7 +1746,7 @@ ApplicationWindow {
                     }
                     AppMenuItem {
                         command: "sound.includedGuitar"
-                        // The guitar SFZ instrument that comes with Elara
+                        // The guitar SFZ instrument that comes with Ghostnote
                         // (ADR-0072).
                         shown: audio.includedGuitarSfz.length > 0
                         text: qsTr("Use the included guitar")
@@ -1864,7 +1864,7 @@ ApplicationWindow {
                     AppMenuSeparator {}
                     AppMenuItem {
                         command: "help.about"
-                        text: qsTr("About Elara")
+                        text: qsTr("About Ghostnote")
                         onTriggered: about.open()
                     }
                 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "score_painter.hpp"
 
-#include <elara/notation/smufl.hpp>
+#include <ghostnote/notation/smufl.hpp>
 
 #include <QFile>
 #include <QFont>
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -312,4 +312,4 @@ QImage ScorePainter::render(const DisplayList& list, double scale, double device
     return image;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

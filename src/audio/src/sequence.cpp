@@ -2,15 +2,15 @@
 // The sequencer (ADR-0017): positions are exact whole notes along the play
 // order until they are turned into seconds, so notes that meet in the score
 // meet in time.
-#include <elara/audio/sequence.hpp>
-#include <elara/core/duration.hpp>
-#include <elara/core/effects.hpp>
-#include <elara/core/fraction.hpp>
-#include <elara/core/parallel.hpp>
-#include <elara/core/performance.hpp>
-#include <elara/core/signature.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tempo.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/performance.hpp>
+#include <ghostnote/core/signature.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tempo.hpp>
 
 #include <algorithm>
 #include <array>
@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -1260,4 +1260,4 @@ double carriedPosition(const Sequence& from, double seconds, const Sequence& to)
     return is.start + share * (is.end - is.start);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

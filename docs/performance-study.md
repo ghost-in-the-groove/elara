@@ -1,4 +1,4 @@
-# Performance study of Elara: speed, concurrency and memory
+# Performance study of Ghostnote: speed, concurrency and memory
 
 Date: 2026-11-24. Code read: branch `main` (4c32790), as of the restyle of the interface.
 
@@ -46,7 +46,7 @@ On small songs none of this is noticeable: the "high" impact applies to large fi
 - The build configuration (section 3.3) was checked directly and did not
   go through the second check.
 - Before applying any change: measure before and after with
-  `python scripts/elara.py bench`, as `docs/performance.md` requires.
+  `python scripts/ghostnote.py bench`, as `docs/performance.md` requires.
 
 ## 3. Priority proposals
 
@@ -56,7 +56,7 @@ On small songs none of this is noticeable: the "high" impact applies to large fi
 |---|---|---|---|
 | Song copy + sequencing per edit | `src/app/src/score_document.cpp:877-880` (`edited()`) | 10.7 ms + 28 ms per keystroke | A single worker task that builds `Sequence` and layout together, as `openAndLayOut` already does; `apply()` publishes both |
 | Player reload per edit | `src/app/src/audio_controller.cpp:87` (`Player::load`) | Distributes 320k events and creates one `Synth` per track, even if nothing is playing | Load lazily on play, or in the same worker |
-| Saving `.elara` | `src/app/src/score_document.cpp:843` (`save()`) | ~70 ms (JSON + deflate) plus the disk | Serialise in a worker on the `shared_ptr<const Song>` snapshot |
+| Saving `.ghost` | `src/app/src/score_document.cpp:843` (`save()`) | ~70 ms (JSON + deflate) plus the disk | Serialise in a worker on the `shared_ptr<const Song>` snapshot |
 | Copy on open | `src/app/src/score_document.cpp:502` | 10.7 ms once | Move the song into the `Document` instead of copying it |
 
 Care is needed when moving the sequencing: `AudioController::songEdited` chooses between
@@ -67,12 +67,12 @@ to the worker.
 
 The fundamental solution is for the model to offer **cheap snapshots**
 (measures shared by `shared_ptr`, copy-on-write) and for each command to
-declare **what has changed** (`src/core/include/elara/core/document.hpp:47`). With
+declare **what has changed** (`src/core/include/ghostnote/core/document.hpp:47`). With
 that, the 10.7 ms copy disappears and the door opens to incremental recomputation.
 
 ### 3.2 Concurrency: shared pool, coalescing and cancellation (medium-high impact)
 
-- **Persistent thread pool** in `src/core/include/elara/core/parallel.hpp:41-56`.
+- **Persistent thread pool** in `src/core/include/ghostnote/core/parallel.hpp:41-56`.
   Today every `forEachIndex` creates up to `hardware_concurrency()` threads and the
   calling thread just waits. A sequencing run chains several batches (notes, events and
   each merge round) and a layout two more. Proposal: a single pool, the caller
@@ -103,7 +103,7 @@ levels, no allocations or locks in `render()`. It should not be touched.
 
 Proposal: add a `dist` preset with `CMAKE_BUILD_TYPE=Release`, LTO enabled
 and, on MSVC, `/Ob2 /Gy /Gw` with `/OPT:REF,ICF` at link time. Consider `/arch:AVX2`
-only for `elara_audio` (the synthesizer's per-sample loops) and PGO with the
+only for `ghostnote_audio` (the synthesizer's per-sample loops) and PGO with the
 benchmarks as training load. Do not use `/fp:fast`: the synthesizer and the
 snapshots depend on deterministic results. The benchmarks in
 `docs/performance.md` should be repeated with that preset.
@@ -121,7 +121,7 @@ snapshots depend on deterministic results. The benchmarks in
 | The sequencer merges the per-track lists and the player splits them again | `src/audio/src/sequence.cpp:696-711`, `src/audio/src/playback.hpp:35-50` | Keep the per-track lists and hand them to the player |
 | Pairwise merge that reallocates and reinitialises in every round | `src/core/src/performance.cpp:142` | Two alternating buffers reserved once |
 | `SoundingNote` 80 B, `PlayedNote` 64 B, `NoteEvent` 32 B | `core/performance.hpp:18`, `audio/sequence.hpp:31-66` | 8-16 bit fields: 48, 32 and 24 B |
-| Undo history bounded by steps (1000), not by memory | `src/core/include/elara/core/document.hpp:42` | Add a cap on retained bytes |
+| Undo history bounded by steps (1000), not by memory | `src/core/include/ghostnote/core/document.hpp:42` | Add a cap on retained bytes |
 | `Bravura.otf` loaded twice | `src/app/src/main.cpp:203`, `score_painter.cpp:54-57` | Share a single `QByteArray` |
 
 ### 3.5 Recompute only what changes (medium-high impact, high effort)
@@ -158,22 +158,22 @@ level.
 | Impact | Verdict | Axis | Effort | Subsystem | Finding | Where |
 |---|---|---|---|---|---|---|
 | high | confirmed | speed | M | app-documento | Every edit copies the whole song and sequences it again on the UI thread (app-documento/A1) | `src/app/src/score_document.cpp:880` |
-| high | confirmed | concurrency | L | core | The model offers no cheap snapshot or change extent: every edit copies the whole song and resequences it on the UI thread (core/A1) | `src/core/include/elara/core/document.hpp:47` |
+| high | confirmed | concurrency | L | core | The model offers no cheap snapshot or change extent: every edit copies the whole song and resequences it on the UI thread (core/A1) | `src/core/include/ghostnote/core/document.hpp:47` |
 | medium | confirmed | concurrency | M | app-documento | Player::load runs on the UI thread on every edit, even when playback is stopped (app-documento/A5) | `src/app/src/audio_controller.cpp:87` |
 | medium | confirmed | concurrency | M | app-pintado-qml | Stale paints are not cancelled (only their result is discarded) and a page not yet painted launches a full paint on every size change (app-pintado-qml/P2) | `src/app/src/score_page.cpp:120` |
 | medium | confirmed | memory | M | notation | Nested vectors per beat and per column that are freed and requested again in every measure (notation/N4) | `src/notation/src/standard_staff.cpp:484` |
 | medium | confirmed | memory | M | core | soundingNotes: each merge round allocates new buffers, initialises and copies them; the lists grow without reserve through a reference to the shared vector (core/A4) | `src/core/src/performance.cpp:142` |
 | medium | confirmed | speed | M | audio | The sequencer merges the per-track lists into one global list that the player splits again per track (audio/A1) | `src/audio/src/sequence.cpp:696` |
 | medium | confirmed | memory | S | io-gp | DOM with default flags: a separate PCDATA node for every text leaf of the GPIF (io-gp/GP3) | `src/io/src/guitar_pro.cpp:1354` |
-| medium | confirmed | concurrency | M | io-midi-nativo | Saving .elara runs entirely on the UI thread (JSON + deflate level 6 + disk write) (io-midi-nativo/N1) | `src/app/src/score_document.cpp:843` |
+| medium | confirmed | concurrency | M | io-midi-nativo | Saving .ghost runs entirely on the UI thread (JSON + deflate level 6 + disk write) (io-midi-nativo/N1) | `src/app/src/score_document.cpp:843` |
 | medium | partial | concurrency | M | app-documento | relayout() without coalescing or cancellation: N quick edits = N full layouts and N live copies (app-documento/A2) | `src/app/src/score_document.cpp:472` |
 | medium | partial | memory | L | app-pintado-qml | Whole-page texture: memory grows with zoom² x dpr² and cacheBuffer keeps whole off-screen pages alive (app-pintado-qml/P1) | `src/app/src/score_page.cpp:24` |
 | medium | partial | speed | L | notation | layoutPages measures and lays out the whole document again on every edit: there is no per-measure or per-system cache (notation/N1) | `src/notation/src/page_layout.cpp:289` |
 | medium | partial | concurrency | M | notation | Two batches of std::thread created and destroyed per layout: there is no pool and the parallelism threshold is very low (notation/N2) | `src/notation/src/page_layout.cpp:298` |
-| medium | partial | concurrency | M | core | forEachIndex creates and destroys std::thread on every call, with no pool or global cap (core/A2) | `src/core/include/elara/core/parallel.hpp:44` |
+| medium | partial | concurrency | M | core | forEachIndex creates and destroys std::thread on every call, with no pool or global cap (core/A2) | `src/core/include/ghostnote/core/parallel.hpp:44` |
 | medium | partial | speed | L | io-xml | Importing MusicXML: pugixml parsing is single-threaded and is already ~85% of the time (io-xml/X1) | `src/io/src/musicxml.cpp:1994` |
 | medium | partial | speed | L | io-xml | Exporting .mxl: single-threaded deflate over the whole text, plus two copies of the resulting archive (io-xml/X2) | `src/io/src/archive.cpp:73` |
-| medium | partial | concurrency | M | io-xml | forEachIndex creates and destroys threads on every call and the calling thread does not work (io-xml/X6) | `src/core/include/elara/core/parallel.hpp:44` |
+| medium | partial | concurrency | M | io-xml | forEachIndex creates and destroys threads on every call and the calling thread does not work (io-xml/X6) | `src/core/include/ghostnote/core/parallel.hpp:44` |
 | medium | partial | memory | S | io-gp | pugixml copies the whole GPIF: load_buffer instead of load_buffer_inplace on the std::string that is already ours (io-gp/GP1) | `src/io/src/guitar_pro.cpp:1355` |
 | medium | partial | memory | M | io-midi-nativo | The native writer builds a full mutable yyjson DOM and then duplicates the text (io-midi-nativo/N2) | `src/io/src/native_format.cpp:108` |
 | low | confirmed | memory | S | app-documento | Startup: Bravura.otf is loaded twice and Bravura.json (1.2 MB) is parsed lazily on the first open (app-documento/A9) | `src/app/src/main.cpp:203` |
@@ -182,9 +182,9 @@ level.
 | low | confirmed | speed | S | app-pintado-qml | The page texture is created with an alpha channel even though it is opaque: full-page blending and three layers of overdraw per page (app-pintado-qml/P7) | `src/app/src/score_painter.cpp:292` |
 | low | confirmed | speed | S | notation | stretchFor does 60 bisections per tight system, serially, on a piecewise-linear function (notation/N8) | `src/notation/src/page_layout.cpp:185` |
 | low | confirmed | speed | S | notation | toSvg creates one std::string per number and another per element, with no reserve of the result (notation/N9) | `src/notation/src/svg.cpp:16` |
-| low | confirmed | memory | S | core | SoundingNote takes 80 bytes because it uses size_t and int in fields that fit in 8-16 bits (core/A7) | `src/core/include/elara/core/performance.hpp:18` |
+| low | confirmed | memory | S | core | SoundingNote takes 80 bytes because it uses size_t and int in fields that fit in 8-16 bits (core/A7) | `src/core/include/ghostnote/core/performance.hpp:18` |
 | low | confirmed | speed | M | core | Transposing, retuning and changing dynamics copy and compare measure by measure in series and create a heap-allocated command per measure (core/A8) | `src/core/src/transpose.cpp:138` |
-| low | confirmed | concurrency | S | core | forEachIndex terminates the process if creating a thread fails and does not cancel the remaining work after the first exception (core/A9) | `src/core/include/elara/core/parallel.hpp:41` |
+| low | confirmed | concurrency | S | core | forEachIndex terminates the process if creating a thread fails and does not cancel the remaining work after the first exception (core/A9) | `src/core/include/ghostnote/core/parallel.hpp:41` |
 | low | confirmed | speed | S | audio | noteOn of a plucked string: three passes over the delay line, a division and sin() per sample on the audio thread (audio/A7) | `src/audio/src/synth.cpp:734` |
 | low | confirmed | memory | S | audio | The retired Loaded is not freed while playback is paused (audio/A8) | `src/audio/src/player.cpp:161` |
 | low | confirmed | concurrency | S | audio | position() can return the pre-seek position during a block (audio/A9) | `src/audio/src/player.cpp:166` |
@@ -196,7 +196,7 @@ level.
 | low | confirmed | speed | S | io-gp | Duration cache in an unordered_map per staff when the Rhythm ids are dense (io-gp/GP8) | `src/io/src/guitar_pro.cpp:972` |
 | low | confirmed | speed | M | io-midi-nativo | MIDI import: Fraction arithmetic with repeated gcd in the hot loops of grids and rhythms (io-midi-nativo/N3) | `src/io/src/midi_import.cpp:750` |
 | low | confirmed | speed | S | io-midi-nativo | When writing, every pitch and duration is formatted with std::format/std::to_string into a temporary std::string and copied again (io-midi-nativo/N5) | `src/io/src/native_format.cpp:310` |
-| low | confirmed | memory | S | io-midi-nativo | Opening .elara keeps two copies of the 7.9 MB JSON in addition to the DOM and the model (io-midi-nativo/N9) | `src/io/src/native_format.cpp:948` |
+| low | confirmed | memory | S | io-midi-nativo | Opening .ghost keeps two copies of the 7.9 MB JSON in addition to the DOM and the model (io-midi-nativo/N9) | `src/io/src/native_format.cpp:948` |
 | low | partial | speed | M | app-documento | songChanged is too coarse: every note rebuilds tracks(), the track Repeater and the combo (app-documento/A3) | `src/app/src/score_document.cpp:891` |
 | low | partial | speed | M | app-documento | To find out whether it 'sounds the same', another full Sequence is built and compared element by element; the mix also triggers a relayout (app-documento/A4) | `src/app/src/score_document.cpp:881` |
 | low | partial | memory | L | app-documento | Three or more full copies of core::Song alive at once; on open, the copy is made on the UI thread (app-documento/A6) | `src/app/src/score_document.cpp:502` |
@@ -206,16 +206,16 @@ level.
 | low | partial | speed | M | app-pintado-qml | Every page paint recreates the fonts from their bytes and extracts all the outlines again: the outline cache lives only within one call (app-pintado-qml/P4) | `src/app/src/score_painter.cpp:130` |
 | low | partial | speed | S | notation | Three temporary std::vectors per chord on the hot path of StandardWriter (notation/N3) | `src/notation/src/standard_staff.cpp:496` |
 | low | partial | concurrency | M | notation | Page assembly is serial: it shifts and copies all the document's items on the calling thread and without reserve (notation/N5) | `src/notation/src/page_layout.cpp:327` |
-| low | partial | concurrency | M | notation | A stale layout cannot be cancelled: layoutPages accepts no stop signal and every relayout launches another using all the cores (notation/N6) | `src/notation/include/elara/notation/page_layout.hpp:30` |
-| low | partial | memory | M | notation | DisplayList items with avoidable padding and size_t for the measure index (notation/N7) | `src/notation/include/elara/notation/display_list.hpp:57` |
-| low | partial | speed | S | core | Fraction computes 2-3 64-bit gcds per addition/subtraction and normalises already-normalised values again (core/A3) | `src/core/include/elara/core/fraction.hpp:50` |
-| low | partial | memory | M | core | Every note and every beat carry a 24-byte std::vector for a curve that is almost always empty, and every beat has its own allocation for its notes (core/A5) | `src/core/include/elara/core/effects.hpp:58` |
-| low | partial | memory | M | core | The undo history is bounded by number of steps (1000), not by retained memory (core/A6) | `src/core/include/elara/core/document.hpp:42` |
+| low | partial | concurrency | M | notation | A stale layout cannot be cancelled: layoutPages accepts no stop signal and every relayout launches another using all the cores (notation/N6) | `src/notation/include/ghostnote/notation/page_layout.hpp:30` |
+| low | partial | memory | M | notation | DisplayList items with avoidable padding and size_t for the measure index (notation/N7) | `src/notation/include/ghostnote/notation/display_list.hpp:57` |
+| low | partial | speed | S | core | Fraction computes 2-3 64-bit gcds per addition/subtraction and normalises already-normalised values again (core/A3) | `src/core/include/ghostnote/core/fraction.hpp:50` |
+| low | partial | memory | M | core | Every note and every beat carry a 24-byte std::vector for a curve that is almost always empty, and every beat has its own allocation for its notes (core/A5) | `src/core/include/ghostnote/core/effects.hpp:58` |
+| low | partial | memory | M | core | The undo history is bounded by number of steps (1000), not by retained memory (core/A6) | `src/core/include/ghostnote/core/document.hpp:42` |
 | low | partial | memory | S | audio | eventsByTrack without reserve and duplicated events (FrameEvent) relative to Sequence (audio/A2) | `src/audio/src/playback.hpp:40` |
 | low | partial | concurrency | M | audio | Every forEachIndex of the sequencer and of the offline render creates and destroys its threads (audio/A3) | `src/audio/src/sequence.cpp:698` |
 | low | partial | speed | S | audio | Muted tracks (mute, or not solo) are fully synthesised and then discarded (audio/A4) | `src/audio/src/player.cpp:209` |
 | low | partial | speed | M | audio | Per-sample voice loops: state in memory, branches and early exit prevent vectorisation (audio/A5) | `src/audio/src/synth.cpp:325` |
-| low | partial | memory | M | audio | NoteEvent (32 B) and PlayedNote (64 B) use size_t and int for 8-16 bit values (audio/A6) | `src/audio/include/elara/audio/sequence.hpp:32` |
+| low | partial | memory | M | audio | NoteEvent (32 B) and PlayedNote (64 B) use size_t and int for 8-16 bit values (audio/A6) | `src/audio/include/ghostnote/audio/sequence.hpp:32` |
 | low | partial | memory | S | io-xml | Export: the reservations do not take compact mode or tracks without TAB into account (up to 2x too much) (io-xml/X5) | `src/io/src/musicxml_export.cpp:1726` |
 | low | partial | speed | S | io-xml | layoutPart walks all the notes of every pitched part only to discard <unpitched> (io-xml/X8) | `src/io/src/musicxml.cpp:482` |
 | low | partial | memory | S | io-gp | In .gpx the decompressed container stays alive during the whole parse and the file is extracted without reserve (io-gp/GP2) | `src/io/src/guitar_pro.cpp:1417` |
@@ -302,7 +302,7 @@ QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Bravura.otf"));
 
 **Proposal.** Warm up in parallel with engine.loadFromModule: right after creating QGuiApplication, QtConcurrent::run([]{ musicMetrics(); ScoreDocument::painter(); }) (expose a static ScoreDocument::warmUp()). Share the buffer: read Bravura.otf only once and register with QFontDatabase::addApplicationFontFromData(fonts.music) the same QByteArray that ScorePainter uses. Optional: precompile at build time the metrics that the layout uses into a binary/constexpr table so as not to parse 1.2 MB of JSON on every startup.
 
-**Verification note.** Checked: main.cpp:203 registers :/fonts/Bravura.otf synchronously before loading the QML, and ScoreDocument::painter() (score_document.cpp:495-498) reads Bravura.otf and the two Arimo again into QByteArrays of its own (score_painter.cpp:54-57, 258-262): there are two copies of the music font in memory. musicMetrics() (l.76-92) is a lazy static that reads and parses Bravura.json inside the first layOut (l.125), in the worker; placeCaret (l.1085) and placeCaretBox (l.1248) call it from the UI thread, so a key during that first layout waits for the initialisation (or the UI thread itself does it after newSong if it arrives before the worker). It is all a one-time, unmeasured cost: the duplicated copy is hundreds of KB and the parse is paid once per session; 'low' is correct. The sizes (1.2 MB) cannot be checked: the fonts come from ELARA_FONT_DIR, outside the repo. The proposal is feasible with two conditions: the font registration must still complete before engine.loadFromModule (the logo and the UI symbols use it), so the warmUp in a worker only serves musicMetrics() and the painter, not addApplicationFontFromData; and sharing the QByteArray works because it is implicitly shared. Precompiling the metrics at build time is no longer effort S.
+**Verification note.** Checked: main.cpp:203 registers :/fonts/Bravura.otf synchronously before loading the QML, and ScoreDocument::painter() (score_document.cpp:495-498) reads Bravura.otf and the two Arimo again into QByteArrays of its own (score_painter.cpp:54-57, 258-262): there are two copies of the music font in memory. musicMetrics() (l.76-92) is a lazy static that reads and parses Bravura.json inside the first layOut (l.125), in the worker; placeCaret (l.1085) and placeCaretBox (l.1248) call it from the UI thread, so a key during that first layout waits for the initialisation (or the UI thread itself does it after newSong if it arrives before the worker). It is all a one-time, unmeasured cost: the duplicated copy is hundreds of KB and the parse is paid once per session; 'low' is correct. The sizes (1.2 MB) cannot be checked: the fonts come from GHOSTNOTE_FONT_DIR, outside the repo. The proposal is feasible with two conditions: the font registration must still complete before engine.loadFromModule (the logo and the UI symbols use it), so the warmUp in a worker only serves musicMetrics() and the painter, not addApplicationFontFromData; and sharing the QByteArray works because it is implicitly shared. Precompiling the metrics at build time is no longer effort S.
 
 #### app-documento/A3 · songChanged is too coarse: every note rebuilds tracks(), the track Repeater and the combo
 
@@ -415,7 +415,7 @@ QtConcurrent::run([page = std::move(page), scale, ratio] {
         return ScoreDocument::painter().render(*page, scale, ratio);
 ```
 
-**Why it matters.** The only staleness control is `if (ticket != ticket_) { return; }` (line 123): the task already queued or running in the global QThreadPool runs to completion, allocates its full QImage (3.6-134 MB, see P1) and retains the old layout with its shared_ptr, only to throw it away at the end. Two paths trigger it: (a) `schedule()` (lines 88-92) only uses the 120 ms timer `if (painted_)`; while the first paint has not come back it does an immediate `repaint()`, so every page that enters during the zoom animation (Behavior on shownZoom, 180 ms, ~11 frames with a different size in each one) queues one paint per frame until the first arrives; (b) when zooming in jumps with pauses >120 ms, or typing fast on a visible page, every generation queues 3-6 pages while the previous one is still painting. At high zoom that is tens of ms and tens of MB per useless task, and since the queue is FIFO they delay precisely the paint that will be shown. In addition the pages of the cacheBuffer compete with the visible one at the same priority. Aggravating factor: the layout does not use that pool but new `std::thread` per call up to hardware_concurrency (src/core/include/elara/core/parallel.hpp:41), so a relayout that coincides with paints leaves ~2N runnable threads on N cores.
+**Why it matters.** The only staleness control is `if (ticket != ticket_) { return; }` (line 123): the task already queued or running in the global QThreadPool runs to completion, allocates its full QImage (3.6-134 MB, see P1) and retains the old layout with its shared_ptr, only to throw it away at the end. Two paths trigger it: (a) `schedule()` (lines 88-92) only uses the 120 ms timer `if (painted_)`; while the first paint has not come back it does an immediate `repaint()`, so every page that enters during the zoom animation (Behavior on shownZoom, 180 ms, ~11 frames with a different size in each one) queues one paint per frame until the first arrives; (b) when zooming in jumps with pauses >120 ms, or typing fast on a visible page, every generation queues 3-6 pages while the previous one is still painting. At high zoom that is tens of ms and tens of MB per useless task, and since the queue is FIFO they delay precisely the paint that will be shown. In addition the pages of the cacheBuffer compete with the visible one at the same priority. Aggravating factor: the layout does not use that pool but new `std::thread` per call up to hardware_concurrency (src/core/include/ghostnote/core/parallel.hpp:41), so a relayout that coincides with paints leaves ~2N runnable threads on N cores.
 
 **Proposal.** 1) Keep in ScorePage a cancellation token per paint (std::shared_ptr<std::atomic_bool> or QPromise/QFuture::cancel) that `repaint()` sets before launching the next one and that `ScorePainter::paint` checks between phases (lines, beams, every N glyphs, texts) and before allocating the QImage. 2) In `schedule()`, if there is a paint in flight (pending ticket) start `settle_` instead of repainting right away, even if `painted_` is false: a single initial paint and the rest coalesced. 3) Launch with `QThreadPool::start(runnable, priority)` giving more priority to the pages that cut the viewport than to those of the buffer, or use a paint pool of its own with a bounded maxThreadCount so as not to overlap with the layout threads.
 
@@ -518,7 +518,7 @@ Outlines outlines(QRawFont(musicFont, kStaffSpacesPerEm * scale, QFont::PreferNo
 **Observations on this area (what is already well solved).**
 
 Scope: read-only (nothing was built or run); the orders of magnitude of P4, P6 and P7 are estimates to be confirmed by measurement, and in P3 the scroll jump should be checked in the app.
-Read: src/app/src/score_page.cpp/.hpp, score_painter.cpp/.hpp, ScoreView.qml and Elevation.qml in full; Main.qml, TunerPane.qml, score_document.cpp, audio_controller.cpp, main.cpp, src/notation/src/cursor.cpp and src/core/include/elara/core/parallel.hpp by sections. The rest of the QML (SongPane, EntryBar, IconButton, SegmentedControl, WelcomePane, Logo, Icon...) only by pattern search; src/app/CMakeLists.txt and qtquickcontrols2.conf were not opened.
+Read: src/app/src/score_page.cpp/.hpp, score_painter.cpp/.hpp, ScoreView.qml and Elevation.qml in full; Main.qml, TunerPane.qml, score_document.cpp, audio_controller.cpp, main.cpp, src/notation/src/cursor.cpp and src/core/include/ghostnote/core/parallel.hpp by sections. The rest of the QML (SongPane, EntryBar, IconButton, SegmentedControl, WelcomePane, Logo, Icon...) only by pattern search; src/app/CMakeLists.txt and qtquickcontrols2.conf were not opened.
 Well solved, leave alone:
 - ScorePage is NOT a QQuickPaintedItem: it is a QQuickItem with a QSGImageNode whose texture is painted on a worker thread; the UI thread only compares and hands over the QImage (which is released after creating the texture, score_page.cpp:146).
 - The ListView virtualises: only the visible pages plus one page height of buffer are alive, so at zoom <= 1 the texture memory is a few tens of MB even if the song has 21 pages. Pages outside that range are indeed freed.
@@ -574,11 +574,11 @@ core::forEachIndex(0, lines.size(),
                        std::min<unsigned>(threads, static_cast<unsigned>(lines.size())),
 ```
 
-**Why it matters.** forEachIndex creates the threads on every call (src/core/include/elara/core/parallel.hpp:44 `workers.emplace_back([&, t] {`) and joins them when finished. layoutPages calls it twice: measureWidths (system_layout.cpp:593) and the systems (page_layout.cpp:298). That is up to 2 x hardware_concurrency threads created per layout; creating and joining a thread on Windows costs tens of microseconds, comparable to the work of a system of 3-4 measures. It fits the measured scale: 9.4 ms on one thread against 3.5 ms on all (2.7x). With kParallelMeasures = 48 (page_layout.cpp:31), a song of 60 measures already launches ~15 threads for ~15 tiny systems. The layout already runs on a QtConcurrent thread (score_document.cpp:472) and page painting uses that same pool (score_page.cpp:120), so the layout's threads add to Qt's: oversubscription.
+**Why it matters.** forEachIndex creates the threads on every call (src/core/include/ghostnote/core/parallel.hpp:44 `workers.emplace_back([&, t] {`) and joins them when finished. layoutPages calls it twice: measureWidths (system_layout.cpp:593) and the systems (page_layout.cpp:298). That is up to 2 x hardware_concurrency threads created per layout; creating and joining a thread on Windows costs tens of microseconds, comparable to the work of a system of 3-4 measures. It fits the measured scale: 9.4 ms on one thread against 3.5 ms on all (2.7x). With kParallelMeasures = 48 (page_layout.cpp:31), a song of 60 measures already launches ~15 threads for ~15 tiny systems. The layout already runs on a QtConcurrent thread (score_document.cpp:472) and page painting uses that same pool (score_page.cpp:120), so the layout's threads add to Qt's: oversubscription.
 
 **Proposal.** A persistent pool in core/parallel.hpp: a lazy singleton with hardware_concurrency-1 workers, in which the calling thread also executes jobs; forEachIndex enqueues into it, keeping the distribution by atomic index and the order of the exceptions. In notation: a single parallel region per layout when possible, a minimum grain per task (group systems up to ~16-32 measures per job, like kMeasuresPerJob) and a parallelism threshold based on real work (measures x staves) instead of 48 measures.
 
-**Verification note.** Facts confirmed: forEachIndex creates and joins std::thread on every call (src/core/include/elara/core/parallel.hpp:41-56) and layoutPages invokes it twice (system_layout.cpp:593 and page_layout.cpp:298). kParallelMeasures = 48 (page_layout.cpp:31), so 60 measures launch min(cores, number of systems) threads for the systems; measureWidths only launches min(cores, jobs of 32 measures), that is 2 in that example, so '2 x hardware_concurrency' only holds for long songs. The layout runs in Qt's pool (score_document.cpp:472), like painting (score_page.cpp:120). Inflated impact: the cost of creating threads is not measured, and the figure '9.4 ms on one thread' contradicts N1, which gives 9.4 ms as total CPU with all the cores, so the 2.7x proves nothing about thread creation. In the 21 ms case it is at most ~1-2 ms, off the UI thread. A point in favour that the finding does not mention: forEachIndex is also used by audio::Sequence (src/audio/src/sequence.cpp:469, 638, 698) and core/performance.cpp:118/134, and Sequence is built on the UI thread on every edit, so a pool would help there. Risks of the proposal: the singleton would be shared by the UI thread (sequencing) and the layout worker, so the UI may wait behind layout jobs unless the caller executes jobs; reentrancy must be supported without deadlock, the 'thread order' of the exceptions must be redefined as index order, and static destruction must be handled with care. It does not affect determinism (each job writes into its own slot) or the audio thread. Before the pool there is a fix of effort S: limit the threads by real work (e.g. measures/32) and raise the threshold.
+**Verification note.** Facts confirmed: forEachIndex creates and joins std::thread on every call (src/core/include/ghostnote/core/parallel.hpp:41-56) and layoutPages invokes it twice (system_layout.cpp:593 and page_layout.cpp:298). kParallelMeasures = 48 (page_layout.cpp:31), so 60 measures launch min(cores, number of systems) threads for the systems; measureWidths only launches min(cores, jobs of 32 measures), that is 2 in that example, so '2 x hardware_concurrency' only holds for long songs. The layout runs in Qt's pool (score_document.cpp:472), like painting (score_page.cpp:120). Inflated impact: the cost of creating threads is not measured, and the figure '9.4 ms on one thread' contradicts N1, which gives 9.4 ms as total CPU with all the cores, so the 2.7x proves nothing about thread creation. In the 21 ms case it is at most ~1-2 ms, off the UI thread. A point in favour that the finding does not mention: forEachIndex is also used by audio::Sequence (src/audio/src/sequence.cpp:469, 638, 698) and core/performance.cpp:118/134, and Sequence is built on the UI thread on every edit, so a pool would help there. Risks of the proposal: the singleton would be shared by the UI thread (sequencing) and the layout worker, so the UI may wait behind layout jobs unless the caller executes jobs; reentrancy must be supported without deadlock, the 'thread order' of the exceptions must be redefined as index order, and static destruction must be handled with care. It does not affect determinism (each job writes into its own slot) or the audio thread. Before the pool there is a fix of effort S: limit the threads by real work (e.g. measures/32) and raise the threshold.
 
 #### notation/N8 · stretchFor does 60 bisections per tight system, serially, on a piecewise-linear function
 
@@ -645,7 +645,7 @@ detail::shift(system, options.margin, placed[k].y + extra * static_cast<double>(
 
 #### notation/N6 · A stale layout cannot be cancelled: layoutPages accepts no stop signal and every relayout launches another using all the cores
 
-- **Where:** `src/notation/include/elara/notation/page_layout.hpp:30`
+- **Where:** `src/notation/include/ghostnote/notation/page_layout.hpp:30`
 - **Axis:** concurrency · **Impact:** low (initially proposed: medium) · **Effort:** M · **Verdict:** partial
 
 ```cpp
@@ -656,11 +656,11 @@ unsigned threads = 0; ///< 0 lays out on every core when the song is long enough
 
 **Proposal.** Add to PageLayoutOptions a `std::stop_token stop` (or `const std::atomic<bool>* cancelled`) that is checked at the start of each measureWidths job (32 measures) and each system; if it is set, layoutPages returns empty or throws an exception of its own. In the app: request a stop of the previous layout when calling relayout() and merge requests (at most one in flight and one pending, the last one wins).
 
-**Verification note.** Facts confirmed: PageLayoutOptions has no stop signal (src/notation/include/elara/notation/page_layout.hpp:17-31), neither measureRange nor the systems loop checks anything, and relayout() launches one QtConcurrent::run per call and only discards by generation when finished (src/app/src/score_document.cpp:470-477). Keys.onPressed (src/app/qml/ScoreView.qml:134) does not filter autorepeat, so a held key does generate consecutive edits. What does not hold with the measured times is the overlap: every edit goes through edited() (score_document.cpp:875-893), which on the UI thread copies the song and the sequence (10.7 + 28 ms on the large song) before calling relayout(). The minimum interval between two launches is therefore ~39 ms, greater than the 21 ms of the most expensive layout (3.5 ms with one track), so in steady state the previous layout has already finished when the next one is launched and cancelling would save very little. Only quick changes of track or view (setTrack/setView, lines 400-418), which neither copy nor sequence, could overlap. Unmeasured inference: with the UI saturated, each result may arrive already stale and be discarded, but that is fixed by making edited() cheaper, not by cancellation. The proposal is feasible and safe (a check per job of 32 measures and per system, unrelated to the audio thread); if an exception of its own is thrown, the generation must be checked before fail(), as already happens at line 476.
+**Verification note.** Facts confirmed: PageLayoutOptions has no stop signal (src/notation/include/ghostnote/notation/page_layout.hpp:17-31), neither measureRange nor the systems loop checks anything, and relayout() launches one QtConcurrent::run per call and only discards by generation when finished (src/app/src/score_document.cpp:470-477). Keys.onPressed (src/app/qml/ScoreView.qml:134) does not filter autorepeat, so a held key does generate consecutive edits. What does not hold with the measured times is the overlap: every edit goes through edited() (score_document.cpp:875-893), which on the UI thread copies the song and the sequence (10.7 + 28 ms on the large song) before calling relayout(). The minimum interval between two launches is therefore ~39 ms, greater than the 21 ms of the most expensive layout (3.5 ms with one track), so in steady state the previous layout has already finished when the next one is launched and cancelling would save very little. Only quick changes of track or view (setTrack/setView, lines 400-418), which neither copy nor sequence, could overlap. Unmeasured inference: with the UI saturated, each result may arrive already stale and be discarded, but that is fixed by making edited() cheaper, not by cancellation. The proposal is feasible and safe (a check per job of 32 measures and per system, unrelated to the audio thread); if an exception of its own is thrown, the generation must be checked before fail(), as already happens at line 476.
 
 #### notation/N7 · DisplayList items with avoidable padding and size_t for the measure index
 
-- **Where:** `src/notation/include/elara/notation/display_list.hpp:57`
+- **Where:** `src/notation/include/ghostnote/notation/display_list.hpp:57`
 - **Axis:** memory · **Impact:** low (initially proposed: medium) · **Effort:** M · **Verdict:** partial
 
 ```cpp
@@ -676,7 +676,7 @@ struct GlyphItem {
 
 **Proposal.** Reorder and narrow: GlyphItem {Point origin; double scale; uint32_t measure; Glyph glyph; Role role;} = 32 bytes (-33%); LineItem with uint32_t measure and Role together = 56; BeamItem 48 -> 40 by lowering measure to uint32_t (after the doubles); TextItem with the 4 one-byte fields and uint32_t measure together = 64; CurveItem 96 -> 88. PolygonItem with inline storage for 3-4 points (std::array<Point, 4> plus a counter) to remove the per-arrow allocation. Keep double in coordinates so as not to change results. Add static_assert(sizeof(...)) as is already done with Note/Beat.
 
-**Verification note.** Current sizes verified against the definitions (Glyph and Role are uint8_t, src/notation/include/elara/notation/smufl.hpp:20 and display_list.hpp:18; Point is two doubles): GlyphItem 48, LineItem 64, BeamItem 48, TextItem 72 (with a 32-byte std::string in MSVC release), CurveItem 96, PolygonItem 40. Errors in the finding: (1) BeamItem does not drop to 40: 16+16+8+4 = 44, which with 8-byte alignment is 48 again; there is no saving. (2) 'static_assert(sizeof) as is already done with Note/Beat' is false: there is no static_assert in src. (3) The only producer of polygons is the bend arrowhead (src/notation/src/tab_staff.cpp:585 through StaffWriter::polygon, layout_common.cpp:580); there are few items and inline storage does not justify changing the public API. Inflated impact: the 20-30 MB are an unmeasured estimate and the real saving is concentrated in GlyphItem (48 to 32), with LineItem 64 to 56, TextItem 72 to 64 and CurveItem 96 to 88; overall ~15-20% of the items, a few MB in the worst case for a desktop app. The surplus capacity of the per-page vectors (N5) weighs the same or more. Omitted cost: reordering fields breaks the designated initialisers, which in C++ must follow declaration order (e.g. system_layout.cpp:490, and at least 19 sites in src/notation and tests/app/test_score_painter.cpp), and changing measure to uint32_t introduces narrowing conversions in brace initialisation in all the producers. It does not affect determinism if the coordinates stay in double.
+**Verification note.** Current sizes verified against the definitions (Glyph and Role are uint8_t, src/notation/include/ghostnote/notation/smufl.hpp:20 and display_list.hpp:18; Point is two doubles): GlyphItem 48, LineItem 64, BeamItem 48, TextItem 72 (with a 32-byte std::string in MSVC release), CurveItem 96, PolygonItem 40. Errors in the finding: (1) BeamItem does not drop to 40: 16+16+8+4 = 44, which with 8-byte alignment is 48 again; there is no saving. (2) 'static_assert(sizeof) as is already done with Note/Beat' is false: there is no static_assert in src. (3) The only producer of polygons is the bend arrowhead (src/notation/src/tab_staff.cpp:585 through StaffWriter::polygon, layout_common.cpp:580); there are few items and inline storage does not justify changing the public API. Inflated impact: the 20-30 MB are an unmeasured estimate and the real saving is concentrated in GlyphItem (48 to 32), with LineItem 64 to 56, TextItem 72 to 64 and CurveItem 96 to 88; overall ~15-20% of the items, a few MB in the worst case for a desktop app. The surplus capacity of the per-page vectors (N5) weighs the same or more. Omitted cost: reordering fields breaks the designated initialisers, which in C++ must follow declaration order (e.g. system_layout.cpp:490, and at least 19 sites in src/notation and tests/app/test_score_painter.cpp), and changing measure to uint32_t introduces narrowing conversions in brace initialisation in all the producers. It does not affect determinism if the coordinates stay in double.
 
 **Observations on this area (what is already well solved).**
 
@@ -700,7 +700,7 @@ Dependencies between findings: N1 has the highest return for interactive editing
 
 #### core/A1 · The model offers no cheap snapshot or change extent: every edit copies the whole song and resequences it on the UI thread
 
-- **Where:** `src/core/include/elara/core/document.hpp:47`
+- **Where:** `src/core/include/ghostnote/core/document.hpp:47`
 - **Axis:** concurrency · **Impact:** high · **Effort:** L · **Verdict:** confirmed
 
 ```cpp
@@ -730,7 +730,7 @@ merged[i].resize(a.size() + b.size());
 
 #### core/A2 · forEachIndex creates and destroys std::thread on every call, with no pool or global cap
 
-- **Where:** `src/core/include/elara/core/parallel.hpp:44`
+- **Where:** `src/core/include/ghostnote/core/parallel.hpp:44`
 - **Axis:** concurrency · **Impact:** medium (initially proposed: high) · **Effort:** M · **Verdict:** partial
 
 ```cpp
@@ -745,7 +745,7 @@ workers.emplace_back([&, t] {
 
 #### core/A7 · SoundingNote takes 80 bytes because it uses size_t and int in fields that fit in 8-16 bits
 
-- **Where:** `src/core/include/elara/core/performance.hpp:18`
+- **Where:** `src/core/include/ghostnote/core/performance.hpp:18`
 - **Axis:** memory · **Impact:** low · **Effort:** S · **Verdict:** confirmed
 
 ```cpp
@@ -775,7 +775,7 @@ Measure content = staff.measure(m);
 
 #### core/A9 · forEachIndex terminates the process if creating a thread fails and does not cancel the remaining work after the first exception
 
-- **Where:** `src/core/include/elara/core/parallel.hpp:41`
+- **Where:** `src/core/include/ghostnote/core/parallel.hpp:41`
 - **Axis:** concurrency · **Impact:** low · **Effort:** S · **Verdict:** confirmed
 
 ```cpp
@@ -790,7 +790,7 @@ std::vector<std::thread> workers;
 
 #### core/A3 · Fraction computes 2-3 64-bit gcds per addition/subtraction and normalises already-normalised values again
 
-- **Where:** `src/core/include/elara/core/fraction.hpp:50`
+- **Where:** `src/core/include/ghostnote/core/fraction.hpp:50`
 - **Axis:** speed · **Impact:** low (initially proposed: medium) · **Effort:** S · **Verdict:** partial
 
 ```cpp
@@ -805,7 +805,7 @@ friend constexpr Fraction operator-(const Fraction& a, const Fraction& b) { retu
 
 #### core/A5 · Every note and every beat carry a 24-byte std::vector for a curve that is almost always empty, and every beat has its own allocation for its notes
 
-- **Where:** `src/core/include/elara/core/effects.hpp:58`
+- **Where:** `src/core/include/ghostnote/core/effects.hpp:58`
 - **Axis:** memory · **Impact:** low (initially proposed: medium) · **Effort:** M · **Verdict:** partial
 
 ```cpp
@@ -820,7 +820,7 @@ std::vector<BendPoint> points_{};
 
 #### core/A6 · The undo history is bounded by number of steps (1000), not by retained memory
 
-- **Where:** `src/core/include/elara/core/document.hpp:42`
+- **Where:** `src/core/include/ghostnote/core/document.hpp:42`
 - **Axis:** memory · **Impact:** low (initially proposed: medium) · **Effort:** M · **Verdict:** partial
 
 ```cpp
@@ -977,7 +977,7 @@ sample += value;
 
 #### audio/A6 · NoteEvent (32 B) and PlayedNote (64 B) use size_t and int for 8-16 bit values
 
-- **Where:** `src/audio/include/elara/audio/sequence.hpp:32`
+- **Where:** `src/audio/include/ghostnote/audio/sequence.hpp:32`
 - **Axis:** memory · **Impact:** low (initially proposed: medium) · **Effort:** M · **Verdict:** partial
 
 ```cpp
@@ -1013,14 +1013,14 @@ Main files reviewed:
 - src/audio/src/playback.hpp
 - src/audio/src/synth.cpp
 - src/audio/src/sequence.cpp
-- src/audio/include/elara/audio/sequence.hpp
+- src/audio/include/ghostnote/audio/sequence.hpp
 - src/audio/src/offline_renderer.cpp
 - src/audio/src/pitch_detector.cpp
 - src/audio/src/tuner.cpp
 - src/audio/src/sample_ring.cpp
 - src/audio/backend_juce/src/system_audio.cpp
 - src/audio/backend_juce/src/microphone_input.cpp
-- src/core/include/elara/core/parallel.hpp (forEachIndex)
+- src/core/include/ghostnote/core/parallel.hpp (forEachIndex)
 - src/app/src/audio_controller.cpp and score_document.cpp (call sites only)
 
 ### IO: MusicXML and containers
@@ -1051,13 +1051,13 @@ written = written && mz_zip_writer_add_mem(&zip, name.c_str(), entry.content.dat
 
 **Why it matters.** The XML is generated in 88 ms with all the cores, but the .mxl takes 391 ms: ~300 ms are a single mz_zip_writer_add_mem (level 6) on one thread over ~60 MB of compact text. To compress, all the parts must first be concatenated into a single std::string (musicxml_export.cpp:1731), and when finished the archive is copied twice: bytes.assign(begin, begin + size) (archive.cpp:82) and result.data.assign(bytes.begin(), bytes.end()) (musicxml_export.cpp:1747), with the uncompressed text still alive. miniz's initial heap is requested as total / 4 + 4096 (line 66): ~15 MB for a 566 KB result.
 
-**Proposal.** Compress in chunks in the same threads that write each part (pigz technique): each job does a raw deflate of its text with tdefl and ends with TDEFL_SYNC_FLUSH (the last chunk with FINISH), computes its mz_crc32 and frees the text; afterwards the streams are concatenated in score order, the CRC is combined (crc32_combine, ~30 lines, miniz does not provide it) and the already-compressed entry is added with mz_zip_writer_add_mem_ex(..., MZ_ZIP_FLAG_COMPRESSED_DATA, uncomp_size, crc). The chunking is per part, not per thread, so the bytes remain the same with any number of threads. Estimate: ~300 ms of deflate become ~300/N (8 cores: ~40-50 ms), total .mxl ~130 ms; the concatenation of ~60 MB disappears and the peak drops to the sum of compressed chunks + the texts in progress. Along the way, have writeZip return miniz's buffer without copying it (or write directly to the file with the m_pWrite callback) and have ExportResult not require the second copy into a std::string. The same writeZip serves encodeNative (.elara).
+**Proposal.** Compress in chunks in the same threads that write each part (pigz technique): each job does a raw deflate of its text with tdefl and ends with TDEFL_SYNC_FLUSH (the last chunk with FINISH), computes its mz_crc32 and frees the text; afterwards the streams are concatenated in score order, the CRC is combined (crc32_combine, ~30 lines, miniz does not provide it) and the already-compressed entry is added with mz_zip_writer_add_mem_ex(..., MZ_ZIP_FLAG_COMPRESSED_DATA, uncomp_size, crc). The chunking is per part, not per thread, so the bytes remain the same with any number of threads. Estimate: ~300 ms of deflate become ~300/N (8 cores: ~40-50 ms), total .mxl ~130 ms; the concatenation of ~60 MB disappears and the peak drops to the sum of compressed chunks + the texts in progress. Along the way, have writeZip return miniz's buffer without copying it (or write directly to the file with the m_pWrite callback) and have ExportResult not require the second copy into a std::string. The same writeZip serves encodeNative (.ghost).
 
-**Verification note.** Checked: archive.cpp:73 calls mz_zip_writer_add_mem once per entry, serially, with level 6 by default (archive.hpp:57); the whole compact XML is concatenated beforehand (musicxml_export.cpp:1730-1732) and passed as a single entry (1745). performance.md row 58: 391 ms against 88 ms of the indented XML in parallel, so ~300 ms are deflate + CRC on one thread: the main claim is true. Inflated parts: the 'two copies of the archive' (archive.cpp:82 and musicxml_export.cpp:1747) copy the ALREADY compressed archive, 566 KB in the benchmark: negligible cost; and the initial total/4+4096 heap (~15 MB) is a reservation that is not touched, also reasonable because the doc itself warns that real songs compress much less. Scope: exportMusicXml/exportMusicXmlFile are only called from the CLI (src/cli/src/file_commands.cpp:242); the app does not export MusicXML (in src/app/src only io::openFile and io::saveNative appear), so today there is no interactive path that pays the 391 ms: medium impact, not high. Proposal technically correct (independent raw deflate chunks ended in SYNC_FLUSH and the last in FINISH, concatenated; crc32_combine; mz_zip_writer_add_mem_ex with MZ_ZIP_FLAG_COMPRESSED_DATA), with qualifications: miniz comes from vcpkg and is not in the tree, so the signature/flag could not be verified in the repo; for the bytes to be equal with any number of threads the threads<=1 path (1716-1720, which today writes directly into xml) must chunk in exactly the same way, and there is no test that compares .mxl bytes across threads (the one at test_musicxml_export.cpp:728 only covers uncompressed text); each job needs its tdefl_compressor (~300 KB) on the heap, not on the stack. It does not work as is for encodeNative: .elara is a single song.json entry without parts, there fixed-size chunking would be needed.
+**Verification note.** Checked: archive.cpp:73 calls mz_zip_writer_add_mem once per entry, serially, with level 6 by default (archive.hpp:57); the whole compact XML is concatenated beforehand (musicxml_export.cpp:1730-1732) and passed as a single entry (1745). performance.md row 58: 391 ms against 88 ms of the indented XML in parallel, so ~300 ms are deflate + CRC on one thread: the main claim is true. Inflated parts: the 'two copies of the archive' (archive.cpp:82 and musicxml_export.cpp:1747) copy the ALREADY compressed archive, 566 KB in the benchmark: negligible cost; and the initial total/4+4096 heap (~15 MB) is a reservation that is not touched, also reasonable because the doc itself warns that real songs compress much less. Scope: exportMusicXml/exportMusicXmlFile are only called from the CLI (src/cli/src/file_commands.cpp:242); the app does not export MusicXML (in src/app/src only io::openFile and io::saveNative appear), so today there is no interactive path that pays the 391 ms: medium impact, not high. Proposal technically correct (independent raw deflate chunks ended in SYNC_FLUSH and the last in FINISH, concatenated; crc32_combine; mz_zip_writer_add_mem_ex with MZ_ZIP_FLAG_COMPRESSED_DATA), with qualifications: miniz comes from vcpkg and is not in the tree, so the signature/flag could not be verified in the repo; for the bytes to be equal with any number of threads the threads<=1 path (1716-1720, which today writes directly into xml) must chunk in exactly the same way, and there is no test that compares .mxl bytes across threads (the one at test_musicxml_export.cpp:728 only covers uncompressed text); each job needs its tdefl_compressor (~300 KB) on the heap, not on the stack. It does not work as is for encodeNative: .ghost is a single song.json entry without parts, there fixed-size chunking would be needed.
 
 #### io-xml/X6 · forEachIndex creates and destroys threads on every call and the calling thread does not work
 
-- **Where:** `src/core/include/elara/core/parallel.hpp:44`
+- **Where:** `src/core/include/ghostnote/core/parallel.hpp:44`
 - **Axis:** concurrency · **Impact:** medium · **Effort:** M · **Verdict:** partial
 
 ```cpp
@@ -1111,11 +1111,11 @@ for (const std::string& text : texts) {
 std::string content(static_cast<std::size_t>(stat.m_uncomp_size), '\0');
 ```
 
-**Why it matters.** ZipReader::entry zeroes the whole destination and immediately afterwards mz_zip_reader_extract_to_mem overwrites it; readFile does the same with 'std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));' (line 127) before in.read. It is an extra memory pass per file: for the 33 MB of MusicXML about 3-6 ms (write + page faults brought forward), and all the formats (.elara, .gp, .mxl, MIDI) pay it because both functions are common.
+**Why it matters.** ZipReader::entry zeroes the whole destination and immediately afterwards mz_zip_reader_extract_to_mem overwrites it; readFile does the same with 'std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));' (line 127) before in.read. It is an extra memory pass per file: for the 33 MB of MusicXML about 3-6 ms (write + page faults brought forward), and all the formats (.ghost, .gp, .mxl, MIDI) pay it because both functions are common.
 
 **Proposal.** In entry(): content.resize_and_overwrite(n, [&](char* p, std::size_t n) { ...extract_to_mem(p, n)...; return n; }) (C++23, already the repo's standard). In readFile(): return an uninitialised buffer (std::string with resize_and_overwrite or std::make_unique_for_overwrite<std::uint8_t[]> + size); along the way that mutable buffer is the one that X4 needs for load_buffer_inplace.
 
-**Verification note.** Checked: archive.cpp:40 builds std::string(n, '\0') and line 41 overwrites it entirely with mz_zip_reader_extract_to_mem; readFile (127) creates vector<uint8_t>(size) zeroed before in.read (129). It is a real extra pass, but small: the memset of 33 MB is ~2-4 ms (the page faults would be paid anyway on reading), somewhat less than the 3-6 ms cited, and it does not enter the 118 ms row because the benchmark imports from an in-memory string. Scope correction: readFile is only used by MusicXML (musicxml.cpp:2034) and .elara (native_format.cpp:998); Guitar Pro (guitar_pro.cpp:1445-1450) and MIDI (midi_import.cpp:1283-1288) read with istreambuf_iterator, byte by byte, which is worse and is not in the finding. ZipReader::entry is indeed common to .elara, .mxl and .gp; MIDI uses neither. Proposal feasible (C++23 fixed in CMakeLists.txt:9) with one condition: the resize_and_overwrite operation cannot throw (a precondition of the standard), so the extraction failure must be stored in a variable, return 0 and throw FormatError outside the lambda. Changing the return type of readFile touches its two callers; returning std::string with resize_and_overwrite is the simplest and serves X4.
+**Verification note.** Checked: archive.cpp:40 builds std::string(n, '\0') and line 41 overwrites it entirely with mz_zip_reader_extract_to_mem; readFile (127) creates vector<uint8_t>(size) zeroed before in.read (129). It is a real extra pass, but small: the memset of 33 MB is ~2-4 ms (the page faults would be paid anyway on reading), somewhat less than the 3-6 ms cited, and it does not enter the 118 ms row because the benchmark imports from an in-memory string. Scope correction: readFile is only used by MusicXML (musicxml.cpp:2034) and .ghost (native_format.cpp:998); Guitar Pro (guitar_pro.cpp:1445-1450) and MIDI (midi_import.cpp:1283-1288) read with istreambuf_iterator, byte by byte, which is worse and is not in the finding. ZipReader::entry is indeed common to .ghost, .mxl and .gp; MIDI uses neither. Proposal feasible (C++23 fixed in CMakeLists.txt:9) with one condition: the resize_and_overwrite operation cannot throw (a precondition of the standard), so the extraction failure must be stored in a variable, return 0 and throw FormatError outside the lambda. Changing the return type of readFile touches its two callers; returning std::string with resize_and_overwrite is the simplest and serves X4.
 
 #### io-xml/X9 · std::format with an allocation per percussion note (and per bend/tempo) in the writer
 
@@ -1326,7 +1326,7 @@ Outside the scope of this section; worth checking separately: Warnings::add (src
 
 ### IO: MIDI and native format
 
-#### io-midi-nativo/N1 · Saving .elara runs entirely on the UI thread (JSON + deflate level 6 + disk write)
+#### io-midi-nativo/N1 · Saving .ghost runs entirely on the UI thread (JSON + deflate level 6 + disk write)
 
 - **Where:** `src/app/src/score_document.cpp:843`
 - **Axis:** concurrency · **Impact:** medium (initially proposed: high) · **Effort:** M · **Verdict:** confirmed
@@ -1386,7 +1386,7 @@ addText(object, "pitch", value.pitch.toString());
 
 **Verification note.** Verified: line 310 (pitch) and 294 (duration) go through toString(); Pitch::toString ends in std::format("{}{}{}") (pitch.cpp:84) and Duration::toString in std::to_string, with std::format only for irregular groups (duration.cpp:46-52). That is 160k + 80k calls, each creating a temporary std::string (no heap allocation, thanks to SSO) that addText copies again with yyjson_mut_obj_add_strncpy (line 119). Impact lowered: the 10-20 ms are an unprofiled estimate (plausible for MSVC's std::format, but not measured), only affect saving and stop being noticeable if N1 takes the save off the UI thread. Even so it is the cheapest fix on the save path. The proposal is correct: yyjson_mut_obj_add_strn does not copy and static storage outlives the document; the immutable table is safe between threads and the output is identical. A detail to correct: the valid octave range is not 11 but 12 (from -2 to 9: B#-2 is MIDI 0 and passes the validation in pitch.hpp:40), so the table must cover it or fall back to the general path. A simpler alternative: have Pitch::toString write with std::to_chars instead of std::format, which benefits all callers without a table.
 
-#### io-midi-nativo/N9 · Opening .elara keeps two copies of the 7.9 MB JSON in addition to the DOM and the model
+#### io-midi-nativo/N9 · Opening .ghost keeps two copies of the 7.9 MB JSON in addition to the DOM and the model
 
 - **Where:** `src/io/src/native_format.cpp:948`
 - **Axis:** memory · **Impact:** low · **Effort:** S · **Verdict:** confirmed
@@ -1410,7 +1410,7 @@ yyjson_read_opts(const_cast<char*>(json.data()), json.size(), 0, nullptr, &error
 forEach(tracks, [&](std::size_t, yyjson_val* track) { readTrack(track, song); });
 ```
 
-**Why it matters.** Reading song.json is 35.3 ms of the 51.3 ms of opening an .elara and, according to the measurement itself, the yyjson parse is the small part: the bulk is building the model track by track. It is the only importer that still runs on one thread (MusicXML, GPIF and MIDI already distribute per track). The immutable yyjson_doc is safe for concurrent reading and each track writes only into its Track. In addition every object is queried key by key with yyjson_obj_get (linear search with strlen of the key): 4 lookups per note (pitch, string, fret, effects), 3 per beat and 14 in readNoteEffects (lines 890-913) even if the object has 1-2 keys: on the order of 1 M lookups on the reference song.
+**Why it matters.** Reading song.json is 35.3 ms of the 51.3 ms of opening a .ghost and, according to the measurement itself, the yyjson parse is the small part: the bulk is building the model track by track. It is the only importer that still runs on one thread (MusicXML, GPIF and MIDI already distribute per track). The immutable yyjson_doc is safe for concurrent reading and each track writes only into its Track. In addition every object is queried key by key with yyjson_obj_get (linear search with strlen of the key): 4 lookups per note (pitch, string, fret, effects), 3 per beat and 14 in readNoteEffects (lines 890-913) even if the object has 1-2 keys: on the order of 1 M lookups on the reference song.
 
 **Proposal.** Split readTrack in two phases: (1) serially and in order, create each Track with its staves (cheap) and keep each staff's yyjson pointer; (2) readMeasures of each track with forEachIndex/threadsFor, one Reader per thread (path_ is its own state) initialised with the prefix tracks[i], and an error slot per track to always return the one from the first track in order (forEachIndex rethrows the first per thread, not per track). Expected ~35 ms to 6-10 ms. Along the way, walk each note/beat/effects object only once with yyjson_obj_iter and dispatch by key, as was already done with the children of <note> in MusicXML.
 
@@ -1463,7 +1463,7 @@ track.events.push_back(channel(edge.tick, detail::kNoteOn, channelNumber, edge.k
 
 **Observations on this area (what is already well solved).**
 
-Files read in full: src/io/src/native_format.cpp, midi_import.cpp, midi_export.cpp, smf.cpp, smf.hpp, midi_shared.hpp, archive.cpp, warnings.hpp, src/core/include/elara/core/parallel.hpp and fraction.hpp, and the parts of src/app/src/score_document.cpp that open, save and react to an edit.
+Files read in full: src/io/src/native_format.cpp, midi_import.cpp, midi_export.cpp, smf.cpp, smf.hpp, midi_shared.hpp, archive.cpp, warnings.hpp, src/core/include/ghostnote/core/parallel.hpp and fraction.hpp, and the parts of src/app/src/score_document.cpp that open, save and react to an edit.
 Well solved, leave alone:
 - Writer: the keys are literals stored by pointer (not copied); default values and trailing empty measures/voices are omitted, which already reduces the JSON.
 - Reader: JsonPath stores segments and only builds text on failure; readMeasures and readBeat do reserve with yyjson_arr_size; limits and errors are localised at no cost on the happy path.

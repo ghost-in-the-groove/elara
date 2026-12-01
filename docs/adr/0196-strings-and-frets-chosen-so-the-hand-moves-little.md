@@ -13,7 +13,7 @@ players make most about generated tabs (seven-fret jumps in the middle of a
 phrase), and score editors that write tablature from notation either choose
 the places with no look at the notes around them or give the player no say.
 
-Elara places notes in three ways today. Typing puts a note on the caret's
+Ghostnote places notes in three ways today. Typing puts a note on the caret's
 string. Importing MusicXML or MIDI without tablature, transposing (ADR-0026)
 and retuning (ADR-0046) put each note on the nearest string that can play
 it, one beat at a time, with no look ahead. None of them asks how far the
@@ -70,7 +70,7 @@ measure before and the measure after the passage take part as they are, so
 the passage joins them; they are never changed. A note's grace notes are
 moments of their own just before it.
 
-**`elara-cli fretting FILE [--measures FIRST COUNT] [--track T]...`** says,
+**`ghostnote-cli fretting FILE [--measures FIRST COUNT] [--track T]...`** says,
 with `--json`, how the hand moves before and after and which notes would go
 where, changing nothing; the edit step `fretting [measures <m> <n>] [tracks
 <t>...]` makes the change, and `edit` reports what it moved.

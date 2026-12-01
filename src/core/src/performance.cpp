@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/parallel.hpp>
-#include <elara/core/performance.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/performance.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -410,4 +410,4 @@ std::vector<SoundingNote> soundingNotes(const Song& song) {
     return lists.empty() ? std::vector<SoundingNote>{} : std::move(lists.front());
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

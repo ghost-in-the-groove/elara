@@ -16,7 +16,7 @@ checks at the end. Within a step, take the tasks in the order they have below.
    - the measurements still missing (Milestone 7: what the resource study of
      2026-12-01 could not measure, what the measurement cannot see yet, the
      start-up split), which give every later task its baseline;
-   - each step of `elara-cli edit` declared in one place (under the chat's
+   - each step of `ghostnote-cli edit` declared in one place (under the chat's
      tool list), which the piano roll's gestures and the effects' steps need
      as well;
    - accessibility held by `app.smoke` (Milestone 7, the first part of
@@ -52,9 +52,9 @@ checks at the end. Within a step, take the tasks in the order they have below.
 
 - [x] Repository layout, contributor guide, ADRs, glossary
 - [x] CMake presets, vcpkg manifest, pinned JUCE, Qt 6.12 install script
-- [x] Task runner `scripts/elara.py` (doctor, check, build, test, format, guard, cli, app)
+- [x] Task runner `scripts/ghostnote.py` (doctor, check, build, test, format, guard, cli, app)
 - [x] Architecture guard and clang-format check
-- [x] `elara-cli`: `version`, `render-tone`, `devices`, `tone`
+- [x] `ghostnote-cli`: `version`, `render-tone`, `devices`, `tone`
 - [x] Every test but the app's under AddressSanitizer and UndefinedBehaviorSanitizer:
       the `sanitize` preset and CI job (ADR-0105)
 - [x] Qt Quick window with a test-tone button through JUCE; `--smoke-test`
@@ -62,7 +62,7 @@ checks at the end. Within a step, take the tasks in the order they have below.
 - [x] First green build on Windows (MSVC 19.44, Qt 6.12.1, JUCE 9.0.6)
 - [x] First green CI run on GitHub (Windows, macOS, Linux)
 
-## Milestone 1 - Musical model (`elara_core`)
+## Milestone 1 - Musical model (`ghostnote_core`)
 
 Done when a song can be built, edited, undone and saved/loaded from the CLI.
 
@@ -80,12 +80,12 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
     - [x] Typed in the CLI and the measure popup
     - [x] Written in MusicXML (words and dashes, both ways) and MIDI (steps)
 - [x] Signs and jumps (segno, coda, D.C., D.S., Fine, To Coda) in the play order,
-      `.elara` and the CLI (ADR-0049)
+      `.ghost` and the CLI (ADR-0049)
   - [x] Read from Guitar Pro 5 and GPIF, read and written in MusicXML
   - [x] Drawn in the score
   - [x] Set from the measure popup in the app
 - [x] Sections of a song (intro, verse, chorus) named where they start
-  - [x] In the model, `.elara` and the CLI `section` step; read from Guitar
+  - [x] In the model, `.ghost` and the CLI `section` step; read from Guitar
         Pro 3-8, read and written in MusicXML and MIDI (ADR-0062)
   - [x] Drawn in the score, boxed above the first staff (ADR-0063)
   - [x] Named from the measure popup in the app
@@ -94,12 +94,12 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] Measure validation (voice fills its measure), rests auto-fill
 - [x] Command pattern with undo/redo
 - [x] Native format v1 (zip container + JSON), round-trip tests
-- [x] `elara-cli new`, `elara-cli dump --json` (model snapshot used by later tests)
+- [x] `ghostnote-cli new`, `ghostnote-cli dump --json` (model snapshot used by later tests)
 
-## Milestone 2 - Importers (`elara_io`)
+## Milestone 2 - Importers (`ghostnote_io`)
 
 - [x] Self-made test corpus with `SOURCES.md`
-- [x] Guitar Pro 7-8 (`.gp`) import with `elara-cli import`
+- [x] Guitar Pro 7-8 (`.gp`) import with `ghostnote-cli import`
 - [x] Guitar Pro 6 (`.gpx`) import
   - [x] Arpeggios of Guitar Pro 6-8 as rolled chords: a strum spread from the
         lowest note upwards, from the highest downwards (ADR-0025, ADR-0076)
@@ -108,23 +108,23 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] Guitar Pro 3/4/5 (binary) import
   - [x] Keyboards reaching into both clefs on a grand staff, split at middle C
         (ADR-0075)
-- [x] MusicXML import (partwise, `.mxl`) with `elara-cli import`
+- [x] MusicXML import (partwise, `.mxl`) with `ghostnote-cli import`
   - [x] Chord symbols and words between beats split the held note into tied
         notes instead of being dropped (ADR-0096)
-- [x] MusicXML export (text and `.mxl`) with `elara-cli export`, tested by round trip
-- [x] MIDI import/export with `elara-cli import`/`export`, tested by round trip
+- [x] MusicXML export (text and `.mxl`) with `ghostnote-cli export`, tested by round trip
+- [x] MIDI import/export with `ghostnote-cli import`/`export`, tested by round trip
   - [x] Played velocities as a dynamic per measure, accents and ghost notes (ADR-0045)
 - [ ] MIDI guitars, one channel per string, as they send it and Guitar Pro's
       MIDI capture takes it (`docs/piano-roll-study.md`)
   - [ ] Import: a guitar spread over one channel a string read as one track,
         each note on its channel's string, instead of a track per channel
   - [ ] Export as MIDI with one channel per string, in the app and
-        `elara-cli export`: the strings and frets kept, and bends, slides and
+        `ghostnote-cli export`: the strings and frets kept, and bends, slides and
         vibrato written as each string's pitch bend instead of dropped; as many
         guitars as MIDI's sixteen channels hold, the rest told
 - [ ] Export as MIDI as it sounds, an option beside the export as written (which
       stays the one read back the same, ADR-0009), in the app and
-      `elara-cli export`: what playback plays, for a DAW; its time and memory
+      `ghostnote-cli export`: what playback plays, for a DAW; its time and memory
       measured beside the export as written (`docs/performance.md`)
   - [ ] The notes as they play: let ring, staccato and tenuto in their lengths;
         tremolo picking, trills, mordents, turns, strums and arpeggios as the
@@ -138,10 +138,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         carries told
 - [ ] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
       file opened or text pasted into the app (Edit ▸ Paste tablature) becomes
-      a song; `elara-cli import` reads it, with snapshot tests and a fuzz test
+      a song; `ghostnote-cli import` reads it, with snapshot tests and a fuzz test
       as the other importers have, on files of a self-made corpus
       (`tests/corpus/text/`)
-  - [x] `elara-cli import` reads `.txt` files, with a self-made corpus, its
+  - [x] `ghostnote-cli import` reads `.txt` files, with a self-made corpus, its
         snapshots and a fuzz test (ADR-0209)
   - [x] As light as reading a text: one pass over the lines, the time and
         memory of a long file recorded in `docs/performance.md` (debug build;
@@ -166,7 +166,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         beat, the song read again as they change, one undo step
   - [ ] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
         in the Open dialog's filters
-- [x] `elara-cli import <file> --json` snapshot tests per corpus file
+- [x] `ghostnote-cli import <file> --json` snapshot tests per corpus file
 - [x] Export as MusicXML… and Export as MIDI… in the app, beside Export as PDF…,
       telling what the format leaves out
 - [x] Import warnings in the app: what opening a file approximated or dropped,
@@ -177,7 +177,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       Guitar Pro 3-5, tenutos from Guitar Pro 6-8 (`reported-losses.gp`,
       `reported-losses-v5.gp5`, `reported-losses-v4.gp4`)
 
-## Milestone 3 - Notation engine (`elara_notation`)  -> usable as a viewer
+## Milestone 3 - Notation engine (`ghostnote_notation`)  -> usable as a viewer
 
 - [x] SMuFL metadata loading (Bravura), glyph metrics
 - [x] Horizontal spacing, beaming, stems, accidentals for one staff
@@ -232,8 +232,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         painted again
   - [x] Only the measures and systems an edit changed are measured and laid out
         again; the rest is reused (ADR-0052)
-- [x] `elara-cli render --svg` snapshot tests: every corpus file on pages
-- [x] PDF export: `elara-cli render --pdf` and Export as PDF… in the app, the
+- [x] `ghostnote-cli render --svg` snapshot tests: every corpus file on pages
+- [x] PDF export: `ghostnote-cli render --pdf` and Export as PDF… in the app, the
       glyphs drawn from the music font's outlines (ADR-0074)
 - [x] Score view in the app: pages painted on worker threads and shown as scene
       graph textures, open-file dialog and drag and drop, track and view selection,
@@ -309,7 +309,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] Sequencer: model -> timed events, tempo map, repeats (ADR-0017)
 - [x] FluidSynth integration, MuseScore General SF3
   - [x] SoundFont playback through FluidSynth: sound banks in the renderer and the
-        player, `elara-cli soundfont`, `render-audio`/`play --soundfont` (ADR-0043)
+        player, `ghostnote-cli soundfont`, `render-audio`/`play --soundfont` (ADR-0043)
   - [x] A SoundFont chosen in the app (any SF2 or SF3, such as MuseScore
         General), kept for the next start, `--soundfont FILE`
   - [x] MuseScore General in the packages, played until another sound is
@@ -317,11 +317,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] The SoundFont in stereo: a drum kit's drums and stereo samples keep
         their place, the track's pan balancing the two sides (ADR-0207)
 - [x] SFZ instruments and a guitar SFZ library
-  - [x] SFZ instruments through Elara's own sampler, each note bent on its own:
-        `elara-cli sfz`, `render-audio`/`play --sfz` (ADR-0066)
+  - [x] SFZ instruments through Ghostnote's own sampler, each note bent on its own:
+        `ghostnote-cli sfz`, `render-audio`/`play --sfz` (ADR-0066)
   - [x] SFZ instruments for the guitars and the basses: chosen in the app and
         kept for the next start, `--guitar-sfz`/`--bass-sfz`, and
-        `--sfz guitars=FILE`/`basses=FILE` in `elara-cli`
+        `--sfz guitars=FILE`/`basses=FILE` in `ghostnote-cli`
   - [x] FLAC samples, read by the sampler like WAV ones (ADR-0067)
   - [x] Takes picked at random for each note (`lorand`/`hirand`), as many
         free guitar libraries do
@@ -361,13 +361,13 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Guitar Pro 3-5 transitions as gradual changes, reached over the
         table's beats (ADR-0194)
   - [x] The changes shown in the song panel and edited at the caret (ADR-0193)
-- [x] `elara-cli render-audio` offline render + event-log tests, with a built-in synthesizer (ADR-0018)
-- [x] Real-time playback through the built-in synthesizer, `elara-cli play` (ADR-0019)
+- [x] `ghostnote-cli render-audio` offline render + event-log tests, with a built-in synthesizer (ADR-0018)
+- [x] Real-time playback through the built-in synthesizer, `ghostnote-cli play` (ADR-0019)
   - [x] A device that restarts at another sample rate gets a player made at that
         rate, from the same place in the music
-- [x] Transport, playback cursor and click-to-seek in the app, `elara-cli render --cursor-at`
+- [x] Transport, playback cursor and click-to-seek in the app, `ghostnote-cli render --cursor-at`
   and `--time-at`
-- [ ] Export as audio: File ▸ Export as audio… and `elara-cli render-audio`,
+- [ ] Export as audio: File ▸ Export as audio… and `ghostnote-cli render-audio`,
       rendering what the app plays, its effects and rigs included, through the
       same code as playback
   - [x] Written to the file as it is made, so its memory does not grow with
@@ -380,7 +380,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         (`--no-dither` to leave it out), and 32-bit float: `--format`
   - [ ] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
         AGPL-3.0 (LAME, libvorbis), in `THIRD_PARTY_NOTICES.md`
-  - [x] In `elara-cli`: the range (`--measures`, `--loop-named`), the sample
+  - [x] In `ghostnote-cli`: the range (`--measures`, `--loop-named`), the sample
         rate, each track heard to a file of its own (`--stems`, mute and solo
         kept), and `--json` naming what was written
   - [ ] Simple: one button that writes the whole song as the mixer has it, in
@@ -518,7 +518,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       or until another key (Edit menu, kept with the window's settings)
 - [x] Strings and frets that keep the hand from jumping, suggested for a
       passage and left to the player to change
-  - [x] The search, `elara-cli fretting` and the edit step (ADR-0196)
+  - [x] The search, `ghostnote-cli fretting` and the edit step (ADR-0196)
   - [x] Edit ▸ Choose strings and frets (Ctrl+Shift+F) in the app, for the
         selected measures or the caret's
   - [x] A note moved to the string above or below, keeping its pitch and its
@@ -544,7 +544,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       the keys the player gave them, held by tests to the keys the score keeps
       (ADR-0205)
 - [ ] Keys from other programs: Edit ▸ Keys… offers sets of default keys
-      like Guitar Pro's, MuseScore's and Dorico's for the commands Elara
+      like Guitar Pro's, MuseScore's and Dorico's for the commands Ghostnote
       shares with them, taken from their published shortcut lists; the keys
       the player chose always win over the set's
 
@@ -603,7 +603,7 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
         the result shows a mark where it is folded, and a reset
   - [ ] Presets are open objects everywhere they exist: picked from a short
         list, heard before they are chosen, opened into everything they are
-        made of, saved back or saved as the player's own with tags; Elara's
+        made of, saved back or saved as the player's own with tags; Ghostnote's
         read-only and copied with a click
   - [ ] Every action of the full views in the command palette (ADR-0135), with
         keys the player can change (ADR-0202)
@@ -611,7 +611,7 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
         native format, so the score, the lanes and imported files go on
         pointing at the right thing after a preset or a version changes
   - [ ] The full views drawn only while open: a panel on its face costs what
-        the feature cost without the full view (`elara.py usage`)
+        the feature cost without the full view (`ghostnote.py usage`)
 - [ ] A strip of panels at the right edge, about 36 px wide (decided on
       2026-12-01, `docs/chat-study.md`, section 7; an ADR when built): at the
       top the panels docked at the right (the song and its tracks, the tuner,
@@ -621,7 +621,7 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
       in the palette; the panels' buttons leave the command bar to the
       transport and the practice tools; one side panel at a time in a narrow
       window, as now; the strip draws icons only, nothing more held or done
-      while its panels are closed (`elara.py usage`)
+      while its panels are closed (`ghostnote.py usage`)
 
 ## The piano roll
 
@@ -632,7 +632,7 @@ a look at what players love and hate in the piano rolls of DAWs and score
 programs (`docs/piano-roll-study.md`). Every task keeps to the first two's
 limits.
 
-- [ ] As light as the score: measured with heavy use (`elara.py usage`,
+- [ ] As light as the score: measured with heavy use (`ghostnote.py usage`,
       `docs/performance.md`) on the large and huge songs, the lower panel open,
       playing and edited, before and after each task
   - [ ] Nothing held twice: the panel draws the sequence and the mix points
@@ -686,12 +686,12 @@ limits.
         in an ADR (`docs/architecture-review.md`, candidates 3 and 4)
   - [ ] With it, the edits that have no checked function of core get one (a
         track's name, sound and mix; inserting and removing measures and
-        tracks), and an `elara-cli edit` step that changes nothing leaves no
+        tracks), and a `ghostnote-cli edit` step that changes nothing leaves no
         undo step, as the app does (candidate 6)
 - [ ] The notes, to read: the caret's track as bars on pitch rows, as they
       play
   - [x] Each played note knows where it is written (measure, beat, note,
-        string), and `elara-cli sequence --notes` prints it (ADR-0211)
+        string), and `ghostnote-cli sequence --notes` prints it (ADR-0211)
   - [ ] Bars as they play, ties joined; where let ring or staccato make a note
         differ from its written length, the written length marked too
   - [ ] Each bar shows its note's techniques: a bend, a slide, vibrato and the
@@ -728,12 +728,12 @@ limits.
         ADR-0202): the arrows go from note to note and move or lengthen the
         selection; the score's commands (copy, paste, transpose, fretting,
         effects) act on the piano roll's selection
-  - [ ] Each gesture an `elara-cli edit` step, so the piano roll's edits are
+  - [ ] Each gesture a `ghostnote-cli edit` step, so the piano roll's edits are
         tested headlessly
 - [ ] A velocity of its own per note, beyond dynamics and accents: an offset
       from what they give or a value of its own, as MuseScore 3 kept them
   - [ ] In the model and kept by the native format (ADR-0139), heard in
-        playback, shown by `elara-cli sequence --notes`, set by `elara-cli edit`
+        playback, shown by `ghostnote-cli sequence --notes`, set by `ghostnote-cli edit`
   - [ ] Dragged on the note's stalk in the dynamics lane and marked there, with
         a command that gives the selected notes back to their dynamics
   - [ ] Read from and written to MIDI (each note's velocity kept beside the
@@ -741,7 +741,7 @@ limits.
 - [ ] A played start and length apart from the written ones, as Dorico keeps
       them: the score stays as written, playback follows what is played
   - [ ] In the model and kept by the native format (ADR-0139), heard in
-        playback, shown by `elara-cli sequence --notes`, set by `elara-cli edit`;
+        playback, shown by `ghostnote-cli sequence --notes`, set by `ghostnote-cli edit`;
         a length set by hand wins over the one let ring or staccato give
   - [ ] In the piano roll: the written note as a thin line, the played one as
         the bar; which of them is edited always in view; the notes played other
@@ -769,18 +769,18 @@ limits.
   - [x] Speed and metronome in the sequencer, the CLI and the app's transport; playback keeps its place in the music when the speed changes (ADR-0024)
   - [x] Count-in and A-B loop in the player and the CLI (ADR-0024)
   - [x] Count-in and A-B loop in the app's transport; the loop keeps its place in the music when the speed changes
-- [x] Tuner: pitch detection, microphone input, the app panel, `elara-cli tune` and `listen` (ADR-0028, ADR-0029)
+- [x] Tuner: pitch detection, microphone input, the app panel, `ghostnote-cli tune` and `listen` (ADR-0028, ADR-0029)
 - [x] Practice that users ask for by name
   - [x] The speed in steps of 1 %: the slider, − and + beside it, and the Sound
         menu (Ctrl+Shift+Down and Up)
   - [x] Play, pause and turn pages with a MIDI pedal
     - [x] The map of triggers learned from the pedal, the MIDI input,
-          `elara-cli midi-inputs` and `pedal` (ADR-0199)
+          `ghostnote-cli midi-inputs` and `pedal` (ADR-0199)
     - [x] In the app: Sound ▸ MIDI pedal…, to choose the input and learn each
           action; Page Down and Page Up turn the pages
   - [x] A speed trainer that raises or lowers the speed of the loop pass after pass
     - [x] The schedule, the next pass's song taken as the loop goes back to A,
-          and `elara-cli trainer` (ADR-0195)
+          and `ghostnote-cli trainer` (ADR-0195)
     - [x] In the app: the speed popup and the Sound menu; marking B goes back to A
   - [x] Named loops, saved with the song
     - [x] The model, the native format, the edit steps `loop` and `unloop`, and
@@ -830,31 +830,31 @@ limits.
         mixer, the score's tracks muted or not; a fine tuning of the recording,
         for one not at 440 Hz
   - [ ] The recording and its sync points read from Guitar Pro 7-8 files where
-        they hold them; `elara-cli play` and `render-audio` with the recording
+        they hold them; `ghostnote-cli play` and `render-audio` with the recording
 
 ## Milestone 7 - Distribution
 
 - [x] Installers: MSIX/MSI (Windows), DMG (macOS), AppImage/Flatpak (Linux)
   - [x] Portable packages built and smoke-tested by CI: ZIP (Windows), disk image
-        (macOS), tarball (Linux), `elara.py package` (ADR-0048)
-  - [x] The app icon on the window, `elara.exe`, the macOS bundle and a Linux
+        (macOS), tarball (Linux), `ghostnote.py package` (ADR-0048)
+  - [x] The app icon on the window, `ghostnote.exe`, the macOS bundle and a Linux
         desktop entry, drawn from its SVG at build time (ADR-0064)
   - [x] An MSI installer (Windows) and an AppImage (Linux), built and
-        smoke-tested by CI with `elara.py package --installers` (ADR-0065)
+        smoke-tested by CI with `ghostnote.py package --installers` (ADR-0065)
 - [x] Packages built with the vcpkg that CI tests, at the manifest's baseline
 - [x] Update check: the app asks GitHub at start and from the Help menu whether
-      a newer Elara is out, the releases or, while none is published, `main`;
-      it tells, never installs (`elara-cli update-check`, ADR-0192)
+      a newer Ghostnote is out, the releases or, while none is published, `main`;
+      it tells, never installs (`ghostnote-cli update-check`, ADR-0192)
 - [ ] Release automation and 1.0
   - [x] Releases drafted from a version tag: the version checked across the
         sources, a changelog, the packages and their checksums on a draft
-        that is published by hand (`elara.py release`, ADR-0138)
+        that is published by hand (`ghostnote.py release`, ADR-0138)
   - [ ] Checks before 1.0, besides the features
     - [ ] The whole app measured under load of every kind: its memory and
           latency, the processor while playing and following, the time to open,
           edit, save and export, on large and huge songs with the piano roll,
           effects and rigs in use; recorded in `docs/performance.md` and kept
-          within each milestone's limits (`elara.py usage`)
+          within each milestone's limits (`ghostnote.py usage`)
       - [x] What the resource study of 2026-12-01 could not measure
             (`docs/resource-study/measurements.md`): the release build run
             whole through `scripts/usage.py` at its defaults on a quiet
@@ -896,7 +896,7 @@ limits.
             LAYOUT-4); the continuous view's relayout recorded, then stacked
             straight into strips if it shows (LAYOUT-3)
         - [ ] Before the strips change, one entry to lay out a view on pages
-              or strips, shared by the app, the PDF export and `elara-cli`, so
+              or strips, shared by the app, the PDF export and `ghostnote-cli`, so
               LAYOUT-3 changes one place (`docs/architecture-review.md`,
               candidate 5); checked on the way: `edit lock-breaks` fitting the
               staff space as the view does
@@ -917,13 +917,13 @@ limits.
     - [x] The architecture review's candidates each explored, then done or
           closed with the decision recorded (`docs/architecture-review.md`); a
           candidate's figures checked again before it is taken up
-      - [x] The `elara-cli` cases as data read by one runner, their output
+      - [x] The `ghostnote-cli` cases as data read by one runner, their output
             compared field by field with a reviewed file, so that a new case
             touches no CMakeLists (candidate 1, the one judged strong)
       - [x] The song's tempo set through `changeTempo` at measure 0, in the app
-            and in `elara-cli edit`, so that a tempo change starting the song
+            and in `ghostnote-cli edit`, so that a tempo change starting the song
             no longer masks it (found while exploring candidate 6)
-      - [x] The steps of `elara-cli edit` held by characterization tests
+      - [x] The steps of `ghostnote-cli edit` held by characterization tests
             through `runStep` and `stepForms` before they move (candidate 7)
       - [x] The PDF export checked to lay out the same pages as the view
             (candidate 5, ADR-0171)
@@ -935,10 +935,10 @@ limits.
             tuning and the mix at the caret moved to `CaretEditor`) when that
             code is next touched
     - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
-          `.gp3` to `.gp` file holds compared with what Elara holds after
-          import (`elara-cli import --json`), over the self-made corpus and a
+          `.gp3` to `.gp` file holds compared with what Ghostnote holds after
+          import (`ghostnote-cli import --json`), over the self-made corpus and a
           sweep of public files; each warning still given either a task or a
-          recorded decision (Elara to Guitar Pro is not needed); MusicXML the
+          recorded decision (Ghostnote to Guitar Pro is not needed); MusicXML the
           same way
     - [ ] Accessible: every control named and reached from the keyboard,
           checked with a screen reader on each platform (Narrator, VoiceOver,
@@ -956,13 +956,13 @@ limits.
 ## Milestone 8 - Mixing effects
 
 Equalisation, compression, reverb, delay and the rest a song built around
-guitars needs, inside Elara: the basic functions and the way of working of
+guitars needs, inside Ghostnote: the basic functions and the way of working of
 FabFilter Pro-Q 4, Pro-C 3 and the best reverbs and delays, in interfaces of
-Elara's own, integrated with the app and with each other, and as light as they
+Ghostnote's own, integrated with the app and with each other, and as light as they
 can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
 
-- [ ] As light as they can be: measured with `elara.py bench` for each effect and
-      `elara.py usage` on the large song with an EQ and a compressor on every
+- [ ] As light as they can be: measured with `ghostnote.py bench` for each effect and
+      `ghostnote.py usage` on the large song with an EQ and a compressor on every
       track and both buses, before and after each task
   - [ ] Zero latency by default; linear phase, lookahead and oversampling only
         when asked, their latency always shown
@@ -991,11 +991,11 @@ can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
         track's card in the song panel with a small EQ curve, a gain-reduction
         meter and its sends
   - [ ] The song keeps them: settings in the model and the native format
-        (ADR-0139), each gesture one undo step, presets of Elara's and the
+        (ADR-0139), each gesture one undo step, presets of Ghostnote's and the
         player's; FabFilter's names, style names and look not used
   - [ ] Every parameter can change during the song as volume and pan do
         (ADR-0191), as a lane in the lower panel, with no step to enable it
-  - [ ] `elara-cli` lists, sets and renders them (`render-audio`), so each
+  - [ ] `ghostnote-cli` lists, sets and renders them (`render-audio`), so each
         effect is tested headlessly
 - [ ] Simple first, deep on demand (`docs/depth-study.md`): each effect opens
       on its face and keeps its full control one named door away
@@ -1017,7 +1017,7 @@ can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
   - [ ] MIDI's reverb and chorus sends (controllers 91 and 93) read as the
         track's sends, and written
   - [ ] Guitar Pro's track and master effects read where the file holds them and
-        Elara has the same effect, the rest told
+        Ghostnote has the same effect, the rest told
 - [ ] The equaliser, working as Pro-Q does
   - [ ] Bands added on the curve: a faint preview of the band a click adds, its
         kind chosen by where the click falls (a cut at either end, a shelf
@@ -1046,7 +1046,7 @@ can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
         meters
   - [ ] A release that follows the music; a side-chain high-pass, heard on
         demand; stereo link
-  - [ ] Three or four characters of Elara's own (clean, glue, punch, opto),
+  - [ ] Three or four characters of Ghostnote's own (clean, glue, punch, opto),
         each changing the curve it draws, none sounding like another
   - [ ] Hold, a short lookahead and 2x oversampling, off until asked
   - [ ] A character from the saturation's core, before or after the
@@ -1059,15 +1059,15 @@ can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
         Zavalishin and Le Bivic; Vicanek's x/√(1+x²)), a DC blocker, inside 2x
         oversampling, 4x when asked and when exporting; the drive (ADR-0203)
         moved onto it as its overdrive and distortion
-  - [ ] An oversampling of Elara's own, compared with `juce_dsp`'s before it is
+  - [ ] An oversampling of Ghostnote's own, compared with `juce_dsp`'s before it is
         written: 2x by polyphase half-band filters made of allpasses (as
         Laurent de Soras's HIIR, WTFPL, in `THIRD_PARTY_NOTICES.md` if used), in
         SIMD, a few samples of latency; 4x as two 2x stages; the antiderivative
         antialiasing is what lets 2x be enough where others need 4x or 8x
   - [ ] Checked: the aliasing a sine sweep leaves through the shaper measured
-        against an 8x reference; the speed measured with `elara.py bench` beside
+        against an 8x reference; the speed measured with `ghostnote.py bench` beside
         `juce::dsp::Oversampling`; if ours does not clearly win, JUCE's used
-        behind an interface of Elara's own, as only `elara_audio_juce` sees
+        behind an interface of Ghostnote's own, as only `ghostnote_audio_juce` sees
         JUCE (ADR-0002)
   - [ ] Drive, output and mix, dry and wet mixed inside the oversampled stage
         so they stay in phase; the level matched by default, called an estimate
@@ -1130,7 +1130,7 @@ task keeps to the limits of its first two.
         bar; a block that will not fit greyed out with the reason
   - [ ] The board drawn only while it is open, and not at all while playback
         runs with it closed
-  - [ ] Saturating blocks in a row (drives, fuzz, the amp of Elara's own)
+  - [ ] Saturating blocks in a row (drives, fuzz, the amp of Ghostnote's own)
         sharing one oversampled section: up once and down once for all of
         them, not for each
 - [ ] One rig, two faces (`docs/depth-study.md`): the quick view and the board
@@ -1144,7 +1144,7 @@ task keeps to the limits of its first two.
       between two settings; nothing to wire for a chain in a row; "Edit rig"
       opens the board
 - [ ] The board, as MOD Desktop's pedalboards: the same rig as pedals, amps and
-      cabinets on a canvas joined by visible cables, in Elara's own look
+      cabinets on a canvas joined by visible cables, in Ghostnote's own look
   - [ ] Blocks dragged in from a bar at the bottom, a tab per category (drive,
         dynamics, filter and wah, pitch, modulation, delay, reverb, amp,
         cabinet, utility), search and favourites; dragged out to remove them;
@@ -1154,12 +1154,12 @@ task keeps to the limits of its first two.
         loops; laid out left to right by itself, moved by hand if wanted
   - [ ] Each block opened into all its parameters, with its own presets and
         the player's own defaults for it
-  - [ ] Audio cables only: what MOD's MIDI and control cables do, Elara does
+  - [ ] Audio cables only: what MOD's MIDI and control cables do, Ghostnote does
         with the score's marks, the lanes and the macros
   - [ ] Every gesture one undo step; the board's keys in the command palette;
         the whole board reached from the keyboard
 - [ ] Macros: up to 8 named controls on a rig's face, each a list of real
-      parameters with a range, inverted if wanted; Elara's rigs ship with gain,
+      parameters with a range, inverted if wanted; Ghostnote's rigs ship with gain,
       tone, ambience and level mapped; the board shows and edits their targets;
       hovering over one lights the knobs it moves
 - [ ] One assign dialog: a right click on any knob assigns it to a macro, a
@@ -1169,7 +1169,7 @@ task keeps to the limits of its first two.
       and cabinet, before the mixing effects
   - [ ] Saved and reused: a rig kept with the song, saved by name, shared
         between songs as a plain file that carries its captures and impulse
-        responses (referred to by their hash), no cloud needed; rigs of Elara's
+        responses (referred to by their hash), no cloud needed; rigs of Ghostnote's
         own for clean, crunch, lead, metal, bass and acoustic, read-only and
         copied with a click; presets for each pedal, the amp and the cabinet too
   - [ ] Changed during the song, as a sound change is (ADR-0208): a rig chosen
@@ -1184,7 +1184,7 @@ task keeps to the limits of its first two.
         at the right thing
   - [ ] The level into the rig matched to what its amp and captures were made
         for, whatever the instrument's loudness; a clip or a mismatch said
-  - [ ] Guitar Pro's pedals and amps read where the file holds them and Elara
+  - [ ] Guitar Pro's pedals and amps read where the file holds them and Ghostnote
         has the same, into the same rig the board shows, the rest told
 - [ ] A gate for high-gain guitars: threshold with hysteresis, floor, attack,
       hold and release, a trigger filtered to the pick's attack; or opened by
@@ -1203,7 +1203,7 @@ task keeps to the limits of its first two.
 - [ ] Modulation: chorus, tremolo, phaser (a vibe among its settings) and
       flanger, their rates in note values from the tempo map; a rotary speaker
       for organ parts
-- [ ] An amp of Elara's own: the saturation core in two or three stages with
+- [ ] An amp of Ghostnote's own: the saturation core in two or three stages with
       filters between them and a tone stack (gain, bass, middle, treble,
       presence, master); light enough for every track, the choice when the
       processor is short
@@ -1218,7 +1218,7 @@ task keeps to the limits of its first two.
         and an A2-Full together in one file
   - [ ] Measured again on an idle machine and on the reference machine (the
         first figures were taken under other builds' load, good to about
-        20 %), then inside Elara's chain on its own songs
+        20 %), then inside Ghostnote's chain on its own songs
   - [ ] Light first (ADR-0212): A2-Lite by default; one door deeper a single
         "Quality" control (Automatic, Light, Full), Automatic playing Full on
         as many tracks as a processor budget timed once on the player's
@@ -1236,15 +1236,15 @@ task keeps to the limits of its first two.
         stack before and after it, and the capture's own name, author and
         settings shown
   - [ ] Kilobytes each (about 128 KiB deflated for both A2 sizes, 18 KiB for
-        a Lite alone): a few included in the packages, made for Elara under
+        a Lite alone): a few included in the packages, made for Ghostnote under
         CC0 (none published as CC0 or CC-BY was found; GPL-3.0 community
         captures only with each author's word); each one's author and licence
         shown, the player's own files loaded from disk
 - [ ] A cabinet: impulse responses loaded from WAV files of any rate and length,
       trimmed to what is heard (a cabinet is mostly in its first 10-20 ms),
-      convolved outside the oversampling; a few of Elara's own included, one
+      convolved outside the oversampling; a few of Ghostnote's own included, one
       made for the included clean guitar; each one's author and licence shown
-  - [ ] A convolution of Elara's own, compared with `juce::dsp::Convolution`
+  - [ ] A convolution of Ghostnote's own, compared with `juce::dsp::Convolution`
         before it is written: the first partition direct, in SIMD, with no
         latency, the rest in FFT partitions; a fast FFT whose licence fits
         (pffft, BSD-like, in `THIRD_PARTY_NOTICES.md`), as JUCE's own FFT is
@@ -1260,8 +1260,8 @@ task keeps to the limits of its first two.
         during the fade
   - [ ] Checked: the output compared sample by sample with direct convolution,
         the exact reference, at every partition and block size; the speed
-        measured with `elara.py bench` beside `juce::dsp::Convolution`; if ours
-        does not clearly win, JUCE's used behind an interface of Elara's own
+        measured with `ghostnote.py bench` beside `juce::dsp::Convolution`; if ours
+        does not clearly win, JUCE's used behind an interface of Ghostnote's own
         (ADR-0002)
 - [ ] After 1.0: a spring reverb (dispersive allpass chains), once patent
       US8391504 is checked; it waits on that check, not on code, so 1.0 does
@@ -1270,17 +1270,17 @@ task keeps to the limits of its first two.
 ## The chat
 
 A panel at the right where the player asks in words and an agent they choose
-does it in Elara: Claude Code, Codex, Gemini CLI, OpenCode, a model on their
+does it in Ghostnote: Claude Code, Codex, Gemini CLI, OpenCode, a model on their
 own machine or a key of their own. It knows where the caret is and what is
-shown, and it reads, edits, plays and shows the score through Elara's own
-tools, the steps of `elara-cli edit`, each turn one undo step. Elara serves
+shown, and it reads, edits, plays and shows the score through Ghostnote's own
+tools, the steps of `ghostnote-cli edit`, each turn one undo step. Ghostnote serves
 the tools over MCP from the open song and hosts the agents over ACP; local
 models and API keys go through a loop of its own. Added to 1.0 on 2026-12-01
 (`docs/SCOPE.md`), after a look at the music programs that already have
 servers of tools, at the two protocols and at what keeps the tokens down
 (`docs/chat-study.md`). Every task keeps to the first two's limits.
 
-- [ ] Few tokens: what Elara sends held to its limits by tests, and recorded
+- [ ] Few tokens: what Ghostnote sends held to its limits by tests, and recorded
       (`docs/chat-study.md`, section 5)
   - [ ] At most eight tools, their whole definition under 4 KB; the grammar
         of the edit steps a resource read on demand, by section, never in the
@@ -1292,7 +1292,7 @@ servers of tools, at the two protocols and at what keeps the tokens down
         it
   - [ ] Measures read in a compact notation, one line per measure and staff
         in the terms of the edit steps, at most a third of the bytes of
-        `elara-cli dump --json` for the same measures, written back with the
+        `ghostnote-cli dump --json` for the same measures, written back with the
         same steps (an ADR); JSON only when asked
   - [ ] A tool's reply under 4 KB by default, saying how much more there is,
         with a cursor; up to 32 KB when asked; an edit replies with what
@@ -1300,15 +1300,15 @@ servers of tools, at the two protocols and at what keeps the tokens down
         never with the song
   - [ ] One call for one intention: many steps in one `edit`, applied as one
         undo step; several tracks and a range in one `read`; `find` filters in
-        Elara and sends the matches only
-  - [ ] The tool list and Elara's instructions the same byte for byte from one
+        Ghostnote and sends the matches only
+  - [ ] The tool list and Ghostnote's instructions the same byte for byte from one
         turn to the next (no clock, no counts, a fixed order), so the
         providers' prompt caches hit; what changes goes after them
   - [ ] A set of tasks replayed in the tests (write four measures, a drum
         fill, transpose a section, change a tuning, explain a passage, clear a
         validation issue): the bytes sent and the tool calls of each recorded
         in `docs/performance.md`; a change that raises them says why
-- [ ] Fast, and nothing while it is not used: measured with `elara.py usage`
+- [ ] Fast, and nothing while it is not used: measured with `ghostnote.py usage`
       and recorded in `docs/performance.md`
   - [ ] The chat closed: no QML of it loaded, no thread, no process, no socket;
         memory and start-up as before
@@ -1318,34 +1318,34 @@ servers of tools, at the two protocols and at what keeps the tokens down
         agent started at the first message and stopped after ten idle minutes
   - [ ] A read under 5 ms on the large song (release build); an edit costing
         what the same edit typed costs, one undo step, one layout and one
-        sequence; the relay of `elara-cli mcp` under 1 ms a call; nothing of
+        sequence; the relay of `ghostnote-cli mcp` under 1 ms a call; nothing of
         the chat on the audio thread
   - [ ] The answer appended as it streams, at most once a frame; the score
         laid out only when an edit lands; a long chat drawing only the messages
         in view
-- [ ] Elara's tools over MCP (specification 2025-11-25), served by the app on
+- [ ] Ghostnote's tools over MCP (specification 2025-11-25), served by the app on
       the song the player sees
   - [ ] The tools: `context` (the caret, the selection, the song's summary),
-        `read`, `edit` (the steps of `elara-cli edit`, parsed by
-        `elara_cli_steps`), `find` (notes, techniques, sections, issues),
+        `read`, `edit` (the steps of `ghostnote-cli edit`, parsed by
+        `ghostnote_cli_steps`), `find` (notes, techniques, sections, issues),
         `play` (play, stop, loop, speed), `view` (a measure, a track, a view
         shown), `render` (an image of measures, only on request) and `file`
         (save, export, open; always asking)
   - [ ] The tool list built from the steps' declarations, so a new step of
-        `elara-cli edit` reaches the chat with no code of its own; a wrong
+        `ghostnote-cli edit` reaches the chat with no code of its own; a wrong
         step answered with the parser's message, naming the right form
-    - [x] First, each step of `elara-cli edit` declared in one place, its form,
+    - [x] First, each step of `ghostnote-cli edit` declared in one place, its form,
           what it reads and what it runs, where the app may use it
           (`docs/architecture-review.md`, candidate 7): a row each in the
-          table of `elara_cli_steps`, which the app links when it first runs
+          table of `ghostnote_cli_steps`, which the app links when it first runs
           steps (ADR-0218)
-  - [ ] `elara-cli mcp`: over standard input and output, a relay to the
+  - [ ] `ghostnote-cli mcp`: over standard input and output, a relay to the
         running app through a local socket with a token, for the agents that
         only take a server they start (every ACP agent does); with `--in
         FILE`, the same tools on a file, for the tests and for agents run
-        outside Elara
+        outside Ghostnote
   - [ ] The library chosen after trying cxxmcp, mcpp, cpp-mcp and gopher-mcp
-        (licence fit for AGPL-3.0, maturity, size), or JSON-RPC of Elara's own
+        (licence fit for AGPL-3.0, maturity, size), or JSON-RPC of Ghostnote's own
         over the JSON it already reads if they cost more than they give (an
         ADR)
   - [ ] Reached from outside (Claude Desktop, an agent in a terminal) only
@@ -1353,18 +1353,18 @@ servers of tools, at the two protocols and at what keeps the tokens down
         a token
 - [ ] Agents hosted over ACP, JSON-RPC over the agent's standard input and
       output (`QProcess`), with no SDK
-  - [ ] Initialise, a session with Elara's MCP server, prompts, the answer
+  - [ ] Initialise, a session with Ghostnote's MCP server, prompts, the answer
         streamed, permission asked, cancel; a chat resumed where the agent
         allows it
   - [ ] The registry's agents offered when installed: Claude Code (through
         `claude-agent-acp`), Codex, Gemini CLI, OpenCode; one that is missing
-        named with how to install it, nothing installed by Elara
+        named with how to install it, nothing installed by Ghostnote
   - [ ] Sign-in left to each agent's CLI, as "use the CLI's sign-in"; no
-        secrets of these kept by Elara
-  - [ ] Elara's tools offered and nothing else: whatever an agent asks to do
+        secrets of these kept by Ghostnote
+  - [ ] Ghostnote's tools offered and nothing else: whatever an agent asks to do
         outside them (a command, a file written) asks the player and is
         refused by default
-- [ ] Local models and API keys through a loop of Elara's own, the OpenAI chat
+- [ ] Local models and API keys through a loop of Ghostnote's own, the OpenAI chat
       API with tools, over the network code of the update check (ADR-0192)
   - [ ] Ollama, LM Studio and llama.cpp's server found on the machine and
         their models listed; any server of that API given by its address
@@ -1396,18 +1396,18 @@ servers of tools, at the two protocols and at what keeps the tokens down
 - [ ] Safe and private: nothing leaves the machine until the player picks an
       agent and writes, and then only what the chip shows, the panel naming
       where it goes; a turn that fails leaves the song as it was; no telemetry,
-      no account, no server of Elara's
+      no account, no server of Ghostnote's
 - [ ] Tested with no network: a fake ACP agent and a fake server of the OpenAI
-      chat API replaying recorded turns; the MCP tools through `elara-cli mcp
+      chat API replaying recorded turns; the MCP tools through `ghostnote-cli mcp
       --in FILE` in CTest; the panel in the app's smoke test
 
 ## Milestone 10 - VST3 and LV2 (after 1.0)
 
-Effects and instruments of other makers in Elara's chains, for what the built-in
+Effects and instruments of other makers in Ghostnote's chains, for what the built-in
 ones do not cover. Every task keeps to the limits of Milestone 8's first two.
 
 - [ ] VST3 effects in a track's chain, on the buses and on the master, beside
-      Elara's own
+      Ghostnote's own
 - [ ] VST3 instruments playing a track instead of the SoundFont or SFZ
 - [ ] LV2 plugins too, for the free ones MOD's pedalboards use (AIDA-X among
       them), on the platforms where they build
@@ -1416,8 +1416,8 @@ ones do not cover. Every task keeps to the limits of Milestone 8's first two.
 - [ ] A plugin's state kept with the song; a song opened without the plugin
       says what is missing and keeps its state for when it is back
 - [ ] Their latency compensated, their parameters changed during the song as
-      Elara's are, their windows opened from the chain
-- [ ] `elara-cli render-audio` with the song's plugins, so a render sounds as
+      Ghostnote's are, their windows opened from the chain
+- [ ] `ghostnote-cli render-audio` with the song's plugins, so a render sounds as
       the app does
 - [ ] Their processor and memory shown per plugin and recorded in
       `docs/performance.md`

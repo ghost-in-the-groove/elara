@@ -3,7 +3,7 @@
 // that do the same at the right, which the key map gives the command it names.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 MenuItem {
     id: root

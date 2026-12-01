@@ -11,7 +11,7 @@
 #include <optional>
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -368,4 +368,4 @@ void CommandSearch::used(const QString& id) {
     emit recentChanged();
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

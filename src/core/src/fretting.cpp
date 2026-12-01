@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/effects.hpp>
-#include <elara/core/fraction.hpp>
-#include <elara/core/fretting.hpp>
-#include <elara/core/measure.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/measure.hpp>
 
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -814,4 +814,4 @@ FrettingResult chooseFrets(const Song& song, const Fretting& what) {
     return result;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

@@ -9,7 +9,7 @@
 
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// A line of the keyboard guide: keys and what they do.
 struct GuideLine {
@@ -39,4 +39,4 @@ struct GuideSection {
 /// while typing.
 [[nodiscard]] std::vector<GuideSection> keyboardGuide();
 
-} // namespace elara::app
+} // namespace ghostnote::app

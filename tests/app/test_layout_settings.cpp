@@ -14,8 +14,8 @@
 namespace {
 
 using Catch::Matchers::WithinAbs;
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
 
 // The page the score shows, in millimetres.
 QSizeF paperOf(const ScoreDocument& score) {

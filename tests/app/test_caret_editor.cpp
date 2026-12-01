@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // CaretEditor (ADR-0128): what is at the caret of a document, read and edited
 // through the document it is given.
-#include <elara/core/duration.hpp>
-#include <elara/core/edit_session.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/pitch.hpp>
-#include <elara/core/refusal.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/edit_session.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/pitch.hpp>
+#include <ghostnote/core/refusal.hpp>
 
 #include "caret_editor.hpp"
 #include "score_document.hpp"
@@ -31,10 +31,10 @@
 
 namespace {
 
-using elara::app::CaretEditor;
-using elara::app::ScoreDocument;
-using elara::app::testing::kSongsToEdit;
-using elara::app::testing::SongToEdit;
+using ghostnote::app::CaretEditor;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::kSongsToEdit;
+using ghostnote::app::testing::SongToEdit;
 using Move = ScoreDocument::CaretMove;
 
 // How many times the editor said that what is at the caret changed.
@@ -47,21 +47,21 @@ struct Changes {
 };
 
 // The duration of the beat at the caret, if the caret is on one.
-std::optional<elara::core::Duration> caretDuration(const ScoreDocument& score) {
-    const elara::core::Caret caret = score.caret();
-    const elara::core::Voice& voice = score.song()
-                                          ->track(caret.track)
-                                          .staff(caret.staff)
-                                          .measure(caret.measure)
-                                          .voices.at(caret.voice);
+std::optional<ghostnote::core::Duration> caretDuration(const ScoreDocument& score) {
+    const ghostnote::core::Caret caret = score.caret();
+    const ghostnote::core::Voice& voice = score.song()
+                                              ->track(caret.track)
+                                              .staff(caret.staff)
+                                              .measure(caret.measure)
+                                              .voices.at(caret.voice);
     return caret.beat < voice.beats.size() ? std::optional(voice.beats[caret.beat].duration)
                                            : std::nullopt;
 }
 
 // The drum lane (1 at the top) of the kit piece with General MIDI `key`.
 int laneOf(int key) {
-    const auto pieces = elara::core::drumPieces();
-    const auto found = std::ranges::find(pieces, key, &elara::core::DrumPiece::key);
+    const auto pieces = ghostnote::core::drumPieces();
+    const auto found = std::ranges::find(pieces, key, &ghostnote::core::DrumPiece::key);
     return static_cast<int>(found - pieces.begin()) + 1;
 }
 
@@ -173,7 +173,7 @@ TEST_CASE("caret editor: it edits the document's song at the document's caret") 
     score.moveCaret(Move::NextBeat); // the free slot: no note to bend
     editor.setBend(1, 100);
     REQUIRE(failures.size() == 1);
-    CHECK(failures.front() == ScoreDocument::refusalText(elara::core::Refusal::NothingAtCaret));
+    CHECK(failures.front() == ScoreDocument::refusalText(ghostnote::core::Refusal::NothingAtCaret));
 
     // The caret is the document's: on another track, the editor reads that one.
     score.addTrack(QStringLiteral("drum-kit"));
@@ -182,8 +182,8 @@ TEST_CASE("caret editor: it edits the document's song at the document's caret") 
 }
 
 TEST_CASE("caret editor: an edit the song refuses says why, and changes nothing") {
-    using elara::core::NoteEffect;
-    using elara::core::Refusal;
+    using ghostnote::core::NoteEffect;
+    using ghostnote::core::Refusal;
     ScoreDocument score;
     CaretEditor editor;
     editor.setDocument(&score);
@@ -205,7 +205,7 @@ TEST_CASE("caret editor: an edit the song refuses says why, and changes nothing"
     // Fret 6 is near no node of the string.
     editor.toggleEffect(static_cast<int>(NoteEffect::Harmonic));
     CHECK(refused(Refusal::NoNaturalHarmonic));
-    editor.setHarmonic(static_cast<int>(elara::core::HarmonicKind::Natural));
+    editor.setHarmonic(static_cast<int>(ghostnote::core::HarmonicKind::Natural));
     CHECK(refused(Refusal::NoNaturalHarmonic));
     // A drum hit on a guitar.
     editor.toggleDrum();
@@ -238,13 +238,14 @@ TEST_CASE("caret editor: an edit the song refuses says why, and changes nothing"
     REQUIRE(failures.isEmpty());
     editor.toggleEffect(static_cast<int>(NoteEffect::PalmMute));
     CHECK(refused(Refusal::NeedsStrings));
-    editor.setPluck(static_cast<int>(elara::core::Finger::Index));
+    editor.setPluck(static_cast<int>(ghostnote::core::Finger::Index));
     CHECK(refused(Refusal::NeedsStrings));
 }
 
 TEST_CASE("score document: each refusal has words of its own") {
     QStringList texts;
-    for (const elara::core::Refusal why : elara::core::enumValues<elara::core::Refusal>()) {
+    for (const ghostnote::core::Refusal why :
+         ghostnote::core::enumValues<ghostnote::core::Refusal>()) {
         const QString text = ScoreDocument::refusalText(why);
         CHECK_FALSE(text.isEmpty());
         CHECK_FALSE(texts.contains(text));
@@ -293,7 +294,7 @@ TEST_CASE("caret editor: two digits are one fret and one undo step, and a rest g
     REQUIRE(editor.caretFretted());
 
     // A click on the caret keeps it.
-    const elara::core::Caret before = score.caret();
+    const ghostnote::core::Caret before = score.caret();
     const QPointF centre = score.caretRect().center();
     CHECK(score.placeCaret(score.caretPage(), centre.x(), centre.y()));
     CHECK(score.caret() == before);
@@ -301,7 +302,7 @@ TEST_CASE("caret editor: two digits are one fret and one undo step, and a rest g
     // Both keys at one instant: the first digit's layout can outlast the
     // two-digit window on a loaded machine.
     score.moveCaret(Move::StringDown);
-    const auto pressed = elara::core::EditSession::Clock::now();
+    const auto pressed = ghostnote::core::EditSession::Clock::now();
     score.typeDigit(1, pressed);
     score.typeDigit(2, pressed);
     REQUIRE(song.laidOut());
@@ -338,16 +339,16 @@ TEST_CASE("caret editor: a triplet eighth typed is the caret's beat until the in
     CHECK(score.inputTuplet() == 3);
     score.typeDigit(5);
     REQUIRE(song.laidOut());
-    const std::optional<elara::core::Duration> typed = caretDuration(score);
+    const std::optional<ghostnote::core::Duration> typed = caretDuration(score);
     REQUIRE(typed);
-    CHECK(typed->tuplet() == elara::core::Tuplet(3, 2));
-    CHECK(typed->value() == elara::core::NoteValue::Eighth);
+    CHECK(typed->tuplet() == ghostnote::core::Tuplet(3, 2));
+    CHECK(typed->value() == ghostnote::core::NoteValue::Eighth);
 
     // The same tuplet again toggles it off, on the caret's beat too.
     score.setInputTuplet(3);
     CHECK(score.inputTuplet() == 0);
     REQUIRE(song.laidOut());
-    const std::optional<elara::core::Duration> plain = caretDuration(score);
+    const std::optional<ghostnote::core::Duration> plain = caretDuration(score);
     REQUIRE(plain);
     CHECK(plain->tuplet().isNone());
     CHECK(score.undoName() == ScoreDocument::tr("Change duration"));
@@ -364,9 +365,9 @@ TEST_CASE("caret editor: a note name types its note, and the status names it") {
 
     editor.typeNoteName(0, false);
     REQUIRE(song.laidOut());
-    const std::vector<elara::core::Pitch> typed = editor.pitchesAtCaret();
+    const std::vector<ghostnote::core::Pitch> typed = editor.pitchesAtCaret();
     REQUIRE(typed.size() == 1);
-    CHECK(typed.front().step() == elara::core::Step::C);
+    CHECK(typed.front().step() == ghostnote::core::Step::C);
     // Before the beat's effects, which a file's beat may have.
     INFO(editor.caretStatus().toStdString());
     CHECK(editor.caretStatus().contains(QStringLiteral("C%1").arg(typed.front().octave())));
@@ -374,7 +375,7 @@ TEST_CASE("caret editor: a note name types its note, and the status names it") {
     // A semitone up.
     editor.shiftPitch(1);
     REQUIRE(song.laidOut());
-    const std::vector<elara::core::Pitch> raised = editor.pitchesAtCaret();
+    const std::vector<ghostnote::core::Pitch> raised = editor.pitchesAtCaret();
     REQUIRE(raised.size() == 1);
     CHECK(raised.front().midiNumber() == typed.front().midiNumber() + 1);
     REQUIRE(song.undoAll());
@@ -396,7 +397,7 @@ TEST_CASE("caret editor: a note goes to the string above or below, and the caret
     }
     REQUIRE(score.caret().string == 5);
     score.typeDigit(7);
-    const std::vector<elara::core::Pitch> pitches = editor.pitchesAtCaret();
+    const std::vector<ghostnote::core::Pitch> pitches = editor.pitchesAtCaret();
     REQUIRE(pitches.size() == 1);
     editor.moveToString(true);
     CHECK(score.caret().string == 4);
@@ -413,13 +414,13 @@ TEST_CASE("caret editor: a note goes to the string above or below, and the caret
     editor.moveToString(false);
     REQUIRE(failures.size() == 1);
     CHECK(failures.front().toStdString() ==
-          ScoreDocument::refusalText(elara::core::Refusal::NoString).toStdString());
+          ScoreDocument::refusalText(ghostnote::core::Refusal::NoString).toStdString());
     CHECK(score.caret().string == 6);
 }
 
 TEST_CASE("caret editor: a click puts the note written there, with Shift in the chord") {
-    using elara::core::Pitch;
-    using elara::core::Step;
+    using ghostnote::core::Pitch;
+    using ghostnote::core::Step;
     ScoreDocument score;
     CaretEditor editor;
     editor.setDocument(&score);
@@ -506,7 +507,7 @@ TEST_CASE("caret editor: on a new drum kit track the caret goes down the lanes, 
     score.addTrack(QStringLiteral("drum-kit"));
     REQUIRE(song.laidOut());
     CHECK(editor.caretOnDrums());
-    const int lanes = static_cast<int>(elara::core::drumPieces().size());
+    const int lanes = static_cast<int>(ghostnote::core::drumPieces().size());
     for (int lane = 1; lane < lanes; ++lane) {
         score.moveCaret(Move::StringUp);
     }
@@ -522,7 +523,7 @@ TEST_CASE("caret editor: on a new drum kit track the caret goes down the lanes, 
     // The snare, on and off again.
     editor.toggleDrum();
     REQUIRE(song.laidOut());
-    const std::vector<elara::core::Pitch> hits = editor.pitchesAtCaret();
+    const std::vector<ghostnote::core::Pitch> hits = editor.pitchesAtCaret();
     REQUIRE(hits.size() == 1);
     CHECK(hits.front().midiNumber() == kSnareKey);
     editor.toggleDrum();
@@ -551,7 +552,7 @@ void typeNote(SongToEdit& song) {
 } // namespace
 
 TEST_CASE("caret editor: the keys map to the note effects, and string techniques are told apart") {
-    using elara::core::NoteEffect;
+    using ghostnote::core::NoteEffect;
     const CaretEditor editor;
     CHECK(editor.effectForKey(QStringLiteral(">")) == static_cast<int>(NoteEffect::Accent));
     CHECK(editor.effectForKey(QStringLiteral("'")) == static_cast<int>(NoteEffect::Staccato));
@@ -568,8 +569,8 @@ TEST_CASE("caret editor: the keys map to the note effects, and string techniques
 
 TEST_CASE(
     "caret editor: an accent and staccato toggle on the caret's note, which the status names") {
-    constexpr int kAccent = static_cast<int>(elara::core::NoteEffect::Accent);
-    constexpr int kStaccato = static_cast<int>(elara::core::NoteEffect::Staccato);
+    constexpr int kAccent = static_cast<int>(ghostnote::core::NoteEffect::Accent);
+    constexpr int kStaccato = static_cast<int>(ghostnote::core::NoteEffect::Staccato);
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);
     SongToEdit song(source);
@@ -593,8 +594,8 @@ TEST_CASE(
 }
 
 TEST_CASE("caret editor: a bend of any form goes on the caret's note, replaced or taken away") {
-    constexpr int kRelease = static_cast<int>(elara::core::BendForm::BendRelease);
-    constexpr int kPreBend = static_cast<int>(elara::core::BendForm::PreBend);
+    constexpr int kRelease = static_cast<int>(ghostnote::core::BendForm::BendRelease);
+    constexpr int kPreBend = static_cast<int>(ghostnote::core::BendForm::PreBend);
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);
     SongToEdit song(source);
@@ -621,7 +622,7 @@ TEST_CASE("caret editor: a bend of any form goes on the caret's note, replaced o
 }
 
 TEST_CASE("caret editor: the beat's own effects join each other, and each goes on its own") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     constexpr int kDip = static_cast<int>(BendForm::BendRelease);
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);
@@ -701,7 +702,7 @@ TEST_CASE("caret editor: the beat's own effects join each other, and each goes o
 }
 
 TEST_CASE("caret editor: kinds of note effects go on the caret's note, and the status names them") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);
     SongToEdit song(source);
@@ -855,13 +856,13 @@ TEST_CASE("caret editor: a clef, a verse, a dynamic and a harmonic go on from th
     }
 
     // A dynamic from the caret's notes on (ADR-0047).
-    constexpr int kLoud = static_cast<int>(elara::core::Dynamic::FF);
+    constexpr int kLoud = static_cast<int>(ghostnote::core::Dynamic::FF);
     const int dynamic = editor.caretDynamic() == kLoud ? kLoud - 1 : kLoud;
     editor.setDynamic(dynamic);
     CHECK(editor.caretDynamic() == dynamic);
     CHECK(score.undoName() == ScoreDocument::tr("Change dynamic"));
     if (editor.caretFretted()) {
-        constexpr int kArtificial = static_cast<int>(elara::core::HarmonicKind::Artificial);
+        constexpr int kArtificial = static_cast<int>(ghostnote::core::HarmonicKind::Artificial);
         editor.setHarmonic(kArtificial);
         CHECK(editor.caretHarmonic() == kArtificial);
         CHECK(editor.caretStatus().contains(editor.harmonicName(kArtificial)));

@@ -6,8 +6,8 @@
 // playback must then play the song the pages show (ADR-0031).
 #pragma once
 
-#include <elara/audio/sequence.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "caret_editor.hpp"
 #include "score_document.hpp"
@@ -20,7 +20,7 @@
 #include <array>
 #include <string_view>
 
-namespace elara::app::testing {
+namespace ghostnote::app::testing {
 
 /// "new" is a new song on the electric guitar preset; the others are files
 /// of the corpus's gp folder, each with a fretted first track.
@@ -39,7 +39,7 @@ struct SongToEdit {
             score.newSong(QStringLiteral("electric-guitar"));
         } else {
             score.open(QUrl::fromLocalFile(
-                QStringLiteral(ELARA_CORPUS_DIR "/gp/") +
+                QStringLiteral(GHOSTNOTE_CORPUS_DIR "/gp/") +
                 QString::fromUtf8(source.data(), static_cast<qsizetype>(source.size()))));
         }
         REQUIRE(laidOut());
@@ -75,4 +75,4 @@ struct SongToEdit {
     [[nodiscard]] bool unchanged() const { return !score.modified() && *score.song() == opened; }
 };
 
-} // namespace elara::app::testing
+} // namespace ghostnote::app::testing

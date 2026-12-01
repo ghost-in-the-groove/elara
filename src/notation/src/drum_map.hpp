@@ -5,7 +5,7 @@
 
 #include <cstdint>
 
-namespace elara::notation::detail {
+namespace ghostnote::notation::detail {
 
 enum class DrumHead : std::uint8_t { Normal, X, Diamond };
 
@@ -18,4 +18,4 @@ struct DrumNote {
 /// The kit piece's place; keys the map does not name go on the middle line.
 [[nodiscard]] DrumNote drumNote(int key) noexcept;
 
-} // namespace elara::notation::detail
+} // namespace ghostnote::notation::detail

@@ -1,4 +1,4 @@
-# 0074. PDF export written by Elara
+# 0074. PDF export written by Ghostnote
 
 - Status: Accepted
 - Date: 2026-11-25
@@ -15,7 +15,7 @@ viewers differ in how well they handle CFF fonts placed in PDF files.
 
 ## Decision
 
-**`elara_notation` writes PDF 1.7 itself from the display lists, drawing each
+**`ghostnote_notation` writes PDF 1.7 itself from the display lists, drawing each
 music glyph from its outline in the font file rather than embedding the
 font.**
 
@@ -32,12 +32,12 @@ font.**
   placed with its scale. Text uses Helvetica and Helvetica-Oblique, the
   standard fonts every viewer has, in WinAnsi encoding (characters outside it
   become `?`); the title goes in the document information as UTF-16.
-- Streams are compressed when the caller passes a compressor: `elara_io`
+- Streams are compressed when the caller passes a compressor: `ghostnote_io`
   wraps miniz as `zlibCompress()` (and `zlibDecompress()` for tests), so the
   notation module stays free of third-party libraries. Each page is written
   and compressed on a core of its own; the document is the same, byte for
   byte, on any number of threads.
-- `elara-cli render --pdf FILE` writes every page (or the line) as one
+- `ghostnote-cli render --pdf FILE` writes every page (or the line) as one
   document and reports `"pdf": {"file", "pages", "bytes"}`. The app's More
   menu has Export as PDF… (Ctrl+P). It suggests the song's file with `.pdf`
   for its extension (or the song's title in the documents folder), lays the

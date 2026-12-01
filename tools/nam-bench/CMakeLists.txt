@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# A standalone benchmark of Neural Amp Modeler captures; not part of Elara's
+# A standalone benchmark of Neural Amp Modeler captures; not part of Ghostnote's
 # build (see README.md). Windows and MSVC only, like the measurements.
 
 cmake_minimum_required(VERSION 3.25)
@@ -34,7 +34,7 @@ FetchContent_MakeAvailable(nam_core eigen r8brain)
 
 file(GLOB NAM_SOURCES "${nam_core_SOURCE_DIR}/NAM/*.cpp" "${nam_core_SOURCE_DIR}/NAM/*/*.cpp")
 
-option(NAM_BENCH_AVX2 "Build with /arch:AVX2 (Elara's own build does not)" OFF)
+option(NAM_BENCH_AVX2 "Build with /arch:AVX2 (Ghostnote's own build does not)" OFF)
 
 # nam_bench times; nam_bench_heap links the debug C runtime so that every
 # allocation reaches a hook, to count the memory a model holds and any
@@ -45,7 +45,7 @@ foreach(target nam_bench nam_bench_heap)
     "${nam_core_SOURCE_DIR}" "${nam_core_SOURCE_DIR}/NAM" "${nam_core_SOURCE_DIR}/Dependencies/nlohmann"
     "${r8brain_SOURCE_DIR}")
   target_include_directories(${target} SYSTEM PRIVATE "${eigen_SOURCE_DIR}")
-  # Float samples, as Elara's audio engine; the A2 fast path is on by default
+  # Float samples, as Ghostnote's audio engine; the A2 fast path is on by default
   # in NeuralAmpModelerCore's own build.
   target_compile_definitions(${target} PRIVATE NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST NOMINMAX WIN32_LEAN_AND_MEAN)
   if(MSVC)

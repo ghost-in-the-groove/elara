@@ -13,9 +13,9 @@
 
 namespace {
 
-using elara::app::CaretEditor;
-using elara::app::ScoreDocument;
-using Clock = elara::core::EditSession::Clock;
+using ghostnote::app::CaretEditor;
+using ghostnote::app::ScoreDocument;
+using Clock = ghostnote::core::EditSession::Clock;
 
 // The two-digit window is measured between the times the keys are given, so
 // these tests type at chosen instants rather than at the clock's whim.

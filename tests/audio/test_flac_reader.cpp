@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // FLAC streams built here bit by bit from RFC 9639, with the samples they
 // must give written out. Files encoded by libFLAC are checked by
-// elara_check_flac (audio.flac_against_libflac).
-#include <elara/audio/flac_reader.hpp>
-#include <elara/audio/wav_writer.hpp>
+// ghostnote_check_flac (audio.flac_against_libflac).
+#include <ghostnote/audio/flac_reader.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -16,8 +16,8 @@
 
 namespace {
 
-using elara::audio::decodeAudioFile;
-using elara::audio::decodeFlac;
+using ghostnote::audio::decodeAudioFile;
+using ghostnote::audio::decodeFlac;
 
 class BitWriter {
 public:
@@ -347,7 +347,7 @@ TEST_CASE("FLAC: an ID3v2 tag in front is skipped, and audio files are told apar
 
     const std::vector<float> wavSamples = {0.5f, -0.5f};
     const auto wav = decodeAudioFile(
-        elara::audio::encodeWavPcm16(wavSamples, {.sampleRate = 8000, .channels = 1}));
+        ghostnote::audio::encodeWavPcm16(wavSamples, {.sampleRate = 8000, .channels = 1}));
     REQUIRE(wav.has_value());
     CHECK(wav->format.sampleRate == 8000);
     CHECK(wav->frames() == 2);

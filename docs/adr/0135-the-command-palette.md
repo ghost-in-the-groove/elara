@@ -48,7 +48,7 @@ window, over the score, until a command runs or Escape closes it.
   those that can, dimmed, and the line at the foot says what it waits for
   ("Click a staff to put the caret there first."); Guitar Pro's choice, kinder
   than hiding it.
-- **Search** (`CommandSearch`, in `elara_app_view`): each word typed must be
+- **Search** (`CommandSearch`, in `ghostnote_app_view`): each word typed must be
   found in the name, the group or more words a command carries (the signs the
   score writes for it, such as P.M. or 8va, and its English name), as a whole
   word, the start of one, the initials of the words ("pm" for palm mute), a

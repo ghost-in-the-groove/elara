@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/drive.hpp>
-#include <elara/audio/flac_reader.hpp>
-#include <elara/audio/sfz_bank.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/parallel.hpp>
+#include <ghostnote/audio/drive.hpp>
+#include <ghostnote/audio/flac_reader.hpp>
+#include <ghostnote/audio/sfz_bank.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/parallel.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <set>
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 /// A sample in memory, mono. Generators are one looping period, played at the
 /// frequency of the region's key centre.
@@ -1062,4 +1062,4 @@ const void* SfzBank::source(const core::Instrument& instrument) const noexcept {
     return data_.get();
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

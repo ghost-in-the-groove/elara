@@ -6,7 +6,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Shapes
-import Elara.App
+import Ghostnote.App
 
 Rectangle {
     id: root

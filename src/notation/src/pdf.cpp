@@ -3,8 +3,8 @@
 // (ISO 32000-1): each page's content stream maps staff spaces to points with
 // y down, as display lists measure; glyphs are form XObjects of their
 // outlines; texts use the standard Type 1 fonts.
-#include <elara/core/parallel.hpp>
-#include <elara/notation/pdf.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/notation/pdf.hpp>
 
 #include "ink.hpp"
 
@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -411,8 +411,8 @@ std::string toPdf(std::span<const DisplayList> pages, const FontOutlines& font,
     Document document(options);
     const std::size_t catalog = document.reserve();
     const std::size_t pageTree = document.reserve();
-    const std::size_t info =
-        document.add(std::format("<< /Title {} /Producer (Elara) >>", textString(options.title)));
+    const std::size_t info = document.add(
+        std::format("<< /Title {} /Producer (Ghostnote) >>", textString(options.title)));
     const std::size_t regular = document.add(
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     const std::size_t italic = document.add("<< /Type /Font /Subtype /Type1 /BaseFont "
@@ -469,4 +469,4 @@ std::string toPdf(std::span<const DisplayList> pages, const FontOutlines& font,
     return document.write(catalog, info);
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

@@ -1,4 +1,4 @@
-# Scope of Elara 1.0
+# Scope of Ghostnote 1.0
 
 Agreed with the project owner on 2026-11-22. Changes to this file are product
 decisions: discuss them first, then record why in the commit message.
@@ -36,16 +36,16 @@ guitar tablature and scores, on Windows, macOS and Linux.
 
 **Sound**
 - FluidSynth with MuseScore General SF3 for every instrument.
-- Guitar articulations on SFZ instruments, through Elara's own sampler
+- Guitar articulations on SFZ instruments, through Ghostnote's own sampler
   (ADR-0066): bends and vibrato (each note bent on its own), slides, legato
   (hammer-on/pull-off), palm mute, dead notes, harmonics. Requires a free SFZ
   guitar library with a compatible licence (milestone 4 task); fallback:
   articulations simulated on SF2.
 - Basic mixer: volume, pan, mute, solo per track.
-- Mixing effects of Elara's own: EQ, compressor, saturation, reverb and delay
+- Mixing effects of Ghostnote's own: EQ, compressor, saturation, reverb and delay
   on send buses, a master limiter, a transient shaper, utility and meters
   (moved into 1.0 on 2026-12-01: `docs/effects-study.md`).
-- A guitar rig: pedals, an amp of Elara's own and captures of real amps
+- A guitar rig: pedals, an amp of Ghostnote's own and captures of real amps
   (Neural Amp Modeler), cabinets from impulse responses, rigs saved and
   changed during the song; picked by name, or opened as a board of pedals and
   cables, as MOD Desktop's (moved into 1.0 on 2026-12-01:
@@ -68,10 +68,10 @@ guitar tablature and scores, on Windows, macOS and Linux.
 
 **Chat**
 - A chat panel where the player asks in words and an agent they choose does
-  it in Elara: Claude Code, Codex, Gemini CLI, OpenCode, a model on their own
+  it in Ghostnote: Claude Code, Codex, Gemini CLI, OpenCode, a model on their own
   machine or a key of their own. It knows where the caret is, and reads,
-  edits, plays and shows the score through Elara's own tools (MCP, the steps
-  of `elara-cli edit`), each turn one undo step; nothing sent until the player
+  edits, plays and shows the score through Ghostnote's own tools (MCP, the steps
+  of `ghostnote-cli edit`), each turn one undo step; nothing sent until the player
   writes, as few tokens as the tools allow, and nothing running while it is
   closed (2026-12-01: `docs/chat-study.md`).
 
@@ -91,7 +91,7 @@ guitar tablature and scores, on Windows, macOS and Linux.
   1.0, only played).
 - VST3 and LV2 plugins, planned for after 1.0 (`docs/effects-study.md`).
 - Advanced orchestral notation: parts/cues, cue notes, cross-staff beaming.
-- A model of Elara's own, an account or a server: the chat uses the agent or
+- A model of Ghostnote's own, an account or a server: the chat uses the agent or
   the model the player already has (`docs/chat-study.md`).
 
 ## Constraints

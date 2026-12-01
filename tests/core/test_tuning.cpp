@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/tuning.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <stdexcept>
 #include <vector>
 
-using elara::core::Pitch;
-using elara::core::Step;
-using elara::core::Tuning;
+using ghostnote::core::Pitch;
+using ghostnote::core::Step;
+using ghostnote::core::Tuning;
 
 TEST_CASE("Standard guitar tuning numbers strings from the highest", "[core][tuning]") {
     const Tuning guitar = Tuning::standardGuitar();
@@ -71,7 +71,7 @@ TEST_CASE("Fret and capo outside the neck are rejected", "[core][tuning]") {
 }
 
 TEST_CASE("Every string/fret position that sounds a pitch", "[core][tuning]") {
-    using elara::core::FretPosition;
+    using ghostnote::core::FretPosition;
     const Tuning guitar = Tuning::standardGuitar();
     CHECK(guitar.positionsFor(Pitch(Step::E, 0, 4), 0, 24) ==
           std::vector<FretPosition>{{.string = 1, .fret = 0},

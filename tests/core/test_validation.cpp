@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,27 +9,27 @@
 #include <string>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::fillWithRests;
-using elara::core::findInstrumentPreset;
-using elara::core::Fraction;
-using elara::core::Issue;
-using elara::core::IssueKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::restsToFill;
-using elara::core::Song;
-using elara::core::Step;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::Tuplet;
-using elara::core::validate;
-using elara::core::Voice;
-using elara::core::VoiceFill;
-using elara::core::voiceFill;
-using elara::core::voiceGap;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::fillWithRests;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::Fraction;
+using ghostnote::core::Issue;
+using ghostnote::core::IssueKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::restsToFill;
+using ghostnote::core::Song;
+using ghostnote::core::Step;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::Tuplet;
+using ghostnote::core::validate;
+using ghostnote::core::Voice;
+using ghostnote::core::VoiceFill;
+using ghostnote::core::voiceFill;
+using ghostnote::core::voiceGap;
 
 namespace {
 
@@ -206,11 +206,11 @@ TEST_CASE("Validation flags fret positions where they cannot exist", "[core][val
     song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
     song.appendMeasures(1);
     Note highString = Note{.pitch = Pitch(Step::E, 0, 4),
-                           .position = elara::core::FretPosition{.string = 5, .fret = 0}};
+                           .position = ghostnote::core::FretPosition{.string = 5, .fret = 0}};
     song.track(0).staff(0).measure(0).voices[0].beats.push_back(
         Beat{.duration = Duration(NoteValue::Whole), .notes = {highString}});
     Note fretOnPiano =
-        Note{.pitch = Pitch{}, .position = elara::core::FretPosition{.string = 1, .fret = 0}};
+        Note{.pitch = Pitch{}, .position = ghostnote::core::FretPosition{.string = 1, .fret = 0}};
     song.track(1).staff(0).measure(0).voices[0].beats.push_back(
         Beat{.duration = Duration(NoteValue::Whole), .notes = {fretOnPiano}});
 
@@ -224,7 +224,7 @@ TEST_CASE("Validation flags fret positions where they cannot exist", "[core][val
 
 namespace {
 
-using elara::core::Fraction;
+using ghostnote::core::Fraction;
 
 // The durations of a voice's beats, as text.
 Texts durationsOf(const Voice& voice) {
@@ -241,16 +241,16 @@ TEST_CASE("Splitting a beat ties its notes on from where a beat must start",
           "[core][validation][split]") {
     // ADR-0096: the first part keeps what the beat holds; the others tie its
     // notes on and carry what spans beats.
-    using elara::core::splitBeatAt;
+    using ghostnote::core::splitBeatAt;
     Note c{.pitch = Pitch::fromMidi(60)};
     c.effects.letRing = true;
     c.effects.staccato = true;
-    c.effects.dynamic = elara::core::Dynamic::P;
+    c.effects.dynamic = ghostnote::core::Dynamic::P;
     Beat whole{.duration = Duration(NoteValue::Whole), .notes = {c}};
-    whole.effects.hairpin = elara::core::Hairpin::Crescendo;
-    whole.effects.pedal = elara::core::Pedal::Change;
-    whole.effects.strum = elara::core::Strum::Down;
-    whole.text = elara::core::SharedOptional<std::string>(std::string("dolce"));
+    whole.effects.hairpin = ghostnote::core::Hairpin::Crescendo;
+    whole.effects.pedal = ghostnote::core::Pedal::Change;
+    whole.effects.strum = ghostnote::core::Strum::Down;
+    whole.text = ghostnote::core::SharedOptional<std::string>(std::string("dolce"));
     Voice voice{.beats = {whole}};
 
     const auto split = splitBeatAt(voice, Fraction(3, 8));
@@ -262,8 +262,8 @@ TEST_CASE("Splitting a beat ties its notes on from where a beat must start",
     CHECK(voice.length() == Fraction(1));
     const Beat& first = voice.beats[0];
     CHECK(first.notes.at(0).effects == c.effects);
-    CHECK(first.effects.strum == elara::core::Strum::Down);
-    CHECK(first.effects.pedal == elara::core::Pedal::Change);
+    CHECK(first.effects.strum == ghostnote::core::Strum::Down);
+    CHECK(first.effects.pedal == ghostnote::core::Pedal::Change);
     REQUIRE(first.text);
     for (std::size_t b = 1; b < voice.beats.size(); ++b) {
         const Beat& part = voice.beats[b];
@@ -273,17 +273,17 @@ TEST_CASE("Splitting a beat ties its notes on from where a beat must start",
         CHECK(note.effects.tiedFromPrevious);
         CHECK(note.effects.letRing);
         CHECK_FALSE(note.effects.staccato);
-        CHECK(note.effects.dynamic == elara::core::Dynamic::P);
-        CHECK(part.effects.hairpin == elara::core::Hairpin::Crescendo);
-        CHECK(part.effects.pedal == elara::core::Pedal::Down);
-        CHECK(part.effects.strum == elara::core::Strum::None);
+        CHECK(note.effects.dynamic == ghostnote::core::Dynamic::P);
+        CHECK(part.effects.hairpin == ghostnote::core::Hairpin::Crescendo);
+        CHECK(part.effects.pedal == ghostnote::core::Pedal::Down);
+        CHECK(part.effects.strum == ghostnote::core::Strum::None);
         CHECK_FALSE(part.text);
     }
 }
 
 TEST_CASE("Splitting a beat: rests split into rests, a beat that starts there stays",
           "[core][validation][split]") {
-    using elara::core::splitBeatAt;
+    using ghostnote::core::splitBeatAt;
     Voice voice = voiceOf({"2", "2"});
     voice.beats[0].notes.clear();
     const auto split = splitBeatAt(voice, Fraction(1, 4));
@@ -305,7 +305,7 @@ TEST_CASE("Splitting a beat: rests split into rests, a beat that starts there st
 TEST_CASE("Splitting a beat leaves what would sound different alone", "[core][validation][split]") {
     // Tuplets, fermatas, breath marks, whammy bars, bends and slides out
     // belong to the whole beat; past the voice's end nothing sounds.
-    using elara::core::splitBeatAt;
+    using ghostnote::core::splitBeatAt;
     const auto refused = [](Voice voice, const Fraction& onset) {
         const Voice before = voice;
         const bool split = splitBeatAt(voice, onset).has_value();
@@ -315,18 +315,18 @@ TEST_CASE("Splitting a beat leaves what would sound different alone", "[core][va
     CHECK(refused(voiceOf({"4*3:2", "4*3:2", "4*3:2"}), Fraction(1, 12)));
     CHECK(refused(voiceOf({"2"}), Fraction(3, 4)));
     Voice held = voiceOf({"1"});
-    held.beats[0].effects.fermata = elara::core::Fermata::Normal;
+    held.beats[0].effects.fermata = ghostnote::core::Fermata::Normal;
     CHECK(refused(held, Fraction(1, 2)));
     Voice breath = voiceOf({"1"});
-    breath.beats[0].effects.breath = elara::core::Breath::Comma;
+    breath.beats[0].effects.breath = ghostnote::core::Breath::Comma;
     CHECK(refused(breath, Fraction(1, 2)));
     Voice whammy = voiceOf({"1"});
-    whammy.beats[0].effects.whammyBar = elara::core::BendCurve::bend(-100);
+    whammy.beats[0].effects.whammyBar = ghostnote::core::BendCurve::bend(-100);
     CHECK(refused(whammy, Fraction(1, 2)));
     Voice bent = voiceOf({"1"});
-    bent.beats[0].notes[0].effects.bend = elara::core::BendCurve::bend(100);
+    bent.beats[0].notes[0].effects.bend = ghostnote::core::BendCurve::bend(100);
     CHECK(refused(bent, Fraction(1, 2)));
     Voice slide = voiceOf({"1"});
-    slide.beats[0].notes[0].effects.slideOut = elara::core::SlideOut::Downwards;
+    slide.beats[0].notes[0].effects.slideOut = ghostnote::core::SlideOut::Downwards;
     CHECK(refused(slide, Fraction(1, 2)));
 }

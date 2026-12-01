@@ -10,8 +10,8 @@
 #include <memory>
 #include <vector>
 
-using elara::app::JobLane;
-using elara::app::LaneWork;
+using ghostnote::app::JobLane;
+using ghostnote::app::LaneWork;
 
 namespace {
 
