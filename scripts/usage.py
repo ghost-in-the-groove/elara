@@ -535,6 +535,12 @@ def main(argv: list[str] | None = None) -> int:
                 Scenario("app: open large song, continuous view",
                          [a, str(large), *size, "--continuous", "--screenshot", shot],
                          app=True),
+                Scenario("app: open large song, notation only",
+                         [a, str(large), *size, "--view", "notation", "--screenshot", shot],
+                         app=True),
+                Scenario("app: open large song, tablature only",
+                         [a, str(large), *size, "--view", "tab", "--screenshot", shot],
+                         app=True),
                 Scenario("app: smoke-test session on large song (edits, views, PDF, export)",
                          [a, str(large), *size, "--smoke-test"], app=True),
             ]

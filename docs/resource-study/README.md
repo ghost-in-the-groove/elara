@@ -27,6 +27,11 @@ before 1.0".
   such.
 - The machine was not quiet: 1.9 GB of 31.7 GB of memory free and 4.6 GB free
   on `C:` when the run started.
+- **Measured since**: the release build, whole and with the app, the same
+  evening on a quiet machine. It is in the second part of
+  [measurements.md](measurements.md) and in `docs/performance.md`. The
+  831.5 MiB below was the debug build: the release build takes 311 MiB for
+  the same scenario.
 
 ## What the measurement shows
 
