@@ -67,8 +67,6 @@ bool blank(std::string_view line) {
 struct Letter {
     core::Step step = core::Step::E;
     int alter = 0;
-
-    friend bool operator==(const Letter&, const Letter&) = default;
 };
 
 // The letter at `at`, and how many characters it takes.
@@ -139,7 +137,7 @@ std::optional<StringLine> stringLine(std::string_view line) {
         dashes += c == '-' ? 1 : 0;
         bars += c == '|' ? 1 : 0;
         const bool mark = staffMark(c);
-        known += c == '-' || c == '|' || isDigit(c) || mark ? 1 : 0;
+        known += c == '-' || c == '|' || isDigit(c) || mark ? 1U : 0U;
         letters += !mark && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) ? 1 : 0;
     }
     const std::size_t total = end - result.body;
@@ -1036,7 +1034,9 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
         for (std::size_t i = 0; i < music.size(); ++i) {
             const char c = music[i];
             Column& column = columns[i];
-            column.bars += c == '|' ? 1 : 0;
+            if (c == '|') {
+                ++column.bars;
+            }
             column.dots = column.dots || c == '*' || c == ':';
             column.frets = column.frets || isDigit(c);
             column.music = column.music || c == '-' || isDigit(c);
@@ -1089,7 +1089,7 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
     const auto worth = [&](std::size_t from, std::size_t to) {
         std::size_t marks = 0;
         for (std::size_t c = from; c < to; ++c) {
-            marks += columns[c - body].music ? 1 : 0;
+            marks += columns[c - body].music ? 1U : 0U;
         }
         return marks >= 2;
     };
@@ -1221,7 +1221,11 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
         for (Event& event : events) {
             for (const Span& span : spans) {
                 if (event.column >= span.first && event.column <= span.last) {
-                    (span.letRing ? event.effects.letRing : event.effects.palmMute) = true;
+                    if (span.letRing) {
+                        event.effects.letRing = true;
+                    } else {
+                        event.effects.palmMute = true;
+                    }
                 }
             }
         }
