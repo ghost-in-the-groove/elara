@@ -295,6 +295,10 @@ From most to least value for songs built around guitars, in three milestones:
    https://www.tone3000.com/blog/understanding-nam-types,
    https://tone3000.com/guides/nam-a2-the-complete-guide,
    https://neural-amp-modeler.readthedocs.io/en/latest/model-file.html.
+   Measured since on this project's machine (`docs/performance.md`, "Amp
+   captures", ADR-0212): a Standard about 8 % of a core as reported, a
+   Feather 3 % and a Nano 2 %, an A2-Full as much as a Standard and an
+   A2-Lite about 2 %; the trainer now writes both A2 sizes in one file.
 3. **VST3 and LV2**, after 1.0: other makers' effects and instruments, for what
    the built-in ones do not cover; LV2 opens the free plugins MOD's pedalboards
    use.
