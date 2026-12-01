@@ -868,7 +868,7 @@ limits.
       - [ ] The findings of low impact, each with its measurement first: UI-3
             to UI-5, PAINT-3 to PAINT-6, LAYOUT-5, LAYOUT-6, CORE-1 to CORE-5,
             AUDIO-3, AUDIO-5, IO-3, IO-5, IO-6, START-3, START-4, DESIGN-3
-    - [ ] The architecture review's candidates each explored, then done or
+    - [x] The architecture review's candidates each explored, then done or
           closed with the decision recorded (`docs/architecture-review.md`); a
           candidate's figures checked again before it is taken up
       - [x] The `elara-cli` cases as data read by one runner, their output
@@ -879,7 +879,7 @@ limits.
             no longer masks it (found while exploring candidate 6)
       - [x] The steps of `elara-cli edit` held by characterization tests
             through `runStep` and `stepForms` before they move (candidate 7)
-      - [ ] The PDF export checked to lay out the same pages as the view
+      - [x] The PDF export checked to lay out the same pages as the view
             (candidate 5, ADR-0171)
       - [x] Candidates 2 to 7 explored on 2026-12-01, each left to the task
             that changes its code: 3 and 4, folded into one, and 6 with volume

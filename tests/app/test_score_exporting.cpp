@@ -4,8 +4,12 @@
 // MusicXML and MIDI files that read back, each export telling what its format
 // left out. Each suggests the song's file with its own extension, and none
 // changes the song.
+#include <elara/io/compression.hpp>
 #include <elara/io/midi.hpp>
 #include <elara/io/musicxml.hpp>
+#include <elara/notation/display_list.hpp>
+#include <elara/notation/font_outlines.hpp>
+#include <elara/notation/pdf.hpp>
 
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
@@ -29,6 +33,7 @@
 #include <filesystem>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -111,6 +116,50 @@ TEST_CASE("exporting: a PDF of a song several pages long has each of them") {
     const QByteArray pdf = exportedPdf(song.score, folder);
     REQUIRE_FALSE(pdf.isEmpty());
     CHECK(pdf.count("/Type /Page ") == song.score.pageCount());
+}
+
+TEST_CASE("exporting: a PDF holds the very pages the score shows") {
+    // ADR-0171: the export lays the song out again, on a worker, and must lay
+    // it out as the view did: at the staff space fitted to the staves shown,
+    // the same systems on each page. So it writes the PDF the pages on screen
+    // make, byte for byte: for one track and for every track at once, after
+    // an edit the view laid out again in part, and in another view.
+    const auto outlines = elara::notation::FontOutlines::fromFile(
+        std::filesystem::path(ELARA_FONT_DIR) / "Bravura.otf");
+    REQUIRE(outlines);
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("band.gp");
+    ScoreDocument& score = song.score;
+    const auto shown = [&score, &outlines] {
+        std::vector<elara::notation::DisplayList> pages;
+        for (int i = 0; i < score.pageCount(); ++i) {
+            pages.push_back(*score.page(i));
+        }
+        return QByteArray::fromStdString(
+            elara::notation::toPdf(pages, *outlines,
+                                   {.staffSpace = score.staffSpace() * 72.0 / 25.4,
+                                    .title = score.song()->info().title,
+                                    .compress = elara::io::zlibCompress}));
+    };
+    CHECK(exportedPdf(score, folder) == shown());
+
+    // Enough tracks at once for smaller staves.
+    for (int i = 0; i < 4; ++i) {
+        score.addTrack(QStringLiteral("electric-guitar"));
+    }
+    score.setTrack(ScoreDocument::kAllTracks);
+    REQUIRE(song.laidOut());
+    REQUIRE(score.staffSpace() < 1.75);
+    CHECK(exportedPdf(score, folder) == shown());
+
+    score.setTempoFrom(2, 90);
+    REQUIRE(song.laidOut());
+    CHECK(exportedPdf(score, folder) == shown());
+
+    score.setView(ScoreDocument::View::Standard);
+    REQUIRE(song.laidOut());
+    CHECK(exportedPdf(score, folder) == shown());
 }
 
 TEST_CASE("exporting: a PDF of a song on Letter paper has Letter pages") {
