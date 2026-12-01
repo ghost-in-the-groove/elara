@@ -69,6 +69,49 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] MusicXML export (text and `.mxl`) with `elara-cli export`, tested by round trip
 - [x] MIDI import/export with `elara-cli import`/`export`, tested by round trip
   - [x] Played velocities as a dynamic per measure, accents and ghost notes (ADR-0045)
+- [ ] MIDI guitars, one channel per string, as they send it and Guitar Pro's
+      MIDI capture takes it (`docs/piano-roll-study.md`)
+  - [ ] Import: a guitar spread over one channel a string read as one track,
+        each note on its channel's string, instead of a track per channel
+  - [ ] Export as MIDI with one channel per string, in the app and
+        `elara-cli export`: the strings and frets kept, and bends, slides and
+        vibrato written as each string's pitch bend instead of dropped; as many
+        guitars as MIDI's sixteen channels hold, the rest told
+- [ ] Export as MIDI as it sounds, an option beside the export as written (which
+      stays the one read back the same, ADR-0009), in the app and
+      `elara-cli export`: what playback plays, for a DAW; its time and memory
+      measured beside the export as written (`docs/performance.md`)
+  - [ ] The notes as they play: let ring, staccato and tenuto in their lengths;
+        tremolo picking, trills, mordents, turns, strums and arpeggios as the
+        notes they make; accents, ghost notes and hairpins in the velocities
+  - [ ] With one channel per string: bends, slides, vibrato and the whammy bar as
+        each string's pitch bend, its range wide enough for them; hammer-ons,
+        pull-offs and legato slides without a new attack
+  - [ ] Palm mutes, dead notes, harmonics, tapping, slap and pop as the
+        keyswitches of the SFZ library chosen for the track (ADR-0068, ADR-0070)
+        or General MIDI's muted guitar and harmonics programs; what neither
+        carries told
+- [ ] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
+      file opened or text pasted into the app (Edit ▸ Paste tablature) becomes
+      a song; `elara-cli import` reads it, with snapshot tests and a fuzz test
+      as the other importers have, on files of a self-made corpus
+      (`tests/corpus/text/`)
+  - [ ] As light as reading a text: one pass over the lines, the time and
+        memory of a long file recorded in `docs/performance.md`
+  - [ ] Staves found among the prose: blocks of four to eight lines of dashes
+        and frets, bar lines, the tuning from the letters at their start (or
+        standard tuning, said), the capo and a tuning written above them; chord
+        names and lyrics between the blocks kept as chord symbols and lyrics
+  - [ ] Techniques as text tabs write them: `h`, `p`, `b` with `r`, `/` and
+        `\`, `~`, `x`, `PM` and its dashes, `<12>` and `[12]` harmonics, `t`,
+        `s`; `|*` and `*|` as repeats, "x2" and "x4" after a bar
+  - [ ] Rhythm, which text tabs rarely hold, guessed from the spacing inside
+        each bar against the time signature (written above or 4/4, said);
+        where a rhythm line (`q e s` or `W H Q E S`) is written, taken from it
+  - [ ] Simple: it opens with what it guessed, each guess listed as a warning
+        (ADR-0007's way); deep on demand: "Reading options" beside the
+        warnings sets the tuning, the time signature and the spacing of a
+        beat, the song read again as they change, one undo step
 - [x] `elara-cli import <file> --json` snapshot tests per corpus file
 - [x] Export as MusicXML… and Export as MIDI… in the app, beside Export as PDF…,
       telling what the format leaves out
@@ -270,6 +313,24 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         rate, from the same place in the music
 - [x] Transport, playback cursor and click-to-seek in the app, `elara-cli render --cursor-at`
   and `--time-at`
+- [ ] Export as audio: File ▸ Export as audio… and `elara-cli render-audio`,
+      rendering what the app plays, its effects and rigs included, through the
+      same code as playback
+  - [ ] As light as a render can be: rendered faster than real time on a
+        worker, the window going on, its progress shown and stoppable; written
+        to the file as it is made, so its memory does not grow with the song
+        (`render-audio` holds every sample today); the time and memory of a
+        minute of the large song recorded in `docs/performance.md`
+  - [ ] WAV (16 and 24 bits, 32-bit float) and FLAC; MP3 and Ogg Vorbis
+        through encoders whose licences fit AGPL-3.0 (LAME, libvorbis), in
+        `THIRD_PARTY_NOTICES.md`; dither when the bits are reduced
+  - [ ] Simple: one button that writes the whole song as the mixer has it, in
+        the last format chosen; deep on demand: the range (the song, the
+        selection, the A-B loop or a saved loop), the sample rate, each track
+        to a file of its own (stems), with or without the master's chain,
+        normalised to a peak or a loudness (LUFS)
+  - [ ] Tested: a render matches playback's output for the same song,
+        sample by sample, with the built-in synthesizer
 
 ## Milestone 5 - Editor
 
@@ -467,6 +528,158 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
 - [x] The caret's cell frames the fret number or the note instead of covering it, the
       playback cursor hides while the score is worked on, and a song opens from its top
       (ADR-0173)
+- [ ] Simple first, deep on demand, across the app (`docs/interface.md`,
+      principle 6; `docs/depth-study.md`), each panel checked as it is touched
+      and the new ones built to it
+  - [ ] One model, two faces: a panel's face and its full view edit the same
+        data, and switching changes and drops nothing (tested)
+  - [ ] Two levels at most, behind a door named for what it opens and visible
+        on the panel, never only in a context menu; each panel remembers from
+        one run to the next whether it was open (ADR-0137); no global beginner
+        switch
+  - [ ] Hidden is never silent: a folded section, lane or setting that changes
+        the result shows a mark where it is folded, and a reset
+  - [ ] Presets are open objects everywhere they exist: picked from a short
+        list, heard before they are chosen, opened into everything they are
+        made of, saved back or saved as the player's own with tags; Elara's
+        read-only and copied with a click
+  - [ ] Every action of the full views in the command palette (ADR-0135), with
+        keys the player can change (ADR-0202)
+  - [ ] Stable identifiers for parameters, macros and snapshots, kept by the
+        native format, so the score, the lanes and imported files go on
+        pointing at the right thing after a preset or a version changes
+  - [ ] The full views drawn only while open: a panel on its face costs what
+        the feature cost without the full view (`elara.py usage`)
+
+## The piano roll
+
+A panel under the score on the song's time axis, for the caret's track: its
+notes as a piano roll that edits the same notes as the score, over lanes for its
+volume, pan and dynamics. Moved into 1.0 on 2026-12-01 (`docs/SCOPE.md`), after
+a look at what players love and hate in the piano rolls of DAWs and score
+programs (`docs/piano-roll-study.md`). Every task keeps to the first two's
+limits.
+
+- [ ] As light as the score: measured with heavy use (`elara.py usage`,
+      `docs/performance.md`) on the large and huge songs, the lower panel open,
+      playing and edited, before and after each task
+  - [ ] Nothing held twice: the panel draws the sequence and the mix points
+        playback already holds (ADR-0110), with no copy of the song or of the
+        sequence of its own
+  - [ ] Only what shows is drawn: the notes in view found by their time, the
+        other tracks' included, drawn as one item rather than an item per note,
+        and drawn again only when what shows changes
+  - [ ] A drag costs one edit: while a bar, a stalk or a point moves, only the
+        panel and playback follow it, as the faders do (ADR-0039); letting go is
+        one undo step, one layout and one sequence, and a mix or velocity edit
+        lays nothing out (ADR-0111)
+  - [ ] Paid by the songs that use it: a note's played start and length and its
+        own velocity held apart from it, so a song without them is as big as
+        before (ADR-0129); what the link from played to written notes costs a
+        note measured
+  - [ ] The audio thread as it is: nothing it does allocates or locks
+  - [ ] The panel's memory, the processor while it follows playback and the
+        time of an edit made in it recorded in `docs/performance.md`
+- [ ] Simple, done for the player, nothing lost: held by tests and by the app's
+      smoke test
+  - [ ] Few controls and no settings to make it work: what it needs it takes
+        from the song (the key, the time signature, the tuning and capo, the
+        kit's pieces, the dynamics) and it opens on the caret's notes, zoomed to
+        their range
+  - [ ] Done for the player: the string and fret chosen, the ties, rests and
+        beams written, the grid following the zoom and the tuplets in the
+        measure, a lane shown when its track has something to show; each of
+        these can be changed by hand, and what the player chose is kept
+  - [ ] Nothing lost: a note moved, lengthened or given another pitch keeps its
+        techniques, finger, accent and ties; a beat moved whole keeps its own
+        (strum, whammy bar, text, lyrics); what the new place cannot hold, such
+        as a natural harmonic on a fret without one, is said rather than
+        dropped in silence, and undo brings it all back
+- [ ] The lower panel: under the score, opened from the View menu, the tool row
+      and its keys, its height kept from one run to the next; a ruler of the
+      measures and sections, zoomed and scrolled on its own, following playback
+      as the score does and never moving by itself otherwise; lanes stacked
+      under it, each named, shown or hidden and resized, kept as they were; in a
+      short window it gives way to the score
+- [ ] Volume and pan in the lower panel: the caret's track's changes (ADR-0191)
+      as lines over the measures; a click adds a point, a drag moves it, a key
+      or the context menu removes it, a gradual change is drawn as a ramp; each
+      edit one undo step, heard at once; the song panel keeps its faders, and
+      its small lanes open these
+- [ ] The notes, to read: the caret's track as bars on pitch rows, as they
+      play
+  - [ ] Each played note knows where it is written (measure, beat, note,
+        string), and `elara-cli sequence --notes` prints it
+  - [ ] Bars as they play, ties joined; where let ring or staccato make a note
+        differ from its written length, the written length marked too
+  - [ ] Each bar shows its note's techniques: a bend, a slide, vibrato and the
+        whammy bar as a pitch line through it, tremolo picking and trills as
+        their strokes, a hammer-on or pull-off joined to the note before without
+        a new attack, palm mutes, dead notes and harmonics as marks on it
+  - [ ] A keyboard at the left with names spelled as the key spells them; the
+        key's notes shaded, the others never hidden; rows folded to the pitches
+        in use on demand
+  - [ ] String and fret on each bar of a fretted track; drums as rows named
+        after the kit's pieces, the empty ones folded away
+  - [ ] The other tracks as faint bars in their hues, a track chosen from them
+        becoming the caret's
+  - [ ] Linked to the score both ways: a click on a bar puts the caret on its
+        note, the caret's notes and the selection lit in both; the panel opens
+        on the caret's notes
+- [ ] Velocity from the score: each note's velocity as a stalk in a dynamics
+      lane, under the dynamics, accents and hairpins that make it (ADR-0045,
+      ADR-0078); a dynamic or a hairpin changed there is written into the score,
+      not kept in the lane
+- [ ] The notes, to edit: the written notes; every gesture one undo step and
+      heard as it is made
+  - [ ] No tools to switch: a click on an empty cell adds a note of the last
+        length used, a drag moves a bar in time and pitch, a drag of its end
+        changes its length, a key or the context menu removes it
+  - [ ] Starts and lengths on a grid of written values, tuplets among them; the
+        score writes the ties, rests and beams, and nothing is reinterpreted
+        behind the player's back
+  - [ ] Pitch on fretted staves: a note keeps its string and changes its fret
+        when it can, otherwise it goes where the hand is (ADR-0196); a written
+        finger keeps it where it is; commands move it to the string above or
+        below
+  - [ ] Every command with keys the player can change (Edit ▸ Keys…,
+        ADR-0202): the arrows go from note to note and move or lengthen the
+        selection; the score's commands (copy, paste, transpose, fretting,
+        effects) act on the piano roll's selection
+  - [ ] Each gesture an `elara-cli edit` step, so the piano roll's edits are
+        tested headlessly
+- [ ] A velocity of its own per note, beyond dynamics and accents: an offset
+      from what they give or a value of its own, as MuseScore 3 kept them
+  - [ ] In the model and kept by the native format (ADR-0139), heard in
+        playback, shown by `elara-cli sequence --notes`, set by `elara-cli edit`
+  - [ ] Dragged on the note's stalk in the dynamics lane and marked there, with
+        a command that gives the selected notes back to their dynamics
+  - [ ] Read from and written to MIDI (each note's velocity kept beside the
+        measure's dynamic, ADR-0045) and MusicXML (a note's `dynamics`)
+- [ ] A played start and length apart from the written ones, as Dorico keeps
+      them: the score stays as written, playback follows what is played
+  - [ ] In the model and kept by the native format (ADR-0139), heard in
+        playback, shown by `elara-cli sequence --notes`, set by `elara-cli edit`;
+        a length set by hand wins over the one let ring or staccato give
+  - [ ] In the piano roll: the written note as a thin line, the played one as
+        the bar; which of them is edited always in view; the notes played other
+        than written marked; a command that puts the selected notes back to
+        their notation
+  - [ ] Read from and written to MusicXML (a note's `attack` and `release`) and
+        MIDI: a MIDI file's notes keep where they were played while the score
+        shows them on the grid
+- [ ] Deep on demand (`docs/depth-study.md`): the face is the notes, the grid
+      and the lanes with something to show; the rest one named door away on the
+      panel, remembered from one run to the next
+  - [ ] A lane for any parameter of the track's chain and rig (Milestones 8 and
+        9) beside volume and pan; a folded lane with points in it marked
+  - [ ] The played starts quantized to the grid in one click, the written notes
+        untouched; strength and swing behind an arrow that keeps them
+  - [ ] The selection's played starts and velocities made more human, by an
+        amount, as one undo step; given back to their notation by the command
+        that already does it
+  - [ ] The selection's velocities scaled, offset or drawn as a line in the
+        dynamics lane
 
 ## Milestone 6 - Practice tools
 
@@ -494,6 +707,48 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
           the selected measures by name, and remove one
   - [x] The measure playback goes to after a repeat, an ending or a sign,
         outlined while the measure before it plays (ADR-0198)
+- [ ] The fretboard and the keyboard: the caret's track on its instrument's
+      neck, or on a keyboard for a track without strings, in the lower panel
+      beside the piano roll (Guitar Pro's views, loved by players learning a
+      part)
+  - [ ] As light as the piano roll: drawn from the played notes playback
+        already holds, which know their string (see "The piano roll"), as one
+        item; drawn again only when the notes sounding change, not every frame
+  - [ ] The notes sounding lit as they play, the caret's beat while stopped;
+        the neck with the track's tuning, capo and frets, and a finger number
+        where one is written; the other tracks' notes faint in their hues on
+        request
+  - [ ] A click on a string and fret adds that note to the caret's beat, or
+        removes it, heard as it is clicked; one undo step
+  - [ ] Simple: it opens showing the notes; deep on demand ("Show"): the
+        next notes faint before they come, the note names or the scale degrees
+        of the key, the key's scale or the chord symbol's notes over the whole
+        neck, a left-handed neck; each kept from one run to the next
+- [ ] Playing along with the song's recording: an audio file (WAV, FLAC, MP3,
+      Ogg Vorbis) played with the score, its bars matched to the measures,
+      slowed down and looped with it without changing its pitch; only played,
+      never recorded or edited, as audio recording and clips stay out of 1.0
+      (`docs/SCOPE.md`)
+  - [ ] As light as playing a file: read from the disk on a worker into a ring
+        the audio thread reads without locks, never decoded whole into memory;
+        its waveform's peaks worked out once and kept beside it; the stretch's
+        cost measured, done by a library whose licence fits AGPL-3.0
+        (Signalsmith Stretch, MIT; Rubber Band, GPL-2.0-or-later, compared);
+        the memory and processor recorded in `docs/performance.md`
+  - [ ] Kept with the song: the file referred to by its path and hash, never
+        copied into the song, found again when it moves; the points that
+        match it to the measures in the model and the native format
+        (ADR-0139), each edit one undo step
+  - [ ] Matched simply: the first downbeat placed by the player and the song's
+        tempo map doing the rest; deep on demand: a point at any measure
+        dragged onto the waveform, shown in a lane of the lower panel, the
+        beats the recording's attacks suggest offered, never imposed
+  - [ ] Practised with it: the speed, the A-B loop, the speed trainer and the
+        count-in acting on the recording as on the score; its volume in the
+        mixer, the score's tracks muted or not; a fine tuning of the recording,
+        for one not at 440 Hz
+  - [ ] The recording and its sync points read from Guitar Pro 7-8 files where
+        they hold them; `elara-cli play` and `render-audio` with the recording
 
 ## Milestone 7 - Distribution
 
@@ -512,4 +767,343 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
   - [x] Releases drafted from a version tag: the version checked across the
         sources, a changelog, the packages and their checksums on a draft
         that is published by hand (`elara.py release`, ADR-0138)
-  - [ ] 1.0
+  - [ ] Checks before 1.0, besides the features
+    - [ ] The whole app measured under load of every kind: its memory and
+          latency, the processor while playing and following, the time to open,
+          edit, save and export, on large and huge songs with the piano roll,
+          effects and rigs in use; recorded in `docs/performance.md` and kept
+          within each milestone's limits (`elara.py usage`)
+    - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
+          `.gp3` to `.gp` file holds compared with what Elara holds after
+          import (`elara-cli import --json`), over the self-made corpus and a
+          sweep of public files; each warning still given either a task or a
+          recorded decision (Elara to Guitar Pro is not needed); MusicXML the
+          same way
+    - [ ] Accessible: every control named and reached from the keyboard,
+          checked with a screen reader on each platform (Narrator, VoiceOver,
+          Orca); the themes' contrast checked; colour never the only sign of
+          anything
+  - [ ] 1.0, once every open task before Milestone 10 is done and these checks
+        pass
+
+## Milestone 8 - Mixing effects
+
+Equalisation, compression, reverb, delay and the rest a song built around
+guitars needs, inside Elara: the basic functions and the way of working of
+FabFilter Pro-Q 4, Pro-C 3 and the best reverbs and delays, in interfaces of
+Elara's own, integrated with the app and with each other, and as light as they
+can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
+
+- [ ] As light as they can be: measured with `elara.py bench` for each effect and
+      `elara.py usage` on the large song with an EQ and a compressor on every
+      track and both buses, before and after each task
+  - [ ] Zero latency by default; linear phase, lookahead and oversampling only
+        when asked, their latency always shown
+  - [ ] Nothing computed that does not change the sound: bypassed effects,
+        bands at 0 dB and gains at unity skipped; an effect asleep once its
+        input and its tail are silent, the tail worked out from its decay
+  - [ ] One reverb and one delay for the whole song, on the buses, not one a
+        track
+  - [ ] The audio thread as it is: nothing allocated or locked, parameters
+        handed over without locks, denormals flushed to zero in every block
+  - [ ] Displays only while shown: spectra, levels and gain reduction read from
+        a ring the audio thread fills, analysed and drawn away from it, stopped
+        when hidden
+  - [ ] Coefficients worked out when a parameter changes, not every sample; the
+        reverb's lines in SIMD lanes
+  - [ ] Each effect's processor and memory recorded in `docs/performance.md`
+- [ ] Integrated, simple, nothing lost
+  - [ ] One look across every effect, in the app's theme and the track's hue:
+        one header (bypass, preset, A/B, reset), one decibel scale shared by the
+        displays and the meters, one set of knobs; every control named for what
+        is heard; windows that scale
+  - [ ] The display is the interface: the controls float over it, a value typed
+        with a double click, the fine step with a modifier
+  - [ ] The caret's track's chain in the lower panel, beside the piano roll, left
+        to right: effects added, removed, reordered and bypassed there; each
+        track's card in the song panel with a small EQ curve, a gain-reduction
+        meter and its sends
+  - [ ] The song keeps them: settings in the model and the native format
+        (ADR-0139), each gesture one undo step, presets of Elara's and the
+        player's; FabFilter's names, style names and look not used
+  - [ ] Every parameter can change during the song as volume and pan do
+        (ADR-0191), as a lane in the lower panel, with no step to enable it
+  - [ ] `elara-cli` lists, sets and renders them (`render-audio`), so each
+        effect is tested headlessly
+- [ ] Simple first, deep on demand (`docs/depth-study.md`): each effect opens
+      on its face and keeps its full control one named door away
+  - [ ] The face: a preset from a short list, heard before it is chosen, and up
+        to four macros of real parameters (the EQ: low, middle, high, air; the
+        compressor: amount, speed, output, mix); hovering over one lights what
+        it moves
+  - [ ] The full view: the display where everything is edited, as Pro-Q and
+        Pro-C work; the band controls pinned where they do not cover the curve
+        when the player wants
+  - [ ] Expert sections (the compressor's side chain, knee and lookahead, mid
+        and side, the EQ's dynamic bands) folded, each marked with a reset when
+        it is not at its defaults
+  - [ ] Presets opened into every setting, saved back or saved as the player's
+        own with tags; a chain of effects saved and opened whole too
+- [ ] The chain: effects after a track's sound and before its fader and pan,
+      where the drive is (ADR-0203); a reverb bus and a delay bus every track
+      sends to; a master chain before the output
+  - [ ] MIDI's reverb and chorus sends (controllers 91 and 93) read as the
+        track's sends, and written
+  - [ ] Guitar Pro's track and master effects read where the file holds them and
+        Elara has the same effect, the rest told
+- [ ] The equaliser, working as Pro-Q does
+  - [ ] Bands added on the curve: a faint preview of the band a click adds, its
+        kind chosen by where the click falls (a cut at either end, a shelf
+        dragged from an end, a bell elsewhere); a drag for frequency and gain,
+        the wheel for width; a small panel beside the selected node
+  - [ ] Bell, low and high shelf, low and high cut from 12 to 48 dB/oct, notch;
+        up to 24 bands
+  - [ ] Filters matched to the analog response so they do not cramp near the
+        top of the spectrum (Vicanek), on state-variable filters retuned sample
+        by sample without zipper noise; minimum phase, zero latency
+  - [ ] The spectrum before and after, while shown; a range that grows while
+        dragging; a piano and note names along the frequency axis, a frequency
+        typed as "2k" or "A4"
+  - [ ] A band heard alone while its node is held; output gain, and an auto
+        gain called an estimate
+  - [ ] A warm character from the saturation's core, off until asked, its
+        amount a control of its own
+  - [ ] Then: proportional Q, a band on the left, right, mid or side, dynamic
+        bands, the other tracks' spectra to see where they clash
+- [ ] The compressor, working as Pro-C does
+  - [ ] Threshold, ratio up to infinity, attack, release, knee, range, mix and
+        makeup with auto gain; feedforward, the gain worked out in decibels from
+        a smooth detector (Giannoulis, Massberg and Reiss)
+  - [ ] The input, output and gain reduction scrolling under the controls; the
+        transfer curve with the live level on it; one scale for both and the
+        meters
+  - [ ] A release that follows the music; a side-chain high-pass, heard on
+        demand; stereo link
+  - [ ] Three or four characters of Elara's own (clean, glue, punch, opto),
+        each changing the curve it draws, none sounding like another
+  - [ ] Hold, a short lookahead and 2x oversampling, off until asked
+  - [ ] A character from the saturation's core, before or after the
+        compression, its drive linked in reverse to the threshold so that one
+        move trades compression for saturation
+- [ ] The saturation, on one core shared with the compressor's and the EQ's
+      characters, the drive and the amp
+  - [ ] The core: an emphasis filter before the shaper and its inverse after,
+        gain and bias, a smooth shaper with antiderivative antialiasing (Parker,
+        Zavalishin and Le Bivic; Vicanek's x/√(1+x²)), a DC blocker, inside 2x
+        oversampling, 4x when asked and when exporting; the drive (ADR-0203)
+        moved onto it as its overdrive and distortion
+  - [ ] An oversampling of Elara's own, compared with `juce_dsp`'s before it is
+        written: 2x by polyphase half-band filters made of allpasses (as
+        Laurent de Soras's HIIR, WTFPL, in `THIRD_PARTY_NOTICES.md` if used), in
+        SIMD, a few samples of latency; 4x as two 2x stages; the antiderivative
+        antialiasing is what lets 2x be enough where others need 4x or 8x
+  - [ ] Checked: the aliasing a sine sweep leaves through the shaper measured
+        against an 8x reference; the speed measured with `elara.py bench` beside
+        `juce::dsp::Oversampling`; if ours does not clearly win, JUCE's used
+        behind an interface of Elara's own, as only `elara_audio_juce` sees
+        JUCE (ADR-0002)
+  - [ ] Drive, output and mix, dry and wet mixed inside the oversampled stage
+        so they stay in phase; the level matched by default, called an estimate
+  - [ ] Four styles that differ and draw different curves: tube (soft, biased,
+        the second harmonic), tape (emphasis, high loss, a head bump), warm (the
+        lows driven most), clip (hard, odd harmonics); fuzz, fold and bit
+        crushing after them
+  - [ ] Tone after the shaper; before it, which band saturates (keep the lows,
+        neutral, keep the highs), low and high cuts; a dynamics control for a
+        drive that follows the level
+  - [ ] The curve with the live input on it and the harmonics it adds; the curve
+        dragged to change the amount
+  - [ ] Then: up to three bands, their crossovers dragged on the spectrum, each
+        band soloed or muted
+- [ ] The reverb, on the reverb bus
+  - [ ] A feedback delay network of 8 to 16 lines, diffusion before it, slow
+        random modulation against metallic ringing, a decay set per frequency
+        (Jot), early and late reflections; room, hall and plate (Dattorro)
+  - [ ] Space, decay in seconds, pre-delay in ms or in note values, brightness,
+        distance, width, a low and a high cut; the decay drawn per frequency
+  - [ ] Checked on clean picked notes, where ringing shows first
+- [ ] The delay, on the delay bus: its time in note values (straight, dotted,
+      triplet) from the song's tempo map, or in ms; feedback; mono, stereo and
+      ping-pong; a high-pass and a low-pass in the repeats; a clean or a warm
+      character; ducking while the track plays; glides when the time changes
+- [ ] A limiter on the master: ceiling, gain and release, a lookahead of 1-2 ms
+      that cannot overshoot, the gain reduction and loudness (LUFS) shown, true
+      peak when exporting; the soft clipper at the output kept as the last
+      guard
+- [ ] A transient shaper for drums and picked guitars: attack and sustain with
+      no threshold (a fast and a slow envelope in decibels), speed, the lows
+      left alone on demand, a clip from the saturation's core
+- [ ] Utility and meters, on any track and the master: gain, phase, mono, swap,
+      mid/side width and the lows kept mono below a frequency; loudness (LUFS,
+      ITU BS.1770), stereo correlation and the spectrum
+- [ ] Multiband dynamics, last: up to three bands whose crossovers sum flat
+      (Linkwitz-Riley with allpass compensation), and one depth control for the
+      common case
+
+## Milestone 9 - The guitar rig
+
+The sound of the instrument itself, as Guitar Pro 8's pedals and amps give it:
+pedals, an amp and a cabinet in each track's chain, saved as the track's sound
+and changed during the song (`docs/effects-study.md`). Picked by name in a quick
+view, opened as a board of pedals and cables as MOD Desktop's pedalboards are
+(`docs/depth-study.md`). Built on Milestone 8's chain and saturation core, every
+task keeps to the limits of its first two.
+
+- [ ] As light as a rig can be, on top of Milestone 8's limits
+  - [ ] Only the tracks whose rig has an amp or a pedal run one; a rig asleep
+        once its input is silent and its pedals' and amp's memory of it has run
+        out
+  - [ ] Each pedal's and amp's share of the processor shown on it, and the
+        rig's on the track; light models chosen by default, heavy ones on
+        request
+  - [ ] A guitar playing several rigs in a song holds only the ones it uses,
+        switched without a gap or a click
+  - [ ] A bypassed pedal costs nothing; a parallel path's cost shown when it is
+        made; the song's processor load and the dropouts counted in the status
+        bar; a block that will not fit greyed out with the reason
+  - [ ] The board drawn only while it is open, and not at all while playback
+        runs with it closed
+  - [ ] Saturating blocks in a row (drives, fuzz, the amp of Elara's own)
+        sharing one oversampled section: up once and down once for all of
+        them, not for each
+- [ ] One rig, two faces (`docs/depth-study.md`): the quick view and the board
+      edit the same rig, kept with the song; switching changes nothing
+- [ ] The quick view, the default: a rig chosen by name from a short list
+      (clean, crunch, lead, metal, bass, acoustic) and from a browser of tags
+      (style, gain, processor cost), favourites, recent ones and search, heard
+      on the track's own notes before it is chosen; a strip in a fixed order
+      (input, pedals, amp, cabinet, after the amp), each block a card with its
+      switch and two or three main knobs; the rig's macros at the right; A/B
+      between two settings; nothing to wire for a chain in a row; "Edit rig"
+      opens the board
+- [ ] The board, as MOD Desktop's pedalboards: the same rig as pedals, amps and
+      cabinets on a canvas joined by visible cables, in Elara's own look
+  - [ ] Blocks dragged in from a bar at the bottom, a tab per category (drive,
+        dynamics, filter and wah, pitch, modulation, delay, reverb, amp,
+        cabinet, utility), search and favourites; dragged out to remove them;
+        a block dropped on a cable goes into it
+  - [ ] Parallel paths: one output feeding several inputs, several cables into
+        one input mixed, a split and a mix block with their levels and pans; no
+        loops; laid out left to right by itself, moved by hand if wanted
+  - [ ] Each block opened into all its parameters, with its own presets and
+        the player's own defaults for it
+  - [ ] Audio cables only: what MOD's MIDI and control cables do, Elara does
+        with the score's marks, the lanes and the macros
+  - [ ] Every gesture one undo step; the board's keys in the command palette;
+        the whole board reached from the keyboard
+- [ ] Macros: up to 8 named controls on a rig's face, each a list of real
+      parameters with a range, inverted if wanted; Elara's rigs ship with gain,
+      tone, ambience and level mapped; the board shows and edits their targets;
+      hovering over one lights the knobs it moves
+- [ ] One assign dialog: a right click on any knob assigns it to a macro, a
+      snapshot, a lane of the lower panel or a MIDI pedal (ADR-0199), with a
+      range
+- [ ] The rig: a track's sound is its instrument and its chain of pedals, amp
+      and cabinet, before the mixing effects
+  - [ ] Saved and reused: a rig kept with the song, saved by name, shared
+        between songs as a plain file that carries its captures and impulse
+        responses (referred to by their hash), no cloud needed; rigs of Elara's
+        own for clean, crunch, lead, metal, bass and acoustic, read-only and
+        copied with a click; presets for each pedal, the amp and the cabinet too
+  - [ ] Changed during the song, as a sound change is (ADR-0208): a rig chosen
+        at the caret, heard from there, named above the staff
+  - [ ] Snapshots: up to 8 a rig, each the switches and values that differ,
+        switched without a gap and keeping the tails; a changed knob marked,
+        saved into the snapshot or reverted by command; a sound change in the
+        score names a rig and a snapshot, the heavier change of rig shown as
+        such
+  - [ ] Stable identifiers for blocks, parameters, macros and snapshots, so a
+        rig edited or updated keeps the song's sound changes and lanes pointing
+        at the right thing
+  - [ ] The level into the rig matched to what its amp and captures were made
+        for, whatever the instrument's loudness; a clip or a mismatch said
+  - [ ] Guitar Pro's pedals and amps read where the file holds them and Elara
+        has the same, into the same rig the board shows, the rest told
+- [ ] A gate for high-gain guitars: threshold with hysteresis, floor, attack,
+      hold and release, a trigger filtered to the pick's attack; or opened by
+      the score's own notes, which no noise can fool
+- [ ] Drives on the saturation core: overdrive and distortion (the drive,
+      ADR-0203), fuzz
+- [ ] Wahs: one filter swept by the pedal's position
+  - [ ] Wah marks, open and closed, in the model and kept by the native format,
+        drawn, set at the caret, and read from Guitar Pro files, which today
+        drop them ("wah dropped")
+  - [ ] A wah moved by those marks or by hand; an auto-wah opened by each note
+- [ ] Pitch made note by note, without latency or artefacts on chords: an octave
+      below, and a whammy pedal the score's whammy bar can move
+- [ ] A volume pedal moved during the song, and a compressor pedal among the
+      compressor's settings
+- [ ] Modulation: chorus, tremolo, phaser (a vibe among its settings) and
+      flanger, their rates in note values from the tempo map; a rotary speaker
+      for organ parts
+- [ ] An amp of Elara's own: the saturation core in two or three stages with
+      filters between them and a tone stack (gain, bass, middle, treble,
+      presence, master); light enough for every track, the choice when the
+      processor is short
+- [ ] Captures of real amps and pedals (Neural Amp Modeler): `.nam` files, a
+      neural network that copies what an amp at fixed settings does to the
+      guitar's signal, played by NeuralAmpModelerCore (MIT licence, recorded in
+      `THIRD_PARTY_NOTICES.md`); the community shares thousands (TONE3000)
+  - [ ] Measured first on Elara's own songs: reports give a Standard model
+        about 8 % of a core, a Feather about 4 %, a Nano about 3 %, and the A2
+        models as good as a Standard for a fraction; the defaults chosen from
+        what is measured
+  - [ ] Light first: A2-Lite where the player supports it, Feather and Nano
+        by default, Standard on request; a capture asleep in silence; run only
+        on the tracks whose rig has one
+  - [ ] A song played at a rate other than the capture's (48 kHz) resampled
+        around it, its cost measured; never oversampled, as the capture learnt
+        its amp at that rate
+  - [ ] A capture holds its knobs where they were when it was made: a tone
+        stack before and after it, and the capture's own name, author and
+        settings shown
+  - [ ] Kilobytes each (about 20 KB for a Nano, 300 KB for a Standard): a few
+        included in the packages, chosen among those whose licence lets them be
+        shared (CC0, CC-BY) or made for Elara; each one's author and licence
+        shown, the player's own files loaded from disk
+- [ ] A cabinet: impulse responses loaded from WAV files of any rate and length,
+      trimmed to what is heard (a cabinet is mostly in its first 10-20 ms),
+      convolved outside the oversampling; a few of Elara's own included, one
+      made for the included clean guitar; each one's author and licence shown
+  - [ ] A convolution of Elara's own, compared with `juce::dsp::Convolution`
+        before it is written: the first partition direct, in SIMD, with no
+        latency, the rest in FFT partitions; a fast FFT whose licence fits
+        (pffft, BSD-like, in `THIRD_PARTY_NOTICES.md`), as JUCE's own FFT is
+        slow on Windows and Linux without Intel's IPP
+  - [ ] Nothing done twice: two microphones' impulse responses summed into one
+        when loaded (a convolution is linear, so the sound is the same at half
+        the cost); an impulse response's spectra worked out once and shared by
+        every track that uses it; a mono guitar convolved once; nothing
+        computed in silence
+  - [ ] Loaded, resampled and transformed on a worker and handed to the audio
+        thread without locks; one changed during the song (a snapshot, a rig)
+        crossfaded over a few milliseconds, two convolutions running only
+        during the fade
+  - [ ] Checked: the output compared sample by sample with direct convolution,
+        the exact reference, at every partition and block size; the speed
+        measured with `elara.py bench` beside `juce::dsp::Convolution`; if ours
+        does not clearly win, JUCE's used behind an interface of Elara's own
+        (ADR-0002)
+- [ ] A spring reverb (dispersive allpass chains), once patent US8391504 is
+      checked
+
+## Milestone 10 - VST3 and LV2 (after 1.0)
+
+Effects and instruments of other makers in Elara's chains, for what the built-in
+ones do not cover. Every task keeps to the limits of Milestone 8's first two.
+
+- [ ] VST3 effects in a track's chain, on the buses and on the master, beside
+      Elara's own
+- [ ] VST3 instruments playing a track instead of the SoundFont or SFZ
+- [ ] LV2 plugins too, for the free ones MOD's pedalboards use (AIDA-X among
+      them), on the platforms where they build
+- [ ] Plugins scanned and loaded so that one that crashes does not take the app
+      down
+- [ ] A plugin's state kept with the song; a song opened without the plugin
+      says what is missing and keeps its state for when it is back
+- [ ] Their latency compensated, their parameters changed during the song as
+      Elara's are, their windows opened from the chain
+- [ ] `elara-cli render-audio` with the song's plugins, so a render sounds as
+      the app does
+- [ ] Their processor and memory shown per plugin and recorded in
+      `docs/performance.md`

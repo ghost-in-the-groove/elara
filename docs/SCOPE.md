@@ -23,7 +23,12 @@ guitar tablature and scores, on Windows, macOS and Linux.
 
 **Files**
 - Import Guitar Pro `.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp` (7-8).
-- Import and export MusicXML and MIDI.
+- Import and export MusicXML and MIDI; MIDI guitars' one channel per string,
+  read and written, and MIDI also exported as it sounds, techniques included
+  (2026-12-01).
+- Import text tablature (ASCII), from a file or pasted (2026-12-01).
+- Export as audio: WAV, FLAC, MP3 and Ogg Vorbis, the whole mix or each track
+  on its own (2026-12-01).
 - Export the score as PDF (planned for 1.1, written early: ADR-0074).
 - Versioned native project format.
 - Several songs open at once, in tabs, with measures copied from one to
@@ -37,23 +42,49 @@ guitar tablature and scores, on Windows, macOS and Linux.
   guitar library with a compatible licence (milestone 4 task); fallback:
   articulations simulated on SF2.
 - Basic mixer: volume, pan, mute, solo per track.
+- Mixing effects of Elara's own: EQ, compressor, saturation, reverb and delay
+  on send buses, a master limiter, a transient shaper, utility and meters
+  (moved into 1.0 on 2026-12-01: `docs/effects-study.md`).
+- A guitar rig: pedals, an amp of Elara's own and captures of real amps
+  (Neural Amp Modeler), cabinets from impulse responses, rigs saved and
+  changed during the song; picked by name, or opened as a board of pedals and
+  cables, as MOD Desktop's (moved into 1.0 on 2026-12-01:
+  `docs/depth-study.md`).
+
+**Piano roll**
+- A panel under the score on the song's time axis: a track's notes as a piano
+  roll that edits the same notes as the score, over lanes for its volume, pan
+  and dynamics (moved into 1.0 on 2026-12-01: `docs/piano-roll-study.md`).
+- A note's own velocity, and a played start and length apart from the written
+  ones, kept by the native format, MusicXML and MIDI.
 
 **Practice tools**
 - Metronome with count-in, A-B loop, speed 25-200 %, tuner (microphone input).
+- A fretboard and a keyboard showing the notes as they play, and adding them
+  (2026-12-01).
+- Playing along with the song's recording: an audio file matched to the
+  measures, slowed down and looped without changing its pitch; only played,
+  never recorded (2026-12-01).
 
 **Platforms**
 - Windows, macOS and Linux with CI and installers for all three.
 
+**Throughout**
+- Simple first, deep on demand: every feature usable from its face, with full
+  control one named door away, both views of the same data
+  (`docs/interface.md`, principle 6; 2026-12-01).
+- Before release: the whole app measured under load, Guitar Pro files opened
+  with nothing lost, and the app checked with a screen reader (2026-12-01).
+
 ## Not in 1.0
 
-- Audio recording, clips, DAW timeline.
-- VST3 plugins, piano roll.
+- Audio recording, clips, DAW timeline (a recording to play along with is in
+  1.0, only played).
+- VST3 and LV2 plugins, planned for after 1.0 (`docs/effects-study.md`).
 - Advanced orchestral notation: parts/cues, cue notes, cross-staff beaming.
 
 ## Constraints
 
 - Licence AGPL-3.0-or-later; every dependency and asset must be compatible.
-- No code, assets or reverse-engineered internals from commercial products.
-  File formats are implemented from public documentation.
 - macOS signing/notarisation needs an Apple Developer account (paid); without it
   users must approve the app manually.
