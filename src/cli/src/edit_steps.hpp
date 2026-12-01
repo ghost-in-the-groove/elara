@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The steps of `elara-cli edit`: each parsed and run against a document as an
-// undoable edit (ADR-0005). The edit subcommand reads them from its arguments
-// and prints the result; tests run them directly.
+// The steps of `elara-cli edit`: each declared once in a table of
+// edit_steps.cpp (ADR-0218), parsed and run against a document as an undoable
+// edit (ADR-0005). The edit subcommand reads them from its arguments and prints
+// the result; tests run them directly. The library uses core and notation only.
 #pragma once
 
 #include <elara/core/clipboard.hpp>
@@ -59,9 +60,9 @@ struct StepState {
     std::optional<Fretted> fretted;
 };
 
-/// Every form of step runStep() runs, as the edit subcommand's help lists
-/// them: the verb, then what it takes ("time <m> <N/D>"). A step whose verb no
-/// form starts with is unknown.
+/// Every form of step runStep() runs, from the steps' declarations in their
+/// order, as the edit subcommand's help lists them: the verb, then what it
+/// takes ("time <m> <N/D>"). A step whose verb no form starts with is unknown.
 [[nodiscard]] std::span<const std::string_view> stepForms() noexcept;
 
 /// Runs one step, its words separated by spaces ("repeat 1 end 3"), on `doc`,

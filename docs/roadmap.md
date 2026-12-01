@@ -1333,9 +1333,11 @@ servers of tools, at the two protocols and at what keeps the tokens down
   - [ ] The tool list built from the steps' declarations, so a new step of
         `elara-cli edit` reaches the chat with no code of its own; a wrong
         step answered with the parser's message, naming the right form
-    - [ ] First, each step of `elara-cli edit` declared in one place, its form,
+    - [x] First, each step of `elara-cli edit` declared in one place, its form,
           what it reads and what it runs, where the app may use it
-          (`docs/architecture-review.md`, candidate 7)
+          (`docs/architecture-review.md`, candidate 7): a row each in the
+          table of `elara_cli_steps`, which the app links when it first runs
+          steps (ADR-0218)
   - [ ] `elara-cli mcp`: over standard input and output, a relay to the
         running app through a local socket with a token, for the agents that
         only take a server they start (every ACP agent does); with `--in

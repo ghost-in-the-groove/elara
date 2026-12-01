@@ -517,13 +517,19 @@ Run it with `python scripts/elara.py cli -- <args>`. Conventions:
 - Subcommands are grouped in `src/*_commands.cpp` (audio, theory); each registers
   itself with a callback that stores its exit code in the shared `Context`.
 - The steps of `edit` are parsed and run in `src/edit_steps.cpp`, the
-  `elara_cli_steps` library: `runStep()` throws `StepSyntaxError` for a step that
+  `elara_cli_steps` library, which uses core and notation only so that the app
+  can link it (ADR-0218): `runStep()` throws `StepSyntaxError` for a step that
   is not well formed (exit 2) and lets what the song refuses through (exit 1).
   The caret and the input duration of a run of steps are a `core::EditSession`,
   the one the app's keys use (ADR-0127).
-  `stepForms()` lists every form of step, which `edit --help` prints: a
-  step whose verb no form starts with is unknown, so a new step needs its
-  form there before it runs.
+  Each step is declared once, as a row of the table `kSteps` at the end of
+  that file: its verb, its forms and the function that reads its words and
+  runs it. The function's shape says what the step reads: the song, what the
+  run carries (`StepState`), the caret, the session it changes, or the undo
+  history. `stepForms()` lists the forms of every row, which `edit --help`
+  prints, and a verb no row declares is unknown. A new step is a function
+  and a row; one that reports something also adds a field to `StepState`,
+  which `edit_commands.cpp` prints in JSON and in text.
   An entry step core refuses fails with `refused: <name>`, the `Refusal`'s
   name (`off-the-neck`, `needs-strings`, ...); one that nothing at the caret
   takes is a warning on stderr, and the steps go on (ADR-0180).
