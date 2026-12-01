@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The steps of `elara-cli edit` (edit_steps.hpp): each parsed and run against
-// a document as an undoable edit.
+// The steps of `elara-cli edit` (edit_steps.hpp), each declared once in the
+// table kSteps at the end of this file (ADR-0218) and run against a document
+// as an undoable edit.
 #include "edit_steps.hpp"
 
 #include <elara/core/clipboard.hpp>
@@ -39,122 +40,14 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace elara::cli {
 
 namespace {
 
-// Every form of step, in the order the help lists them.
-constexpr auto kStepForms = std::to_array<std::string_view>({
-    "add-track <preset> [at]",
-    "remove-track <i>",
-    "rename-track <i> [name]",
-    "program <track> <0..127>",
-    "insert-measures <at> [n]",
-    "append-measures <n>",
-    "remove-measures <at> [n]",
-    "time <m> <N/D>",
-    "key <m> <key>",
-    "mix <track> <volume 0..1> <pan -1..1> [mute] [solo]",
-    "mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]",
-    "tempo <bpm>",
-    "tempo-from <m> <bpm|none>",
-    "tempo-gradual <m> <on|off>",
-    "feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
-    "scottish-sixteenth>",
-    "sign <m> <segno|segno-segno|coda|double-coda|fine|to-coda|to-double-coda>...",
-    "sign <m> none",
-    "jump <m> <da-capo|dal-segno|dal-segno-segno|none> [al-fine|al-coda|al-double-coda]",
-    "repeat <m> [start] [end <times>]",
-    "repeat <m> none",
-    "ending <m> <time>...",
-    "ending <m> none",
-    "barline <m> <double|single>",
-    "section <m> [name]",
-    "loop <first> <last> <name>",
-    "unloop <name>",
-    "break <m> <system|page|keep|auto> [track <t>]",
-    "lock-breaks [<first> <last>] [track <t>]",
-    "unlock-breaks [<first> <last>] [track <t>]",
-    "measure-spacing <m> <percent 50..200|none> [track <t>]",
-    "reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]",
-    "layout-settings <key> <value>",
-    "title <text>",
-    "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
-    "tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]",
-    "note <track> <m> <string> <fret> <duration>",
-    "rest <track> <m> <duration>",
-    "fill <track> <m>",
-    "fill-rests <track> <first> [last]",
-    "copy <m> <n> [track <t> [<count>]] [from <song>]",
-    "paste <m> [track <t>] [insert]",
-    "transpose <semitones> [measures <m> <n>] [tracks <t>...]",
-    "fretting [measures <m> <n>] [tracks <t>...]",
-    "caret <track> <m> <beat> [string]",
-    "voice <1-4>",
-    "right",
-    "left",
-    "up",
-    "down",
-    "next-measure",
-    "previous-measure",
-    "typing <insert|overwrite>",
-    "fret <n>",
-    "pitch <C..B>[octave] [add]",
-    "shift <semitones>",
-    "string <up|down>",
-    "duration <d>",
-    "delete",
-    "delete-beat",
-    "insert-rest",
-    "drum [key]",
-    "effect <name>",
-    "bend <form> [cents]",
-    "strum <down|up|none>",
-    "pick <down|up|none>",
-    "tremolo <8|16|32|none>",
-    "whammy <dive|dip|pre-dive|return|none> [cents]",
-    "bass <tap|slap|pop|none>",
-    "grace <semitones> [duration] [on]",
-    "grace none",
-    "dynamic <ppp..fff>",
-    "hairpin <crescendo|diminuendo|none>",
-    "fermata <short|normal|long|none>",
-    "slur <on|none>",
-    "ottava <8va|8vb|15ma|15mb|none>",
-    "pedal <down|change|none>",
-    "breath <comma|caesura|none>",
-    "chord <name|none>",
-    "text <words|none>",
-    "room <spaces|none>",
-    "lyrics <verse> <measure> <text>",
-    "lyrics <verse> none",
-    "clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>",
-    "simile <1|2|none>",
-    "slide-in <from-below|from-above|none>",
-    "slide-out <shift|legato|downwards|upwards|none>",
-    "vibrato <slight|wide|none>",
-    "accent <accent|marcato|none>",
-    "trill <on|semitones|none> [16|32|64]",
-    "ornament <mordent|upper-mordent|turn|inverted-turn|none>",
-    "fingering <1-5|t|none>...",
-    "pluck <p|i|m|a|c|none>",
-    "harmonic <natural|artificial|pinch|tapped|semi|none>",
-    "undo",
-    "redo",
-    "save",
-});
-
-// Whether a form of step starts with `verb`.
-bool knownVerb(std::string_view verb) {
-    return std::ranges::any_of(kStepForms, [verb](std::string_view form) {
-        return form.substr(0, form.find(' ')) == verb;
-    });
-}
-
-using core::Document;
-using core::Song;
+using namespace core;
 
 std::vector<std::string_view> splitWords(std::string_view text) {
     std::vector<std::string_view> words;
@@ -171,6 +64,7 @@ std::vector<std::string_view> splitWords(std::string_view text) {
     return words;
 }
 
+// The words of a step, and how a step reads them.
 class Step {
 public:
     explicit Step(std::string_view text) : words_(splitWords(text)) {
@@ -263,8 +157,8 @@ public:
         return octave * 7 + static_cast<int>(kNames.find(text.front()));
     }
 
-    [[nodiscard]] core::Duration duration(std::size_t i) const {
-        const auto parsed = core::Duration::parse(word(i));
+    [[nodiscard]] Duration duration(std::size_t i) const {
+        const auto parsed = Duration::parse(word(i));
         if (!parsed) {
             throw StepSyntaxError(std::format("{}: not a duration: {}", verb(), word(i)));
         }
@@ -275,43 +169,45 @@ private:
     std::vector<std::string_view> words_;
 };
 
+// ---- What the steps share ---------------------------------------------------
+
 // Note-level edits replace the first staff's measure with an edited copy (ADR-0005).
 template <typename Change>
-std::unique_ptr<core::Command> editMeasure(const Song& song, std::size_t track, std::size_t measure,
-                                           Change change) {
-    core::Measure content = song.track(track).staff(0).measure(measure);
+std::unique_ptr<Command> editMeasure(const Song& song, std::size_t track, std::size_t measure,
+                                     Change change) {
+    Measure content = song.track(track).staff(0).measure(measure);
     change(content);
-    return std::make_unique<core::ReplaceMeasure>(track, 0, measure, std::move(content));
+    return std::make_unique<ReplaceMeasure>(track, 0, measure, std::move(content));
 }
 
 // The forms `bend <form> [cents]` takes (ADR-0055).
-constexpr std::array<std::pair<std::string_view, core::BendForm>, 5> kBendForms{{
-    {"none", core::BendForm::None},
-    {"bend", core::BendForm::Bend},
-    {"release", core::BendForm::BendRelease},
-    {"pre-bend", core::BendForm::PreBend},
-    {"pre-release", core::BendForm::PreBendRelease},
+constexpr std::array<std::pair<std::string_view, BendForm>, 5> kBendForms{{
+    {"none", BendForm::None},
+    {"bend", BendForm::Bend},
+    {"release", BendForm::BendRelease},
+    {"pre-bend", BendForm::PreBend},
+    {"pre-release", BendForm::PreBendRelease},
 }};
 
 // Whammy-bar forms (ADR-0060), named for a dive: positive cents pull the bar
 // up instead.
-constexpr std::array<std::pair<std::string_view, core::BendForm>, 5> kWhammyForms{{
-    {"none", core::BendForm::None},
-    {"dive", core::BendForm::Bend},
-    {"dip", core::BendForm::BendRelease},
-    {"pre-dive", core::BendForm::PreBend},
-    {"return", core::BendForm::PreBendRelease},
+constexpr std::array<std::pair<std::string_view, BendForm>, 5> kWhammyForms{{
+    {"none", BendForm::None},
+    {"dive", BendForm::Bend},
+    {"dip", BendForm::BendRelease},
+    {"pre-dive", BendForm::PreBend},
+    {"return", BendForm::PreBendRelease},
 }};
 
 // The repeated notes' value `tremolo` takes, or none.
-std::optional<core::NoteValue> tremoloSpeed(std::string_view word) {
+std::optional<NoteValue> tremoloSpeed(std::string_view word) {
     if (word == "none") {
         return std::nullopt;
     }
-    static constexpr std::array<std::pair<std::string_view, core::NoteValue>, 3> kSpeeds{{
-        {"8", core::NoteValue::Eighth},
-        {"16", core::NoteValue::Sixteenth},
-        {"32", core::NoteValue::ThirtySecond},
+    static constexpr std::array<std::pair<std::string_view, NoteValue>, 3> kSpeeds{{
+        {"8", NoteValue::Eighth},
+        {"16", NoteValue::Sixteenth},
+        {"32", NoteValue::ThirtySecond},
     }};
     const auto found =
         std::ranges::find_if(kSpeeds, [word](const auto& speed) { return speed.first == word; });
@@ -322,7 +218,7 @@ std::optional<core::NoteValue> tremoloSpeed(std::string_view word) {
 }
 
 // A place in a measure in whole notes, "3/8" or "1" (ADR-0191): from 0 on.
-core::Fraction wholeNotes(std::string_view word) {
+Fraction wholeNotes(std::string_view word) {
     const auto part = [word](std::string_view text) {
         std::int64_t value = 0;
         const auto* end = text.data() + text.size();
@@ -339,13 +235,13 @@ core::Fraction wholeNotes(std::string_view word) {
     if (numerator < 0 || denominator <= 0) {
         throw StepSyntaxError(std::format("not whole notes such as 3/8: {}", word));
     }
-    return core::Fraction(numerator, denominator);
+    return Fraction(numerator, denominator);
 }
 
 // A direction `strum` and `pick` take (ADR-0056): down, up or none.
-template <core::NamedEnum Direction>
+template <NamedEnum Direction>
 Direction strokeDirection(std::string_view verb, std::string_view word) {
-    const std::optional<Direction> direction = core::parseName<Direction>(word);
+    const std::optional<Direction> direction = parseName<Direction>(word);
     if (!direction) {
         throw StepSyntaxError(std::format("{}: down, up or none, not {}", verb, word));
     }
@@ -353,11 +249,11 @@ Direction strokeDirection(std::string_view verb, std::string_view word) {
 }
 
 // The speed a trill alternates its notes at (ADR-0090).
-core::NoteValue trillSpeed(std::string_view word) {
-    static constexpr std::array<std::pair<std::string_view, core::NoteValue>, 3> kSpeeds{{
-        {"16", core::NoteValue::Sixteenth},
-        {"32", core::NoteValue::ThirtySecond},
-        {"64", core::NoteValue::SixtyFourth},
+NoteValue trillSpeed(std::string_view word) {
+    static constexpr std::array<std::pair<std::string_view, NoteValue>, 3> kSpeeds{{
+        {"16", NoteValue::Sixteenth},
+        {"32", NoteValue::ThirtySecond},
+        {"64", NoteValue::SixtyFourth},
     }};
     const auto found =
         std::ranges::find_if(kSpeeds, [word](const auto& speed) { return speed.first == word; });
@@ -370,15 +266,15 @@ core::NoteValue trillSpeed(std::string_view word) {
 // The kind `word` names among those `verb` takes: the values of `Kind` by
 // their names in the model (core::EnumNames), but `leftOut`, which the step
 // does not take.
-template <core::NamedEnum Kind>
+template <NamedEnum Kind>
 Kind kindOf(std::string_view verb, std::string_view word,
             std::optional<Kind> leftOut = std::nullopt) {
-    const std::optional<Kind> kind = core::parseName<Kind>(word);
+    const std::optional<Kind> kind = parseName<Kind>(word);
     if (!kind || kind == leftOut) {
         std::string all;
-        for (const Kind value : core::enumValues<Kind>()) {
+        for (const Kind value : enumValues<Kind>()) {
             if (value != leftOut) {
-                all += std::format("{}{}", all.empty() ? "" : ", ", core::nameOf(value));
+                all += std::format("{}{}", all.empty() ? "" : ", ", nameOf(value));
             }
         }
         throw StepSyntaxError(std::format("{}: {}, not {}", verb, all, word));
@@ -386,25 +282,379 @@ Kind kindOf(std::string_view verb, std::string_view word,
     return *kind;
 }
 
+// The names of `Kind` as a choice: "a, b or c".
+template <NamedEnum Kind>
+std::string choiceOf() {
+    std::string all;
+    const auto values = enumValues<Kind>();
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        all += i == 0 ? "" : i + 1 == values.size() ? " or " : ", ";
+        all += nameOf(values[i]);
+    }
+    return all;
+}
+
 // The measure layouts a step names from word `at` on (ADR-0152): the track's
 // after `track <n>`, the song's when the step ends there.
-core::LayoutScope scopeAt(const Step& step, std::size_t at) {
+LayoutScope scopeAt(const Step& step, std::size_t at) {
     if (!step.has(at)) {
-        return core::LayoutScope::song();
+        return LayoutScope::song();
     }
     if (step.word(at) != "track") {
         throw StepSyntaxError(std::format("{}: expected track: {}", step.verb(), step.word(at)));
     }
-    return core::LayoutScope::ofTrack(step.index(at + 1));
+    return LayoutScope::ofTrack(step.index(at + 1));
 }
 
-// lock-breaks and unlock-breaks [<first> <last>] [track <n>] (ADR-0152): the
-// command that locks or unlocks the system breaks of measures first to last
-// (every measure without them) in the song's measure layouts or the track's.
-// Locking lays the scope out on the song's layout settings first: the track
-// as notation and tablature, or every track. Null when nothing changes.
-std::unique_ptr<core::Command> lockStep(const Song& song, const Step& step, bool lock,
-                                        const std::filesystem::path& fontMetadata) {
+// A step's number as an int, the largest int for any larger one, which core
+// then rejects as out of range.
+int countOf(std::size_t number) {
+    return static_cast<int>(std::min<std::size_t>(number, std::numeric_limits<int>::max()));
+}
+
+// Runs `check`, a check core makes of what a step names: what it rejects makes
+// the step malformed, core's message following the step's verb.
+template <typename Check>
+auto checked(std::string_view verb, Check check) {
+    try {
+        return check();
+    } catch (const std::invalid_argument& error) {
+        throw StepSyntaxError(std::format("{}: {}", verb, error.what()));
+    }
+}
+
+// A song without tracks or measures has no caret, and core says so.
+void requireCaret(const Song& song, const EditSession& session) {
+    (void)clampCaret(song, session.caret());
+}
+
+// Enters `edit` at the caret, as typing does. Nothing at the caret to take it
+// is a warning and the steps go on, as with the app's keys (ADR-0123); any
+// other refusal stops them (ADR-0180).
+void enterAtCaret(Document& doc, EditSession& session, Entry edit, std::string_view verb) {
+    const EntryResult entered = session.enter(doc, std::move(edit));
+    if (entered.refused == Refusal::NothingAtCaret) {
+        std::cerr << std::format("warning: {}: {}\n", verb, nameOf(*entered.refused));
+    } else if (entered.refused) {
+        throw std::runtime_error(std::format("refused: {}", nameOf(*entered.refused)));
+    }
+}
+
+// ---- Steps that read the song -----------------------------------------------
+// Each returns the edit it makes, null when the song has what it names already.
+
+std::unique_ptr<Command> addTrackStep(const Song& song, const Step& step) {
+    const auto* preset = findInstrumentPreset(step.word(1));
+    if (preset == nullptr) {
+        throw StepSyntaxError(std::format("unknown instrument preset: {}", step.word(1)));
+    }
+    const std::size_t at = step.has(2) ? step.index(2) : song.trackCount();
+    return std::make_unique<InsertTrack>(at, Track::fromPreset(*preset));
+}
+
+std::unique_ptr<Command> removeTrackStep(const Song& /*song*/, const Step& step) {
+    return std::make_unique<RemoveTrack>(step.index(1));
+}
+
+// rename-track <track> [name]
+std::unique_ptr<Command> renameTrackStep(const Song& song, const Step& step) {
+    const std::size_t track = step.index(1);
+    std::string name = step.has(2) ? step.rest(2) : std::string();
+    if (name == song.track(track).name()) {
+        return nullptr;
+    }
+    return std::make_unique<SetTrackName>(track, std::move(name));
+}
+
+// program <track> <0..127>: its sound (ADR-0206)
+std::unique_ptr<Command> programStep(const Song& song, const Step& step) {
+    const std::size_t track = step.index(1);
+    const int program = step.number<int>(2);
+    if (step.has(3)) {
+        throw StepSyntaxError("program: a track and a program from 0 to 127");
+    }
+    if (program == song.track(track).instrument().midiProgram) {
+        return nullptr;
+    }
+    return std::make_unique<SetTrackProgram>(track, program);
+}
+
+std::unique_ptr<Command> insertMeasuresStep(const Song& /*song*/, const Step& step) {
+    const std::size_t count = step.has(2) ? step.index(2) : 1;
+    return std::make_unique<InsertMeasures>(step.index(1), count);
+}
+
+std::unique_ptr<Command> appendMeasuresStep(const Song& song, const Step& step) {
+    return std::make_unique<InsertMeasures>(song.measureCount(), step.index(1));
+}
+
+std::unique_ptr<Command> removeMeasuresStep(const Song& /*song*/, const Step& step) {
+    const std::size_t count = step.has(2) ? step.index(2) : 1;
+    return std::make_unique<RemoveMeasures>(step.index(1), count);
+}
+
+// time <m> <N/D>: from the measure until the next change of the time signature.
+std::unique_ptr<Command> timeStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    const auto time = TimeSignature::parse(step.word(2));
+    if (!time) {
+        throw StepSyntaxError(std::format("not a time signature: {}", step.word(2)));
+    }
+    return changeTimeSignature(song, measure, *time);
+}
+
+// key <m> <key>: from the measure until the next change of the key signature.
+std::unique_ptr<Command> keyStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    const auto key = KeySignature::parse(step.rest(2));
+    if (!key) {
+        throw StepSyntaxError(std::format("not a key: {}", step.rest(2)));
+    }
+    return changeKeySignature(song, measure, *key);
+}
+
+// mix <track> <volume> <pan> [mute] [solo]
+std::unique_ptr<Command> mixStep(const Song& /*song*/, const Step& step) {
+    TrackMix mix{.volume = step.decimal(2), .pan = step.decimal(3)};
+    for (std::size_t i = 4; step.has(i); ++i) {
+        if (step.word(i) == "mute") {
+            mix.mute = true;
+        } else if (step.word(i) == "solo") {
+            mix.solo = true;
+        } else {
+            throw StepSyntaxError(std::format("mix: not mute or solo: {}", step.word(i)));
+        }
+    }
+    return std::make_unique<SetTrackMix>(step.index(1), mix);
+}
+
+// mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]
+// (ADR-0191, ADR-0208): sets or removes the change of a parameter at a place.
+std::unique_ptr<Command> mixChangeStep(const Song& song, const Step& step) {
+    const std::size_t track = step.index(1);
+    const std::size_t measure = step.index(2);
+    const std::optional<MixParameter> parameter = parseName<MixParameter>(step.word(3));
+    if (!parameter) {
+        throw StepSyntaxError(
+            std::format("mix-change: not volume, pan or program: {}", step.word(3)));
+    }
+    const bool none = step.word(4) == "none";
+    const double value = none ? 0.0 : step.decimal(4);
+    Fraction offset;
+    bool gradual = false;
+    for (std::size_t i = 5; step.has(i); ++i) {
+        if (step.word(i) == "gradual" && !none) {
+            gradual = true;
+        } else if (step.word(i) == "at" && step.has(i + 1)) {
+            offset = wholeNotes(step.word(++i));
+        } else {
+            throw StepSyntaxError(
+                std::format("mix-change: not at <n/d> or gradual: {}", step.word(i)));
+        }
+    }
+    return changeMix(song, track, measure, offset, *parameter,
+                     none ? std::nullopt : std::optional<double>(value), gradual);
+}
+
+// tempo <bpm>: what the first measure plays, as tempo-from 0 (ADR-0042)
+std::unique_ptr<Command> tempoStep(const Song& song, const Step& step) {
+    return changeTempo(song, 0, step.number<int>(1));
+}
+
+// tempo-from <m> <bpm> | none
+std::unique_ptr<Command> tempoFromStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    std::optional<double> bpm;
+    if (step.word(2) != "none") {
+        const int value = step.number<int>(2);
+        if (static_cast<double>(value) < Tempo::kMinBpm ||
+            static_cast<double>(value) > Tempo::kMaxBpm) {
+            throw StepSyntaxError(std::format("tempo-from: {} to {} beats per minute, not {}",
+                                              Tempo::kMinBpm, Tempo::kMaxBpm, value));
+        }
+        bpm = value;
+    }
+    return changeTempo(song, measure, bpm);
+}
+
+// tempo-gradual <m> <on|off> (ADR-0082)
+std::unique_ptr<Command> tempoGradualStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    if (measure == 0) {
+        throw StepSyntaxError("tempo-gradual: the first measure plays at the song's tempo");
+    }
+    const std::string_view value = step.word(2);
+    if (value != "on" && value != "off") {
+        throw StepSyntaxError(std::format("tempo-gradual: on or off, not {}", value));
+    }
+    return changeTempoGradual(song, measure, value == "on");
+}
+
+// feel <m> <none|eighth|sixteenth|dotted-...|scottish-...>: from the measure
+// until the next change of the feel (ADR-0104).
+std::unique_ptr<Command> feelStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    const std::optional<TripletFeel> feel = parseName<TripletFeel>(step.word(2));
+    if (!feel || step.has(3)) {
+        throw StepSyntaxError(std::format("not a triplet feel: {}", step.word(2)));
+    }
+    return changeTripletFeel(song, measure, *feel);
+}
+
+// The marks of a measure header (ADR-0123): sign, jump, repeat, ending and
+// barline each give the measure exactly what they name of their group of
+// marks, keeping the rest of the group; core checks the group and names the
+// change. A missing measure is named first.
+
+// sign <m> <segno|coda|fine|to-coda|...>... | none
+std::unique_ptr<Command> signStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    NavigationMarks marks = navigationOf(song.measureHeader(measure));
+    marks.signs = {};
+    if (!step.has(2)) {
+        throw StepSyntaxError("sign: expected signs or none");
+    }
+    if (step.word(2) != "none" || step.has(3)) {
+        for (std::size_t i = 2; step.has(i); ++i) {
+            const std::optional<NavigationSign> sign = parseName<NavigationSign>(step.word(i));
+            if (!sign) {
+                throw StepSyntaxError(std::format("not a sign: {}", step.word(i)));
+            }
+            marks.set(*sign, true);
+        }
+    }
+    return changeNavigation(song, measure, marks);
+}
+
+// jump <m> <da-capo|dal-segno|dal-segno-segno|none> [al-...]
+std::unique_ptr<Command> jumpStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    NavigationMarks marks = navigationOf(song.measureHeader(measure));
+    const std::optional<JumpTo> to = parseName<JumpTo>(step.word(2));
+    if (!to) {
+        throw StepSyntaxError(std::format("not a jump: {}", step.word(2)));
+    }
+    // The step names the whole jump: without al-... it plays to the end.
+    marks.jump = *to;
+    marks.jumpThen = JumpThen::End;
+    if (step.has(3)) {
+        const std::optional<JumpThen> then = parseName<JumpThen>(step.word(3));
+        if (!then || marks.jump == JumpTo::None || step.has(4)) {
+            throw StepSyntaxError(std::format("jump: not al-fine, al-coda or "
+                                              "al-double-coda: {}",
+                                              step.word(3)));
+        }
+        marks.jumpThen = *then;
+    }
+    return changeNavigation(song, measure, marks);
+}
+
+// repeat <m> [start] [end <times>] | none
+std::unique_ptr<Command> repeatStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    RepeatMarks marks = repeatsOf(song.measureHeader(measure));
+    marks.start = false;
+    marks.times = 0;
+    if (!step.has(2)) {
+        throw StepSyntaxError("repeat: expected start, end <times> or none");
+    }
+    if (step.word(2) != "none" || step.has(3)) {
+        for (std::size_t i = 2; step.has(i); ++i) {
+            if (step.word(i) == "start") {
+                marks.start = true;
+            } else if (step.word(i) == "end") {
+                const int times = countOf(step.index(++i));
+                checked(step.verb(), [times] { checkRepeatTimes(times); });
+                marks.times = times;
+            } else {
+                throw StepSyntaxError(std::format("not a repeat: {}", step.word(i)));
+            }
+        }
+    }
+    return changeRepeats(song, measure, marks);
+}
+
+// ending <m> <time>... | none
+std::unique_ptr<Command> endingStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    RepeatMarks marks = repeatsOf(song.measureHeader(measure));
+    marks.endings = 0;
+    if (step.word(2) != "none" || step.has(3)) {
+        for (std::size_t i = 2; step.has(i); ++i) {
+            const int time = countOf(step.index(i));
+            const std::uint8_t bit = checked(step.verb(), [time] { return endingBit(time); });
+            marks.endings = static_cast<std::uint8_t>(marks.endings | bit);
+        }
+    }
+    return changeRepeats(song, measure, marks);
+}
+
+// barline <m> double|single
+std::unique_ptr<Command> barlineStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    (void)song.measureHeader(measure);
+    const std::string_view kind = step.word(2);
+    if ((kind != "double" && kind != "single") || step.has(3)) {
+        throw StepSyntaxError(std::format("barline: expected double or single, not {}", kind));
+    }
+    return changeBarline(song, measure, kind == "double");
+}
+
+// section <m> [name]: no name takes it off
+std::unique_ptr<Command> sectionStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    if (measure >= song.measureCount()) {
+        throw std::out_of_range(std::format("section: no measure {}", measure));
+    }
+    return changeSection(song, measure, step.has(2) ? step.rest(2) : "");
+}
+
+// loop <first> <last> <name>: a named loop (ADR-0197)
+std::unique_ptr<Command> loopStep(const Song& song, const Step& step) {
+    const std::size_t first = step.index(1);
+    const std::size_t last = step.index(2);
+    if (first > last || last >= song.measureCount()) {
+        throw std::out_of_range(std::format("loop: no measures {} to {}", first, last));
+    }
+    return saveLoop(song, {.name = step.rest(3), .first = first, .last = last});
+}
+
+// unloop <name>
+std::unique_ptr<Command> unloopStep(const Song& song, const Step& step) {
+    const std::string name = step.rest(1);
+    auto remove = removeLoop(song, name);
+    if (!remove) {
+        throw std::out_of_range(std::format("unloop: no loop named {}", name));
+    }
+    return remove;
+}
+
+// break <m> <system|page|keep|auto> [track <t>] (ADR-0152)
+std::unique_ptr<Command> breakStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    const std::string_view name = step.word(2);
+    const std::optional<Break> kind = parseName<Break>(name);
+    if (!kind) {
+        throw StepSyntaxError(std::format("break: {}, not {}", choiceOf<Break>(), name));
+    }
+    const LayoutScope scope = scopeAt(step, 3);
+    if (measure >= song.measureCount()) {
+        throw std::out_of_range(std::format("break: no measure {}", measure));
+    }
+    const std::pair<std::size_t, Break> one{measure, *kind};
+    return changeBreaks(song, scope, std::span(&one, 1));
+}
+
+// The measures and the measure layouts lock-breaks and unlock-breaks name,
+// [<first> <last>] [track <n>] (ADR-0152): measures first to last, every
+// measure without them, of the song's measure layouts or the track's.
+struct BreakRange {
+    std::size_t first = 0;
+    std::size_t last = 0;
+    LayoutScope scope{};
+};
+
+BreakRange breakRangeOf(const Song& song, const Step& step) {
     std::size_t first = 0;
     std::size_t last = song.measureCount() == 0 ? 0 : song.measureCount() - 1;
     std::size_t at = 1;
@@ -413,46 +663,42 @@ std::unique_ptr<core::Command> lockStep(const Song& song, const Step& step, bool
         last = step.index(2);
         at = 3;
     }
-    const core::LayoutScope scope = scopeAt(step, at);
+    const LayoutScope scope = scopeAt(step, at);
     if (first > last || last >= song.measureCount()) {
         throw std::out_of_range(std::format("{}: no measures {} to {}", step.verb(), first, last));
     }
-    if (!lock) {
-        return core::unlockBreaks(song, scope, first, last + 1);
+    return {.first = first, .last = last, .scope = scope};
+}
+
+// unlock-breaks [<first> <last>] [track <t>]: the system breaks and keeps of
+// the range back to auto, page breaks staying.
+std::unique_ptr<Command> unlockBreaksStep(const Song& song, const Step& step) {
+    const BreakRange range = breakRangeOf(song, step);
+    return unlockBreaks(song, range.scope, range.first, range.last + 1);
+}
+
+// measure-spacing <m> <percent|none> [track <t>]
+std::unique_ptr<Command> measureSpacingStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(1);
+    const unsigned percent =
+        step.word(2) == "none" ? MeasureLayout::kDefaultSpacing : step.number<unsigned>(2);
+    if (percent < MeasureLayout::kMinSpacing || percent > MeasureLayout::kMaxSpacing) {
+        throw std::invalid_argument(std::format("measure-spacing: {} to {} percent, not {}",
+                                                MeasureLayout::kMinSpacing,
+                                                MeasureLayout::kMaxSpacing, percent));
     }
-    std::vector<std::size_t> tracks;
-    if (scope.track) {
-        tracks.push_back(*scope.track);
-    } else {
-        for (std::size_t t = 0; t < song.trackCount(); ++t) {
-            tracks.push_back(t);
-        }
+    const LayoutScope scope = scopeAt(step, 3);
+    if (measure >= song.measureCount()) {
+        throw std::out_of_range(std::format("measure-spacing: no measure {}", measure));
     }
-    if (tracks.empty()) {
-        throw std::invalid_argument("lock-breaks: the song has no tracks to lay out");
-    }
-    if (fontMetadata.empty()) {
-        throw std::invalid_argument("lock-breaks: no music font to lay the song out with");
-    }
-    const auto font = notation::EngravingFont::fromMetadataFile(fontMetadata);
-    if (!font) {
-        throw std::runtime_error(std::format("lock-breaks: {}", font.error().message));
-    }
-    const std::vector<notation::StaffSelection> staves =
-        notation::selectTracks(song, tracks, notation::TrackView::Both);
-    const std::vector<notation::DisplayList> pages =
-        notation::layoutPages(song, staves, *font, notation::pageOptions(song.layoutSettings()));
-    const core::MeasureLayouts& current = song.measureLayouts(scope);
-    const auto breaks = notation::lockedBreaks(pages, first, last + 1,
-                                               current ? std::span(*current)
-                                                       : std::span<const core::MeasureLayout>{});
-    return core::changeBreaks(song, scope, breaks, "Lock system breaks");
+    const std::pair<std::size_t, std::uint8_t> one{measure, static_cast<std::uint8_t>(percent)};
+    return changeMeasureSpacing(song, scope, std::span(&one, 1));
 }
 
 // The song's layout settings with the one a layout-settings step names set
 // (ADR-0153); the song checks the values.
-core::LayoutSettings layoutSettingsStep(const Song& song, const Step& step) {
-    core::LayoutSettings settings = song.layoutSettings();
+LayoutSettings layoutSettingsOf(const Song& song, const Step& step) {
+    LayoutSettings settings = song.layoutSettings();
     const std::string_view key = step.word(1);
     if (key == "paper") { // a4, letter or <width>x<height> in mm
         const std::string_view value = step.word(2);
@@ -502,11 +748,10 @@ core::LayoutSettings layoutSettingsStep(const Song& song, const Step& step) {
         number = &settings.lastSystemFill;
     } else if (key == "density") {
         const int density = step.number<int>(2);
-        if (density < core::LayoutSettings::kMinDensity ||
-            density > core::LayoutSettings::kMaxDensity) {
-            throw std::invalid_argument(std::format(
-                "layout settings: the density must be from {} to {}, not {}",
-                core::LayoutSettings::kMinDensity, core::LayoutSettings::kMaxDensity, density));
+        if (density < LayoutSettings::kMinDensity || density > LayoutSettings::kMaxDensity) {
+            throw std::invalid_argument(
+                std::format("layout settings: the density must be from {} to {}, not {}",
+                            LayoutSettings::kMinDensity, LayoutSettings::kMaxDensity, density));
         }
         settings.density = static_cast<std::uint8_t>(density);
         return settings;
@@ -520,886 +765,948 @@ core::LayoutSettings layoutSettingsStep(const Song& song, const Step& step) {
     return settings;
 }
 
-// The names of `Kind` as a choice: "a, b or c".
-template <core::NamedEnum Kind>
-std::string choiceOf() {
-    std::string all;
-    const auto values = core::enumValues<Kind>();
-    for (std::size_t i = 0; i < values.size(); ++i) {
-        all += i == 0 ? "" : i + 1 == values.size() ? " or " : ", ";
-        all += core::nameOf(values[i]);
-    }
-    return all;
+// layout-settings <key> <value> (ADR-0153)
+std::unique_ptr<Command> layoutSettingsStep(const Song& song, const Step& step) {
+    return changeLayoutSettings(song, layoutSettingsOf(song, step));
 }
 
-/// Runs a keyboard entry step through the session; false when `step` is not
-/// one.
-bool runEntryStep(Document& doc, const Step& step, core::EditSession& session) {
-    using namespace core;
-    const Song& song = doc.song();
-    const std::string_view verb = step.verb();
-    // A song without tracks or measures has no caret, and core says so.
-    const auto requireCaret = [&song, &session] {
-        (void)clampCaret(song, session.caret());
-    };
-    static constexpr std::array<std::pair<std::string_view, CaretMove>, 6> kMoves{{
-        {"right", CaretMove::NextBeat},
-        {"left", CaretMove::PreviousBeat},
-        {"next-measure", CaretMove::NextMeasure},
-        {"previous-measure", CaretMove::PreviousMeasure},
-        {"up", CaretMove::StringUp},
-        {"down", CaretMove::StringDown},
-    }};
-    for (const auto& [name, move] : kMoves) {
-        if (verb == name) {
-            requireCaret();
-            session.move(song, move);
-            return true;
+std::unique_ptr<Command> titleStep(const Song& song, const Step& step) {
+    SongInfo info = song.info();
+    info.title = step.rest(1);
+    return std::make_unique<SetSongInfo>(std::move(info));
+}
+
+// credit <line> [text]: no text clears the line
+std::unique_ptr<Command> creditStep(const Song& song, const Step& step) {
+    const std::string_view line = step.word(1);
+    const std::optional<Credit> credit = parseName<Credit>(line);
+    if (!credit) {
+        throw StepSyntaxError(std::format("credit: {}, not {}", choiceOf<Credit>(), line));
+    }
+    return changeCredit(song, *credit, step.has(2) ? step.rest(2) : "");
+}
+
+// tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]
+std::unique_ptr<Command> tuningStep(const Song& song, const Step& step) {
+    Retuning what{.track = step.index(1)};
+    std::string notes;
+    std::optional<int> capo;
+    std::optional<std::size_t> from;
+    for (std::size_t i = 2; step.has(i); ++i) {
+        const std::string_view word = step.word(i);
+        if (word == "capo") {
+            capo = step.number<int>(++i);
+        } else if (word == "staff") {
+            what.staff = step.index(++i);
+        } else if (word == "from") {
+            from = step.index(++i);
+        } else if (word == "frets") {
+            what.keep = Retune::Frets;
+        } else {
+            notes += notes.empty() ? "" : " ";
+            notes += word;
         }
     }
-    Entry edit;
-    if (verb == "caret") { // caret <track> <measure> <beat> [string]
-        const Caret wanted{.track = step.index(1),
-                           .measure = step.index(2),
-                           .beat = step.index(3),
-                           .string = step.has(4) ? step.number<int>(4) : 1};
-        if (clampCaret(song, wanted) != wanted) {
-            throw std::out_of_range("the song has no such caret position");
+    if (from) { // a change from a measure on (ADR-0201)
+        if (capo) {
+            throw StepSyntaxError("a tuning change keeps the capo");
         }
-        session.place(song, wanted);
-        return true;
-    } else if (verb == "voice") { // voice <1..4>: where typing goes from now on
-        const int voice = step.number<int>(1);
-        if (voice < 1 || voice > static_cast<int>(core::Measure::kMaxVoices)) {
-            throw StepSyntaxError(
-                std::format("voice: 1 to {}, not {}", core::Measure::kMaxVoices, voice));
+        if (notes.empty()) {
+            throw StepSyntaxError("a tuning change needs a tuning, or none");
         }
-        requireCaret();
-        session.setVoice(song, static_cast<std::size_t>(voice - 1));
-        return true;
-    } else if (verb == "typing") { // typing <insert|overwrite>: what typing a note does on a beat
-        const std::string_view mode = step.word(1);
-        if (mode != "insert" && mode != "overwrite") {
-            throw StepSyntaxError(
-                std::format("typing: expected insert or overwrite, got {}", mode));
-        }
-        session.setTyping(mode == "insert" ? core::TypingMode::Insert
-                                           : core::TypingMode::Overwrite);
-        return true;
-    } else if (verb == "fret") {
-        edit = enterFret(song, session.caret(), step.number<int>(1), session.input(),
-                         session.typing());
-    } else if (verb == "pitch") { // pitch <C..B>[octave] [add]
-        if (step.has(2) && step.word(2) != "add") {
-            throw StepSyntaxError(std::format("pitch: expected add, got {}", step.word(2)));
-        }
-        const PitchMode mode = step.has(2) ? PitchMode::AddToChord : PitchMode::Replace;
-        // With an octave, where it is written, as a click puts it (ADR-0200).
-        if (const std::optional<int> written = step.writtenNote(1)) {
-            edit = enterWritten(song, session.caret(), *written, session.input(), mode,
-                                session.typing());
-        } else {
-            edit = enterPitch(song, session.caret(), step.noteName(1), session.input(), mode,
-                              session.typing());
-        }
-    } else if (verb == "shift") { // shift <semitones>
-        edit = shiftPitch(song, session.caret(), step.number<int>(1));
-    } else if (verb == "string") { // string <up|down>
-        const std::string_view side = step.word(1);
-        if (side != "up" && side != "down") {
-            throw StepSyntaxError(std::format("string: expected up or down, got {}", side));
-        }
-        edit = moveToString(song, session.caret(),
-                            side == "up" ? CaretMove::StringUp : CaretMove::StringDown);
-    } else if (verb == "duration") {
-        const Duration duration = step.duration(1);
-        requireCaret();
-        (void)session.setInput(doc, duration); // a beat takes any duration typing offers
-        return true;
-    } else if (verb == "delete") {
-        edit = deleteAtCaret(song, session.caret());
-    } else if (verb == "delete-beat") {
-        edit = deleteBeat(song, session.caret());
-    } else if (verb == "insert-rest") {
-        edit = insertRest(song, session.caret(), session.input());
-    } else if (verb == "drum") { // drum [key]: the caret's lane, or that piece's
-        if (step.has(1)) {
-            const int key = step.number<int>(1);
-            const auto pieces = drumPieces();
-            const auto found = std::ranges::find(pieces, key, &DrumPiece::key);
-            if (found == pieces.end()) {
-                throw std::out_of_range(std::format("drum: no lane for key {}", key));
+        TuningChange change{
+            .track = what.track, .staff = what.staff, .measure = *from, .keep = what.keep};
+        if (notes != "none") {
+            change.tuning = Tuning::preset(notes);
+            if (!change.tuning) {
+                change.tuning = Tuning::parse(notes);
             }
-            Caret lane = session.caret();
-            lane.string = static_cast<int>(found - pieces.begin()) + 1;
-            (void)session.enter(doc, Entry{.command = nullptr, .caret = lane});
-        }
-        edit = toggleDrum(song, session.caret(), session.input());
-    } else if (verb == "effect") { // effect <name>: toggled on the caret's notes
-        const std::string_view name = step.word(1);
-        const std::optional<NoteEffect> effect = parseName<NoteEffect>(name);
-        if (!effect) {
-            throw StepSyntaxError(std::format("not an effect: {}", name));
-        }
-        edit = toggleEffect(song, session.caret(), *effect);
-    } else if (verb == "bend") { // bend <form> [cents]: on the caret's notes, a step by default
-        constexpr int kFullStep = 200;
-        const std::string_view name = step.word(1);
-        const auto found = std::ranges::find_if(
-            kBendForms, [name](const auto& form) { return form.first == name; });
-        if (found == kBendForms.end()) {
-            throw StepSyntaxError(std::format("not a bend form: {}", name));
-        }
-        const int cents = step.has(2) ? step.number<int>(2) : kFullStep;
-        edit = setBend(song, session.caret(), bendCurve(found->second, cents));
-    } else if (verb == "strum" || verb == "pick" || verb == "tremolo" || verb == "whammy" ||
-               verb == "bass" || verb == "hairpin" || verb == "fermata" || verb == "slur" ||
-               verb == "ottava" || verb == "pedal" || verb == "breath") {
-        // strum|pick <down|up|none>, tremolo <8|16|32|none>,
-        // whammy <dive|dip|pre-dive|return|none> [cents], bass <tap|slap|pop|none>,
-        // hairpin <crescendo|diminuendo|none>, fermata <short|normal|long|none>,
-        // slur <on|none> (to the next beat of its voice),
-        // ottava <8va|8vb|15ma|15mb|none> (ADR-0089), pedal <down|change|none>
-        // (ADR-0092), breath <comma|caesura|none> (after it, ADR-0095): that
-        // effect of the caret's beat, its others kept
-        const Caret& at = session.caret();
-        if (verb == "strum") {
-            edit = setBeatEffect(song, at, &BeatEffects::strum,
-                                 strokeDirection<Strum>(verb, step.word(1)));
-        } else if (verb == "pick") {
-            edit = setBeatEffect(song, at, &BeatEffects::pickStroke,
-                                 strokeDirection<PickStroke>(verb, step.word(1)));
-        } else if (verb == "tremolo") {
-            edit =
-                setBeatEffect(song, at, &BeatEffects::tremoloPicking, tremoloSpeed(step.word(1)));
-        } else if (verb == "whammy") {
-            constexpr int kStepDown = -200;
-            const std::string_view name = step.word(1);
-            const auto found = std::ranges::find_if(
-                kWhammyForms, [name](const auto& form) { return form.first == name; });
-            if (found == kWhammyForms.end()) {
-                throw StepSyntaxError(std::format("not a whammy-bar form: {}", name));
+            if (!change.tuning) {
+                throw StepSyntaxError(std::format("not a tuning: {}", notes));
             }
-            edit = setBeatEffect(
-                song, at, &BeatEffects::whammyBar,
-                whammyCurve(found->second, step.has(2) ? step.number<int>(2) : kStepDown));
-        } else if (verb == "bass") {
-            edit = setBeatEffect(song, at, &BeatEffects::bassTechnique,
-                                 kindOf<BassTechnique>(verb, step.word(1)));
-        } else if (verb == "hairpin") {
-            edit =
-                setBeatEffect(song, at, &BeatEffects::hairpin, kindOf<Hairpin>(verb, step.word(1)));
-        } else if (verb == "fermata") {
-            edit =
-                setBeatEffect(song, at, &BeatEffects::fermata, kindOf<Fermata>(verb, step.word(1)));
-        } else if (verb == "ottava") {
-            edit =
-                setBeatEffect(song, at, &BeatEffects::ottava, kindOf<Ottava>(verb, step.word(1)));
-        } else if (verb == "pedal") {
-            edit = setBeatEffect(song, at, &BeatEffects::pedal, kindOf<Pedal>(verb, step.word(1)));
-        } else if (verb == "breath") {
-            edit =
-                setBeatEffect(song, at, &BeatEffects::breath, kindOf<Breath>(verb, step.word(1)));
-        } else {
-            const std::string_view word = step.word(1);
-            if (word != "none" && word != "on") {
-                throw StepSyntaxError(std::format("{}: none, on, not {}", verb, word));
-            }
-            edit = setBeatEffect(song, at, &BeatEffects::slur, word == "on");
         }
-    } else if (verb == "slide-in") { // slide-in <from-below|from-above|none>: the caret's notes
-        edit = setSlideIn(song, session.caret(), kindOf<SlideIn>(verb, step.word(1)));
-    } else if (verb == "slide-out") { // slide-out <shift|legato|downwards|upwards|none>
-        edit = setSlideOut(song, session.caret(), kindOf<SlideOut>(verb, step.word(1)));
-    } else if (verb == "vibrato") { // vibrato <slight|wide|none>
-        edit = setVibrato(song, session.caret(), kindOf<Vibrato>(verb, step.word(1)));
-    } else if (verb == "accent") { // accent <accent|marcato|none>
-        edit = setAccent(song, session.caret(), kindOf<Accent>(verb, step.word(1)));
-    } else if (verb == "ornament") { // ornament <mordent|upper-mordent|turn|inverted-turn|none>
-        edit = setOrnament(song, session.caret(), kindOf<Ornament>(verb, step.word(1)));
-    } else if (verb == "fingering") {
-        // fingering <finger...> (ADR-0093): one per note from the lowest up, or
-        // one for all; 1-5 from the thumb, or t and 1-4 on a fretted instrument.
-        const bool fretted =
-            song.track(session.caret().track).instrument().kind == InstrumentKind::Fretted;
-        std::vector<Finger> fingers;
-        for (std::size_t i = 1; i == 1 || step.has(i); ++i) {
-            const std::string_view word = step.word(i);
-            const std::optional<Finger> finger =
-                word == "none" ? std::optional(Finger::None) : fingerOfText(word, fretted);
-            if (!finger) {
-                throw StepSyntaxError(std::format("not a finger: {}", word));
-            }
-            fingers.push_back(*finger);
+        return makeTuningChange(song, change);
+    }
+    const Staff& staff = song.track(what.track).staff(what.staff);
+    if (!notes.empty()) {
+        auto tuning = Tuning::preset(notes);
+        if (!tuning) {
+            tuning = Tuning::parse(notes);
         }
-        edit = setFingering(song, session.caret(), fingers);
-    } else if (verb == "pluck") { // pluck <p|i|m|a|c|none> (ADR-0093)
-        const std::string_view word = step.word(1);
-        const std::optional<Finger> finger =
-            word == "none" ? std::optional(Finger::None) : pluckOfText(word);
-        if (!finger) {
-            throw StepSyntaxError(std::format("not a plucking finger: {}", word));
+        if (!tuning) {
+            throw StepSyntaxError(std::format("not a tuning: {}", notes));
         }
-        edit = setPluck(song, session.caret(), *finger);
-    } else if (verb == "trill") { // trill <on|semitones|none> [16|32|64] (ADR-0090)
-        const std::string_view what = step.word(1);
-        const NoteValue speed = step.has(2) ? trillSpeed(step.word(2)) : NoteValue::ThirtySecond;
-        if (what == "none") {
-            edit = setTrill(song, session.caret(), Trill{});
-        } else if (what == "on") { // to the next step of the key
-            edit = setTrillToNextStep(song, session.caret(), speed);
-        } else {
-            const int semitones = step.number<int>(1);
-            if (semitones == 0 || std::abs(semitones) > Trill::kMaxSemitones) {
-                throw StepSyntaxError(
-                    std::format("trill: on, none or 1 to {} semitones up or down, not {}",
-                                Trill::kMaxSemitones, what));
-            }
-            edit =
-                setTrill(song, session.caret(),
-                         Trill{.semitones = static_cast<std::int8_t>(semitones), .speed = speed});
-        }
-    } else if (verb == "harmonic") { // harmonic <natural|artificial|pinch|tapped|semi|none>
-        edit = setHarmonic(song, session.caret(), kindOf<HarmonicKind>(verb, step.word(1)));
-    } else if (verb == "chord") { // chord <name> | chord none: the caret's beat (ADR-0080)
-        const std::string name = step.rest(1);
-        edit = setChordSymbol(song, session.caret(), name == "none" ? std::string() : name);
-    } else if (verb == "clef") { // clef <name>: from the caret's measure on (ADR-0087)
-        // Drums keep their clef.
-        edit = setClef(song, session.caret(), kindOf<Clef>(verb, step.word(1), Clef::Percussion));
-    } else if (verb == "simile") { // simile 1 | simile 2 | simile none: measure repeat (ADR-0102)
-        edit = setMeasureRepeat(song, session.caret(), step.word(1) == "none" ? 0 : step.index(1));
-    } else if (verb == "text") { // text <words> | text none: above the caret's beat (ADR-0081)
-        const std::string text = step.rest(1);
-        edit = setBeatText(song, session.caret(), text == "none" ? std::string() : text);
-    } else if (verb == "room") { // room <spaces> | room none: before the caret's beat (ADR-0152)
-        int quarters = 0;
-        if (step.word(1) != "none") {
-            const double spaces = step.decimal(1);
-            const double scaled = spaces * 4.0;
-            if (std::trunc(scaled) != scaled || scaled < Beat::kMinRoom ||
-                scaled > Beat::kMaxRoom) {
-                throw StepSyntaxError(
-                    std::format("room: a multiple of 0.25 from {} to {}, or none, not {}",
-                                Beat::kMinRoom / 4.0, Beat::kMaxRoom / 4.0, step.word(1)));
-            }
-            quarters = static_cast<int>(scaled);
-        }
-        edit = setRoom(song, session.caret(), quarters);
-    } else if (verb == "lyrics") { // lyrics <verse> <measure> <text> | lyrics <verse> none
-        const std::size_t verse = step.index(1);
-        if (verse >= kMaxVerses) {
-            throw StepSyntaxError(std::format("lyrics: verse {} past the {}th", verse, kMaxVerses));
-        }
-        const bool none = step.word(2) == "none" && !step.has(3);
-        VerseEntry typed = setVerse(song, session.caret(), verse, none ? 0 : step.index(2),
-                                    none ? std::string() : step.rawRest(3));
-        if (typed.leftover > 0) {
-            std::cerr << std::format(
-                "warning: lyrics: {} syllable(s) after the last note dropped\n", typed.leftover);
-        }
-        edit = std::move(typed.entry);
-    } else if (verb == "grace") { // grace <semitones> [duration] [on] | grace none
-        if (step.word(1) == "none") {
-            edit = removeGraceNotes(song, session.caret());
-        } else {
-            Duration duration(NoteValue::Eighth);
-            bool onBeat = false;
-            for (std::size_t i = 2; step.has(i); ++i) {
-                if (step.word(i) == "on") {
-                    onBeat = true;
-                } else {
-                    duration = step.duration(i);
-                }
-            }
-            edit = addGraceNote(song, session.caret(), step.number<int>(1), duration, onBeat);
-        }
-    } else if (verb == "dynamic") { // dynamic <ppp..fff>: from the caret to the next change
-        const std::string_view name = step.word(1);
-        const std::optional<Dynamic> dynamic = parseName<Dynamic>(name);
-        if (!dynamic) {
-            throw StepSyntaxError(std::format("not a dynamic: {}", name));
-        }
-        edit = setDynamic(song, session.caret(), *dynamic);
+        what.tuning = *tuning;
+    } else if (staff.tuning()) {
+        what.tuning = *staff.tuning(); // only the capo changes
     } else {
-        return false;
+        throw std::invalid_argument("the staff has no strings");
     }
-    const EntryResult entered = session.enter(doc, std::move(edit));
-    if (entered.refused == Refusal::NothingAtCaret) {
-        // As the app's keys: nothing happens, and the step goes on (ADR-0123).
-        std::cerr << std::format("warning: {}: {}\n", verb, nameOf(*entered.refused));
-    } else if (entered.refused) {
-        throw std::runtime_error(std::format("refused: {}", nameOf(*entered.refused)));
+    what.capo = capo.value_or(staff.capo());
+    return makeRetune(song, what);
+}
+
+// note <track> <measure> <string> <fret> <duration>
+std::unique_ptr<Command> noteStep(const Song& song, const Step& step) {
+    const std::size_t track = step.index(1);
+    // Under the tuning in force in the measure (ADR-0201).
+    const Note note = song.track(track).staff(0).frettedNoteAt(step.index(2), step.number<int>(3),
+                                                               step.number<int>(4));
+    const Duration duration = step.duration(5);
+    return editMeasure(song, track, step.index(2), [&](Measure& measure) {
+        measure.voices[0].beats.push_back(Beat{.duration = duration, .notes = {note}});
+    });
+}
+
+// rest <track> <measure> <duration>
+std::unique_ptr<Command> restStep(const Song& song, const Step& step) {
+    const Duration duration = step.duration(3);
+    return editMeasure(song, step.index(1), step.index(2), [&](Measure& measure) {
+        measure.voices[0].beats.push_back(Beat{.duration = duration, .notes = {}});
+    });
+}
+
+// fill <track> <measure>
+std::unique_ptr<Command> fillStep(const Song& song, const Step& step) {
+    const std::size_t measure = step.index(2);
+    const TimeSignature time = song.measureHeader(measure).timeSignature;
+    return editMeasure(song, step.index(1), measure, [&](Measure& content) {
+        if (!fillWithRests(content.voices[0], time)) {
+            throw std::runtime_error("the voice cannot be completed with rests");
+        }
+    });
+}
+
+// transpose <semitones> [measures <m> <n>] [tracks <t>...]
+std::unique_ptr<Command> transposeStep(const Song& song, const Step& step) {
+    Transposition what{.semitones = step.number<int>(1)};
+    for (std::size_t i = 2; step.has(i);) {
+        if (step.word(i) == "measures") {
+            what.first = step.index(i + 1);
+            what.count = step.index(i + 2);
+            i += 3;
+        } else if (step.word(i) == "tracks") {
+            for (++i; step.has(i) && step.word(i) != "measures"; ++i) {
+                what.tracks.push_back(step.index(i));
+            }
+            if (what.tracks.empty()) {
+                throw StepSyntaxError("transpose: tracks needs at least one track");
+            }
+        } else {
+            throw StepSyntaxError(
+                std::format("transpose: expected measures or tracks: {}", step.word(i)));
+        }
+    }
+    return makeTranspose(song, what);
+}
+
+// ---- Steps that read what the run carries -------------------------------------
+// The clipboard, the songs open beside the one edited, the music font, and
+// what a step reports (StepState). Each returns the edit it makes, if any.
+
+// lock-breaks [<first> <last>] [track <n>] (ADR-0152): locks the system breaks
+// of the range where the song's layout settings put them, laying the song out
+// with the run's music font first: the track as notation and tablature, or
+// every track.
+std::unique_ptr<Command> lockBreaksStep(const Song& song, const Step& step, StepState& state) {
+    const auto [first, last, scope] = breakRangeOf(song, step);
+    std::vector<std::size_t> tracks;
+    if (scope.track) {
+        tracks.push_back(*scope.track);
+    } else {
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            tracks.push_back(t);
+        }
+    }
+    if (tracks.empty()) {
+        throw std::invalid_argument("lock-breaks: the song has no tracks to lay out");
+    }
+    if (state.fontMetadata.empty()) {
+        throw std::invalid_argument("lock-breaks: no music font to lay the song out with");
+    }
+    const auto font = notation::EngravingFont::fromMetadataFile(state.fontMetadata);
+    if (!font) {
+        throw std::runtime_error(std::format("lock-breaks: {}", font.error().message));
+    }
+    const std::vector<notation::StaffSelection> staves =
+        notation::selectTracks(song, tracks, notation::TrackView::Both);
+    const std::vector<notation::DisplayList> pages =
+        notation::layoutPages(song, staves, *font, notation::pageOptions(song.layoutSettings()));
+    const MeasureLayouts& current = song.measureLayouts(scope);
+    const auto breaks = notation::lockedBreaks(
+        pages, first, last + 1, current ? std::span(*current) : std::span<const MeasureLayout>{});
+    return changeBreaks(song, scope, breaks, "Lock system breaks");
+}
+
+// reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]
+// (ADR-0152): reports what it cleared.
+std::unique_ptr<Command> resetLayoutStep(const Song& song, const Step& step, StepState& state) {
+    const std::size_t first = step.index(1);
+    const std::size_t last = step.index(2);
+    const std::string_view what = step.word(3);
+    LayoutParts parts;
+    if (what == "room") {
+        parts.room = true;
+    } else if (what == "spacing") {
+        parts.spacing = true;
+    } else if (what == "breaks") {
+        parts.breaks = true;
+    } else if (what == "all") {
+        parts = LayoutParts::all();
+    } else {
+        throw StepSyntaxError(
+            std::format("reset-layout: room, spacing, breaks or all, not {}", what));
+    }
+    const LayoutScope scope = scopeAt(step, 4);
+    if (first > last || last >= song.measureCount()) {
+        throw std::out_of_range(std::format("reset-layout: no measures {} to {}", first, last));
+    }
+    state.cleared = layoutAdjustmentCount(song, scope, first, last + 1, parts);
+    return resetLayout(song, scope, first, last + 1, parts);
+}
+
+// fill-rests <track> <first> [last]: reports how many voices it filled.
+std::unique_ptr<Command> fillRestsStep(const Song& song, const Step& step, StepState& state) {
+    const std::size_t track = step.index(1);
+    const std::size_t first = step.index(2);
+    const std::size_t last = step.has(3) ? step.index(3) : first;
+    if (first > last || last >= song.measureCount()) {
+        throw std::out_of_range(std::format("fill-rests: no measures {} to {}", first, last));
+    }
+    RestFill fill = fillRests(song, track, first, last + 1);
+    state.restsFilled = StepState::RestsFilled{.filled = fill.filled, .left = fill.left};
+    return std::move(fill.command);
+}
+
+// copy <m> <n> [track <t> [<count>]] [from <song>]: into the run's clipboard,
+// from the song or one open beside it; no edit.
+std::unique_ptr<Command> copyStep(const Song& song, const Step& step, StepState& state) {
+    // Read in order, so a step missing both names the first.
+    const std::size_t first = step.index(1);
+    const std::size_t count = step.index(2);
+    std::size_t track = 0;
+    std::size_t tracks = 0; // every track
+    const Song* source = &song;
+    for (std::size_t i = 3; step.has(i);) {
+        if (step.word(i) == "track") {
+            track = step.index(i + 1);
+            tracks = 1;
+            i += 2;
+            if (step.has(i) && step.word(i) != "from") {
+                tracks = step.index(i++);
+            }
+        } else if (step.word(i) == "from") {
+            const std::size_t number = step.index(i + 1);
+            if (number == 0 || number > state.sources.size()) {
+                throw std::out_of_range(
+                    std::format("copy: no song {} open beside it ({} with --from)", number,
+                                state.sources.size()));
+            }
+            source = &state.sources[number - 1];
+            i += 2;
+        } else {
+            throw StepSyntaxError(std::format("copy: expected track or from: {}", step.word(i)));
+        }
+    }
+    state.clipboard = copyMeasures(*source, first, count, track, tracks);
+    return nullptr;
+}
+
+// paste <m> [track <t>] [insert]: what the last copy step copied.
+std::unique_ptr<Command> pasteStep(const Song& song, const Step& step, StepState& state) {
+    std::size_t track = 0;
+    PasteMode mode = PasteMode::Replace;
+    for (std::size_t i = 2; step.has(i); ++i) {
+        if (step.word(i) == "track") {
+            track = step.index(++i);
+        } else if (step.word(i) == "insert") {
+            mode = PasteMode::Insert;
+        } else {
+            throw StepSyntaxError(std::format("paste: expected track or insert: {}", step.word(i)));
+        }
+    }
+    return makePaste(song, state.clipboard, step.index(1), track, mode);
+}
+
+// fretting [measures <m> <n>] [tracks <t>...]: reports how many notes it moved
+// and how the hand moved before and after (ADR-0196).
+std::unique_ptr<Command> frettingStep(const Song& song, const Step& step, StepState& state) {
+    Fretting what;
+    for (std::size_t i = 1; step.has(i);) {
+        if (step.word(i) == "measures") {
+            what.first = step.index(i + 1);
+            what.count = step.index(i + 2);
+            i += 3;
+        } else if (step.word(i) == "tracks") {
+            for (++i; step.has(i) && step.word(i) != "measures"; ++i) {
+                what.tracks.push_back(step.index(i));
+            }
+            if (what.tracks.empty()) {
+                throw StepSyntaxError("fretting: tracks needs at least one track");
+            }
+        } else {
+            throw StepSyntaxError(
+                std::format("fretting: expected measures or tracks: {}", step.word(i)));
+        }
+    }
+    FrettingResult fretted = chooseFrets(song, what);
+    state.fretted = StepState::Fretted{
+        .moved = fretted.moves.size(), .before = fretted.before, .after = fretted.after};
+    return std::move(fretted.command);
+}
+
+// ---- Steps that change the session ------------------------------------------
+// Keyboard entry across steps (ADR-0021): the caret, its voice, the input
+// duration and the typing mode, in the session the app's keys use (ADR-0127).
+
+// right, left, up, down, next-measure and previous-measure.
+template <CaretMove Move>
+void moveStep(Document& doc, EditSession& session, const Step& /*step*/) {
+    const Song& song = doc.song();
+    requireCaret(song, session);
+    session.move(song, Move);
+}
+
+// caret <track> <measure> <beat> [string]
+void caretStep(Document& doc, EditSession& session, const Step& step) {
+    const Song& song = doc.song();
+    const Caret wanted{.track = step.index(1),
+                       .measure = step.index(2),
+                       .beat = step.index(3),
+                       .string = step.has(4) ? step.number<int>(4) : 1};
+    if (clampCaret(song, wanted) != wanted) {
+        throw std::out_of_range("the song has no such caret position");
+    }
+    session.place(song, wanted);
+}
+
+// voice <1..4>: where typing goes from now on
+void voiceStep(Document& doc, EditSession& session, const Step& step) {
+    const Song& song = doc.song();
+    const int voice = step.number<int>(1);
+    if (voice < 1 || voice > static_cast<int>(Measure::kMaxVoices)) {
+        throw StepSyntaxError(std::format("voice: 1 to {}, not {}", Measure::kMaxVoices, voice));
+    }
+    requireCaret(song, session);
+    session.setVoice(song, static_cast<std::size_t>(voice - 1));
+}
+
+// typing <insert|overwrite>: what typing a note does on a beat
+void typingStep(Document& /*doc*/, EditSession& session, const Step& step) {
+    const std::string_view mode = step.word(1);
+    if (mode != "insert" && mode != "overwrite") {
+        throw StepSyntaxError(std::format("typing: expected insert or overwrite, got {}", mode));
+    }
+    session.setTyping(mode == "insert" ? TypingMode::Insert : TypingMode::Overwrite);
+}
+
+// duration <d>
+void durationStep(Document& doc, EditSession& session, const Step& step) {
+    const Duration duration = step.duration(1);
+    requireCaret(doc.song(), session);
+    (void)session.setInput(doc, duration); // a beat takes any duration typing offers
+}
+
+// drum [key]: the caret's lane, or that piece's
+void drumStep(Document& doc, EditSession& session, const Step& step) {
+    if (step.has(1)) {
+        const int key = step.number<int>(1);
+        const auto pieces = drumPieces();
+        const auto found = std::ranges::find(pieces, key, &DrumPiece::key);
+        if (found == pieces.end()) {
+            throw std::out_of_range(std::format("drum: no lane for key {}", key));
+        }
+        Caret lane = session.caret();
+        lane.string = static_cast<int>(found - pieces.begin()) + 1;
+        (void)session.enter(doc, Entry{.command = nullptr, .caret = lane});
+    }
+    enterAtCaret(doc, session, toggleDrum(doc.song(), session.caret(), session.input()),
+                 step.verb());
+}
+
+// ---- Steps that read the caret ------------------------------------------------
+// Each returns what typing it at the session's caret enters (enterAtCaret()).
+
+Entry fretStep(const Song& song, const EditSession& session, const Step& step) {
+    return enterFret(song, session.caret(), step.number<int>(1), session.input(), session.typing());
+}
+
+// pitch <C..B>[octave] [add]
+Entry pitchStep(const Song& song, const EditSession& session, const Step& step) {
+    if (step.has(2) && step.word(2) != "add") {
+        throw StepSyntaxError(std::format("pitch: expected add, got {}", step.word(2)));
+    }
+    const PitchMode mode = step.has(2) ? PitchMode::AddToChord : PitchMode::Replace;
+    // With an octave, where it is written, as a click puts it (ADR-0200).
+    if (const std::optional<int> written = step.writtenNote(1)) {
+        return enterWritten(song, session.caret(), *written, session.input(), mode,
+                            session.typing());
+    }
+    return enterPitch(song, session.caret(), step.noteName(1), session.input(), mode,
+                      session.typing());
+}
+
+// shift <semitones>
+Entry shiftStep(const Song& song, const EditSession& session, const Step& step) {
+    return shiftPitch(song, session.caret(), step.number<int>(1));
+}
+
+// string <up|down>
+Entry stringStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string_view side = step.word(1);
+    if (side != "up" && side != "down") {
+        throw StepSyntaxError(std::format("string: expected up or down, got {}", side));
+    }
+    return moveToString(song, session.caret(),
+                        side == "up" ? CaretMove::StringUp : CaretMove::StringDown);
+}
+
+Entry deleteStep(const Song& song, const EditSession& session, const Step& /*step*/) {
+    return deleteAtCaret(song, session.caret());
+}
+
+Entry deleteBeatStep(const Song& song, const EditSession& session, const Step& /*step*/) {
+    return deleteBeat(song, session.caret());
+}
+
+Entry insertRestStep(const Song& song, const EditSession& session, const Step& /*step*/) {
+    return insertRest(song, session.caret(), session.input());
+}
+
+// effect <name>: toggled on the caret's notes
+Entry effectStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string_view name = step.word(1);
+    const std::optional<NoteEffect> effect = parseName<NoteEffect>(name);
+    if (!effect) {
+        throw StepSyntaxError(std::format("not an effect: {}", name));
+    }
+    return toggleEffect(song, session.caret(), *effect);
+}
+
+// bend <form> [cents]: on the caret's notes, a step by default
+Entry bendStep(const Song& song, const EditSession& session, const Step& step) {
+    constexpr int kFullStep = 200;
+    const std::string_view name = step.word(1);
+    const auto found =
+        std::ranges::find_if(kBendForms, [name](const auto& form) { return form.first == name; });
+    if (found == kBendForms.end()) {
+        throw StepSyntaxError(std::format("not a bend form: {}", name));
+    }
+    const int cents = step.has(2) ? step.number<int>(2) : kFullStep;
+    return setBend(song, session.caret(), bendCurve(found->second, cents));
+}
+
+// The beat effects: each step sets that effect of the caret's beat, its others
+// kept.
+
+// strum <down|up|none>
+Entry strumStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::strum,
+                         strokeDirection<Strum>(step.verb(), step.word(1)));
+}
+
+// pick <down|up|none>
+Entry pickStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::pickStroke,
+                         strokeDirection<PickStroke>(step.verb(), step.word(1)));
+}
+
+// tremolo <8|16|32|none>
+Entry tremoloStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::tremoloPicking,
+                         tremoloSpeed(step.word(1)));
+}
+
+// whammy <dive|dip|pre-dive|return|none> [cents]
+Entry whammyStep(const Song& song, const EditSession& session, const Step& step) {
+    constexpr int kStepDown = -200;
+    const std::string_view name = step.word(1);
+    const auto found =
+        std::ranges::find_if(kWhammyForms, [name](const auto& form) { return form.first == name; });
+    if (found == kWhammyForms.end()) {
+        throw StepSyntaxError(std::format("not a whammy-bar form: {}", name));
+    }
+    return setBeatEffect(song, session.caret(), &BeatEffects::whammyBar,
+                         whammyCurve(found->second, step.has(2) ? step.number<int>(2) : kStepDown));
+}
+
+// bass <tap|slap|pop|none>
+Entry bassStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::bassTechnique,
+                         kindOf<BassTechnique>(step.verb(), step.word(1)));
+}
+
+// hairpin <crescendo|diminuendo|none>
+Entry hairpinStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::hairpin,
+                         kindOf<Hairpin>(step.verb(), step.word(1)));
+}
+
+// fermata <short|normal|long|none>
+Entry fermataStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::fermata,
+                         kindOf<Fermata>(step.verb(), step.word(1)));
+}
+
+// slur <on|none>: to the next beat of its voice
+Entry slurStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string_view word = step.word(1);
+    if (word != "none" && word != "on") {
+        throw StepSyntaxError(std::format("{}: none, on, not {}", step.verb(), word));
+    }
+    return setBeatEffect(song, session.caret(), &BeatEffects::slur, word == "on");
+}
+
+// ottava <8va|8vb|15ma|15mb|none> (ADR-0089)
+Entry ottavaStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::ottava,
+                         kindOf<Ottava>(step.verb(), step.word(1)));
+}
+
+// pedal <down|change|none> (ADR-0092)
+Entry pedalStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::pedal,
+                         kindOf<Pedal>(step.verb(), step.word(1)));
+}
+
+// breath <comma|caesura|none>: after the beat (ADR-0095)
+Entry breathStep(const Song& song, const EditSession& session, const Step& step) {
+    return setBeatEffect(song, session.caret(), &BeatEffects::breath,
+                         kindOf<Breath>(step.verb(), step.word(1)));
+}
+
+// slide-in <from-below|from-above|none>: the caret's notes
+Entry slideInStep(const Song& song, const EditSession& session, const Step& step) {
+    return setSlideIn(song, session.caret(), kindOf<SlideIn>(step.verb(), step.word(1)));
+}
+
+// slide-out <shift|legato|downwards|upwards|none>
+Entry slideOutStep(const Song& song, const EditSession& session, const Step& step) {
+    return setSlideOut(song, session.caret(), kindOf<SlideOut>(step.verb(), step.word(1)));
+}
+
+// vibrato <slight|wide|none>
+Entry vibratoStep(const Song& song, const EditSession& session, const Step& step) {
+    return setVibrato(song, session.caret(), kindOf<Vibrato>(step.verb(), step.word(1)));
+}
+
+// accent <accent|marcato|none>
+Entry accentStep(const Song& song, const EditSession& session, const Step& step) {
+    return setAccent(song, session.caret(), kindOf<Accent>(step.verb(), step.word(1)));
+}
+
+// ornament <mordent|upper-mordent|turn|inverted-turn|none>
+Entry ornamentStep(const Song& song, const EditSession& session, const Step& step) {
+    return setOrnament(song, session.caret(), kindOf<Ornament>(step.verb(), step.word(1)));
+}
+
+// fingering <finger...> (ADR-0093): one per note from the lowest up, or one
+// for all; 1-5 from the thumb, or t and 1-4 on a fretted instrument.
+Entry fingeringStep(const Song& song, const EditSession& session, const Step& step) {
+    const bool fretted =
+        song.track(session.caret().track).instrument().kind == InstrumentKind::Fretted;
+    std::vector<Finger> fingers;
+    for (std::size_t i = 1; i == 1 || step.has(i); ++i) {
+        const std::string_view word = step.word(i);
+        const std::optional<Finger> finger =
+            word == "none" ? std::optional(Finger::None) : fingerOfText(word, fretted);
+        if (!finger) {
+            throw StepSyntaxError(std::format("not a finger: {}", word));
+        }
+        fingers.push_back(*finger);
+    }
+    return setFingering(song, session.caret(), fingers);
+}
+
+// pluck <p|i|m|a|c|none> (ADR-0093)
+Entry pluckStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string_view word = step.word(1);
+    const std::optional<Finger> finger =
+        word == "none" ? std::optional(Finger::None) : pluckOfText(word);
+    if (!finger) {
+        throw StepSyntaxError(std::format("not a plucking finger: {}", word));
+    }
+    return setPluck(song, session.caret(), *finger);
+}
+
+// trill <on|semitones|none> [16|32|64] (ADR-0090)
+Entry trillStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string_view what = step.word(1);
+    const NoteValue speed = step.has(2) ? trillSpeed(step.word(2)) : NoteValue::ThirtySecond;
+    if (what == "none") {
+        return setTrill(song, session.caret(), Trill{});
+    }
+    if (what == "on") { // to the next step of the key
+        return setTrillToNextStep(song, session.caret(), speed);
+    }
+    const int semitones = step.number<int>(1);
+    if (semitones == 0 || std::abs(semitones) > Trill::kMaxSemitones) {
+        throw StepSyntaxError(std::format("trill: on, none or 1 to {} semitones up or down, not {}",
+                                          Trill::kMaxSemitones, what));
+    }
+    return setTrill(song, session.caret(),
+                    Trill{.semitones = static_cast<std::int8_t>(semitones), .speed = speed});
+}
+
+// harmonic <natural|artificial|pinch|tapped|semi|none>
+Entry harmonicStep(const Song& song, const EditSession& session, const Step& step) {
+    return setHarmonic(song, session.caret(), kindOf<HarmonicKind>(step.verb(), step.word(1)));
+}
+
+// chord <name> | chord none: the caret's beat (ADR-0080)
+Entry chordStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string name = step.rest(1);
+    return setChordSymbol(song, session.caret(), name == "none" ? std::string() : name);
+}
+
+// clef <name>: from the caret's measure on (ADR-0087); drums keep their clef.
+Entry clefStep(const Song& song, const EditSession& session, const Step& step) {
+    return setClef(song, session.caret(),
+                   kindOf<Clef>(step.verb(), step.word(1), Clef::Percussion));
+}
+
+// simile 1 | simile 2 | simile none: measure repeat (ADR-0102)
+Entry simileStep(const Song& song, const EditSession& session, const Step& step) {
+    return setMeasureRepeat(song, session.caret(), step.word(1) == "none" ? 0 : step.index(1));
+}
+
+// text <words> | text none: above the caret's beat (ADR-0081)
+Entry textStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string text = step.rest(1);
+    return setBeatText(song, session.caret(), text == "none" ? std::string() : text);
+}
+
+// room <spaces> | room none: before the caret's beat (ADR-0152)
+Entry roomStep(const Song& song, const EditSession& session, const Step& step) {
+    int quarters = 0;
+    if (step.word(1) != "none") {
+        const double spaces = step.decimal(1);
+        const double scaled = spaces * 4.0;
+        if (std::trunc(scaled) != scaled || scaled < Beat::kMinRoom || scaled > Beat::kMaxRoom) {
+            throw StepSyntaxError(
+                std::format("room: a multiple of 0.25 from {} to {}, or none, not {}",
+                            Beat::kMinRoom / 4.0, Beat::kMaxRoom / 4.0, step.word(1)));
+        }
+        quarters = static_cast<int>(scaled);
+    }
+    return setRoom(song, session.caret(), quarters);
+}
+
+// lyrics <verse> <measure> <text> | lyrics <verse> none
+Entry lyricsStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::size_t verse = step.index(1);
+    if (verse >= kMaxVerses) {
+        throw StepSyntaxError(std::format("lyrics: verse {} past the {}th", verse, kMaxVerses));
+    }
+    const bool none = step.word(2) == "none" && !step.has(3);
+    VerseEntry typed = setVerse(song, session.caret(), verse, none ? 0 : step.index(2),
+                                none ? std::string() : step.rawRest(3));
+    if (typed.leftover > 0) {
+        std::cerr << std::format("warning: lyrics: {} syllable(s) after the last note dropped\n",
+                                 typed.leftover);
+    }
+    return std::move(typed.entry);
+}
+
+// grace <semitones> [duration] [on] | grace none
+Entry graceStep(const Song& song, const EditSession& session, const Step& step) {
+    if (step.word(1) == "none") {
+        return removeGraceNotes(song, session.caret());
+    }
+    Duration duration(NoteValue::Eighth);
+    bool onBeat = false;
+    for (std::size_t i = 2; step.has(i); ++i) {
+        if (step.word(i) == "on") {
+            onBeat = true;
+        } else {
+            duration = step.duration(i);
+        }
+    }
+    return addGraceNote(song, session.caret(), step.number<int>(1), duration, onBeat);
+}
+
+// dynamic <ppp..fff>: from the caret to the next change
+Entry dynamicStep(const Song& song, const EditSession& session, const Step& step) {
+    const std::string_view name = step.word(1);
+    const std::optional<Dynamic> dynamic = parseName<Dynamic>(name);
+    if (!dynamic) {
+        throw StepSyntaxError(std::format("not a dynamic: {}", name));
+    }
+    return setDynamic(song, session.caret(), *dynamic);
+}
+
+// ---- Steps that move through the undo history ---------------------------------
+
+void undoStep(Document& doc) {
+    doc.undo();
+}
+
+void redoStep(Document& doc) {
+    doc.redo();
+}
+
+void saveStep(Document& doc) {
+    doc.markSaved();
+}
+
+// ---- The declaration of every step (ADR-0218) -------------------------------
+
+// What a step reads besides its words is what its function is given, so each
+// kind of step has a function of its own shape:
+// - ReadsSong: the song; returns the edit the step makes, null for none.
+// - ReadsRun: the song and what the run carries (StepState: the clipboard,
+//   the songs open beside the one edited, the music font, the reports);
+//   returns the edit, null for none.
+// - ReadsCaret: the song and the session's caret, input duration and typing
+//   mode; returns what typing at the caret enters, which goes in as typing
+//   does (enterAtCaret()).
+// - ChangesSession: the document and the session, which it changes: the
+//   caret, the voice, the input duration, the typing mode.
+// - ChangesHistory: the document's undo history.
+using ReadsSong = std::unique_ptr<Command> (*)(const Song&, const Step&);
+using ReadsRun = std::unique_ptr<Command> (*)(const Song&, const Step&, StepState&);
+using ReadsCaret = Entry (*)(const Song&, const EditSession&, const Step&);
+using ChangesSession = void (*)(Document&, EditSession&, const Step&);
+using ChangesHistory = void (*)(Document&);
+
+// One step, declared once: its verb, the forms of it the help lists (the
+// second empty when it has one form) and the function that reads its words
+// and runs it.
+struct StepDeclaration {
+    std::string_view verb;
+    std::array<std::string_view, 2> forms{};
+    std::variant<ReadsSong, ReadsRun, ReadsCaret, ChangesSession, ChangesHistory> run;
+};
+
+// Every step, in the order the help lists them. A verb not declared here is
+// unknown.
+constexpr auto kSteps = std::to_array<StepDeclaration>({
+    {.verb = "add-track", .forms = {"add-track <preset> [at]"}, .run = &addTrackStep},
+    {.verb = "remove-track", .forms = {"remove-track <i>"}, .run = &removeTrackStep},
+    {.verb = "rename-track", .forms = {"rename-track <i> [name]"}, .run = &renameTrackStep},
+    {.verb = "program", .forms = {"program <track> <0..127>"}, .run = &programStep},
+    {.verb = "insert-measures", .forms = {"insert-measures <at> [n]"}, .run = &insertMeasuresStep},
+    {.verb = "append-measures", .forms = {"append-measures <n>"}, .run = &appendMeasuresStep},
+    {.verb = "remove-measures", .forms = {"remove-measures <at> [n]"}, .run = &removeMeasuresStep},
+    {.verb = "time", .forms = {"time <m> <N/D>"}, .run = &timeStep},
+    {.verb = "key", .forms = {"key <m> <key>"}, .run = &keyStep},
+    {.verb = "mix",
+     .forms = {"mix <track> <volume 0..1> <pan -1..1> [mute] [solo]"},
+     .run = &mixStep},
+    {.verb = "mix-change",
+     .forms = {"mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]"},
+     .run = &mixChangeStep},
+    {.verb = "tempo", .forms = {"tempo <bpm>"}, .run = &tempoStep},
+    {.verb = "tempo-from", .forms = {"tempo-from <m> <bpm|none>"}, .run = &tempoFromStep},
+    {.verb = "tempo-gradual", .forms = {"tempo-gradual <m> <on|off>"}, .run = &tempoGradualStep},
+    {.verb = "feel",
+     .forms = {"feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
+               "scottish-sixteenth>"},
+     .run = &feelStep},
+    {.verb = "sign",
+     .forms = {"sign <m> <segno|segno-segno|coda|double-coda|fine|to-coda|to-double-coda>...",
+               "sign <m> none"},
+     .run = &signStep},
+    {.verb = "jump",
+     .forms =
+         {"jump <m> <da-capo|dal-segno|dal-segno-segno|none> [al-fine|al-coda|al-double-coda]"},
+     .run = &jumpStep},
+    {.verb = "repeat",
+     .forms = {"repeat <m> [start] [end <times>]", "repeat <m> none"},
+     .run = &repeatStep},
+    {.verb = "ending", .forms = {"ending <m> <time>...", "ending <m> none"}, .run = &endingStep},
+    {.verb = "barline", .forms = {"barline <m> <double|single>"}, .run = &barlineStep},
+    {.verb = "section", .forms = {"section <m> [name]"}, .run = &sectionStep},
+    {.verb = "loop", .forms = {"loop <first> <last> <name>"}, .run = &loopStep},
+    {.verb = "unloop", .forms = {"unloop <name>"}, .run = &unloopStep},
+    {.verb = "break",
+     .forms = {"break <m> <system|page|keep|auto> [track <t>]"},
+     .run = &breakStep},
+    {.verb = "lock-breaks",
+     .forms = {"lock-breaks [<first> <last>] [track <t>]"},
+     .run = &lockBreaksStep},
+    {.verb = "unlock-breaks",
+     .forms = {"unlock-breaks [<first> <last>] [track <t>]"},
+     .run = &unlockBreaksStep},
+    {.verb = "measure-spacing",
+     .forms = {"measure-spacing <m> <percent 50..200|none> [track <t>]"},
+     .run = &measureSpacingStep},
+    {.verb = "reset-layout",
+     .forms = {"reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]"},
+     .run = &resetLayoutStep},
+    {.verb = "layout-settings",
+     .forms = {"layout-settings <key> <value>"},
+     .run = &layoutSettingsStep},
+    {.verb = "title", .forms = {"title <text>"}, .run = &titleStep},
+    {.verb = "credit",
+     .forms = {"credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> "
+               "[text]"},
+     .run = &creditStep},
+    {.verb = "tuning",
+     .forms = {"tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]"},
+     .run = &tuningStep},
+    {.verb = "note", .forms = {"note <track> <m> <string> <fret> <duration>"}, .run = &noteStep},
+    {.verb = "rest", .forms = {"rest <track> <m> <duration>"}, .run = &restStep},
+    {.verb = "fill", .forms = {"fill <track> <m>"}, .run = &fillStep},
+    {.verb = "fill-rests", .forms = {"fill-rests <track> <first> [last]"}, .run = &fillRestsStep},
+    {.verb = "copy",
+     .forms = {"copy <m> <n> [track <t> [<count>]] [from <song>]"},
+     .run = &copyStep},
+    {.verb = "paste", .forms = {"paste <m> [track <t>] [insert]"}, .run = &pasteStep},
+    {.verb = "transpose",
+     .forms = {"transpose <semitones> [measures <m> <n>] [tracks <t>...]"},
+     .run = &transposeStep},
+    {.verb = "fretting",
+     .forms = {"fretting [measures <m> <n>] [tracks <t>...]"},
+     .run = &frettingStep},
+    {.verb = "caret", .forms = {"caret <track> <m> <beat> [string]"}, .run = &caretStep},
+    {.verb = "voice", .forms = {"voice <1-4>"}, .run = &voiceStep},
+    {.verb = "right", .forms = {"right"}, .run = &moveStep<CaretMove::NextBeat>},
+    {.verb = "left", .forms = {"left"}, .run = &moveStep<CaretMove::PreviousBeat>},
+    {.verb = "up", .forms = {"up"}, .run = &moveStep<CaretMove::StringUp>},
+    {.verb = "down", .forms = {"down"}, .run = &moveStep<CaretMove::StringDown>},
+    {.verb = "next-measure", .forms = {"next-measure"}, .run = &moveStep<CaretMove::NextMeasure>},
+    {.verb = "previous-measure",
+     .forms = {"previous-measure"},
+     .run = &moveStep<CaretMove::PreviousMeasure>},
+    {.verb = "typing", .forms = {"typing <insert|overwrite>"}, .run = &typingStep},
+    {.verb = "fret", .forms = {"fret <n>"}, .run = &fretStep},
+    {.verb = "pitch", .forms = {"pitch <C..B>[octave] [add]"}, .run = &pitchStep},
+    {.verb = "shift", .forms = {"shift <semitones>"}, .run = &shiftStep},
+    {.verb = "string", .forms = {"string <up|down>"}, .run = &stringStep},
+    {.verb = "duration", .forms = {"duration <d>"}, .run = &durationStep},
+    {.verb = "delete", .forms = {"delete"}, .run = &deleteStep},
+    {.verb = "delete-beat", .forms = {"delete-beat"}, .run = &deleteBeatStep},
+    {.verb = "insert-rest", .forms = {"insert-rest"}, .run = &insertRestStep},
+    {.verb = "drum", .forms = {"drum [key]"}, .run = &drumStep},
+    {.verb = "effect", .forms = {"effect <name>"}, .run = &effectStep},
+    {.verb = "bend", .forms = {"bend <form> [cents]"}, .run = &bendStep},
+    {.verb = "strum", .forms = {"strum <down|up|none>"}, .run = &strumStep},
+    {.verb = "pick", .forms = {"pick <down|up|none>"}, .run = &pickStep},
+    {.verb = "tremolo", .forms = {"tremolo <8|16|32|none>"}, .run = &tremoloStep},
+    {.verb = "whammy",
+     .forms = {"whammy <dive|dip|pre-dive|return|none> [cents]"},
+     .run = &whammyStep},
+    {.verb = "bass", .forms = {"bass <tap|slap|pop|none>"}, .run = &bassStep},
+    {.verb = "grace",
+     .forms = {"grace <semitones> [duration] [on]", "grace none"},
+     .run = &graceStep},
+    {.verb = "dynamic", .forms = {"dynamic <ppp..fff>"}, .run = &dynamicStep},
+    {.verb = "hairpin", .forms = {"hairpin <crescendo|diminuendo|none>"}, .run = &hairpinStep},
+    {.verb = "fermata", .forms = {"fermata <short|normal|long|none>"}, .run = &fermataStep},
+    {.verb = "slur", .forms = {"slur <on|none>"}, .run = &slurStep},
+    {.verb = "ottava", .forms = {"ottava <8va|8vb|15ma|15mb|none>"}, .run = &ottavaStep},
+    {.verb = "pedal", .forms = {"pedal <down|change|none>"}, .run = &pedalStep},
+    {.verb = "breath", .forms = {"breath <comma|caesura|none>"}, .run = &breathStep},
+    {.verb = "chord", .forms = {"chord <name|none>"}, .run = &chordStep},
+    {.verb = "text", .forms = {"text <words|none>"}, .run = &textStep},
+    {.verb = "room", .forms = {"room <spaces|none>"}, .run = &roomStep},
+    {.verb = "lyrics",
+     .forms = {"lyrics <verse> <measure> <text>", "lyrics <verse> none"},
+     .run = &lyricsStep},
+    {.verb = "clef",
+     .forms = {"clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>"},
+     .run = &clefStep},
+    {.verb = "simile", .forms = {"simile <1|2|none>"}, .run = &simileStep},
+    {.verb = "slide-in", .forms = {"slide-in <from-below|from-above|none>"}, .run = &slideInStep},
+    {.verb = "slide-out",
+     .forms = {"slide-out <shift|legato|downwards|upwards|none>"},
+     .run = &slideOutStep},
+    {.verb = "vibrato", .forms = {"vibrato <slight|wide|none>"}, .run = &vibratoStep},
+    {.verb = "accent", .forms = {"accent <accent|marcato|none>"}, .run = &accentStep},
+    {.verb = "trill", .forms = {"trill <on|semitones|none> [16|32|64]"}, .run = &trillStep},
+    {.verb = "ornament",
+     .forms = {"ornament <mordent|upper-mordent|turn|inverted-turn|none>"},
+     .run = &ornamentStep},
+    {.verb = "fingering", .forms = {"fingering <1-5|t|none>..."}, .run = &fingeringStep},
+    {.verb = "pluck", .forms = {"pluck <p|i|m|a|c|none>"}, .run = &pluckStep},
+    {.verb = "harmonic",
+     .forms = {"harmonic <natural|artificial|pinch|tapped|semi|none>"},
+     .run = &harmonicStep},
+    {.verb = "undo", .forms = {"undo"}, .run = &undoStep},
+    {.verb = "redo", .forms = {"redo"}, .run = &redoStep},
+    {.verb = "save", .forms = {"save"}, .run = &saveStep},
+});
+
+// Whether `form` is a form of `verb`: its first word.
+constexpr bool formOf(std::string_view verb, std::string_view form) {
+    return form.starts_with(verb) && (form.size() == verb.size() || form[verb.size()] == ' ');
+}
+
+// Whether each verb is declared once, with at least one form, and every form
+// is one of its step's verb: a verb declared twice would never run its second
+// declaration, and a form of another verb would show in the help under it.
+constexpr bool declaredOnce() {
+    for (std::size_t i = 0; i < kSteps.size(); ++i) {
+        const StepDeclaration& step = kSteps[i];
+        if (step.verb.empty() || step.forms[0].empty()) {
+            return false;
+        }
+        for (const std::string_view form : step.forms) {
+            if (!form.empty() && !formOf(step.verb, form)) {
+                return false;
+            }
+        }
+        for (std::size_t j = 0; j < i; ++j) {
+            if (kSteps[j].verb == step.verb) {
+                return false;
+            }
+        }
     }
     return true;
 }
+static_assert(declaredOnce(), "each verb declared once, with forms of that verb");
 
-// A step's number as an int, the largest int for any larger one, which core
-// then rejects as out of range.
-int countOf(std::size_t number) {
-    return static_cast<int>(std::min<std::size_t>(number, std::numeric_limits<int>::max()));
+constexpr std::size_t formCount() {
+    std::size_t count = 0;
+    for (const StepDeclaration& step : kSteps) {
+        for (const std::string_view form : step.forms) {
+            if (!form.empty()) {
+                ++count;
+            }
+        }
+    }
+    return count;
 }
 
-// Runs `check`, a check core makes of what a step names: what it rejects makes
-// the step malformed, core's message following the step's verb.
-template <typename Check>
-auto checked(std::string_view verb, Check check) {
-    try {
-        return check();
-    } catch (const std::invalid_argument& error) {
-        throw StepSyntaxError(std::format("{}: {}", verb, error.what()));
+// The forms of every step, in the order of the declarations.
+constexpr auto allForms() {
+    std::array<std::string_view, formCount()> forms{};
+    std::size_t next = 0;
+    for (const StepDeclaration& step : kSteps) {
+        for (const std::string_view form : step.forms) {
+            if (!form.empty()) {
+                forms[next++] = form;
+            }
+        }
     }
+    return forms;
 }
 
-// The marks of a measure header (ADR-0123): sign <m> <segno|coda|fine|to-coda|
-// ...>... | none, jump <m> <da-capo|dal-segno|dal-segno-segno|none> [al-...],
-// repeat <m> [start] [end <times>] | none, ending <m> <time>... | none and
-// barline <m> double|single. Each gives the measure exactly what it names of
-// its group of marks, keeping the rest of the group; core checks the group and
-// names the change. Null when the measure has those marks already.
-std::unique_ptr<core::Command> markStep(const Song& song, const Step& step) {
-    using namespace core;
-    const std::string_view verb = step.verb();
-    const std::size_t measure = step.index(1);
-    const MeasureHeader& header = song.measureHeader(measure); // a missing measure first
-    if (verb == "sign") {
-        NavigationMarks marks = navigationOf(header);
-        marks.signs = {};
-        if (!step.has(2)) {
-            throw StepSyntaxError("sign: expected signs or none");
-        }
-        if (step.word(2) != "none" || step.has(3)) {
-            for (std::size_t i = 2; step.has(i); ++i) {
-                const std::optional<NavigationSign> sign = parseName<NavigationSign>(step.word(i));
-                if (!sign) {
-                    throw StepSyntaxError(std::format("not a sign: {}", step.word(i)));
-                }
-                marks.set(*sign, true);
-            }
-        }
-        return changeNavigation(song, measure, marks);
-    }
-    if (verb == "jump") {
-        NavigationMarks marks = navigationOf(header);
-        const std::optional<JumpTo> to = parseName<JumpTo>(step.word(2));
-        if (!to) {
-            throw StepSyntaxError(std::format("not a jump: {}", step.word(2)));
-        }
-        // The step names the whole jump: without al-... it plays to the end.
-        marks.jump = *to;
-        marks.jumpThen = JumpThen::End;
-        if (step.has(3)) {
-            const std::optional<JumpThen> then = parseName<JumpThen>(step.word(3));
-            if (!then || marks.jump == JumpTo::None || step.has(4)) {
-                throw StepSyntaxError(std::format("jump: not al-fine, al-coda or "
-                                                  "al-double-coda: {}",
-                                                  step.word(3)));
-            }
-            marks.jumpThen = *then;
-        }
-        return changeNavigation(song, measure, marks);
-    }
-    if (verb == "repeat") {
-        RepeatMarks marks = repeatsOf(header);
-        marks.start = false;
-        marks.times = 0;
-        if (!step.has(2)) {
-            throw StepSyntaxError("repeat: expected start, end <times> or none");
-        }
-        if (step.word(2) != "none" || step.has(3)) {
-            for (std::size_t i = 2; step.has(i); ++i) {
-                if (step.word(i) == "start") {
-                    marks.start = true;
-                } else if (step.word(i) == "end") {
-                    const int times = countOf(step.index(++i));
-                    checked(verb, [times] { checkRepeatTimes(times); });
-                    marks.times = times;
-                } else {
-                    throw StepSyntaxError(std::format("not a repeat: {}", step.word(i)));
-                }
-            }
-        }
-        return changeRepeats(song, measure, marks);
-    }
-    if (verb == "ending") {
-        RepeatMarks marks = repeatsOf(header);
-        marks.endings = 0;
-        if (step.word(2) != "none" || step.has(3)) {
-            for (std::size_t i = 2; step.has(i); ++i) {
-                const int time = countOf(step.index(i));
-                const std::uint8_t bit = checked(verb, [time] { return endingBit(time); });
-                marks.endings = static_cast<std::uint8_t>(marks.endings | bit);
-            }
-        }
-        return changeRepeats(song, measure, marks);
-    }
-    const std::string_view kind = step.word(2);
-    if ((kind != "double" && kind != "single") || step.has(3)) {
-        throw StepSyntaxError(std::format("barline: expected double or single, not {}", kind));
-    }
-    return changeBarline(song, measure, kind == "double");
-}
+constexpr auto kStepForms = allForms();
 
-// `state` carries the caret, what the last copy step copied, the songs open
-// beside it (copied from with `from`), the music font the steps that lay
-// the song out use and what reset-layout cleared.
-void runParsedStep(Document& doc, const Step& step, StepState& state) {
-    using namespace core;
-    MeasureClip& clipboard = state.clipboard;
-    EditSession& session = state.session;
-    const std::filesystem::path& fontMetadata = state.fontMetadata;
-    const std::span<const core::Song> sources = state.sources;
-    const Song& song = doc.song();
-    const std::string_view verb = step.verb();
-    if (!knownVerb(verb)) {
-        throw StepSyntaxError(std::format("unknown step: {}", verb));
-    }
+// Gives a declared step's function what its kind reads, then makes the edit it
+// returns, enters what it types at the caret, or lets it change the session or
+// the history itself.
+struct RunDeclared {
+    Document& doc;
+    const Step& step;
+    StepState& state;
 
-    if (runEntryStep(doc, step, session)) {
-        return;
+    void operator()(ReadsSong run) const { execute(run(doc.song(), step)); }
+    void operator()(ReadsRun run) const { execute(run(doc.song(), step, state)); }
+    void operator()(ReadsCaret run) const {
+        enterAtCaret(doc, state.session, run(doc.song(), state.session, step), step.verb());
     }
-    if (verb == "undo") {
-        doc.undo();
-    } else if (verb == "redo") {
-        doc.redo();
-    } else if (verb == "save") {
-        doc.markSaved();
-    } else if (verb == "add-track") {
-        const auto* preset = findInstrumentPreset(step.word(1));
-        if (preset == nullptr) {
-            throw StepSyntaxError(std::format("unknown instrument preset: {}", step.word(1)));
-        }
-        const std::size_t at = step.has(2) ? step.index(2) : song.trackCount();
-        doc.execute(std::make_unique<InsertTrack>(at, Track::fromPreset(*preset)));
-    } else if (verb == "remove-track") {
-        doc.execute(std::make_unique<RemoveTrack>(step.index(1)));
-    } else if (verb == "insert-measures") {
-        const std::size_t count = step.has(2) ? step.index(2) : 1;
-        doc.execute(std::make_unique<InsertMeasures>(step.index(1), count));
-    } else if (verb == "append-measures") {
-        doc.execute(std::make_unique<InsertMeasures>(song.measureCount(), step.index(1)));
-    } else if (verb == "remove-measures") {
-        const std::size_t count = step.has(2) ? step.index(2) : 1;
-        doc.execute(std::make_unique<RemoveMeasures>(step.index(1), count));
-    } else if (verb == "time" || verb == "key") {
-        // From the measure until the next change of that signature.
-        const std::size_t measure = step.index(1);
-        std::unique_ptr<Command> change;
-        if (verb == "time") {
-            const auto time = TimeSignature::parse(step.word(2));
-            if (!time) {
-                throw StepSyntaxError(std::format("not a time signature: {}", step.word(2)));
-            }
-            change = changeTimeSignature(song, measure, *time);
-        } else {
-            const auto key = KeySignature::parse(step.rest(2));
-            if (!key) {
-                throw StepSyntaxError(std::format("not a key: {}", step.rest(2)));
-            }
-            change = changeKeySignature(song, measure, *key);
-        }
+    void operator()(ChangesSession run) const { run(doc, state.session, step); }
+    void operator()(ChangesHistory run) const { run(doc); }
+
+    void execute(std::unique_ptr<Command> change) const {
         if (change) {
             doc.execute(std::move(change));
         }
-    } else if (verb == "feel") { // feel <m> <none|eighth|sixteenth|dotted-...|scottish-...>
-        // From the measure until the next change of the feel (ADR-0104).
-        const std::size_t measure = step.index(1);
-        const std::optional<TripletFeel> feel = parseName<TripletFeel>(step.word(2));
-        if (!feel || step.has(3)) {
-            throw StepSyntaxError(std::format("not a triplet feel: {}", step.word(2)));
-        }
-        if (auto change = core::changeTripletFeel(song, measure, *feel)) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "rename-track") { // rename-track <track> [name]
-        const std::size_t track = step.index(1);
-        std::string name = step.has(2) ? step.rest(2) : std::string();
-        if (name != song.track(track).name()) {
-            doc.execute(std::make_unique<core::SetTrackName>(track, std::move(name)));
-        }
-    } else if (verb == "program") { // program <track> <0..127>: its sound (ADR-0206)
-        const std::size_t track = step.index(1);
-        const int program = step.number<int>(2);
-        if (step.has(3)) {
-            throw StepSyntaxError("program: a track and a program from 0 to 127");
-        }
-        if (program != song.track(track).instrument().midiProgram) {
-            doc.execute(std::make_unique<core::SetTrackProgram>(track, program));
-        }
-    } else if (verb == "mix") { // mix <track> <volume> <pan> [mute] [solo]
-        core::TrackMix mix{.volume = step.decimal(2), .pan = step.decimal(3)};
-        for (std::size_t i = 4; step.has(i); ++i) {
-            if (step.word(i) == "mute") {
-                mix.mute = true;
-            } else if (step.word(i) == "solo") {
-                mix.solo = true;
-            } else {
-                throw StepSyntaxError(std::format("mix: not mute or solo: {}", step.word(i)));
-            }
-        }
-        doc.execute(std::make_unique<core::SetTrackMix>(step.index(1), mix));
-    } else if (verb == "mix-change") {
-        // mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>]
-        // [gradual] (ADR-0191, ADR-0208): sets or removes the change of a
-        // parameter at a place.
-        const std::size_t track = step.index(1);
-        const std::size_t measure = step.index(2);
-        const std::optional<core::MixParameter> parameter =
-            parseName<core::MixParameter>(step.word(3));
-        if (!parameter) {
-            throw StepSyntaxError(
-                std::format("mix-change: not volume, pan or program: {}", step.word(3)));
-        }
-        const bool none = step.word(4) == "none";
-        const double value = none ? 0.0 : step.decimal(4);
-        Fraction offset;
-        bool gradual = false;
-        for (std::size_t i = 5; step.has(i); ++i) {
-            if (step.word(i) == "gradual" && !none) {
-                gradual = true;
-            } else if (step.word(i) == "at" && step.has(i + 1)) {
-                offset = wholeNotes(step.word(++i));
-            } else {
-                throw StepSyntaxError(
-                    std::format("mix-change: not at <n/d> or gradual: {}", step.word(i)));
-            }
-        }
-        if (auto change =
-                core::changeMix(song, track, measure, offset, *parameter,
-                                none ? std::nullopt : std::optional<double>(value), gradual)) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "tempo") { // what the first measure plays, as tempo-from 0 (ADR-0042)
-        if (auto change = core::changeTempo(song, 0, step.number<int>(1))) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "tempo-from") { // tempo-from <m> <bpm> | none
-        const std::size_t measure = step.index(1);
-        std::optional<double> bpm;
-        if (step.word(2) != "none") {
-            const int value = step.number<int>(2);
-            if (static_cast<double>(value) < Tempo::kMinBpm ||
-                static_cast<double>(value) > Tempo::kMaxBpm) {
-                throw StepSyntaxError(std::format("tempo-from: {} to {} beats per minute, not {}",
-                                                  Tempo::kMinBpm, Tempo::kMaxBpm, value));
-            }
-            bpm = value;
-        }
-        if (auto change = core::changeTempo(song, measure, bpm)) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "tempo-gradual") { // tempo-gradual <m> <on|off> (ADR-0082)
-        const std::size_t measure = step.index(1);
-        if (measure == 0) {
-            throw StepSyntaxError("tempo-gradual: the first measure plays at the song's tempo");
-        }
-        const std::string_view value = step.word(2);
-        if (value != "on" && value != "off") {
-            throw StepSyntaxError(std::format("tempo-gradual: on or off, not {}", value));
-        }
-        if (auto change = core::changeTempoGradual(song, measure, value == "on")) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "section") { // section <m> [name]: no name takes it off
-        const std::size_t measure = step.index(1);
-        if (measure >= song.measureCount()) {
-            throw std::out_of_range(std::format("section: no measure {}", measure));
-        }
-        if (auto change = core::changeSection(song, measure, step.has(2) ? step.rest(2) : "")) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "loop") { // loop <first> <last> <name>: a named loop (ADR-0197)
-        const std::size_t first = step.index(1);
-        const std::size_t last = step.index(2);
-        if (first > last || last >= song.measureCount()) {
-            throw std::out_of_range(std::format("loop: no measures {} to {}", first, last));
-        }
-        if (auto save =
-                core::saveLoop(song, {.name = step.rest(3), .first = first, .last = last})) {
-            doc.execute(std::move(save));
-        }
-    } else if (verb == "unloop") { // unloop <name>
-        const std::string name = step.rest(1);
-        auto remove = core::removeLoop(song, name);
-        if (!remove) {
-            throw std::out_of_range(std::format("unloop: no loop named {}", name));
-        }
-        doc.execute(std::move(remove));
-    } else if (verb == "break") { // break <m> <system|page|keep|auto> [track <t>] (ADR-0152)
-        const std::size_t measure = step.index(1);
-        const std::string_view name = step.word(2);
-        const std::optional<core::Break> kind = parseName<core::Break>(name);
-        if (!kind) {
-            throw StepSyntaxError(std::format("break: {}, not {}", choiceOf<core::Break>(), name));
-        }
-        const core::LayoutScope scope = scopeAt(step, 3);
-        if (measure >= song.measureCount()) {
-            throw std::out_of_range(std::format("break: no measure {}", measure));
-        }
-        const std::pair<std::size_t, core::Break> one{measure, *kind};
-        if (auto change = core::changeBreaks(song, scope, std::span(&one, 1))) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "measure-spacing") { // measure-spacing <m> <percent|none> [track <t>]
-        const std::size_t measure = step.index(1);
-        const unsigned percent = step.word(2) == "none" ? core::MeasureLayout::kDefaultSpacing
-                                                        : step.number<unsigned>(2);
-        if (percent < core::MeasureLayout::kMinSpacing ||
-            percent > core::MeasureLayout::kMaxSpacing) {
-            throw std::invalid_argument(std::format("measure-spacing: {} to {} percent, not {}",
-                                                    core::MeasureLayout::kMinSpacing,
-                                                    core::MeasureLayout::kMaxSpacing, percent));
-        }
-        const core::LayoutScope scope = scopeAt(step, 3);
-        if (measure >= song.measureCount()) {
-            throw std::out_of_range(std::format("measure-spacing: no measure {}", measure));
-        }
-        const std::pair<std::size_t, std::uint8_t> one{measure, static_cast<std::uint8_t>(percent)};
-        if (auto change = core::changeMeasureSpacing(song, scope, std::span(&one, 1))) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "reset-layout") {
-        // reset-layout <first> <last> <room|spacing|breaks|all> [track <t>] (ADR-0152)
-        const std::size_t first = step.index(1);
-        const std::size_t last = step.index(2);
-        const std::string_view what = step.word(3);
-        core::LayoutParts parts;
-        if (what == "room") {
-            parts.room = true;
-        } else if (what == "spacing") {
-            parts.spacing = true;
-        } else if (what == "breaks") {
-            parts.breaks = true;
-        } else if (what == "all") {
-            parts = core::LayoutParts::all();
-        } else {
-            throw StepSyntaxError(
-                std::format("reset-layout: room, spacing, breaks or all, not {}", what));
-        }
-        const core::LayoutScope scope = scopeAt(step, 4);
-        if (first > last || last >= song.measureCount()) {
-            throw std::out_of_range(std::format("reset-layout: no measures {} to {}", first, last));
-        }
-        state.cleared = core::layoutAdjustmentCount(song, scope, first, last + 1, parts);
-        if (auto change = core::resetLayout(song, scope, first, last + 1, parts)) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "lock-breaks" || verb == "unlock-breaks") { // (ADR-0152)
-        if (auto change = lockStep(song, step, verb == "lock-breaks", fontMetadata)) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "layout-settings") { // layout-settings <key> <value> (ADR-0153)
-        if (auto change = core::changeLayoutSettings(song, layoutSettingsStep(song, step))) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "title") {
-        SongInfo info = song.info();
-        info.title = step.rest(1);
-        doc.execute(std::make_unique<SetSongInfo>(std::move(info)));
-    } else if (verb == "credit") { // credit <line> [text]: no text clears the line
-        const std::string_view line = step.word(1);
-        const std::optional<Credit> credit = parseName<Credit>(line);
-        if (!credit) {
-            throw StepSyntaxError(std::format("credit: {}, not {}", choiceOf<Credit>(), line));
-        }
-        if (auto change = core::changeCredit(song, *credit, step.has(2) ? step.rest(2) : "")) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "note") { // note <track> <measure> <string> <fret> <duration>
-        const std::size_t track = step.index(1);
-        // Under the tuning in force in the measure (ADR-0201).
-        const Note note = song.track(track).staff(0).frettedNoteAt(
-            step.index(2), step.number<int>(3), step.number<int>(4));
-        const Duration duration = step.duration(5);
-        doc.execute(editMeasure(song, track, step.index(2), [&](Measure& measure) {
-            measure.voices[0].beats.push_back(Beat{.duration = duration, .notes = {note}});
-        }));
-    } else if (verb == "rest") { // rest <track> <measure> <duration>
-        const Duration duration = step.duration(3);
-        doc.execute(editMeasure(song, step.index(1), step.index(2), [&](Measure& measure) {
-            measure.voices[0].beats.push_back(Beat{.duration = duration, .notes = {}});
-        }));
-    } else if (verb == "fill") { // fill <track> <measure>
-        const std::size_t measure = step.index(2);
-        const TimeSignature time = song.measureHeader(measure).timeSignature;
-        doc.execute(editMeasure(song, step.index(1), measure, [&](Measure& content) {
-            if (!fillWithRests(content.voices[0], time)) {
-                throw std::runtime_error("the voice cannot be completed with rests");
-            }
-        }));
-    } else if (verb == "fill-rests") { // fill-rests <track> <first> [last]
-        const std::size_t track = step.index(1);
-        const std::size_t first = step.index(2);
-        const std::size_t last = step.has(3) ? step.index(3) : first;
-        if (first > last || last >= song.measureCount()) {
-            throw std::out_of_range(std::format("fill-rests: no measures {} to {}", first, last));
-        }
-        core::RestFill fill = core::fillRests(song, track, first, last + 1);
-        state.restsFilled = StepState::RestsFilled{.filled = fill.filled, .left = fill.left};
-        if (fill.command) {
-            doc.execute(std::move(fill.command));
-        }
-    } else if (verb == "copy") { // copy <m> <n> [track <t> [<count>]] [from <song>]
-        // Read in order, so a step missing both names the first.
-        const std::size_t first = step.index(1);
-        const std::size_t count = step.index(2);
-        std::size_t track = 0;
-        std::size_t tracks = 0; // every track
-        const Song* source = &song;
-        for (std::size_t i = 3; step.has(i);) {
-            if (step.word(i) == "track") {
-                track = step.index(i + 1);
-                tracks = 1;
-                i += 2;
-                if (step.has(i) && step.word(i) != "from") {
-                    tracks = step.index(i++);
-                }
-            } else if (step.word(i) == "from") {
-                const std::size_t number = step.index(i + 1);
-                if (number == 0 || number > sources.size()) {
-                    throw std::out_of_range(
-                        std::format("copy: no song {} open beside it ({} with --from)", number,
-                                    sources.size()));
-                }
-                source = &sources[number - 1];
-                i += 2;
-            } else {
-                throw StepSyntaxError(
-                    std::format("copy: expected track or from: {}", step.word(i)));
-            }
-        }
-        clipboard = copyMeasures(*source, first, count, track, tracks);
-    } else if (verb == "paste") { // paste <m> [track <t>] [insert]
-        std::size_t track = 0;
-        PasteMode mode = PasteMode::Replace;
-        for (std::size_t i = 2; step.has(i); ++i) {
-            if (step.word(i) == "track") {
-                track = step.index(++i);
-            } else if (step.word(i) == "insert") {
-                mode = PasteMode::Insert;
-            } else {
-                throw StepSyntaxError(
-                    std::format("paste: expected track or insert: {}", step.word(i)));
-            }
-        }
-        doc.execute(makePaste(song, clipboard, step.index(1), track, mode));
-    } else if (verb == "transpose") { // transpose <semitones> [measures <m> <n>] [tracks <t>...]
-        Transposition what{.semitones = step.number<int>(1)};
-        for (std::size_t i = 2; step.has(i);) {
-            if (step.word(i) == "measures") {
-                what.first = step.index(i + 1);
-                what.count = step.index(i + 2);
-                i += 3;
-            } else if (step.word(i) == "tracks") {
-                for (++i; step.has(i) && step.word(i) != "measures"; ++i) {
-                    what.tracks.push_back(step.index(i));
-                }
-                if (what.tracks.empty()) {
-                    throw StepSyntaxError("transpose: tracks needs at least one track");
-                }
-            } else {
-                throw StepSyntaxError(
-                    std::format("transpose: expected measures or tracks: {}", step.word(i)));
-            }
-        }
-        doc.execute(makeTranspose(song, what));
-    } else if (verb == "fretting") { // fretting [measures <m> <n>] [tracks <t>...]
-        core::Fretting what;
-        for (std::size_t i = 1; step.has(i);) {
-            if (step.word(i) == "measures") {
-                what.first = step.index(i + 1);
-                what.count = step.index(i + 2);
-                i += 3;
-            } else if (step.word(i) == "tracks") {
-                for (++i; step.has(i) && step.word(i) != "measures"; ++i) {
-                    what.tracks.push_back(step.index(i));
-                }
-                if (what.tracks.empty()) {
-                    throw StepSyntaxError("fretting: tracks needs at least one track");
-                }
-            } else {
-                throw StepSyntaxError(
-                    std::format("fretting: expected measures or tracks: {}", step.word(i)));
-            }
-        }
-        core::FrettingResult fretted = core::chooseFrets(song, what);
-        state.fretted = StepState::Fretted{
-            .moved = fretted.moves.size(), .before = fretted.before, .after = fretted.after};
-        if (fretted.command) {
-            doc.execute(std::move(fretted.command));
-        }
-    } else if (verb == "tuning") { // tuning <track> [<preset>|<notes>|none] [capo <n>]
-                                   //   [staff <s>] [from <m>] [frets]
-        Retuning what{.track = step.index(1)};
-        std::string notes;
-        std::optional<int> capo;
-        std::optional<std::size_t> from;
-        for (std::size_t i = 2; step.has(i); ++i) {
-            const std::string_view word = step.word(i);
-            if (word == "capo") {
-                capo = step.number<int>(++i);
-            } else if (word == "staff") {
-                what.staff = step.index(++i);
-            } else if (word == "from") {
-                from = step.index(++i);
-            } else if (word == "frets") {
-                what.keep = Retune::Frets;
-            } else {
-                notes += notes.empty() ? "" : " ";
-                notes += word;
-            }
-        }
-        if (from) { // a change from a measure on (ADR-0201)
-            if (capo) {
-                throw StepSyntaxError("a tuning change keeps the capo");
-            }
-            if (notes.empty()) {
-                throw StepSyntaxError("a tuning change needs a tuning, or none");
-            }
-            TuningChange change{
-                .track = what.track, .staff = what.staff, .measure = *from, .keep = what.keep};
-            if (notes != "none") {
-                change.tuning = Tuning::preset(notes);
-                if (!change.tuning) {
-                    change.tuning = Tuning::parse(notes);
-                }
-                if (!change.tuning) {
-                    throw StepSyntaxError(std::format("not a tuning: {}", notes));
-                }
-            }
-            if (auto command = makeTuningChange(song, change)) {
-                doc.execute(std::move(command));
-            }
-            return;
-        }
-        const Staff& staff = song.track(what.track).staff(what.staff);
-        if (!notes.empty()) {
-            auto tuning = Tuning::preset(notes);
-            if (!tuning) {
-                tuning = Tuning::parse(notes);
-            }
-            if (!tuning) {
-                throw StepSyntaxError(std::format("not a tuning: {}", notes));
-            }
-            what.tuning = *tuning;
-        } else if (staff.tuning()) {
-            what.tuning = *staff.tuning(); // only the capo changes
-        } else {
-            throw std::invalid_argument("the staff has no strings");
-        }
-        what.capo = capo.value_or(staff.capo());
-        if (auto change = makeRetune(song, what)) {
-            doc.execute(std::move(change));
-        }
-    } else if (verb == "sign" || verb == "jump" || verb == "repeat" || verb == "ending" ||
-               verb == "barline") {
-        if (auto change = markStep(song, step)) {
-            doc.execute(std::move(change));
-        }
-    } else {
-        throw StepSyntaxError(std::format("unknown step: {}", verb));
     }
-}
+};
 
 } // namespace
 
@@ -1408,7 +1715,12 @@ std::span<const std::string_view> stepForms() noexcept {
 }
 
 void runStep(core::Document& doc, std::string_view text, StepState& state) {
-    runParsedStep(doc, Step(text), state);
+    const Step step(text);
+    const auto declared = std::ranges::find(kSteps, step.verb(), &StepDeclaration::verb);
+    if (declared == kSteps.end()) {
+        throw StepSyntaxError(std::format("unknown step: {}", step.verb()));
+    }
+    std::visit(RunDeclared{.doc = doc, .step = step, .state = state}, declared->run);
     // Undo, removals and other edits can take the caret's beat away.
     state.session.songChanged(doc.song());
 }
