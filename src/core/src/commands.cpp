@@ -577,14 +577,14 @@ std::unique_ptr<Command> changeTripletFeel(const Song& song, std::size_t from, T
 
 std::unique_ptr<Command> changeTempo(const Song& song, std::size_t measure,
                                      std::optional<double> bpm) {
-    if (measure >= song.measureCount()) {
+    if (measure >= song.measureCount() && measure != 0) {
         throw std::out_of_range("Change tempo: no such measure");
     }
-    MeasureHeader header = song.measureHeader(measure);
     const auto atStart = [](const TempoChange& change) {
         return change.offset == Fraction{};
     };
-    if (measure == 0 && std::ranges::none_of(header.tempoChanges, atStart)) {
+    if (measure == 0 && (song.measureCount() == 0 ||
+                         std::ranges::none_of(song.measureHeader(0).tempoChanges, atStart))) {
         // The song's own tempo starts the first measure, which always has one
         // (ADR-0042); a new one counts in the beat it counts in.
         if (!bpm) {
@@ -596,6 +596,7 @@ std::unique_ptr<Command> changeTempo(const Song& song, std::size_t measure,
         }
         return std::make_unique<SetStartTempo>(tempo);
     }
+    MeasureHeader header = song.measureHeader(measure);
     // A new tempo stays gradual (ADR-0082).
     const bool gradual = std::ranges::any_of(header.tempoChanges, [](const TempoChange& change) {
         return change.offset == Fraction{} && change.gradual;

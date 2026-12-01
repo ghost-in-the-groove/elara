@@ -44,8 +44,8 @@ together.
 ## What is left to do
 
 - Small, and worth doing whatever is chosen:
-  - the song's tempo set through `changeTempo` at measure 0 in the app and
-    the CLI, with a test of the masked tempo (candidate 6);
+  - done: the song's tempo set through `changeTempo` at measure 0 in the app
+    and the CLI, with a test of the masked tempo (candidate 6);
   - characterization tests of the edit steps through `runStep` and
     `stepForms` (candidate 7);
   - a test that the PDF export lays out the same pages as the view

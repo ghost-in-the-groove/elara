@@ -1069,9 +1069,10 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
                                 none ? std::nullopt : std::optional<double>(value), gradual)) {
             doc.execute(std::move(change));
         }
-    } else if (verb == "tempo") { // the song's own tempo, in the beat it counts in
-        doc.execute(std::make_unique<SetStartTempo>(
-            Tempo(step.number<int>(1), song.startTempo().beatUnit())));
+    } else if (verb == "tempo") { // what the first measure plays, as tempo-from 0 (ADR-0042)
+        if (auto change = core::changeTempo(song, 0, step.number<int>(1))) {
+            doc.execute(std::move(change));
+        }
     } else if (verb == "tempo-from") { // tempo-from <m> <bpm> | none
         const std::size_t measure = step.index(1);
         std::optional<double> bpm;
