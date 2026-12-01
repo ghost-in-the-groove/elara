@@ -3,6 +3,51 @@
 Milestones from `docs/SCOPE.md`. Each task should fit in one working session and
 one pull request, with a test that proves it. Tick the box in the same PR.
 
+## Order of work
+
+The milestones below group the tasks by subject. Take the open ones in this
+order instead, set on 2026-12-01 when the piano roll, the effects, the rig and
+the chat joined 1.0: first what measures the app and what the new panels build
+on, then each task after the ones it needs, and the translations and the last
+checks at the end. Within a step, take the tasks in the order they have below.
+
+1. **Foundations**, before four large panels are added, so that each is
+   measured and built against the app as it is:
+   - the measurements still missing (Milestone 7: what the resource study of
+     2026-12-01 could not measure, what the measurement cannot see yet, the
+     start-up split), which give every later task its baseline;
+   - each step of `elara-cli edit` declared in one place (under the chat's
+     tool list), which the piano roll's gestures and the effects' steps need
+     as well;
+   - accessibility held by `app.smoke` (Milestone 7, the first part of
+     "Accessible"), so that the new panels are built to it;
+   - the resource study's findings of medium impact (Milestone 7), cheapest
+     first: UI-1 and IO-1, whose export queue the audio export uses too;
+     UI-2; AUDIO-1, before every track has a chain; LAYOUT-2; then LAYOUT-1,
+     LAYOUT-4 and LAYOUT-3, IO-4, AUDIO-4, START-1, PAINT-1 and PAINT-2, each
+     done or closed as its measurement shows.
+2. **Files**: export as audio (Milestone 4), its encoders chosen together with
+   the decoders the play-along needs, as one licence decision; text tablature
+   and MIDI guitars with one channel per string (Milestone 2).
+3. **The piano roll**, in its section's order, the lower panel first; then
+   export as MIDI as it sounds (Milestone 2), which plays each note's own
+   velocity and its played start and length once the model holds them; the
+   strip of panels at the right edge and "Simple first, deep on demand" (the
+   interface), each panel built to it; the fretboard and the keyboard
+   (Milestone 6), drawn from the same played notes.
+4. **Mixing effects** (Milestone 8), their chain in the lower panel beside the
+   piano roll and their parameters in its lanes; then **the guitar rig**
+   (Milestone 9), built on that chain and the saturation core.
+5. **Playing along with the song's recording** (Milestone 6), its sync points
+   in a lane of the lower panel, its decoders chosen in step 2.
+6. **The chat**, once the tools it drives cover the rest; its MCP library may
+   be tried earlier.
+7. **Before 1.0**: more languages and keys from other programs (Milestone 5),
+   once the new panels' strings and commands are in; the resource study's
+   findings of low impact; Guitar Pro and MusicXML files opened with nothing
+   lost; the screen-reader checks; the whole app measured again (Milestone 7).
+   Tasks marked "After 1.0" do not hold 1.0 back.
+
 ## Milestone 0 - Foundation
 
 - [x] Repository layout, contributor guide, ADRs, glossary
@@ -898,8 +943,14 @@ limits.
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of
           anything
-  - [ ] 1.0, once every open task before Milestone 10 is done and these checks
-        pass
+      - [ ] First, held by `app.smoke`: every control the window shows has an
+            accessible name and takes the keyboard's focus, and one that lacks
+            either fails the test, so that new panels keep it from their first
+            pull request
+      - [ ] Then checked by hand with a screen reader on each platform, and the
+            themes' contrast measured
+  - [ ] 1.0, once every open task before Milestone 10 not marked "After 1.0" is
+        done and these checks pass
 
 ## Milestone 8 - Mixing effects
 
@@ -1211,8 +1262,9 @@ task keeps to the limits of its first two.
         measured with `elara.py bench` beside `juce::dsp::Convolution`; if ours
         does not clearly win, JUCE's used behind an interface of Elara's own
         (ADR-0002)
-- [ ] A spring reverb (dispersive allpass chains), once patent US8391504 is
-      checked
+- [ ] After 1.0: a spring reverb (dispersive allpass chains), once patent
+      US8391504 is checked; it waits on that check, not on code, so 1.0 does
+      not wait on it
 
 ## The chat
 
