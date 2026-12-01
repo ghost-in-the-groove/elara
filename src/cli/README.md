@@ -27,7 +27,7 @@ elara-cli [--json] rests <N/D> <DURATION>...      # e.g. rests 6/8 8 -> 8 8 4.
 elara-cli [--json] new <FILE> [--title T] [--track PRESET]... [--measures 4] [--time 4/4]
                        [--key "C major"] [--tempo 120] [--force]
 elara-cli [--json] dump <FILE>                    # with --json: the whole model
-elara-cli [--json] import <FILE> [--out FILE.elara] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3
+elara-cli [--json] import <FILE> [--out FILE.elara] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
 elara-cli [--json] export <FILE.elara> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
 elara-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
 elara-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
@@ -86,9 +86,10 @@ asks for (a controller presses once until it goes below 64 again).
 later tests compare against; `warnings` says when a newer Elara saved the file,
 whose additions saving here leaves out (ADR-0139), which `edit --in` also says
 on stderr. `import --json` prints `{"file", "format", "out", "warnings",
-"song", "durationSeconds", "issues"}`, with `format` `musicxml`, `midi` or `guitarpro`:
-`warnings` lists what the file had that the model cannot hold yet (ADR-0007,
-ADR-0009); `--out` also saves the song as `.elara`. `export --json` writes
+"song", "durationSeconds", "issues"}`, with `format` `musicxml`, `midi`, `guitarpro`
+or `text`: `warnings` lists what the file had that the model cannot hold yet (ADR-0007,
+ADR-0009), and for text tablature what was guessed (ADR-0209); `--out` also saves the
+song as `.elara`. `export --json` writes
 MusicXML (compressed for `.mxl`) or MIDI and prints `{"file", "out", "format",
 "compressed", "bytes", "warnings"}`, where `warnings` lists what the format
 could not hold (ADR-0008, ADR-0009).

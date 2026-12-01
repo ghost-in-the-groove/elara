@@ -1,0 +1,203 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "Electric Guitar: rhythm guessed from the spacing (2 times, first in measure 1)",
+  "Electric Bass: staves with another tuning read as another track, from measure 1 (line 14)",
+  "Electric Bass: rhythm guessed from the spacing (2 times, first in measure 1)",
+  "no time signature written: 4/4 assumed"
+ ],
+ "song": {
+  "format": "elara",
+  "formatVersion": 1,
+  "generator": "Elara",
+  "info": {
+   "title": "Corpus Two Parts"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {
+    "repeatStart": true
+   },
+   {
+    "repeatTimes": 2
+   }
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "Eb2 Ab2 Db3 Gb3 Bb3 Eb4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "Gb3",
+            "string": 4,
+            "fret": 5
+           },
+           {
+            "pitch": "B2",
+            "string": 5,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "2.",
+          "notes": [
+           {
+            "pitch": "Ab3",
+            "string": 4,
+            "fret": 7
+           },
+           {
+            "pitch": "Db3",
+            "string": 5,
+            "fret": 5
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A3",
+            "string": 4,
+            "fret": 8
+           },
+           {
+            "pitch": "D3",
+            "string": 5,
+            "fret": 6
+           }
+          ]
+         },
+         {
+          "duration": "2.",
+          "notes": [
+           {
+            "pitch": "Ab3",
+            "string": 4,
+            "fret": 7
+           },
+           {
+            "pitch": "Db3",
+            "string": 5,
+            "fret": 5
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Electric Bass",
+    "instrument": {
+     "name": "Electric Bass",
+     "kind": "fretted",
+     "midiProgram": 33,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "bass-8vb",
+      "tuning": "Eb1 Ab1 Db2 Gb2",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E1",
+            "string": 4,
+            "fret": 1
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E1",
+            "string": 4,
+            "fret": 1
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "E1",
+            "string": 4,
+            "fret": 1
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G1",
+            "string": 4,
+            "fret": 4
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G1",
+            "string": 4,
+            "fret": 4
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "Gb1",
+            "string": 4,
+            "fret": 3
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 4,
+ "issues": []
+}

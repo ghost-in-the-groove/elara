@@ -1616,6 +1616,25 @@ add_test(NAME cli.export_rejects_guitar_pro
 set_tests_properties(cli.export_rejects_guitar_pro PROPERTIES
   FIXTURES_REQUIRED cli_imported WILL_FAIL TRUE)
 
+# Text tablature (ADR-0209): staves found among prose, every guess a warning.
+add_test(NAME cli.import_text_tab
+  COMMAND elara-cli --json import "${ELARA_CORPUS}/text/riff.txt")
+set_tests_properties(cli.import_text_tab PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"text\",\"out\":null,\"warnings\":\\[[^]]*\"no time signature written: 4/4 assumed\".*\"title\":\"Corpus Riff\"")
+add_test(NAME cli.import_text_tab_text
+  COMMAND elara-cli import "${ELARA_CORPUS}/text/rhythm-line.txt")
+set_tests_properties(cli.import_text_tab_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "imported [^\n]*rhythm-line\\.txt \\(text tablature\\).*warning: Electric Guitar: rhythm guessed from the spacing \\(measure 3\\)")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/no-staff.txt" "Only words here.\n---------------\n")
+add_test(NAME cli.import_text_tab_without_staff
+  COMMAND elara-cli import "${CMAKE_CURRENT_BINARY_DIR}/no-staff.txt")
+set_tests_properties(cli.import_text_tab_without_staff PROPERTIES
+  PASS_REGULAR_EXPRESSION "no-staff\\.txt: no tablature found")
+add_test(NAME cli.export_rejects_text_tab
+  COMMAND elara-cli export "${ELARA_CLI_IMPORTED}" "${CMAKE_CURRENT_BINARY_DIR}/out.txt")
+set_tests_properties(cli.export_rejects_text_tab PROPERTIES
+  FIXTURES_REQUIRED cli_imported WILL_FAIL TRUE)
+
 # Paths are UTF-8 on every platform (on Windows through the elara-cli manifest).
 set(_unicode_score "${CMAKE_CURRENT_BINARY_DIR}/canción-曲.musicxml")
 file(COPY_FILE "${ELARA_CORPUS}/musicxml/melody.musicxml" "${_unicode_score}" ONLY_IF_DIFFERENT)
@@ -1838,7 +1857,8 @@ file(GLOB _corpus_files CONFIGURE_DEPENDS
   "${ELARA_CORPUS}/midi/*.kar"
   "${ELARA_CORPUS}/gp/*.gp"
   "${ELARA_CORPUS}/gp/*.gp[345]"
-  "${ELARA_CORPUS}/gp/*.gpx")
+  "${ELARA_CORPUS}/gp/*.gpx"
+  "${ELARA_CORPUS}/text/*.txt")
 foreach(_file IN LISTS _corpus_files)
   file(RELATIVE_PATH _relative "${ELARA_CORPUS}" "${_file}")
   string(REGEX REPLACE "\.[^./]+$" "" _name "${_relative}")

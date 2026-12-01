@@ -4,6 +4,7 @@
 #include <elara/io/musicxml.hpp>
 #include <elara/io/native_format.hpp>
 #include <elara/io/open.hpp>
+#include <elara/io/text_tab.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,9 +17,9 @@ namespace elara::io {
 
 namespace {
 
-constexpr std::array<std::string_view, 13> kExtensions{
+constexpr std::array<std::string_view, 14> kExtensions{
     ".elara", ".musicxml", ".xml", ".mxl", ".mid", ".midi", ".smf",
-    ".kar",   ".gp",       ".gpx", ".gp5", ".gp4", ".gp3",
+    ".kar",   ".gp",       ".gpx", ".gp5", ".gp4", ".gp3",  ".txt",
 };
 
 bool among(std::string_view extension, std::initializer_list<std::string_view> names) {
@@ -43,6 +44,9 @@ std::expected<ImportResult, FormatError> openFile(const std::filesystem::path& p
     }
     if (among(extension, {".gp", ".gpx", ".gp5", ".gp4", ".gp3"})) {
         return importGuitarProFile(path);
+    }
+    if (extension == ".txt") {
+        return importTextTabFile(path);
     }
     return std::unexpected(FormatError{.message = "unsupported file type"});
 }
