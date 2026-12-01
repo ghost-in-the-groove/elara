@@ -377,7 +377,8 @@ TEST_CASE("WavFileWriter: dither adds up to one step of triangular noise", "[aud
         double sum = 0.0;
         double worst = 0.0;
         for (std::size_t i = 0; i < plain.size(); ++i) {
-            const double difference = (static_cast<double>(dithered[i]) - plain[i]) / step;
+            const double difference =
+                (static_cast<double>(dithered[i]) - static_cast<double>(plain[i])) / step;
             worst = std::max(worst, std::abs(difference));
             sum += difference;
             changed += difference != 0.0 ? 1 : 0;

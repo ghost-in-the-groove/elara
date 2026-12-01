@@ -567,10 +567,10 @@ std::expected<RenderRange, std::string> renderRange(const core::Song& song,
 
 // One file the render writes: the mix, or one track's stem.
 struct RenderedFile {
-    std::filesystem::path path;       // empty when nothing is written
-    std::optional<std::size_t> track; // the stem's track; none for the mix
-    std::string name;                 // the stem's track name
-    audio::RenderedAudio rendered;
+    std::filesystem::path path{};       // empty when nothing is written
+    std::optional<std::size_t> track{}; // the stem's track; none for the mix
+    std::string name{};                 // the stem's track name
+    audio::RenderedAudio rendered{};
 };
 
 int runRenderAudio(bool json, const RenderAudioOptions& options) {
