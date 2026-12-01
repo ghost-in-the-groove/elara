@@ -1240,6 +1240,9 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
             doc.execute(std::move(fill.command));
         }
     } else if (verb == "copy") { // copy <m> <n> [track <t> [<count>]] [from <song>]
+        // Read in order, so a step missing both names the first.
+        const std::size_t first = step.index(1);
+        const std::size_t count = step.index(2);
         std::size_t track = 0;
         std::size_t tracks = 0; // every track
         const Song* source = &song;
@@ -1265,7 +1268,7 @@ void runParsedStep(Document& doc, const Step& step, StepState& state) {
                     std::format("copy: expected track or from: {}", step.word(i)));
             }
         }
-        clipboard = copyMeasures(*source, step.index(1), step.index(2), track, tracks);
+        clipboard = copyMeasures(*source, first, count, track, tracks);
     } else if (verb == "paste") { // paste <m> [track <t>] [insert]
         std::size_t track = 0;
         PasteMode mode = PasteMode::Replace;
