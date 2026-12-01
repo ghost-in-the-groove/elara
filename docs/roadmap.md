@@ -874,7 +874,7 @@ limits.
       - [x] The `elara-cli` cases as data read by one runner, their output
             compared field by field with a reviewed file, so that a new case
             touches no CMakeLists (candidate 1, the one judged strong)
-      - [ ] The song's tempo set through `changeTempo` at measure 0, in the app
+      - [x] The song's tempo set through `changeTempo` at measure 0, in the app
             and in `elara-cli edit`, so that a tempo change starting the song
             no longer masks it (found while exploring candidate 6)
       - [ ] The steps of `elara-cli edit` held by characterization tests

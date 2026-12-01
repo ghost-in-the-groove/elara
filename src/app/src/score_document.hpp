@@ -408,7 +408,8 @@ public:
 
     /// The title as written in the song; empty when it has none.
     [[nodiscard]] QString songTitle() const;
-    /// The tempo at the start, in quarter notes per minute.
+    /// The tempo the first measure plays, in beats per minute of the beat the
+    /// song counts in there (ADR-0042); setTempo() changes it.
     [[nodiscard]] int tempo() const;
     /// The first measure's time and key signatures.
     [[nodiscard]] int timeNumerator() const;

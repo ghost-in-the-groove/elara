@@ -282,7 +282,7 @@ void printSongText(const core::Song& song) {
                              info.artist.empty() ? "" : " - " + info.artist, song.trackCount(),
                              song.measureCount(), static_cast<int>(seconds) / 60,
                              seconds - (static_cast<int>(seconds) / 60) * 60.0,
-                             song.startTempo().bpm());
+                             song.tempoAt(0).bpm());
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         const auto& track = song.track(t);
         std::cout << std::format("  track {}: {} ({} {})", t, track.name(), track.staffCount(),

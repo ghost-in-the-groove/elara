@@ -82,7 +82,7 @@ void printJson(const Document& doc, const StepState& state) {
     JsonWriter out;
     out.beginObject()
         .field("title", song.info().title)
-        .field("tempo", song.startTempo().bpm())
+        .field("tempo", song.tempoAt(0).bpm())
         .key("tracks");
     writeTracks(out, song);
     out.field("measureCount", song.measureCount()).key("measures");

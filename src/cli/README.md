@@ -214,7 +214,7 @@ pan -1 left to 1 right, ADR-0020), `mix-change <track> <m> <volume|pan|program>
 pan at that place, `at` whole notes into the measure, ADR-0191, or of the
 General MIDI program 0 to 127 the track plays from there, never gradual and
 not on drums, ADR-0208), `tempo <bpm>`, `tempo-from <m> <bpm>|none`
-(ADR-0042: on measure 0, as `tempo`, the song's tempo in the beat it counts in), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
+(ADR-0042: on measure 0, as `tempo`, the tempo the first measure plays, in the beat the song counts in: a change at its very start when it has one, as Guitar Pro files do, otherwise the song's own; `edit --json` reports it as `"tempo"`), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
 `title`, `subtitle`, `artist`, `album`, `words`, `music`, `copyright`,
 `transcriber` or `notes`; no text clears it, ADR-0059),
 `note <track> <m> <string> <fret> <duration>`, `rest <track> <m> <duration>`,

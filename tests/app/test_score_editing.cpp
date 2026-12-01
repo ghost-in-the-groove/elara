@@ -634,6 +634,35 @@ TEST_CASE("editing: the song's tempo keeps the beat it counts in") {
     CHECK(score.undoName() == QStringLiteral("Change tempo"));
 }
 
+TEST_CASE("editing: the song's tempo is the one its first measure plays") {
+    // ADR-0042: a change written at the very start of the first measure, as
+    // Guitar Pro files have, replaces the song's own tempo. The song pane
+    // shows that one and changes it, and the tempo it shows is no edit.
+    using elara::core::Tempo;
+    elara::core::Song song;
+    song.appendMeasures(2);
+    song.addTrack(elara::core::Track::fromPreset(*elara::core::findInstrumentPreset("piano")));
+    song.measureHeader(0).tempoChanges = {
+        elara::core::TempoChange{.offset = {}, .tempo = Tempo(90)}};
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString file = folder.filePath(QStringLiteral("changed-at-start.elara"));
+    elara::io::saveNative(song, std::filesystem::path(file.toStdU16String()));
+
+    ScoreDocument score;
+    score.open(QUrl::fromLocalFile(file));
+    REQUIRE(
+        settle([&] { return score.status() == ScoreDocument::Status::Ready && !score.busy(); }));
+    CHECK(score.tempo() == 90);
+    score.setTempo(90);
+    CHECK_FALSE(score.canUndo());
+    score.setTempo(100);
+    CHECK(score.song()->tempoAt(0) == Tempo(100));
+    CHECK(score.song()->startTempo() == song.startTempo());
+    CHECK(score.tempo() == 100);
+    CHECK(score.undoName() == QStringLiteral("Change tempo"));
+}
+
 // ---- The song's and the measures' edits, on each song the window opens ------
 
 TEST_CASE("editing: a credit, a track and a time signature are each one edit, undone and redone") {

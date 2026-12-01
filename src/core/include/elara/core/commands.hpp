@@ -385,9 +385,11 @@ private:
 /// in the measure stay. One undo step; null when nothing would change. The
 /// first measure plays at the song's own tempo unless a change starts it:
 /// there the edit sets the song's tempo, in the beat it counts in, and none
-/// changes nothing (ADR-0042). Throws std::out_of_range when the song has no
-/// measure `measure`, and std::invalid_argument for a bpm outside the range of
-/// Tempo.
+/// changes nothing (ADR-0042). Measure 0 is the song's tempo even before the
+/// song has measures, so the app's song pane and `elara-cli edit "tempo <bpm>"`
+/// set it here. Throws std::out_of_range when the song has no measure
+/// `measure` (beyond the first), and std::invalid_argument for a bpm outside
+/// the range of Tempo.
 [[nodiscard]] std::unique_ptr<Command> changeTempo(const Song& song, std::size_t measure,
                                                    std::optional<double> bpm);
 

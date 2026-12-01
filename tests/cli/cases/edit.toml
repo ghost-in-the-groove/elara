@@ -1193,6 +1193,17 @@ json_has = [
   '{"undo":{"count":3,"next":"Change tempo"}}',
 ]
 
+# A change at the very start of the first measure, as Guitar Pro files have and
+# as removing measure 0 leaves measure 1's, replaces the song's own tempo:
+# "tempo" changes that one, and reports it. The same tempo again is no edit.
+[[case]]
+name = 'edit_tempo_changes_what_the_first_measure_plays'
+run = '--json edit "add-track electric-guitar" "append-measures 3" "tempo-from 1 90" "remove-measures 0" "tempo 120" "tempo 120"'
+json_has = [
+  '{"tempo":120,"measures":[{"tempo":120},{"time":"4/4"}]}',
+  '{"undo":{"count":5,"next":"Change tempo"}}',
+]
+
 # Triplet feel (ADR-0104): swung eighths from measure 1, straight again in
 # measure 2; at quarter = 120 the second eighth starts after a third of a
 # second, saved, read back and played.
