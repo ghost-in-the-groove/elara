@@ -1954,7 +1954,7 @@ set_tests_properties(cli.sequence_exported_double_coda PROPERTIES
 add_test(NAME cli.sequence_events
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/musicxml/melody.musicxml" --notes --events)
 set_tests_properties(cli.sequence_events PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"duration\":8\\.4,.*\"notes\":\\[{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":0,\"start\":0,\"end\":0\\.6,\"key\":60,\"velocity\":80},.*\"events\":\\[{\"time\":0,\"kind\":\"on\",\"track\":0,\"key\":60,\"velocity\":80},{\"time\":0\\.6,\"kind\":\"off\",\"track\":0,\"key\":60,\"velocity\":0},{\"time\":0\\.6,\"kind\":\"on\",\"track\":0,\"key\":62,")
+  PASS_REGULAR_EXPRESSION "\"duration\":8\\.4,.*\"notes\":\\[{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":0,\"measure\":0,\"beat\":0,\"note\":0,\"start\":0,\"end\":0\\.6,\"key\":60,\"velocity\":80},.*\"events\":\\[{\"time\":0,\"kind\":\"on\",\"track\":0,\"key\":60,\"velocity\":80},{\"time\":0\\.6,\"kind\":\"off\",\"track\":0,\"key\":60,\"velocity\":0},{\"time\":0\\.6,\"kind\":\"on\",\"track\":0,\"key\":62,")
 # Articulations (ADR-0022): the palm mute, the natural harmonic that rings
 # until its string is struck again in the next pass, the accented dead note
 # (ff 112 + 16, at most 127) and the staccato note (half of the 0.75 s its
@@ -1998,7 +1998,7 @@ set_tests_properties(cli.render_audio_touches PROPERTIES
 add_test(NAME cli.sequence_hairpins
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/guitar-techniques.gp" --notes)
 set_tests_properties(cli.sequence_hairpins PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"start\":1.2,\"end\":1.8,\"key\":59,\"velocity\":80\},\{[^}]*\"start\":1.8,\"end\":6.9,\"key\":73,\"velocity\":88,.*\"pass\":5,\"start\":12.6,[^}]*\"velocity\":80\}.*\"pass\":5,\"start\":13.725,\"end\":14.1,\"key\":59,\"velocity\":68\}")
+  PASS_REGULAR_EXPRESSION "\"start\":1.2,\"end\":1.8,\"key\":59,\"velocity\":80\},\{[^}]*\"start\":1.8,\"end\":6.9,\"key\":73,\"velocity\":88,.*\"pass\":5,[^}]*\"start\":12.6,[^}]*\"velocity\":80\}.*\"pass\":5,[^}]*\"start\":13.725,\"end\":14.1,\"key\":59,\"velocity\":68\}")
 # Grace notes (ADR-0079): the thirty-second before the last beat of the Guitar
 # Pro 3 melody cuts the eighth before it short and the beat's open E is
 # hammered on from it; the eighth grace before the first beat of the last
@@ -2011,7 +2011,20 @@ set_tests_properties(cli.sequence_grace_before_beat PROPERTIES
 add_test(NAME cli.sequence_grace_on_measure_start
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/guitar-techniques.gp" --notes)
 set_tests_properties(cli.sequence_grace_on_measure_start PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"pass\":5,\"start\":12\\.6,\"end\":12\\.975,\"key\":59,\"velocity\":80\},\{[^}]*\"pass\":5,\"start\":12\\.975,\"end\":13\\.35,\"key\":57,")
+  PASS_REGULAR_EXPRESSION "\"pass\":5,\"measure\":2,\"beat\":0,\"grace\":0,\"note\":0,\"string\":4,\"start\":12\\.6,\"end\":12\\.975,\"key\":59,\"velocity\":80\},\{[^}]*\"pass\":5,\"measure\":2,\"beat\":0,\"note\":0,\"string\":4,\"start\":12\\.975,\"end\":13\\.35,\"key\":57,")
+# Each played note knows where it is written (ADR-0211): the palm-muted E on
+# the sixth string, struck in the first and the third pass of measure 1; the
+# hammer-on of the third beat, played without a new attack, at its own place
+# on the fifth string; a simile measure plays the notes of the measure it
+# repeats, which is where they are written.
+add_test(NAME cli.sequence_written_places
+  COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/guitar-techniques.gp" --notes)
+set_tests_properties(cli.sequence_written_places PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"notes\":\\[{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":0,\"measure\":0,\"beat\":0,\"note\":0,\"string\":6,\"start\":0,[^}]*},{[^}]*\"pass\":0,\"measure\":0,\"beat\":1,\"note\":0,\"string\":5,[^}]*},{[^}]*\"pass\":0,\"measure\":0,\"beat\":2,\"note\":0,\"string\":5,[^}]*\"struck\":false}.*{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":2,\"measure\":0,\"beat\":0,\"note\":0,\"string\":6,\"start\":5\\.1,")
+add_test(NAME cli.sequence_written_places_simile
+  COMMAND elara-cli sequence "${ELARA_CORPUS}/gp/simile.gp" --notes)
+set_tests_properties(cli.sequence_written_places_simile PROPERTIES
+  PASS_REGULAR_EXPRESSION "\n +2\\.000 +2\\.500  track 0 staff 0 voice 0  measure 1 beat 1 note 1 string 5  key  48 velocity  80\n")
 add_test(NAME cli.sequence_rejects_missing_file
   COMMAND elara-cli sequence "${ELARA_CORPUS}/missing.gp")
 set_tests_properties(cli.sequence_rejects_missing_file PROPERTIES WILL_FAIL TRUE)

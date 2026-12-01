@@ -247,6 +247,78 @@ TEST_CASE("Sequence: repeats play their measures again", "[audio][sequence]") {
     CHECK_THAT(notes[2].start, WithinAbs(4.0, kEpsilon));
 }
 
+TEST_CASE("Sequence: every played note knows where it is written", "[audio][sequence]") {
+    // ADR-0211: "pass measure.beat[ grace g].note[ string s]" for each played
+    // note, in the order they are played.
+    const auto places = [](const Sequence& sequence) {
+        std::vector<std::string> result;
+        for (const PlayedNote& played : sequence.notes()) {
+            result.push_back(std::format(
+                "{} {}.{}{}.{}{}", played.pass, played.measure, played.beat,
+                played.grace != 0 ? std::format(" grace {}", played.grace - 1) : std::string(),
+                played.note,
+                played.string != 0 ? std::format(" string {}", static_cast<int>(played.string))
+                                   : std::string()));
+        }
+        return result;
+    };
+    // The link costs a played note no room: it stays 64 bytes.
+    STATIC_REQUIRE(sizeof(PlayedNote) <= 64);
+
+    // Plain notes: a chord's notes by their place in the beat, not their pitch.
+    Song song = pianoSong(2);
+    voice(song, 0) = {beat(NoteValue::Quarter, {note(60)}), beat(NoteValue::Quarter),
+                      beat(NoteValue::Half, {note(67), note(64)})};
+    voice(song, 1) = {beat(NoteValue::Half, {note(62)}), beat(NoteValue::Half, {note(62)})};
+    CHECK(places(Sequence(song)) ==
+          std::vector<std::string>{"0 0.0.0", "0 0.2.1", "0 0.2.0", "1 1.0.0", "1 1.1.0"});
+
+    // A tied chain plays as one note, its first; repeats play the same notes
+    // again in another pass.
+    voice(song, 0) = {beat(NoteValue::Half), beat(NoteValue::Half, {note(60)})};
+    voice(song, 1) = {beat(NoteValue::Half, {note(60, true)}), beat(NoteValue::Half, {note(62)})};
+    CHECK(places(Sequence(song)) == std::vector<std::string>{"0 0.1.0", "1 1.1.0"});
+    song.measureHeader(0).repeatStart = true;
+    song.measureHeader(1).repeatTimes = 2;
+    CHECK(places(Sequence(song)) ==
+          std::vector<std::string>{"0 0.1.0", "1 1.1.0", "2 0.1.0", "3 1.1.0"});
+
+    // A measure repeat plays the notes written in the measure it repeats.
+    Song simile = pianoSong(2);
+    voice(simile, 0) = {beat(NoteValue::Whole, {note(60)})};
+    simile.track(0).staff(0).measure(1).repeat = elara::core::MeasureRepeat::One;
+    const Sequence repeated(simile);
+    REQUIRE(writtenOrder(repeated) == std::vector<std::size_t>{0, 1});
+    CHECK(places(repeated) == std::vector<std::string>{"0 0.0.0", "1 0.0.0"});
+
+    // Every attack of a trill (and of tremolo picking or an ornament) points
+    // at its one written note; a grace note at its place in the beat's graces.
+    Song ornamented = pianoSong(1);
+    Note trilled = note(64);
+    trilled.effects.trill = Trill{.semitones = 1, .speed = NoteValue::Eighth};
+    Beat graced = beat(NoteValue::Quarter, {note(60)});
+    graced.graces = {
+        elara::core::Grace{.duration = Duration(NoteValue::Sixteenth), .notes = {note(67)}},
+        elara::core::Grace{.duration = Duration(NoteValue::Sixteenth),
+                           .notes = {note(65), note(69)}}};
+    voice(ornamented, 0) = {beat(NoteValue::Half, {trilled}), beat(NoteValue::Quarter, {note(72)}),
+                            graced};
+    const Sequence trill(ornamented);
+    CHECK(keys(trill) == std::vector<int>{64, 65, 64, 65, 72, 67, 65, 69, 60});
+    CHECK(places(trill) == std::vector<std::string>{"0 0.0.0", "0 0.0.0", "0 0.0.0", "0 0.0.0",
+                                                    "0 0.1.0", "0 0.2 grace 0.0", "0 0.2 grace 1.0",
+                                                    "0 0.2 grace 1.1", "0 0.2.0"});
+
+    // On a fretted staff, each note's string; a strum strikes the notes of
+    // its beat in its own order, each still at its own place.
+    Song guitar = guitarSong(1);
+    voice(guitar, 0) = {beat(
+        NoteValue::Whole, {fretted(guitar, 4, 2), fretted(guitar, 6, 0), fretted(guitar, 5, 2)})};
+    voice(guitar, 0)[0].effects.strum = elara::core::Strum::Down;
+    CHECK(places(Sequence(guitar)) ==
+          std::vector<std::string>{"0 0.0.1 string 6", "0 0.0.2 string 5", "0 0.0.0 string 4"});
+}
+
 TEST_CASE("Sequence: the played measure at a time", "[audio][sequence]") {
     // |: 0 :| 1, two seconds each: played 0 (0-2 s), 0 (2-4 s), 1 (4-6 s).
     Song song = pianoSong(2);

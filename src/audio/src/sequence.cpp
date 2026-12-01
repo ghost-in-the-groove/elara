@@ -313,6 +313,7 @@ struct Articulation {
     std::size_t ornamentNotes = 0;
     const core::NoteEffects* effects = nullptr;
     const core::BeatEffects* beat = nullptr;
+    std::size_t measure = 0; // where the note is written: a measure repeat's source (ADR-0211)
 };
 
 // How long a note of written length `length` sounds: a quarter of it
@@ -596,15 +597,17 @@ Articulation articulationOf(const core::Song& song, const core::SoundingNote& so
     static const core::BeatEffects kGraceBeat{};
     const core::BeatEffects& beatEffects = sounding.grace == 0 ? beat.effects : kGraceBeat;
     const core::NoteEffects& effects = note.effects;
-    Articulation result{.key = sounding.key,
-                        .velocity = sounding.velocity,
-                        .staccato = effects.staccato,
-                        .staccatissimo = effects.staccatissimo,
-                        .tenuto = effects.tenuto,
-                        .letRing = effects.letRing,
-                        .string = note.position ? note.position->string : 0,
-                        .effects = &effects,
-                        .beat = &beatEffects};
+    Articulation result{
+        .key = sounding.key,
+        .velocity = sounding.velocity,
+        .staccato = effects.staccato,
+        .staccatissimo = effects.staccatissimo,
+        .tenuto = effects.tenuto,
+        .letRing = effects.letRing,
+        .string = note.position ? note.position->string : 0,
+        .effects = &effects,
+        .beat = &beatEffects,
+        .measure = core::repeatSource(song, track.staff(sounding.staff), sounding.measure)};
     if (effects.accent == core::Accent::Accent) {
         result.velocity += kDynamicStep;
     } else if (effects.accent == core::Accent::Marcato) {
@@ -855,16 +858,22 @@ Sequence::Sequence(const core::Song& song, SequenceOptions options)
             const core::SoundingNote& note = sounding[i];
             const Timing& timing = timings[i];
             const Articulation& articulation = articulations[i];
-            PlayedNote attack{.track = note.track,
-                              .staff = note.staff,
-                              .voice = note.voice,
-                              .pass = k,
+            // Every attack below points at the written note (ADR-0211).
+            PlayedNote attack{.track = static_cast<std::uint32_t>(note.track),
+                              .staff = static_cast<std::uint32_t>(note.staff),
+                              .voice = static_cast<std::uint32_t>(note.voice),
+                              .pass = static_cast<std::uint32_t>(k),
+                              .measure = static_cast<std::uint32_t>(articulation.measure),
+                              .beat = note.beat,
+                              .grace = note.grace,
+                              .note = note.note,
                               .start = base + timing.start,
                               .end = timing.crosses ? endAfter(k, timing.endOffset)
                                                     : base + timing.end,
                               .key = articulation.key,
                               .velocity = articulation.velocity,
-                              .touch = articulation.touch};
+                              .touch = articulation.touch,
+                              .string = static_cast<std::int8_t>(articulation.string)};
             letRing = letRing || articulation.letRing;
             moves = moves || articulation.moves;
             // A strum delays each string, by at most half the note (ADR-0025).

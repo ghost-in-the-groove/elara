@@ -25,6 +25,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -49,6 +50,37 @@ TEST_CASE("sequencer benchmarks", "[benchmark][audio]") {
     BENCHMARK("sequence the large song with every four measures repeated") {
         return elara::audio::Sequence(song).eventCount();
     };
+}
+
+// Not a timing: what a sequence of the large song holds, so that a change to a
+// played note's size shows up next to the model's (python scripts/elara.py
+// bench -- "[memory]"; ADR-0211).
+TEST_CASE("sequence memory footprint", "[benchmark][audio][memory]") {
+    using elara::audio::NoteEvent;
+    using elara::audio::PlayedMeasure;
+    using elara::audio::PlayedNote;
+    std::printf("sizeof: PlayedNote %zu, NoteEvent %zu, PlayedMeasure %zu\n", sizeof(PlayedNote),
+                sizeof(NoteEvent), sizeof(PlayedMeasure));
+    const auto print = [](const char* name, const elara::audio::Sequence& sequence) {
+        // Notes and measures by capacity, events by count.
+        const double notes =
+            static_cast<double>(sequence.notes().capacity() * sizeof(PlayedNote)) / 1e6;
+        const double events = static_cast<double>(sequence.eventCount() * sizeof(NoteEvent)) / 1e6;
+        const double measures =
+            static_cast<double>(sequence.measures().capacity() * sizeof(PlayedMeasure)) / 1e6;
+        std::printf("%s: %zu played notes %.1f MB, %zu events %.1f MB, %zu played measures "
+                    "%.2f MB: %.1f MB\n",
+                    name, sequence.notes().size(), notes, sequence.eventCount(), events,
+                    sequence.measures().size(), measures, notes + events + measures);
+    };
+    elara::core::Song song = elara::bench::largeSong();
+    print("large song", elara::audio::Sequence(song));
+    for (std::size_t m = 0; m < song.measureCount(); m += 4) {
+        song.measureHeader(m).repeatStart = true;
+        song.measureHeader(m + 3).repeatTimes = 2;
+    }
+    print("every four measures repeated", elara::audio::Sequence(song));
+    SUCCEED();
 }
 
 TEST_CASE("synthesizer benchmarks", "[benchmark][audio]") {
