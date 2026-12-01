@@ -42,9 +42,11 @@ and the app may not include `src/cli` (`CONTRIBUTING.md`,
      mode, returns what typing there enters; the dispatch enters it as the
      app's keys do, with the refusals of ADR-0180;
    - *changes the session*: the caret, the voice, the input duration, the
-     typing mode (ADR-0127);
+     typing mode (ADR-0127); `drum` also enters a drum note, at the lane it
+     moves the caret to, as the caret steps do;
    - *changes the history*: undo, redo, save.
-   A step cannot read what its kind is not given, and the compiler says so.
+   A step of the first three kinds cannot read what its kind is not given,
+   and the compiler says so; the last two are given the document itself.
 3. **The table stays in `elara_cli_steps`**, a library of `src/cli` that uses
    `elara_core` and `elara_notation` only. Not in core, which may not use
    notation, and whose model the steps drive from outside, as the CLI does.

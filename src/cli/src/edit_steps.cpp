@@ -1461,7 +1461,8 @@ void saveStep(Document& doc) {
 //   mode; returns what typing at the caret enters, which goes in as typing
 //   does (enterAtCaret()).
 // - ChangesSession: the document and the session, which it changes: the
-//   caret, the voice, the input duration, the typing mode.
+//   caret, the voice, the input duration, the typing mode. drum also enters a
+//   drum note, at the lane it moves the caret to, as the caret steps do.
 // - ChangesHistory: the document's undo history.
 using ReadsSong = std::unique_ptr<Command> (*)(const Song&, const Step&);
 using ReadsRun = std::unique_ptr<Command> (*)(const Song&, const Step&, StepState&);
