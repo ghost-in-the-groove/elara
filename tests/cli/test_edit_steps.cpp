@@ -270,12 +270,13 @@ TEST_CASE("Edit steps: each verb with no words after it fails or runs as it alwa
           "[cli][edit]") {
     // On a guitar track of two measures, the caret on its first beat: most
     // verbs miss their first word, a few miss a later one, the moves and some
-    // edits run, and three are rejected.
+    // edits run, and three are rejected. The same with every compiler: copy
+    // read its first two words as the arguments of one call, whose order C++
+    // leaves open, and named the second with MSVC and GCC, the first with Clang.
     const std::map<std::string_view, std::string_view> missingLater{
         {"mix", "mix: missing argument 2"},
         {"rest", "rest: missing argument 3"},
         {"fill", "fill: missing argument 2"},
-        {"copy", "copy: missing argument 2"},
     };
     const std::set<std::string_view> run{
         "unlock-breaks", "fretting",         "right",  "left",        "up",          "down",
