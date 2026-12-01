@@ -610,3 +610,123 @@ Memory is as before: nothing new is kept. In the `dev` (debug) build the
 first switch to "All tracks" of that song takes about 3.5 s, 3.1 s of it the
 layout itself, and switching back to a view already laid out (ADR-0175) about
 0.1 s; the `release` build is the one to judge speed by.
+
+## Amp captures
+
+What a Neural Amp Modeler capture costs, measured before Elara plays one
+(roadmap, Milestone 9; the reports it quotes are in `docs/effects-study.md`,
+section 10). `tools/nam-bench` is a standalone program, outside Elara's build,
+that plays `.nam` files through NeuralAmpModelerCore (MIT, commit `d3189ed`
+of 2026-11-10, after v0.6.0) as Elara would: float samples, the A2 fast path
+NeuralAmpModelerCore enables by default, fast tanh as its plugin does, MSVC
+`/O2` without `/arch:AVX2` like Elara's build. Its README says how to build
+and run it.
+
+**Models.** Processor and memory cost depend on the architecture, not on what
+the weights learnt, so `tools/nam-bench/make_models.py` writes one file per
+architecture with random weights, from the trainer's own configurations: the
+"A1" WaveNets Nano, Feather, Lite and Standard (trainer v0.12.3) and the A2
+sizes, A2-Lite (3 channels) and A2-Full (8 channels; both 23 layers; trainer
+v0.13.0). NeuralAmpModelerCore supports A2: it reads the new layer format,
+has a fast path for exactly these two shapes, and plays the trainer's packed
+file, both sizes in one `.nam` (a `SlimmableContainer`: Lite up to size 0.5,
+Full above), choosing one with `SetSlimmableSize`. Since v0.13.0 the trainer
+trains only that pair; the A1 sizes are no longer offered. The core's own
+example models (`wavenet_a1_standard.nam`, a packed `A2.nam`) cost the same
+as the generated files of the same architecture, within the noise.
+
+**Machine and method.** Intel Core Ultra 7 255H laptop (6 performance cores,
+8 efficient, 2 low-power efficient; 16 threads), 31 GB RAM, Windows 11 Pro
+(26200), MSVC 19.44. One thread pinned to one performance core at high
+priority, as an audio thread runs; 48 kHz; each figure is the minimum over 60
+repetitions of one second of audio (a plucked low E struck every half
+second, about -18 dBFS), after one second of warm-up; load and prepare times
+are the minimum of 10. "44.1 kHz" is a 44.1 kHz song played through the
+capture: 128-sample blocks resampled to 48 kHz, the model, and back, with
+r8brain-free-src 6.5 (MIT; `CDSPResampler24`, 2 % transition band). Memory
+and allocations come from the same program linked to the debug C runtime,
+whose allocation hook sees every `malloc` and `new`.
+
+**Noise.** Three other large C++ builds shared the machine. Run A (13:44,
+total processor load 80 to 86 %) and run B (13:49, 35 to 48 % when it
+started, 87 % when it ended) disagree by up to 1.5x on the larger models (a
+Standard at 128 samples: 11.1 % against 8.0 %), because an all-core load
+lowers the clock of every core of a laptop. Within a run the median is 10 to
+50 % above the minimum. The table gives run B's minimums: upper bounds for an
+idle machine, good to about 20 %. Block size changes nothing beyond that
+noise. An efficient core (logical processor 15, end of run B) gave figures
+10 to 25 % above these, steadier from one repetition to the next.
+
+Percentage of one core, minimum, 48 kHz unless said; files as compact JSON,
+then deflated as in a zip; memory held by a model prepared for 512-sample
+blocks.
+
+| Model | Weights | File | 64 | 128 | 256 | 512 | 44.1 kHz | Load; prepare | Held |
+|---|---|---|---|---|---|---|---|---|---|
+| A1 Nano | 842 | 18 KiB; 8 KiB | 2.4 % | 2.1 % | 2.0 % | 2.2 % | 2.5 % | 0.7; 1.9 ms | 0.88 MiB |
+| A1 Feather | 3,026 | 64 KiB; 29 KiB | 3.2 % | 2.8 % | 2.8 % | 3.3 % | 3.3 % | 1.9; 3.7 ms | 1.74 MiB |
+| A1 Lite | 6,554 | 138 KiB; 60 KiB | 4.6 % | 4.9 % | 5.8 % | 5.5 % | 4.9 % | 3.1; 5.4 ms | 2.61 MiB |
+| A1 Standard | 13,802 | 290 KiB; 125 KiB | 7.6 % | 8.0 % | 7.7 % | 7.9 % | 7.9 % | 6.6; 8.4 ms | 3.93 MiB |
+| A2-Lite | 1,871 | 42 KiB; 18 KiB | 1.7 % | 1.9 % | 1.6 % | 1.5 % | 1.7 % | 1.0; 2.6 ms | 0.49 MiB |
+| A2-Full | 12,146 | 258 KiB; 110 KiB | 6.8 % | 8.0 % | 6.4 % | 7.9 % | 8.5 % | 4.8; 9.4 ms | 1.32 MiB |
+| A2 packed, playing Full | 14,017 | 300 KiB; 128 KiB | 7.5 % | 6.1 % | 7.9 % | 8.8 % | 8.2 % | 14.4; 14.4 ms | 1.33 MiB |
+| A2 packed, playing Lite (run A) | | | 2.4 % | 2.3 % | 2.5 % | 2.5 % | 2.7 % | 20.2 ms with the switch | |
+| the two resamplers alone | | | | | | | 0.23 % | | |
+
+Medians at 128 samples, run B: Nano 2.2 %, Feather 4.6 %, Lite 7.7 %,
+Standard 9.4 %, A2-Lite 2.1 %, A2-Full 9.9 %. The core's example `A2.nam` is
+664 KiB because it is written indented, and 141 KiB deflated: what a package
+carries is the deflated size.
+
+What it shows:
+
+- The reports hold for the Standard (about 8 %) and overstate the small A1
+  sizes (a Feather 3 % rather than 4, a Nano 2 % rather than 3). A2-Full
+  costs what a Standard does, not a fraction of it; A2-Lite is the cheapest
+  model of all, a quarter of a Full. Whether it sounds as good as a Standard
+  is the trainer's claim, not measured here.
+- Resampling a 44.1 kHz song around a capture adds about 0.25 % of a core per
+  track; the capture runs on 48,000 samples a second either way, so its own
+  cost does not change. Captures are never oversampled.
+- Loading takes 1 to 15 ms and preparing (`Reset`, which prewarms) 2 to 15 ms:
+  longer than a 64-sample buffer (1.3 ms), so both belong on a worker thread,
+  and neither is long enough for the interface to show progress.
+- A prepared model holds 0.5 to 4 MiB, far more than its weights (a
+  Standard's are 54 KiB): the rest are the buffers `Reset` sizes, larger in
+  the A1 models with their 512-sample dilations.
+- **Allocation.** Once `Reset(sampleRate, maxBufferSize)` has run, `process()`
+  made no allocation and no free, in every architecture, at every block size,
+  and with the varying block lengths a resampler hands it, as long as none is
+  longer than `maxBufferSize`. The code agrees: `Reset` sizes every buffer
+  (`SetMaxBufferSize`) and prewarms; `process()` writes into them. Loading
+  (`get_dsp`), `Reset` and `SetSlimmableSize` allocate, and the packed
+  container's `SetSlimmableSize` takes a `std::mutex` and resets the size it
+  switches to: all three belong off the audio thread. The container's
+  `process()` reads one atomic index. The other slimmable kind,
+  `SlimmableWavenet`, swaps in its new network inside `process()` through a
+  `std::atomic<std::shared_ptr>` (a lock in MSVC's library) and frees the old
+  one there; Elara should not play it until that changes.
+
+**Recommendation** (ADR-0212). Include captures as the trainer now writes
+them, A2-Lite and A2-Full in one file, and play the Lite by default: about 2 %
+of a core a track, so eight captured guitars take about 15 % of one core,
+against about 65 % on Full. The rig's face shows no size; one door deeper a
+capture has "Quality: Automatic, Light, Full". Automatic plays Full on as many
+tracks as fit a processor budget, timed once on the player's own machine, and
+Light on the rest; rendering to a file always plays Full; a choice the player
+makes stays with the song. Shipping A1 sizes as well would add files for no
+gain, and the trainer no longer makes them. Package cost: about 128 KiB
+deflated per included capture with both sizes (18 KiB for a Lite alone), so
+five captures add 0.6 MiB to a 68 MiB package.
+
+**Captures that could be shipped.** None found is published as CC0 or CC-BY:
+
+| Candidate | Author | Licence | Size | Use |
+|---|---|---|---|---|
+| [NeuralAmpModelerCore `example_models`](https://github.com/sdatkinson/NeuralAmpModelerCore/tree/main/example_models) | Steven Atkinson | MIT, with the code | `A2.nam` 141 KiB deflated | test files, amp unnamed: only with the author's word on what they are |
+| [pelennor2170/NAM_models](https://github.com/pelennor2170/NAM_models) | members of the NAM Facebook group, each named in the file name | GPL-3.0, as the collector states | a 36 MiB repository, mostly A1 Standards | GPL-3.0 can go with AGPL-3.0, but each author should confirm it |
+| [TONE3000](https://www.tone3000.com) | thousands of creators | none: its [sharing policy](https://www.tone3000.com/policy) names no licence for captures | | only with a creator's written CC-BY or CC0 grant |
+| Captures made for Elara | the project | CC0 | about 128 KiB each | the trainer (MIT) on amps the project can reamp |
+
+The likely path is a few captures made for Elara, or asked of TONE3000
+creators under CC-BY, each with its author and licence shown.
