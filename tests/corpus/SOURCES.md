@@ -68,3 +68,14 @@ pseudo-random sequence, not a recording.
 | `drums.mid` | Channel 10 at 96 ticks per quarter note with short drum-machine notes: crash, closed and open hi-hat, snare and kick on the hands' and feet's voices, pedal hi-hat |
 | `band-format0.mid` | Format 0 with three channels becoming three tracks named by program (fingered bass, steel guitar, flute); 3/4 then 6/8; B-flat major spelling; triplet eighths; a tempo change; a lyric on the flute, the highest of the notes it starts with |
 | `karaoke.kar` | A karaoke file (format 1): the "@KMIDI KARAOKE FILE" mark; a track of words in text events after a header whose "@T" lines give the title and artist; words parted by spaces, with "\" and "/" starting a paragraph and a line; the words sung by the melody track, not the piano under it |
+
+## Text tablature (`text/`)
+
+Written by hand the way tabs are typed on the web (ADR-0209): staves among
+prose, made for these tests, not copied from any tab site.
+
+| File | Exercises |
+|---|---|
+| `riff.txt` | Title, artist and transcriber labels; "Standard tuning, 100 bpm" on one line; a separator line of dashes that is not a staff; two six-string staves with their letters; a PM line with its dashes over the first measure; a hammer-on, a bend and release, vibrato; chord names over both staves; "x2" under the first staff with no repeat start (repeated from its first measure, reported); no time signature (4/4, reported); the rhythm from the spacing (reported) |
+| `rhythm-line.txt` | "Tuning: Drop D" over a staff without letters, a capo, "Time: 3/4" and a tempo; a rhythm line of quarters and eighths over two measures, and a third measure without one (its rhythm guessed, reported) |
+| `two-parts.txt` | A guitar tuned a half step down, its letters written with flats, between `||*` and `*||` repeat signs; a four-string bass after it, also a half step down, read as a second track from measure 1 (reported) |

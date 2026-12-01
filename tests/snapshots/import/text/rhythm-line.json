@@ -1,0 +1,144 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "Electric Guitar: rhythm guessed from the spacing (measure 3)"
+ ],
+ "song": {
+  "format": "elara",
+  "formatVersion": 1,
+  "generator": "Elara",
+  "info": {
+   "title": "Corpus Waltz",
+   "artist": "Ghost in the Groove"
+  },
+  "tempo": {
+   "bpm": 84
+  },
+  "measures": [
+   {
+    "timeSignature": "3/4"
+   },
+   {
+    "timeSignature": "3/4"
+   },
+   {
+    "timeSignature": "3/4"
+   }
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "D2 A2 D3 G3 B3 E4",
+      "capo": 2,
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E2",
+            "string": 6,
+            "fret": 0
+           }
+          ]
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "F#2",
+            "string": 6,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "G2",
+            "string": 6,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A2",
+            "string": 6,
+            "fret": 5
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A2",
+            "string": 6,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G2",
+            "string": 6,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F#2",
+            "string": 6,
+            "fret": 2
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2.",
+          "notes": [
+           {
+            "pitch": "E2",
+            "string": 6,
+            "fret": 0
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 6.4286,
+ "issues": []
+}

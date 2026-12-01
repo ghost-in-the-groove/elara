@@ -16,6 +16,11 @@ writes songs.
 - Opens Guitar Pro 3, 4, 5, 6 (`.gpx`) and 7-8 (`.gp`) files, MusicXML
   (`.musicxml`, `.xml`, `.mxl`), MIDI and its own `.elara` files, and says
   what an import approximated or left out.
+- Reads text tablature (`.txt`), as most tabs on the web are written: the
+  staves among the prose, their tuning and capo, bar lines and repeats,
+  hammer-ons, pull-offs, bends, slides, vibrato, dead notes, harmonics, palm
+  mutes and tapping, chord names, and the rhythm from a rhythm line or
+  guessed from the spacing, saying what it guessed.
 - Saves `.elara` files and exports MusicXML, MIDI and PDF, saying what a format
   leaves out.
 - Keeps a copy of unsaved changes and offers it back after a crash.

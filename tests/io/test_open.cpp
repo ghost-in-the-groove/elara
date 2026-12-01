@@ -47,7 +47,7 @@ void saveAsNewer(const elara::core::Song& song, const std::filesystem::path& pat
 TEST_CASE("Open: every format by its extension", "[io]") {
     for (const char* file :
          {"gp/guitar-techniques.gp", "gp/duet.gpx", "gp/techniques.gp5", "gp/quartet.gp4",
-          "gp/melody.gp3", "musicxml/melody.musicxml", "midi/drums.mid"}) {
+          "gp/melody.gp3", "musicxml/melody.musicxml", "midi/drums.mid", "text/riff.txt"}) {
         INFO(file);
         const auto opened = elara::io::openFile(kCorpus / file);
         REQUIRE(opened.has_value());
@@ -82,11 +82,19 @@ TEST_CASE("Open: a native file from a newer Elara says what saving here loses", 
 }
 
 TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]") {
-    const auto text = std::filesystem::temp_directory_path() / "elara-open-test.txt";
-    std::ofstream(text) << "not music";
-    const auto unsupported = elara::io::openFile(text);
+    const auto document = std::filesystem::temp_directory_path() / "elara-open-test.doc";
+    std::ofstream(document) << "not music";
+    const auto unsupported = elara::io::openFile(document);
     REQUIRE_FALSE(unsupported.has_value());
     CHECK(unsupported.error().message.find("unsupported") != std::string::npos);
+    std::filesystem::remove(document);
+
+    // Text is read as tablature (ADR-0209): without a staff, it says so.
+    const auto text = std::filesystem::temp_directory_path() / "elara-open-test.txt";
+    std::ofstream(text) << "not music";
+    const auto prose = elara::io::openFile(text);
+    REQUIRE_FALSE(prose.has_value());
+    CHECK(prose.error().message.starts_with("no tablature found"));
     std::filesystem::remove(text);
 
     const auto broken = std::filesystem::temp_directory_path() / "elara-open-test.gp5";
@@ -99,8 +107,9 @@ TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]")
 
 TEST_CASE("Open: the extensions it reads", "[io]") {
     const auto extensions = elara::io::openExtensions();
-    for (const std::string_view extension : {".elara", ".gp", ".gpx", ".gp5", ".gp4", ".gp3",
-                                             ".musicxml", ".xml", ".mxl", ".mid", ".midi"}) {
+    for (const std::string_view extension :
+         {".elara", ".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".musicxml", ".xml", ".mxl", ".mid",
+          ".midi", ".txt"}) {
         INFO(extension);
         CHECK(std::ranges::find(extensions, extension) != extensions.end());
     }

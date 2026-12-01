@@ -7,6 +7,7 @@
 #include <elara/io/midi.hpp>
 #include <elara/io/musicxml.hpp>
 #include <elara/io/native_format.hpp>
+#include <elara/io/text_tab.hpp>
 
 #include "common.hpp"
 #include "song_report.hpp"
@@ -141,7 +142,7 @@ std::string lowercase(std::string text) {
     return text;
 }
 
-enum class Foreign { MusicXml, Midi, GuitarPro };
+enum class Foreign { MusicXml, Midi, GuitarPro, TextTab };
 
 // The foreign format a path names by its extension.
 std::optional<Foreign> foreignFormat(const std::filesystem::path& path) {
@@ -156,11 +157,14 @@ std::optional<Foreign> foreignFormat(const std::filesystem::path& path) {
         extension == ".gp3") {
         return Foreign::GuitarPro;
     }
+    if (extension == ".txt") {
+        return Foreign::TextTab;
+    }
     return std::nullopt;
 }
 
 constexpr std::string_view kImportTypes =
-    ".musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4 and .gp3";
+    ".musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3 and .txt";
 constexpr std::string_view kExportTypes = ".musicxml, .xml, .mxl, .mid, .midi and .smf";
 
 // How the JSON output and the text output name a format.
@@ -170,6 +174,8 @@ std::string_view formatId(Foreign format) {
         return "midi";
     case Foreign::GuitarPro:
         return "guitarpro";
+    case Foreign::TextTab:
+        return "text";
     case Foreign::MusicXml:
         break;
     }
@@ -182,6 +188,8 @@ std::string_view formatName(Foreign format) {
         return "MIDI";
     case Foreign::GuitarPro:
         return "Guitar Pro";
+    case Foreign::TextTab:
+        return "text tablature";
     case Foreign::MusicXml:
         break;
     }
@@ -197,6 +205,7 @@ int runImport(bool json, const ImportOptions& options) {
     }
     const auto imported = *format == Foreign::Midi        ? io::importMidiFile(path)
                           : *format == Foreign::GuitarPro ? io::importGuitarProFile(path)
+                          : *format == Foreign::TextTab   ? io::importTextTabFile(path)
                                                           : io::importMusicXmlFile(path);
     if (!imported) {
         return fail(std::format("{}: {}", options.file, imported.error().message));
@@ -247,7 +256,7 @@ int runExport(bool json, const ExportOptions& options) {
     const std::filesystem::path out(options.out);
     const auto format = foreignFormat(out);
     // Karaoke files are read for their words; Elara writes lyrics as plain MIDI.
-    if (!format || *format == Foreign::GuitarPro ||
+    if (!format || *format == Foreign::GuitarPro || *format == Foreign::TextTab ||
         lowercase(displayPath(out.extension())) == ".kar") {
         return usageError(
             std::format("cannot export to {}: supported files are {}", options.out, kExportTypes));
@@ -324,9 +333,9 @@ void addFileCommands(CLI::App& app, Context& context) {
 
     auto imported = std::make_shared<ImportOptions>();
     auto* importCommand = app.add_subcommand(
-        "import", "Read a MusicXML (.musicxml, .xml, .mxl), MIDI (.mid, .midi, .smf) or Guitar Pro "
-                  "(.gp, .gpx, .gp5, .gp4, .gp3) file: with --json, the song, what was dropped "
-                  "(warnings) and issues");
+        "import", "Read a MusicXML (.musicxml, .xml, .mxl), MIDI (.mid, .midi, .smf), Guitar Pro "
+                  "(.gp, .gpx, .gp5, .gp4, .gp3) or text tablature (.txt) file: with --json, the "
+                  "song, what was dropped or guessed (warnings) and issues");
     importCommand->add_option("file", imported->file, "File to import")->required();
     importCommand->add_option("--out", imported->out, "Also save the song as a .elara file");
     importCommand->add_flag("--force", imported->force, "Replace the --out file if it exists");
