@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Audio subcommands: sequence, render-audio, play, trainer, soundfont, sfz, render-tone, devices,
 // tone, tune, listen.
+#include <elara/audio/audio_export.hpp>
 #include <elara/audio/flac_reader.hpp>
 #include <elara/audio/microphone_input.hpp>
 #include <elara/audio/offline_renderer.hpp>
@@ -27,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <memory>
@@ -510,9 +512,71 @@ struct RenderAudioOptions {
     std::string soundFont;
     std::vector<std::string> sfz;
     PracticeOptions practice;
+    std::string format = "wav16";
+    bool noDither = false;
+    std::vector<std::size_t> measures; // first, last, from 1
+    std::string loopNamed;             // or a loop of the song's, by name
+    bool stems = false;
+};
+
+audio::WavEncoding wavEncoding(std::string_view format) {
+    if (format == "wav24") {
+        return audio::WavEncoding::Pcm24;
+    }
+    return format == "wav32f" ? audio::WavEncoding::Float32 : audio::WavEncoding::Pcm16;
+}
+
+// The seconds rendered (ADR-0210): written measures --measures FIRST LAST, or
+// the song's loop named by --loop-named, as they play the first time
+// (Sequence::passage()); none for the whole song.
+using RenderRange = std::optional<std::pair<double, double>>;
+std::expected<RenderRange, std::string> renderRange(const core::Song& song,
+                                                    const audio::Sequence& sequence,
+                                                    const RenderAudioOptions& options) {
+    std::size_t first = 0;
+    std::size_t last = 0;
+    std::string what;
+    if (!options.loopNamed.empty()) {
+        const std::vector<core::NamedLoop>& loops = song.loops();
+        const auto found = std::ranges::find(loops, options.loopNamed, &core::NamedLoop::name);
+        if (found == loops.end()) {
+            return std::unexpected(
+                std::format("the song has no loop named \"{}\"", options.loopNamed));
+        }
+        first = found->first;
+        last = found->last;
+        what = std::format("the loop \"{}\"", options.loopNamed);
+    } else if (options.measures.size() == 2) {
+        if (options.measures[0] < 1 || options.measures[1] < options.measures[0] ||
+            options.measures[1] > song.measureCount()) {
+            return std::unexpected(
+                std::format("--measures needs 1 <= FIRST <= LAST <= {}", song.measureCount()));
+        }
+        first = options.measures[0] - 1;
+        last = options.measures[1] - 1;
+        what = std::format("measures {} to {}", options.measures[0], options.measures[1]);
+    } else {
+        return RenderRange();
+    }
+    const auto span = sequence.passage(first, last);
+    if (!span) {
+        return std::unexpected(std::format("{} are never played", what));
+    }
+    return RenderRange(*span);
+}
+
+// One file the render writes: the mix, or one track's stem.
+struct RenderedFile {
+    std::filesystem::path path{};       // empty when nothing is written
+    std::optional<std::size_t> track{}; // the stem's track; none for the mix
+    std::string name{};                 // the stem's track name
+    audio::RenderedAudio rendered{};
 };
 
 int runRenderAudio(bool json, const RenderAudioOptions& options) {
+    if (options.stems && options.out.empty()) {
+        return usageError("--stems needs --out, the stems being written beside it");
+    }
     const auto song = openSong(options.file);
     if (!song) {
         return fail(song.error());
@@ -526,53 +590,126 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
         return fail(bank.error());
     }
     const audio::Sequence sequence(*song, options.practice.sequence());
-    audio::OfflineRenderer renderer(*song, sequence,
-                                    {.sampleRate = static_cast<double>(options.sampleRate),
-                                     .tail = options.tail,
-                                     .logEvents = true,
-                                     .bank = *bank});
-    std::optional<audio::WavFileWriter> writer;
-    if (!options.out.empty()) {
-        auto created = audio::WavFileWriter::create(
-            options.out, {.sampleRate = options.sampleRate, .channels = 2},
-            static_cast<std::uint64_t>(renderer.frames()));
-        if (!created) {
-            return fail(created.error());
-        }
-        writer.emplace(std::move(*created));
+    const auto range = renderRange(*song, sequence, options);
+    if (!range) {
+        return fail(range.error());
     }
+    const audio::WavEncoding encoding = wavEncoding(options.format);
+    const audio::Dither dither = options.noDither || encoding == audio::WavEncoding::Float32
+                                     ? audio::Dither::Off
+                                     : audio::Dither::Triangular;
 
-    // One second at a time: tracks render in parallel inside each call.
-    std::vector<float> block(2 * static_cast<std::size_t>(options.sampleRate));
-    float peak = 0.0f;
-    double sumOfSquares = 0.0;
-    while (const std::size_t frames = renderer.render(block)) {
-        const std::span<const float> rendered(block.data(), 2 * frames);
-        peak = std::max(peak, audio::peakLevel(rendered));
-        for (const float sample : rendered) {
-            sumOfSquares += static_cast<double>(sample) * static_cast<double>(sample);
-        }
-        if (writer) {
-            if (auto written = writer->write(rendered); !written) {
-                return fail(written.error());
+    // The mix, or each track heard (mute and solo) and the metronome on a
+    // stem of its own.
+    std::vector<RenderedFile> files;
+    if (options.stems) {
+        for (std::size_t t = 0; t < song->trackCount(); ++t) {
+            if (song->audible(t)) {
+                const std::string& name = song->track(t).name();
+                files.push_back(
+                    {.path = audio::stemPath(options.out, t + 1, name), .track = t, .name = name});
             }
         }
-    }
-    if (writer) {
-        if (auto finished = writer->finish(); !finished) {
-            return fail(finished.error());
+        if (sequence.metronome()) {
+            const std::size_t t = sequence.metronomeTrack();
+            files.push_back({.path = audio::stemPath(options.out, t + 1, "Metronome"),
+                             .track = t,
+                             .name = "Metronome"});
         }
+    } else {
+        files.push_back({.path = std::filesystem::path(options.out)});
     }
-    const auto frames = renderer.frames();
+
+    // Each file rendered and written a second at a time, so memory stays the
+    // same however long the song (ADR-0210); the tracks render in parallel
+    // inside each block.
+    const audio::RenderOptions renderOptions{.sampleRate = static_cast<double>(options.sampleRate),
+                                             .tail = options.tail,
+                                             .logEvents = options.events,
+                                             .bank = *bank,
+                                             .range = *range};
+    std::vector<std::string> sounds;
+    std::vector<audio::Timbre> timbres;
+    std::vector<audio::LoggedEvent> log;
+    std::size_t eventCount = 0;
+    std::int64_t frames = 0;
+    for (RenderedFile& file : files) {
+        audio::RenderOptions fileOptions = renderOptions;
+        fileOptions.track = file.track;
+        audio::OfflineRenderer renderer(*song, sequence, fileOptions);
+        frames = renderer.length();
+        std::optional<audio::WavFileWriter> writer;
+        if (!file.path.empty()) {
+            auto created = audio::WavFileWriter::create(
+                file.path, {.sampleRate = options.sampleRate, .channels = 2, .encoding = encoding},
+                static_cast<std::uint64_t>(frames), dither);
+            if (!created) {
+                return fail(created.error());
+            }
+            writer.emplace(std::move(*created));
+        }
+        auto rendered = audio::renderInto(renderer, writer ? &*writer : nullptr,
+                                          static_cast<std::size_t>(options.sampleRate));
+        if (!rendered) {
+            return fail(rendered.error());
+        }
+        if (writer) {
+            if (auto finished = writer->finish(); !finished) {
+                return fail(finished.error());
+            }
+        }
+        file.rendered = *rendered;
+        sounds = renderer.sounds();
+        timbres = renderer.timbres();
+        eventCount += renderer.eventCount();
+        log.insert(log.end(), renderer.log().begin(), renderer.log().end());
+    }
+    // Each stem's events in track order, then by frame: as the mix logs them.
+    std::ranges::stable_sort(log, {}, &audio::LoggedEvent::frame);
+
     const double seconds = static_cast<double>(frames) / options.sampleRate;
-    const double rms =
-        frames > 0 ? std::sqrt(sumOfSquares / (2.0 * static_cast<double>(frames))) : 0.0;
-    const auto& log = renderer.log();
+    float peak = 0.0f;
+    double rms = 0.0;
+    for (const RenderedFile& file : files) {
+        peak = std::max(peak, file.rendered.peak);
+        rms = std::max(rms, file.rendered.rms);
+    }
 
     if (json) {
         JsonWriter out;
         out.beginObject().field("file", options.file);
         writePath(out, "out", options.out);
+        // What was written (ADR-0210), before what was there already.
+        out.field("format", options.format)
+            .field("bits", audio::bitsPerSample(encoding))
+            .field("dither", dither == audio::Dither::Triangular)
+            .key("range");
+        if (*range) {
+            out.beginObject()
+                .field("from", (*range)->first)
+                .field("to", (*range)->second)
+                .endObject();
+        } else {
+            out.null();
+        }
+        out.key("files").beginArray();
+        for (const RenderedFile& file : files) {
+            if (file.path.empty()) {
+                continue;
+            }
+            out.beginObject().field("path", utf8(file.path)).key("track");
+            if (file.track) {
+                out.value(*file.track);
+            } else {
+                out.null();
+            }
+            out.field("name", file.name)
+                .field("frames", file.rendered.frames)
+                .field("peak", file.rendered.peak)
+                .field("rms", file.rendered.rms)
+                .endObject();
+        }
+        out.endArray();
         writePath(out, "soundFont", options.soundFont);
         out.key("sfz");
         writeSfz(out, *sfz);
@@ -584,15 +721,15 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
             .field("rms", rms)
             .key("tracks")
             .beginArray();
-        for (std::size_t t = 0; t < renderer.timbres().size(); ++t) {
+        for (std::size_t t = 0; t < timbres.size(); ++t) {
             out.beginObject()
                 .field("track", t)
                 .field("name", song->track(t).name())
-                .field("timbre", audio::timbreName(renderer.timbres()[t]))
-                .field("sound", renderer.sounds()[t])
+                .field("timbre", audio::timbreName(timbres[t]))
+                .field("sound", sounds[t])
                 .endObject();
         }
-        out.endArray().field("eventCount", log.size());
+        out.endArray().field("eventCount", eventCount);
         if (options.events) {
             out.key("events").beginArray();
             for (const audio::LoggedEvent& event : log) {
@@ -613,10 +750,13 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
     }
     std::cout << std::format("rendered {:.3f} s ({} frames @ {} Hz, stereo), peak {:.4f}, "
                              "rms {:.4f}, {} events\n",
-                             seconds, frames, options.sampleRate, peak, rms, log.size());
-    for (std::size_t t = 0; t < renderer.sounds().size(); ++t) {
-        std::cout << std::format("  track {} {}: {}\n", t + 1, song->track(t).name(),
-                                 renderer.sounds()[t]);
+                             seconds, frames, options.sampleRate, peak, rms, eventCount);
+    for (std::size_t t = 0; t < sounds.size(); ++t) {
+        std::cout << std::format("  track {} {}: {}\n", t + 1, song->track(t).name(), sounds[t]);
+    }
+    if (*range) {
+        std::cout << std::format("  from {:.3f} s to {:.3f} s\n", (*range)->first,
+                                 (*range)->second);
     }
     if (options.practice.speed != 100) {
         std::cout << std::format("  at {} % speed\n", options.practice.speed);
@@ -624,8 +764,10 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
     if (sequence.metronome()) {
         std::cout << std::format("  metronome on track {}\n", sequence.metronomeTrack() + 1);
     }
-    if (!options.out.empty()) {
-        std::cout << std::format("wrote {}\n", options.out);
+    for (const RenderedFile& file : files) {
+        if (!file.path.empty()) {
+            std::cout << std::format("wrote {}\n", utf8(file.path));
+        }
     }
     if (options.events) {
         for (const audio::LoggedEvent& event : log) {
@@ -1307,8 +1449,8 @@ void addAudioCommands(CLI::App& app, Context& context) {
     auto rendering = std::make_shared<RenderAudioOptions>();
     auto* renderAudio = app.add_subcommand(
         "render-audio", "Play a song offline through the built-in synthesizer or a SoundFont, "
-                        "optionally into a 16-bit stereo WAV file, and report its level and the "
-                        "events dispatched");
+                        "optionally into a stereo WAV file (or one per track), and report its "
+                        "level and the events dispatched");
     renderAudio->add_option("file", rendering->file, "A .elara file or any file import reads")
         ->required();
     renderAudio->add_option("--out", rendering->out, "Output WAV path");
@@ -1323,6 +1465,28 @@ void addAudioCommands(CLI::App& app, Context& context) {
     renderAudio->add_option("--sfz", rendering->sfz, kSfzHelp)->type_name("[TRACKS=]FILE");
     renderAudio->add_flag("--events", rendering->events,
                           "List the note events dispatched, with their sample frames");
+    renderAudio
+        ->add_option("--format", rendering->format,
+                     "wav16 or wav24 (integers, dithered) or wav32f (32-bit floats)")
+        ->check(CLI::IsMember({"wav16", "wav24", "wav32f"}))
+        ->capture_default_str();
+    renderAudio->add_flag("--no-dither", rendering->noDither,
+                          "Round to 16 or 24 bits without dither: the same samples always "
+                          "make the same file");
+    auto* renderMeasures =
+        renderAudio
+            ->add_option("--measures", rendering->measures,
+                         "Only written measures FIRST to LAST (from 1), as they play the "
+                         "first time, the tail after them")
+            ->expected(2)
+            ->type_name("FIRST LAST");
+    renderAudio
+        ->add_option("--loop-named", rendering->loopNamed,
+                     "Only the song's loop of this name, as it plays the first time")
+        ->excludes(renderMeasures);
+    renderAudio->add_flag("--stems", rendering->stems,
+                          "One file per track heard (mute and solo), named after --out and the "
+                          "track, instead of the mix");
     addPracticeOptions(*renderAudio, rendering->practice);
     renderAudio->callback(
         [&context, rendering] { context.exitCode = runRenderAudio(context.json, *rendering); });

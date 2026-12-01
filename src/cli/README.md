@@ -37,7 +37,9 @@ elara-cli [--json] sequence <FILE> [--notes] [--events] [--speed 100] [--metrono
                              [--count-in-at SECONDS]
 elara-cli [--json] render-audio <FILE> [--out FILE.wav] [--sample-rate 48000] [--tail 2]
                                  [--events] [--speed 100] [--metronome] [--soundfont FILE.sf2]
-                                 [--sfz [TRACKS=]FILE.sfz]...
+                                 [--sfz [TRACKS=]FILE.sfz]... [--format wav16|wav24|wav32f]
+                                 [--no-dither] [--measures FIRST LAST | --loop-named NAME]
+                                 [--stems]
 elara-cli [--json] play <FILE> [--from 0] [--seconds S] [--speed 100] [--metronome]
                          [--count-in] [--loop FROM TO | --loop-named NAME] [--soundfont FILE.sf2] [--sfz [TRACKS=]FILE.sfz]...
                          [--device "TYPE / NAME"]   # as devices lists it; NAME alone for any type
@@ -460,6 +462,21 @@ ADR-0208) gets `"mixPoints"` at the end of `sequence`'s JSON: each change
 every time it is played, as `{"track", "parameter", "time", "value"}` and
 `"gradual": true` for one that moves on to the next; `import`, `dump` and `edit` count each track's
 `"mixChanges"`.
+
+`render-audio` writes the song to `--out` as it renders it, a second at a
+time, so its memory does not grow with the song (ADR-0210). `--format` is
+`wav16` (the default) or `wav24`, both dithered (TPDF, from a fixed seed: the
+same song makes the same file; `--no-dither` rounds without it), or `wav32f`,
+the samples as they are. `--measures FIRST LAST` (written measures, from 1)
+or `--loop-named NAME` renders only that passage, from the first time it
+plays, as playback plays it from its start, paused at its end, with the tail
+after it. `--stems` writes one file per track heard (mute and solo), and the
+metronome's when it clicks, beside `--out`: `song.wav` gives
+`song-2-Bass.wav`; while the mix stays under the limiter's knee they sum to
+it. The JSON adds `"format"`, `"bits"`, `"dither"`, `"range"` (`{"from",
+"to"}` in seconds, or null) and `"files"`, each `{"path", "track", "name",
+"frames", "peak", "rms"}` (`"track"` null for the mix); `"peak"` and `"rms"`
+are then the loudest file's. Events are logged only with `--events`.
 
 `render-audio` and `play` play the tracks through the built-in synthesizer, or
 through a SoundFont (SF2 or SF3) with `--soundfont` (ADR-0043): each track
