@@ -567,6 +567,16 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
         pointing at the right thing after a preset or a version changes
   - [ ] The full views drawn only while open: a panel on its face costs what
         the feature cost without the full view (`elara.py usage`)
+- [ ] A strip of panels at the right edge, about 36 px wide (decided on
+      2026-12-01, `docs/chat-study.md`, section 7; an ADR when built): at the
+      top the panels docked at the right (the song and its tracks, the tuner,
+      the chat), one at a time as now; at the bottom the views of the lower
+      panel (the piano roll, the fretboard and keyboard, the chain and the
+      rig); each icon lit while its panel is open, with its key and its command
+      in the palette; the panels' buttons leave the command bar to the
+      transport and the practice tools; one side panel at a time in a narrow
+      window, as now; the strip draws icons only, nothing more held or done
+      while its panels are closed (`elara.py usage`)
 
 ## The piano roll
 
@@ -1117,6 +1127,135 @@ task keeps to the limits of its first two.
         (ADR-0002)
 - [ ] A spring reverb (dispersive allpass chains), once patent US8391504 is
       checked
+
+## The chat
+
+A panel at the right where the player asks in words and an agent they choose
+does it in Elara: Claude Code, Codex, Gemini CLI, OpenCode, a model on their
+own machine or a key of their own. It knows where the caret is and what is
+shown, and it reads, edits, plays and shows the score through Elara's own
+tools, the steps of `elara-cli edit`, each turn one undo step. Elara serves
+the tools over MCP from the open song and hosts the agents over ACP; local
+models and API keys go through a loop of its own. Added to 1.0 on 2026-12-01
+(`docs/SCOPE.md`), after a look at the music programs that already have
+servers of tools, at the two protocols and at what keeps the tokens down
+(`docs/chat-study.md`). Every task keeps to the first two's limits.
+
+- [ ] Few tokens: what Elara sends held to its limits by tests, and recorded
+      (`docs/chat-study.md`, section 5)
+  - [ ] At most eight tools, their whole definition under 4 KB; the grammar
+        of the edit steps a resource read on demand, by section, never in the
+        definitions
+  - [ ] Each message's context a header under 300 bytes (the song, the track
+        and staff, the caret's measure and beat, the selection, the view); the
+        song's summary under 1 KB with the first message and again only when
+        it changes; the whole song only when the player widens the context to
+        it
+  - [ ] Measures read in a compact notation, one line per measure and staff
+        in the terms of the edit steps, at most a third of the bytes of
+        `elara-cli dump --json` for the same measures, written back with the
+        same steps (an ADR); JSON only when asked
+  - [ ] A tool's reply under 4 KB by default, saying how much more there is,
+        with a cursor; up to 32 KB when asked; an edit replies with what
+        changed (measures, issues raised or cleared, the undo step's name),
+        never with the song
+  - [ ] One call for one intention: many steps in one `edit`, applied as one
+        undo step; several tracks and a range in one `read`; `find` filters in
+        Elara and sends the matches only
+  - [ ] The tool list and Elara's instructions the same byte for byte from one
+        turn to the next (no clock, no counts, a fixed order), so the
+        providers' prompt caches hit; what changes goes after them
+  - [ ] A set of tasks replayed in the tests (write four measures, a drum
+        fill, transpose a section, change a tuning, explain a passage, clear a
+        validation issue): the bytes sent and the tool calls of each recorded
+        in `docs/performance.md`; a change that raises them says why
+- [ ] Fast, and nothing while it is not used: measured with `elara.py usage`
+      and recorded in `docs/performance.md`
+  - [ ] The chat closed: no QML of it loaded, no thread, no process, no socket;
+        memory and start-up as before
+  - [ ] The chat open and idle: no timer and no polling, the song's changes
+        reaching the context through the document's signals; the panel open in
+        under 100 ms and under 20 MB besides the agent's own process; the
+        agent started at the first message and stopped after ten idle minutes
+  - [ ] A read under 5 ms on the large song (release build); an edit costing
+        what the same edit typed costs, one undo step, one layout and one
+        sequence; the relay of `elara-cli mcp` under 1 ms a call; nothing of
+        the chat on the audio thread
+  - [ ] The answer appended as it streams, at most once a frame; the score
+        laid out only when an edit lands; a long chat drawing only the messages
+        in view
+- [ ] Elara's tools over MCP (specification 2025-11-25), served by the app on
+      the song the player sees
+  - [ ] The tools: `context` (the caret, the selection, the song's summary),
+        `read`, `edit` (the steps of `elara-cli edit`, parsed by
+        `elara_cli_steps`), `find` (notes, techniques, sections, issues),
+        `play` (play, stop, loop, speed), `view` (a measure, a track, a view
+        shown), `render` (an image of measures, only on request) and `file`
+        (save, export, open; always asking)
+  - [ ] The tool list built from the steps' declarations, so a new step of
+        `elara-cli edit` reaches the chat with no code of its own; a wrong
+        step answered with the parser's message, naming the right form
+  - [ ] `elara-cli mcp`: over standard input and output, a relay to the
+        running app through a local socket with a token, for the agents that
+        only take a server they start (every ACP agent does); with `--in
+        FILE`, the same tools on a file, for the tests and for agents run
+        outside Elara
+  - [ ] The library chosen after trying cxxmcp, mcpp, cpp-mcp and gopher-mcp
+        (licence fit for AGPL-3.0, maturity, size), or JSON-RPC of Elara's own
+        over the JSON it already reads if they cost more than they give (an
+        ADR)
+  - [ ] Reached from outside (Claude Desktop, an agent in a terminal) only
+        when the player turns it on, on the loopback or the local socket, with
+        a token
+- [ ] Agents hosted over ACP, JSON-RPC over the agent's standard input and
+      output (`QProcess`), with no SDK
+  - [ ] Initialise, a session with Elara's MCP server, prompts, the answer
+        streamed, permission asked, cancel; a chat resumed where the agent
+        allows it
+  - [ ] The registry's agents offered when installed: Claude Code (through
+        `claude-agent-acp`), Codex, Gemini CLI, OpenCode; one that is missing
+        named with how to install it, nothing installed by Elara
+  - [ ] Sign-in left to each agent's CLI, as "use the CLI's sign-in"; no
+        secrets of these kept by Elara
+  - [ ] Elara's tools offered and nothing else: whatever an agent asks to do
+        outside them (a command, a file written) asks the player and is
+        refused by default
+- [ ] Local models and API keys through a loop of Elara's own, the OpenAI chat
+      API with tools, over the network code of the update check (ADR-0192)
+  - [ ] Ollama, LM Studio and llama.cpp's server found on the machine and
+        their models listed; any server of that API given by its address
+  - [ ] A key for a provider's API kept in the system's keychain (Windows'
+        Credential Manager, macOS' Keychain, the Secret Service), never in the
+        settings or the song
+  - [ ] The loop: the tool calls run, their replies sent, until the answer or
+        a limit of tool calls a turn; streamed; stopped at any time
+  - [ ] Made for small models: the context window read from the server, the
+        history trimmed to it, the oldest tool replies shortened first
+- [ ] The chat panel, opened from the strip of panels (`docs/chat-study.md`,
+      section 7)
+  - [ ] A header with the agent picker, a new chat and the history; chats kept
+        as text in the app's data, never in the song
+  - [ ] The chip of what goes with the message, removed or widened to the
+        track or the song with a click; `@` naming a place or a track
+        (`@m12-16`, `@Bass`, `@Chorus`)
+  - [ ] Each action of the agent one line with its undo, its calls unfolded
+        on request; the measures it changed lit in the score; each turn one
+        undo step named after the request, undone whole
+  - [ ] Permissions asked in the chat: allow once, always in this chat, deny;
+        reading never asks; saving, exporting and opening files always ask
+  - [ ] Deep on demand (`docs/interface.md`, principle 6): the tokens and the
+        cost of each turn where the agent reports them, the bytes sent, the
+        model, each tool's permission, the player's own instructions, the
+        address for outside agents
+  - [ ] From the command palette, a sentence that is no command offers "Ask in
+        the chat"; every action of the panel in the palette, with keys
+- [ ] Safe and private: nothing leaves the machine until the player picks an
+      agent and writes, and then only what the chip shows, the panel naming
+      where it goes; a turn that fails leaves the song as it was; no telemetry,
+      no account, no server of Elara's
+- [ ] Tested with no network: a fake ACP agent and a fake server of the OpenAI
+      chat API replaying recorded turns; the MCP tools through `elara-cli mcp
+      --in FILE` in CTest; the panel in the app's smoke test
 
 ## Milestone 10 - VST3 and LV2 (after 1.0)
 
