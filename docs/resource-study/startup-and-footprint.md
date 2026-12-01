@@ -1,0 +1,155 @@
+# Start-up, program size and the install folder
+
+Part of the resource study of 2026-12-01 (see `README.md` in this folder); a static reading of `main` at `fe95d67`; numbers quoted from `docs/performance.md` are marked recorded, the rest are estimates.
+
+## How this area uses the machine today
+
+Processor. `main()` in `src/app/src/main.cpp` makes the `QGuiApplication`, sets the window icon (PNG sizes added by name, read when a size is asked for), installs the translators, parses the command line, registers `Bravura.otf` from the resources on the interface thread, and loads `Elara.App/Main` in one `QQmlApplicationEngine`. `src/app/qml/Main.qml` (about 2370 lines) builds everything at once: the document set, `AudioController`, `PedalController`, `Updates`, 7 `FileDialog`, 7 `AppDialog`, `PedalDialog`, `CommandPalette`, `RecoveryDialog`, `LayoutSettingsDialog`, `KeysDialog`, `KeyboardGuide`, `UpdatesDialog`, the six menus, `WelcomePane`, `ScoreView`, `EffectsPalette`, `SongPane` and `TunerPane`. `Main.qml` has no `Loader`; nine inner files use one each for small parts.
+
+Recorded (2026-11-27, Windows package): start, show the welcome pane, quit takes 1.63 s wall and 0.72 s of processor time over all threads. Idle on the welcome pane uses 0.0 % of a core. About 0.9 s of the wall time, or more, is not processor time; nothing recorded says where it goes.
+
+A real start does more than the recorded one. The checks (`--smoke-test`, `--screenshot`, `--hold`) set `rememberSettings` to false, so they skip `audio.restoreSound()`, the update timer and the settings reads. A real start calls `restoreSound()`, which opens the saved or the included SoundFont on a worker thread (`QtConcurrent::run` in `AudioController::setSoundFont`).
+
+Well deferred already: the audio device (first play, on a worker), the network manager (first update check, 3 s after the window), the music font metrics and the painter's fonts (function statics, first layout or paint), SoundFont samples (dynamic sample loading).
+
+Memory. Recorded: 159 MiB peak working set and 150 MiB peak private for start, welcome pane, quit; 132 MiB working set idle on the welcome pane. How this splits between Qt, the graphics device and Elara's own objects is not recorded. The fonts are read from compressed resources into heap copies on first use.
+
+Disk. Recorded: install folder 112.7 MiB in 120 files, zip 68.4 MiB of which the SoundFont is 38.1 MiB; `elara.exe` 8.7 MiB, `elara-cli.exe` 3.1 MiB. What ships is built `RelWithDebInfo` with the flags of ADR-0144; debug information is not installed; Qt's deployment is trimmed (ADR-0145). The vcpkg `bin` folder is installed whole on Windows, and the five font files ship twice (in `elara.exe` and beside `elara-cli`). The staged install folder was not on disk for either reading, so what is said about deployed files comes from the build scripts.
+
+## Findings
+
+| Id | Finding | Axis | Impact | Effort | Verdict | Where |
+|---|---|---|---|---|---|---|
+| START-5 | Start-up has one whole-process number and no breakdown | startup | medium | S | confirmed | `src/app/src/main.cpp:463` |
+| START-2 | The recorded start is not the start a person gets | design | medium | S | confirmed | `src/app/src/main.cpp:462` |
+| START-1 | The whole window is built before the first frame | startup | medium | M | partial | `src/app/qml/Main.qml:2132` |
+| START-4 | Every DLL vcpkg built is installed | disk | low | S | partial | `cmake/ElaraPackaging.cmake:38` |
+| START-3 | The fonts ship twice | disk | low | S | partial | `cmake/ElaraPackaging.cmake:20` |
+
+### START-5 · Start-up has one whole-process number and no breakdown
+
+Where: `src/app/src/main.cpp:463`
+
+Axis, impact, effort, verdict: startup, medium, S, confirmed.
+
+Evidence:
+
+```cpp
+    engine.loadFromModule("Elara.App", "Main");
+
+    auto* window = engine.rootObjects().isEmpty()
+                       ? nullptr
+                       : qobject_cast<QQuickWindow*>(engine.rootObjects().front());
+```
+
+Why it matters: Recorded: 1.63 s wall against 0.72 s of processor time for start, welcome pane, quit. The rest is not attributed anywhere in `docs/performance.md`. It can be DLL loading (Qt Quick, Controls, Dialogs, Network, FluidSynth and its codecs are all imported by `elara.exe`), the graphics device, the first frame, or the quit path, which the scenario includes. Without the split, any start-up work, START-1 included, is aimed blind.
+
+Proposal: Under the checks only, print the milliseconds since process start at four points: `QGuiApplication` made, engine about to load, `loadFromModule` returned, first `frameSwapped`. One `QElapsedTimer` and four `printf` lines in `main.cpp` and `startup.cpp`; nothing in a normal run. Record the four numbers warm and cold. Only then decide what to try: delay-loading DLLs the welcome pane does not need if the time is before `main`, the pipeline cache if it is in the first frame.
+
+How to measure it: The four timestamps, warm and after a restart, on the reference machine with the package; the same after each start-up change.
+
+Second reading: The code is at the cited line. The checks in `startup.cpp` keep a clock for the time limits of their steps (`src/app/src/startup.hpp:136`), started when the checks start and not with the process; nothing in `src` stamps the start or listens to `frameSwapped`, and `docs/performance.md` has no start-up breakdown. One qualification: the 0.72 s is processor time over all threads, so the time spent waiting is 0.9 s at least, not exactly. Do this before START-1.
+
+### START-2 · The recorded start is not the start a person gets
+
+Where: `src/app/src/main.cpp:462`; `src/app/qml/Main.qml:134`; `src/app/src/audio_controller.cpp:876`
+
+Axis, impact, effort, verdict: design, medium, S, confirmed.
+
+Evidence:
+
+```cpp
+         // Checks leave the settings of the person using the app alone.
+         {QStringLiteral("rememberSettings"), !checking}});
+```
+
+Why it matters: `checking` is true for `--smoke-test`, `--screenshot` and `--hold` (`src/app/src/main.cpp:406`), so the recorded start (1.63 s, 0.72 s CPU, 132 MiB idle) runs with `rememberSettings` false. In `Main.qml` that skips `audio.restoreSound()`, the update timer and the settings reads. A real start from a package calls `restoreSound()`, which falls back to the included SoundFont (`startingSoundFont`, `audio_controller.cpp:885`) and opens the 38.1 MiB file on a worker thread to read its presets, although no song is open. The cost is not recorded. Estimate: 50 to 300 ms on a worker thread and some MiB of preset tables kept for the session.
+
+Proposal: First measure the real start: a recorded row for `--included-soundfont --hold` (the option exists, `src/app/src/main.cpp:223`), or a check that keeps `rememberSettings` on against a settings file of its own, as `--window-state` does for the window. Only if that row shows a cost worth it, keep the remembered path at start and open the SoundFont when the first song opens or on the first play, still on the worker.
+
+How to measure it: A new row in the package scenarios of `docs/performance.md`: start with the included SoundFont, held 10 s: wall, CPU, peak and idle working set, against the present welcome-pane row (132 MiB idle).
+
+Second reading: All three places are as quoted. `setSoundFont` does run `SoundFont::open` through `QtConcurrent::run`, so the interface thread does not pay; the cost is a worker and memory. The measuring half is certain and cheap. The deferring half is conditional: the sound menu and the instrument pickers list the font's presets, so a deferred open must not leave them empty, and the first play must not become slower than it is today.
+
+### START-1 · The whole window is built before the first frame
+
+Where: `src/app/qml/Main.qml:2132` (and the direct children from line 560 to 1061)
+
+Axis, impact, effort, verdict: startup, medium, M, partial.
+
+Evidence:
+
+```qml
+            SongPane {
+                id: songPane
+
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.right: parent.right
+                width: fullWidth
+                visible: rightDock.held === "song"
+```
+
+Why it matters: Interface thread, once per start. `Main.qml` declares 7 `FileDialog`, 7 `AppDialog`, `PedalDialog`, `CommandPalette`, `RecoveryDialog`, `LayoutSettingsDialog`, `KeysDialog`, `KeyboardGuide`, `UpdatesDialog`, and in the content `ScoreView`, `EffectsPalette`, `SongPane` and `TunerPane`, all created for a welcome pane that shows none of them. Recorded for the empty window: 0.72 s of CPU, 132 MiB idle. The share that belongs to these objects is not recorded.
+
+Proposal: After START-5 has shown how much time is inside `loadFromModule`, put what the welcome pane does not show behind `Loader`s that become active on first use and then stay: `SongPane`, `TunerPane`, `EffectsPalette` and the larger dialogs first. Keep the menu bar eager, since `Component.onCompleted` reads the commands from it (`commandsOf(menuBar)`). Do it in steps, largest first, and keep only the steps that measure.
+
+How to measure it: The recorded scenario "App: start, show the welcome pane, quit" and the `--hold` idle working set, before and after each step; the time between "engine about to load" and "`loadFromModule` returned" from START-5.
+
+Second reading: The code is as quoted and `Main.qml` has no `Loader`. Impact lowered from high to medium: the size of the saving is a guess, the whole start is 0.72 s of CPU including Qt's own start, and the larger part of the wall time is not processor time at all. Three qualifications. The `FileDialog` items are thin: the platform dialog is made when one opens, so they are the last step, not the first. `ScoreView` has to stay, since opening a song must not wait on it. The start options (`showTuner`, `showSongPane`, `showEffects`, `showLayoutSettings`, `showCommands`, `showMenu`) and the checks in `startup.cpp` reach these items by id and object name, so every step has to keep them reachable and keep the checks passing.
+
+### START-4 · Every DLL vcpkg built is installed
+
+Where: `cmake/ElaraPackaging.cmake:38`
+
+Axis, impact, effort, verdict: disk, low, S, partial.
+
+Evidence:
+
+```cmake
+  file(GLOB _elara_vcpkg_dlls "${_elara_vcpkg_dir}/bin/*.dll")
+  install(FILES ${_elara_vcpkg_dlls} DESTINATION "${CMAKE_INSTALL_BINDIR}")
+```
+
+Why it matters: Disk, once per install. The glob takes the whole vcpkg `bin` folder because FluidSynth loads libsndfile, which loads its codecs. It also takes what the manifest builds only for tests: `vcpkg.json` lists `catch2`, which no shipped program uses. The size is part of the recorded 112.7 MiB in 120 files and is not recorded on its own. Estimate: 1 to 3 MiB removable.
+
+Proposal: List the staged `bin` folder by size and by who imports each DLL, as ADR-0145 did for Qt. If the list shows DLLs nothing shipped imports, replace the glob with `$<TARGET_RUNTIME_DLLS>` plus a short named list of what FluidSynth and libsndfile bring, checked by the package smoke tests that already play through the included SoundFont and SFZ.
+
+How to measure it: Install folder MiB, file count and zip size (recorded 112.7 MiB, 120 files, 68.4 MiB); the package smoke tests of the app and the CLI must still pass.
+
+Second reading: The code is as quoted and ADR-0145 does not cover this folder. The first reading's estimate is lowered. The overlay port in `cmake/vcpkg-ports/fluidsynth/vcpkg.json` depends only on `gcem` and `libsndfile`, so there is no glib to drop. The codecs behind libsndfile are imported by its DLL and are needed for SF3 fonts, so they stay. What is left is the test framework's DLLs and whatever the listing shows. The claim about fewer DLLs mapped at start does not hold: a DLL nothing imports is never loaded.
+
+### START-3 · The fonts ship twice
+
+Where: `cmake/ElaraPackaging.cmake:20`; `src/app/CMakeLists.txt:161`
+
+Axis, impact, effort, verdict: disk, low, S, partial.
+
+Evidence:
+
+```cmake
+install(DIRECTORY "${ELARA_FONT_DIR}/" DESTINATION "${ELARA_INSTALL_TOOLS_DIR}/fonts")
+```
+
+Why it matters: `src/app/CMakeLists.txt:161-169` builds `Bravura.otf`, `Bravura.json`, `Arimo.ttf`, `Arimo-Italic.ttf` and `Arimo-Bold.ttf` into the executable, and the package installs the same folder beside `elara-cli`. Disk: the five files twice (estimate 2 to 4 MiB each time; sizes not read). Memory: a compressed resource is inflated to the heap on each read, so the metrics (`score_document.cpp:188`), the music font read again for outlines (`score_document.cpp:208`) and the painter's four fonts (`score_painter.cpp:268`, kept for the session) are private copies.
+
+Proposal: Measure before choosing. Either store these five resources uncompressed, so that reads use the executable's pages, or have the app read the installed `fonts` folder and keep the resources only as a fallback for the build tree.
+
+How to measure it: Size of `elara.exe` and of the install folder as recorded in `docs/performance.md`; private bytes of the app with the large song open (recorded 250 MiB working set idle) before and after.
+
+Second reading: Both places are as quoted. The comment above the resources says why they are built in: "so that it finds them wherever it is installed". Reading the installed folder gives that up and adds a way to fail at start, for a few MiB of a 112.7 MiB folder; the uncompressed-resource variant is the safer one, and it makes `elara.exe` larger on disk. The saving is small either way, so this stays low and last.
+
+## Already solved
+
+- Audio device: not opened at start; it opens on a worker on first play (ADR-0122).
+- Update check: the network manager is made on the first check, which waits 3 s after the window and runs only when settings are remembered (`Main.qml:115`).
+- Music font metrics and the painter's fonts are function statics read on first layout or paint (`score_document.cpp:184`, `1073`).
+- SoundFont samples: dynamic sample loading, and one loaded copy shared by the tracks (ADR-0146).
+- Build flags of what ships (ADR-0144): recorded `elara.exe` 16.7 to 8.4 MiB, `elara-cli.exe` 9.1 to 3.1 MiB.
+- Link-time optimisation: measured and left off as the `ELARA_IPO` option. Reopen only with a measurement on another toolchain.
+- Debug information does not ship: no `.pdb` files on Windows, stripped on Linux (`CPACK_STRIP_FILES`), ADR-0145.
+- Qt deployment trimmed (ADR-0145): recorded 162.2 MiB in 172 files to 112.4 MiB in 120.
+- QML goes through `qt_add_qml_module`, which compiles it at build time; nothing turns that off.
+- Translations: two small catalogs built into the executable under `:/i18n`, loaded once.
+- Window icon: PNG sizes added by name, read only when a size is asked for.
+- The compiler runtime ships as DLLs beside the programs (`InstallRequiredSystemLibraries`), not as an installer.

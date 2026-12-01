@@ -1,0 +1,156 @@
+# Audio: the cost of playing and of the sounds held
+
+Part of the resource study of 2026-12-01 (see `README.md` in this folder); a static reading of `main` at `fe95d67`; numbers quoted from `docs/performance.md` are marked recorded, the rest are estimates.
+
+## How this area uses the machine today
+
+Processor. Playing is paid on the audio thread, per buffer, one track after another. Recorded: playing the large 20-track song through MuseScore General costs 16.7 % of a core in the app (20.5 % before ADR-0146). Offline, the same SoundFont costs 477 s of processor time for 1000 s of audio, about 2.4 % of a core per track, against 30 s for the built-in synthesizer (recorded). The two figures do not agree per track (16.7 % over 20 tracks is about 0.8 % each): the app figure was held for 10 s of the song, the offline one covers all of it. The distortion costs 1.2 ms per second per driven track, 0.12 % of a core (recorded). A paused player with nothing ringing costs 44 µs per second for 20 tracks (recorded).
+
+`Player::renderBlock` cuts short only the case "paused and nothing rings". While the song plays it calls every track's sound, whether the track is muted, soloed out or has no voice sounding. The fader is read afterwards, in the mix.
+
+Memory. Recorded working set while playing through MuseScore General: 379 MiB (433 private); the CLI render takes about 2.6 MiB per SoundFont track past the first. The SoundFont is loaded once and shared by every track's synthesizer (ADR-0146). Each SoundFont track is its own FluidSynth with 128 voices. A song replaced by an edit is parked by the audio thread and freed by the control thread in `Player::tidy()`, which runs in `publish()` (before the hand-over) and in the transport timer; the timer runs only while playing or after a seek.
+
+Disk. Nothing in this area reads the disk while playing. Sounds are read when they are made, on a worker, and kept across loads when they still fit.
+
+Interface thread. It pays `publish()`, the deletion of the song before, and the whole tuner: opening the input device and detecting pitch (recorded 0.39 to 1.07 ms per window, about 30 windows a second).
+
+## Findings
+
+| Id | Finding | Axis | Impact | Effort | Verdict | Where |
+|---|---|---|---|---|---|---|
+| AUDIO-1 | Muted and soloed-out tracks are synthesised in full and then discarded | cpu | medium | S | partial | `src/audio/src/player.cpp:574` |
+| AUDIO-4 | Each SoundFont track is its own FluidSynth with 128 voices, and the per-voice cost has no recorded breakdown | cpu | medium | M | partial | `src/audio/backend_fluid/src/sound_font.cpp:99` |
+| AUDIO-2 | A track with no voice sounding still runs its whole sound chain while the song plays | cpu | low | M | partial | `src/audio/src/playback.hpp:246` |
+| AUDIO-3 | The song let go of is freed on the interface thread, and only when the transport ticks | memory | low | S | partial | `src/app/src/audio_controller.cpp:405` |
+| AUDIO-5 | The tuner opens its input device and detects pitch on the interface thread | latency | low | S | partial | `src/app/src/tuner_controller.cpp:174` |
+
+### AUDIO-1 · Muted and soloed-out tracks are synthesised in full and then discarded
+
+Where: `src/audio/src/player.cpp:574` (the render), `src/audio/src/player.cpp:612` (the mix), `src/audio/src/playback.hpp:172` (the early return at level zero), `src/audio/src/offline_renderer.cpp:137`.
+
+Axis, impact, effort, verdict: cpu, medium, S, partial.
+
+Evidence:
+
+```cpp
+for (Loaded::Track& track : current_->tracks) {
+    detail::playTrack(*track.sound, track.events, track.next, frame_,
+                      slice(track.buffer, done, count), slice(track.right, done, count),
+                      [](const detail::FrameEvent&) noexcept {});
+}
+```
+
+Why it matters: audio thread, every buffer while playing. The fader's `audible` flag is read only in `Loaded::level()` for the mix, and `mixInto()` returns at level zero after the sound has already rendered. Soloing one track to practise still pays the other 19. The offline renderer does the same: every player renders, and `audible` only sets the level.
+
+Proposal: in `renderBlock`, when a track's applied level and its target level are both zero, do not render it. Reset the sound once on entering that state and move `track.next` past the block with `firstAt(events, frame_ + count)`. The block where the level changes still renders, so the ramp stays free of clicks. Offline: skip a track that is not audible, still walking its events when `logEvents` is set. No allocation and no lock: two float compares per track per block.
+
+How to measure it: a bench row next to the paused-player one: one second of the large song's player in 512-frame blocks with 19 of 20 tracks muted, built-in and SoundFont, before and after. App: `--hold` playing the large song through MuseScore General with one track soloed. Offline: the WAV of a song with a muted track must stay identical byte for byte, on one thread and on many.
+
+Second reading: the code is as quoted, at the line cited, and nothing mitigates it; `docs/performance-study.md` already lists it as audio/A4 (low, partial) with the same proposal, and it was not done. The size in the first reading does not hold: 19 tracks at 2.4 % would be 45 % of a core, more than the 16.7 % recorded for all 20 tracks in the app. The saving in the app is bounded by that 16.7 %, so at most about 15 % of one core with one track soloed (estimate); impact lowered from high to medium. Two qualifications to the proposal. A note already sounding when a track is unmuted stays silent until its next attack: a person who toggles solo while listening will hear long notes missing, so this needs a listening check, or the skip can wait a short time after the level reaches zero. And a track that is not audible mixes to zero with or without a mix curve (`levelOf` returns silence), so the offline skip does not need the "no mix curve" condition.
+
+### AUDIO-4 · Each SoundFont track is its own FluidSynth with 128 voices, and the per-voice cost has no recorded breakdown
+
+Where: `src/audio/backend_fluid/src/sound_font.cpp:99` (settings), `:34` (`kPolyphony = 128`), `:499` (where it is used).
+
+Axis, impact, effort, verdict: cpu, medium, M, partial.
+
+Evidence:
+
+```cpp
+fluid_settings_setint(settings, "synth.polyphony", polyphony);
+fluid_settings_setint(settings, "synth.reverb.active", 0);
+fluid_settings_setint(settings, "synth.chorus.active", 0);
+fluid_settings_setint(settings, "synth.dynamic-sample-loading", 1); // only what plays
+fluid_settings_setint(settings, "synth.threadsafe-api", 0);         // no locks
+fluid_settings_setint(settings, "synth.cpu-cores", 1);
+```
+
+Why it matters: this is the costliest thing Elara does (recorded: 477 s of processor time for 1000 s of audio, about 2.4 % of a core per track; "the time goes to FluidSynth's voices"). No interpolation method is set anywhere in `src/audio`, so FluidSynth's default applies. Nothing recorded says how many voices a track holds, so it is not known whether the cost is many release tails or a few costly voices.
+
+Proposal: measure before changing anything. Record the peak and the mean of `fluid_synth_get_active_voice_count` per track over the CLI render of the large song. If the mean is far above the notes held, try a polyphony sized from the measured peak. Separately, time the render with a cheaper interpolation as an A/B. Keep either only if listening on the reference songs finds no difference.
+
+How to measure it: CLI render of the large song through MuseScore General: processor seconds per 1000 s of audio and peak working set, before and after each knob on its own; then the app's playing figure (recorded 16.7 % of a core, 379 MiB).
+
+Second reading: the settings are as quoted and no call sets the interpolation; `kPolyphony` is 128. This is a question to measure, not a defect: no cost is shown beyond the recorded total. Both knobs change the sound (a stolen voice is a cut tail; linear interpolation dulls high notes), so every golden render changes and the gain must be weighed by ear. The memory share put on the 128 voices is a guess. Verdict partial; impact kept at medium only because the total it aims at is the largest recorded in the area.
+
+### AUDIO-2 · A track with no voice sounding still runs its whole sound chain while the song plays
+
+Where: `src/audio/src/playback.hpp:246`, `src/audio/backend_fluid/src/sound_font.cpp:362`, `src/audio/src/drive.cpp:80`, `src/audio/src/program_set.cpp:66`.
+
+Axis, impact, effort, verdict: cpu, low, M, partial.
+
+Evidence:
+
+```cpp
+        dispatched(event);
+    }
+    render(done, out.size() - done);
+}
+```
+
+Why it matters: audio thread, every buffer, every track while playing. `FluidSound::process` always calls `fluid_synth_process`; `DrivenSound::render` always runs the drive over its block, silent or not; `ProgramSet::render` renders every member, so a track with k sound changes runs k sounds at all times. Tracks that rest for long stretches pay this for the whole song.
+
+Proposal: measure first: one second of an idle `FluidSound`, an idle `DrivenSound` and an idle built-in synthesizer in 512-frame blocks. Only if it shows, let a sound say it is idle and let `playTrack` skip the render of a piece. `FluidSound` must keep its 64-frame block phase, so the output does not depend on the calls.
+
+How to measure it: new bench rows for the idle second of each sound; then the "1 s of the large song" player bench and the CLI SoundFont render of the large song before and after, with the WAV compared byte for byte.
+
+Second reading: all four places are as described. `docs/performance.md` says of the paused case that a SoundFont's synthesizer "should save more per track; not measured", so the cost is known to exist and has no number. The 0.1 to 0.3 % per idle track is a guess. The skip for FluidSynth is the risky part: it adds a catch-up render before the next note on the audio thread and a way for the output to depend on the calls if it is wrong. Impact lowered from medium to low until the idle rows exist. The cheap half can stand alone: `ProgramSet` could render only members with a voice, and `DrivenSound` could skip the drive when its sound has no voice and its own tail has passed.
+
+### AUDIO-3 · The song let go of is freed on the interface thread, and only when the transport ticks
+
+Where: `src/app/src/audio_controller.cpp:405`, `src/audio/src/player.cpp:269` and `:430` to `:439`.
+
+Axis, impact, effort, verdict: memory, low, S, partial.
+
+Evidence:
+
+```cpp
+    followDeviceRate();
+    player_->tidy();
+    const bool playing = player_->isPlaying();
+```
+
+Why it matters: `publish()` calls `tidy()` before it hands the new song over; the audio thread parks the old one in `retired_` at its next callback. The transport timer starts only in play and seek (`audio_controller.cpp:367`, `:388`) and stops when not playing. So after an edit or a sound change made while paused, one stale song stays until the next play, seek or edit: every track's frame events and block buffers and, when the sounds changed, the old sounds. The deletion itself runs on the interface thread.
+
+Proposal: let the player hand the retired song out instead of deleting it, and let `AudioController` destroy it on the worker pool. After each publish, one single-shot tick (about 100 ms) takes it even when paused. The audio thread's side does not change.
+
+How to measure it: app `--hold`: open the large song with MuseScore General, play once, pause, switch to the built-in sound, read the working set after 5 s, before and after. For the hitch, a timer around `tidy()` and `publish()` in the release app while the SoundFont is changed during playback.
+
+Second reading: the code is as described and `docs/performance-study.md` lists it as audio/A8 (low, confirmed), not done. The memory is held, not leaked: it goes at the next play, seek or edit. For an ordinary edit the sounds are kept and shared, so the stale song is only events and buffers, a few megabytes (estimate). The 140 MiB case (old SoundFont sounds held after a switch while paused) was not verified: it holds only if nothing else keeps the font alive, and the app may keep it so the person can switch back. The 10 to 50 ms hitch is a guess with no number behind it. Impact lowered from medium to low. The single-shot tick alone fixes the memory part with a few lines; moving the deletion to a worker is worth it only if the timer shows a hitch.
+
+### AUDIO-5 · The tuner opens its input device and detects pitch on the interface thread
+
+Where: `src/app/src/tuner_controller.cpp:174`, `src/audio/backend_juce/src/microphone_input.cpp:127`, `src/app/src/tuner_controller.cpp:210`.
+
+Axis, impact, effort, verdict: latency, low, S, partial.
+
+Evidence:
+
+```cpp
+    auto input = std::make_unique<elara::audio::MicrophoneInput>();
+    if (auto opened = input->open(); !opened) {
+        setErrorMessage(tr("No audio input: %1").arg(QString::fromStdString(opened.error())));
+        return;
+    }
+```
+
+Why it matters: interface thread, once each time the tuner is shown. `MicrophoneInput::open()` calls `initialiseWithDefaultDevices(2, 0)` and returns when the device is open. The output device was moved to a worker for this reason (ADR-0122); the input was not. Then, every 30 ms, `poll()` runs the detection on the interface thread: 12 to 32 ms per second of interface time from the recorded 0.39 to 1.07 ms per window, with single stalls of about 1 ms.
+
+Proposal: open the input the way the output is opened: a worker job, with `listening` turning true when it ends and a second press while it opens taking it back. Leave detection where it is unless a profile shows dropped frames.
+
+How to measure it: a timer around `TunerController::start()` in the release app, cold device then warm, and the longest frame when the tuner panel opens, before and after.
+
+Second reading: the code is as quoted; `start()` is synchronous and no worker is involved. The per-window times are recorded; the length of the freeze is not: no number exists for opening the input, so "seconds" is an estimate that rests on the output's case. It is paid once per opening, by a person who asked for the tuner. Impact lowered from medium to low; the proposal stays because it is small and follows a decision already taken. One qualification: the device manager must be made, used and destroyed in a way its library allows across threads, as the output path already does. The detection part is too small to act on.
+
+## Already solved
+
+- Paused player with nothing ringing: `renderBlock` fills silence and runs no sound (`player.cpp:519`); recorded 412 µs to 44 µs per second for 20 tracks.
+- The SoundFont is shared by all tracks' synthesizers (ADR-0146): recorded 560 to 379 MiB playing, 12.3 to 2.6 MiB per extra track; samples load only for the presets selected.
+- A song is prepared on a worker and published by pointer exchange; the interface thread does not build events or read samples.
+- Opening and listing output devices run on a worker (ADR-0122).
+- `Player::render` and `renderBlock` use buffers made beforehand, atomics and pointer exchanges; no allocation or lock was found in them. FluidSynth runs with `threadsafe-api` 0, and the font's mutex is taken only where a sound selects or lets go of its presets.
+- A program change on the audio thread is an index switch in `ProgramSet::changeProgram`, not a preset load.
+- Distortion: a fixed 256-frame block inside the sound; recorded 0.12 % of a core per driven track.
+- Offline render: tracks in parallel, mix in track order, so the result does not depend on the threads.
+- Tuner input: the interface thread reads into a block sized once (8192) on a 30 ms timer that stops with the tuner.
+- The transport timer (16 ms) stops when playback stops.

@@ -1,0 +1,677 @@
+# Architecture review: candidates for deepening
+
+- **State:** pending. No candidate has been chosen and no code has changed.
+  The tasks are in `docs/roadmap.md`, Milestone 7, under "Checks before 1.0".
+- **Date of the review:** 2026-12-01
+- **Scope:** the hot spots of the last 150 commits (the files changed most
+  often), read at `main`, commit fe95d67.
+- **How far to trust it:** the figures were counted once, area by area. The
+  same day the file sizes, the counts that a search repeats, the line
+  references and the commit history were counted again against fe95d67, and
+  the few that differed are corrected here. The other counts stand as first
+  taken, and what is said of how the code behaves was read once: check a
+  candidate again before acting on it.
+- **Vocabulary:** module, interface, implementation, depth (deep, shallow),
+  seam, adapter, leverage, locality. A module is deep when a small interface
+  hides a lot of implementation and shallow when its interface is nearly as
+  large as what it hides; a seam is a place where behaviour can be replaced
+  without editing the callers, and an adapter is what stands behind one. The
+  domain's words are those of `docs/glossary.md`.
+
+## Summary
+
+| # | Candidate | Strength | Dependencies |
+|---|---|---|---|
+| 1 | A deep module for the `elara-cli` cases, out of CMake | Strong | local-substitutable |
+| 2 | The caret's measure, a module of its own beside `ScoreDocument` | Worth exploring | in-process |
+| 3 | A track's mix changes: from a raw vector to a deep module in core | Worth exploring | in-process |
+| 4 | One module to settle imported mix changes | Worth exploring | in-process |
+| 5 | One entry to lay out a view of the song on pages or strips | Worth exploring | in-process |
+| 6 | One editing interface: the swap commands become implementation | Worth exploring | in-process |
+| 7 | Each step of `elara-cli edit` declared in one place | Worth exploring | in-process |
+
+## Main recommendation
+
+Start with candidate 1, the only one judged **Strong**: the `elara-cli` cases
+written by hand in `tests/cli/CMakeLists.txt`. It keeps `elara-cli` as the
+seam (ADR-0003). Then, in production code, candidate 2. Candidates 3 and 4
+both deal with mix changes (core and the importers) and are best decided
+together.
+
+## What is left to do
+
+- Choose which candidate to explore.
+- Check its figures again.
+- Walk the chosen candidate's decisions (constraints, the shape of the
+  module, what stays behind the seam, which tests survive) before proposing
+  interfaces.
+
+## 1. A deep module for the `elara-cli` cases, out of CMake
+
+**Strength:** Strong · **Dependencies:** local-substitutable
+
+**Files**
+
+- `tests/cli/CMakeLists.txt`
+- `tests/CMakeLists.txt`
+- `tests/cli/check_snapshot.py`
+- `tests/cli/check_render_snapshot.py`
+- `tests/cli/test_edit_steps.cpp`
+- `src/cli/src/edit_steps.cpp`
+- `docs/adr/0003-headless-verification.md`
+
+**Problem.** The end-to-end cases of `elara-cli` do cross the same seam as
+its real callers (the executable), but the module "test case" is shallow:
+each of the 483 is written by hand in `tests/cli/CMakeLists.txt` as an
+`add_test` and a `set_tests_properties`, with an escaped regular expression
+over a part of the one-line JSON and CTest fixtures to chain files. The
+interface of a case is the whole of CTest's mechanism (escapes, order,
+`FIXTURES_SETUP` and `FIXTURES_REQUIRED`, `WILL_FAIL`), the file has no
+function to hide any of it, and ADR-0003 has every feature add a subcommand
+and its tests: that is why nearly every commit touches the file.
+`tests/CMakeLists.txt` is touched as well, because the sources of each
+Catch2 executable and the `app.smoke` cases are listed by hand. The failure
+this hides: a regular expression with `.*` between fields checks that
+fragments are present and in order, not the JSON; and the 187 cases of
+`elara-cli edit` repeat in CMake what only 10 `TEST_CASE`s test in process
+against `edit_steps` (1412 lines).
+
+**Solution.** Gather in a single runner of cases (a deep module registered
+once with CTest) finding the cases, running `elara-cli`, chaining the files
+one case leaves to another, telling the exit codes apart and comparing the
+output with a reviewed file field by field. A case becomes data only
+(arguments and expected output) beside the corpus, and adding one no longer
+touches the CMakeLists. It keeps today's seam (the real executable in a
+temporary folder) and extends to the 417 regular-expression cases the
+snapshot mechanism ADR-0003 already decides on and only 3 cases use today.
+
+**Measured**
+
+- `tests/cli/CMakeLists.txt`: 2716 lines, 483 `add_test`, 483
+  `set_tests_properties`, no `function` or `macro`
+- `tests/cli/CMakeLists.txt`: 417 `PASS_REGULAR_EXPRESSION`, 14
+  `FAIL_REGULAR_EXPRESSION`, 44 `WILL_FAIL`
+- `tests/cli/CMakeLists.txt`: 667 double-backslash escapes; 67 lines of more
+  than 200 characters, 12 of more than 400, the longest 820; the average line
+  with a regular expression is 130 characters
+- `tests/cli/CMakeLists.txt`: 80 `FIXTURES_SETUP` (80 different names), 147
+  `FIXTURES_REQUIRED`, 69 uses of `--out` to pass files between cases
+- 470 cases run `elara-cli`, over 30 subcommands; 187 are `edit`, 73
+  `render`, 52 `dump`, 29 `sequence`
+- Snapshots against a reviewed file (ADR-0003, point 2): `check_snapshot.py`
+  used once and `check_render_snapshot.py` twice, against 417 regular
+  expressions
+- Helpers shared in `tests/cli`: 245 lines in all (`check_snapshot.py` 72,
+  `check_render_snapshot.py` 141, `check_file_size.cmake` 9, `newer_elara.py`
+  23)
+- `tests/cli/test_edit_steps.cpp`: 235 lines and 10 `TEST_CASE`s in process
+  against `src/cli/src/edit_steps.cpp` (1412 lines); `test_json_writer.cpp`
+  6 `TEST_CASE`s
+- `tests/CMakeLists.txt`: 499 lines, 40 `add_test` (39 of them `app.*`, 29
+  named `app.smoke*` and run with `--smoke-test` flags), and the sources of
+  each Catch2 executable listed by hand (39 files in `tests/app`, 37 in
+  `tests/notation`)
+- `tests/app`: 8152 lines and 236 `TEST_CASE`s; `tests/notation`: 12832 lines
+  and 286 `TEST_CASE`s: both enter through the classes the app uses
+  (`score_document`, `caret_editor`) and are not the problem
+- How often it changes: of the last 150 commits at fe95d67, 67 touch
+  `tests/CMakeLists.txt` and 46 `tests/cli/CMakeLists.txt`; only
+  `docs/roadmap.md` (77) is touched more often than the first
+- `src/cli/src`: 6519 lines; `main.cpp` 78, `audio_commands.cpp` 1436,
+  `edit_steps.cpp` 1412, `render_commands.cpp` 1002
+
+**ADRs.** ADR-0003 (headless verification) is not contradicted: the
+candidate keeps `elara-cli` as the seam and applies its point 2 (snapshot
+tests against reviewed files) to the cases that are regular expressions in
+CMake today. ADR-0181 (the smoke test checks the window) and ADR-0192 (the
+update check) stand as they are; the `app.smoke_*` cases are not touched by
+this proposal.
+
+**Priority.** Take it early, because it is the file nearly a third of the
+commits touch and every new feature makes it fatter, although it does not
+deepen any production code and may come after a candidate that does.
+
+## 2. The caret's measure, a module of its own beside `ScoreDocument`
+
+**Strength:** Worth exploring · **Dependencies:** in-process
+
+**Files**
+
+- `src/app/src/score_document.hpp`
+- `src/app/src/score_document.cpp`
+- `src/app/src/caret_editor.hpp`
+- `src/app/src/caret_editor.cpp`
+- `src/app/qml/MeasurePopup.qml`
+- `src/app/qml/Main.qml`
+- `src/app/qml/ScoreView.qml`
+- `src/app/src/startup.cpp`
+- `docs/adr/0128-the-caret-editor.md`
+
+**Problem.** `ScoreDocument` has deep parts (loading, layout and sequencing
+in lanes, saving, recovery), but its interface towards QML is nearly as wide
+as its implementation: 186 visible members (81 `Q_PROPERTY` and 105
+`Q_INVOKABLE`) against about 190 functions in 3620 lines. ADR-0128 left it
+at 66 and 61 when it took `CaretEditor` out, and it has grown past its size
+before that, because every attribute of the caret's measure adds three
+members: a property `caretX`, a method `xAt(measure)` and a
+`setX(measure, ...)`. That family (time and key signature, tempo, triplet
+feel, section, jumps, repeats, tuning, mix and the measure's layout
+adjustments) is 42 functions and 609 lines. It also leaks core up to QML:
+the fields of `core::MeasureHeader`, `RepeatMarks` and `NavigationMarks`
+travel as `QVariantMap`s with text keys that QML and the smoke test in
+`startup.cpp` must know, and `MeasurePopup.qml` has to pass
+`document.caretMeasure` by hand in every call.
+
+**Solution.** Take everything read and edited of the caret's measure to a
+module of its own beside the document, following the precedent of
+`CaretEditor` and entering through the same five methods ADR-0128 opened.
+That module would know by itself which measure it is, check that it is valid
+in one place, and hand QML named values instead of maps with text keys.
+`MeasurePopup.qml` would talk only to it, and `ScoreDocument` would be left
+with about 144 members on the song, the file, the pages, playback and the
+session. Open: whether `SymbolCard.qml` (ADR-0130), which edits measures
+that are not the caret's, uses the same module or keeps the methods by
+measure index.
+
+**Measured**
+
+- `score_document.hpp`: 1091 lines, 81 `Q_PROPERTY`, 105 `Q_INVOKABLE`, 25
+  `*Changed` signals; the public section runs from line 204 to 889
+- `score_document.cpp`: 3620 lines, about 190 definitions of
+  `ScoreDocument::`; the section "Editing" (lines 1372 to 3114) has 111
+  functions and 1772 lines
+- ADR-0128 (2026-11-26) left `ScoreDocument` at about 2150 lines, 66
+  properties and 61 invokables; today they are 3620, 81 and 105
+- The family of the caret's measure: 42 functions, 609 lines (14 `caretX`
+  properties and 28 methods), that is 42 of the 186 visible members
+- The guard `measure >= static_cast<int>(document_->song().measureCount())`
+  appears 14 times: `score_document.cpp:2059`, 2072, 2084, 2099, 2122, 2143,
+  2188, 2292, 2317, 2328, 2338, 2349, 2367, 2376; `if (!document_` appears 72
+  times in the file
+- 64 different `QStringLiteral` keys in the section "Editing"; `start`,
+  `times`, `endings` and `doubleBar` are written in `repeatsAt`
+  (`score_document.cpp:2134-2137`) and read back in `setRepeats` (2148-2150,
+  2179); `jump` and `jumpThen` likewise at 2092-2093 and 2114-2115
+- `MeasurePopup.qml`: 35 uses of the document; 15 calls pass
+  `root.document.caretMeasure` as an argument (lines 117 to 517), and it
+  reads the maps `caretNavigation`, `caretRepeats`, `caretTempo` and
+  `caretTuning` (lines 18 to 22)
+- `startup.cpp:1295-1312` repeats the keys `start` and `times` for the smoke
+  test; `tests/app/test_score_editing.cpp` uses `QVariantMap` or `toMap` 15
+  times
+- 18 QML files use the document: `Main.qml` 133 uses, `ScoreView.qml` 93,
+  `SongPane.qml` 37, `MeasurePopup.qml` 35, `CommandPalette.qml` 34; about
+  102 different methods are called from QML
+- `ScoreView.qml` uses mostly the geometry of pages and the caret
+  (`pageCount` 14, `caretPage` 12, `caretRect` 6, `placeCaret` 4, `moveCaret`
+  4): that part is not a candidate
+- `CaretEditor`, the precedent: `caret_editor.hpp` 341 lines and
+  `caret_editor.cpp` 1135
+- How often it changes: of the last 150 commits at fe95d67, 44 touch
+  `score_document.cpp` and 39 `score_document.hpp`
+
+**ADRs.** It contradicts none. It continues ADR-0128 (`CaretEditor`: "what
+reads the song at the caret, or makes a core edit at a caret, is the
+editor's"), whose rule has not been applied to the measure's header, the
+tuning, the mix or the layout adjustments, which are still in the document.
+It respects ADR-0127 (the session belongs to the document and to
+`core::EditSession`), ADR-0111 (`ScoreDocument::edited` decides what to make
+again), ADR-0160 (one `ScoreDocument` per song) and ADR-0180 (refusals are
+told through the document's `editFailed`). It touches ADR-0130 (symbols
+edited where they are drawn), which uses the methods by measure index:
+whether those callers move to the new module has to be decided.
+
+**Priority.** Not first if there are candidates with real failures, because
+part of it is moving small adapters, but it is cheap and of low risk: the
+seam exists already, with `CaretEditor` as its first adapter, and it stops
+the measured growth of the file changed most.
+
+## 3. A track's mix changes: from a raw vector to a deep module in core
+
+**Strength:** Worth exploring · **Dependencies:** in-process
+
+**Files**
+
+- `src/core/include/elara/core/song.hpp`
+- `src/core/src/song.cpp`
+- `src/core/src/commands.cpp`
+- `src/app/src/mix_changes.cpp`
+- `src/app/src/mix_changes.hpp`
+- `src/audio/src/sequence.cpp`
+- `src/io/src/midi_export.cpp`
+- `src/io/src/native_format.cpp`
+- `src/io/src/musicxml_export.cpp`
+- `src/notation/src/layout_common.cpp`
+- `src/notation/src/page_layout.cpp`
+
+**Problem.** The interface of the mix changes (ADR-0191, with the sound
+change as a third parameter by ADR-0208) is a raw vector:
+`Track::mixChanges()` returns a `vector<MixChange>` with volume, pan and
+program mixed, plus a comparison and a setter. It is shallow: every caller
+has to know that the list is sorted by measure, filter by parameter, search
+by measure with `equal_range` or `lower_bound` and, if it plays, expand by
+the order in which measures are played. Those mechanics are repeated in 16
+files of 6 modules (app, audio, cli, core, io, notation). The domain's
+question "the value in force of a parameter at a place" (with gradual
+changes interpolated and the starting value taken from the track's mix or
+the instrument) exists only in `src/app/src/mix_changes.cpp`, a file that
+includes Qt headers, while its equivalent for the tuning change does live in
+core (`Staff::tuningAt`). Adding the sound change meant touching all those
+places with a filter "is the program, is not the program".
+
+**Solution.** Gather in core, beside the track, a deep module that answers
+the questions every caller answers for itself today: the changes of one
+parameter, the sound changes of a measure, the value in force at a place,
+the changes expanded in play order, and the difference in sound changes
+between two versions of a track. The single sorted list ADR-0191 and
+ADR-0208 fix stays as implementation; what changes is that callers stop
+seeing the vector. app, audio, io and notation would keep only what belongs
+to their format (seconds, ticks, JSON keys, MusicXML marks, drawn labels).
+No new seam or adapter is proposed: it is a deepening in process.
+
+**Measured**
+
+- The sound change from end to end: 6 commits (b0a478c 36 files and 893
+  lines added, a7bc678 18 and 604, 8f674fc 11 and 272, 89370ce 23 and 744,
+  6b555da 20 and 1173, 7fc3f85 13 and 247), 3933 lines added; the first
+  commit touches 5 modules of `src` (app, audio, cli, core, io), and 89370ce
+  adds notation
+- Compared with the tuning change: 3 commits (cb63a48 29 files and 925 lines
+  added, 89ffd01 17 and 703, 92fd0ae 10 and 306), 1934 lines added
+- `Track::mixChanges()` or `Song::setMixChanges()` are used in 16 `.cpp`
+  files of `src` (42 uses)
+- `MixParameter::Program` appears in 18 files of `src` (33 times), nearly
+  always as a filter "is the program, is not the program"
+- The expansion by played measure with `equal_range` over
+  `MixChange::measure` is written 3 times: `src/audio/src/sequence.cpp:765-774`,
+  `src/io/src/midi_export.cpp:722-733` and `src/io/src/midi_export.cpp:765-774`
+- The split of program against volume and pan is repeated in
+  `src/io/src/native_format.cpp:296-318`,
+  `src/io/src/musicxml_export.cpp:1296-1316`,
+  `src/notation/src/layout_common.cpp:1048-1058`,
+  `src/notation/src/page_layout.cpp:606-622` and
+  `src/core/src/commands.cpp:299-303`
+- The value in force at a place (`mixValueAt`,
+  `src/app/src/mix_changes.cpp:135-160`) and the working out of the song's
+  places (class `Places`, `src/app/src/mix_changes.cpp:25`) live in app; that
+  file includes `QPointF`, `QString` and `QVariantList`
+- In contrast, the tuning change answers in core with `Staff::tuningAt`
+  (`src/core/src/song.cpp:182`) and the tempo with `Song::tempoAt`
+  (`src/core/src/song.cpp:859`)
+- Today's interface in `src/core/include/elara/core/song.hpp` (654 lines):
+  `struct MixChange` (147), `mixChangeBefore` (159), `Track::mixChanges()`
+  (193), `Song::setMixChanges` (526); no question by parameter, by measure or
+  of the value in force
+- Not measured: how many lines would go; the duplication is judged from the
+  excerpts read, and no build or test was run
+
+**ADRs.** Related: ADR-0191 (volume and pan changing during the song),
+ADR-0208 (a track's sound changing during the song), ADR-0206 (a track's
+sound by General MIDI program) and, in contrast, ADR-0201 (tuning changes).
+It contradicts none: ADR-0208 decides that the program change is a third
+parameter of the same list of mix changes, and the candidate keeps that list
+as implementation; only what callers see changes.
+
+**Priority.** Not first: the friction is real and measurable (16 files read
+the raw vector), but each repetition is short, and importers and exporters
+will still be touched for their formats, so it is best done just before the
+next parameter of mix change is added.
+
+## 4. One module to settle imported mix changes
+
+**Strength:** Worth exploring · **Dependencies:** in-process
+
+**Files**
+
+- `src/io/src/musicxml.cpp`
+- `src/io/src/midi_import.cpp`
+- `src/io/src/guitar_pro.cpp`
+- `src/io/src/guitar_pro_binary.cpp`
+- `src/core/src/song.cpp`
+
+**Problem.** There is no seam between formats for mix changes (a track's
+volume, pan and sound change, ADR-0191 and ADR-0208): every importer
+translates its format and also implements again the same rules of settling
+before it calls `Song::setMixChanges`, which only sorts and validates. The
+repeated rules are: at one place the last change wins, a change that repeats
+the value in force is none, the one at the start goes to `TrackMix` or to
+the instrument's program, and a percussion track drops sound changes with a
+warning. That is about 265 lines over four files, and they already differ:
+the warning's text is different for MIDI, and in the excerpts read the two
+Guitar Pro readers do not filter a volume or pan that repeats the one in
+force, while MIDI and MusicXML do. The deletion test: if those blocks were
+deleted, the same complexity would come back in all four callers, so a
+module there would earn its keep. The rest of the area repeats itself for
+good reasons: `native_format.cpp` (writer and reader as mirrors), and the
+reader and writer pairs already share tables in `musicxml_shared.hpp` and
+`midi_shared.hpp`.
+
+**Solution.** Let each importer only translate its format into raw mix
+events with place and value, in reading order, and gather the settling rules
+and the warnings in one internal module of `src/io`; that module also takes
+the track's starting state (mix, program, kind of instrument) and hands back
+the list ready for the song. The four importers become four adapters of a
+real seam. What belongs to a format stays in its adapter (for example the
+gradual transitions of Guitar Pro 3 to 5, ADR-0194). `native_format.cpp`
+stays out, because it reads strictly and fails with the JSON path, and the
+writers go on reading the settled song. Before unifying, decide whether
+today's differences are meant.
+
+**Measured**
+
+- Sizes: `musicxml.cpp` 3384 lines, `musicxml_export.cpp` 2521,
+  `guitar_pro.cpp` 1904, `native_format.cpp` 1861, `midi_import.cpp` 1753,
+  `guitar_pro_binary.cpp` 1727, `midi_export.cpp` 913; `src/io/src` adds up
+  to 15978 lines and `src/io/include/elara/io` to only 286 in 7 headers
+- The rule "the last one at a place wins" is written 4 times:
+  `guitar_pro.cpp:1550-1558`, `guitar_pro.cpp:1630-1633`,
+  `midi_import.cpp:1465-1471`, `musicxml.cpp:1795-1805`; the loops of
+  `midi_import` and `musicxml` are nearly the same line by line (`rbegin`,
+  the same measure and offset, another parameter)
+- The rule "one that repeats the value in force is none" is written 4 times:
+  `musicxml.cpp:1148-1156` and `midi_import.cpp:1445-1476` (both with an
+  array of 3 values in force indexed by parameter), `guitar_pro.cpp:1638` and
+  `guitar_pro_binary.cpp:1491` (for the program only)
+- The difference seen: `guitar_pro.cpp:1523-1561` and
+  `guitar_pro_binary.cpp:1446` add a volume or pan although it repeats the
+  one in force; `midi_import.cpp:1472` and `musicxml.cpp:1152` drop it
+- The percussion warning is in 4 places with 2 texts: "instrument changes
+  dropped" in `guitar_pro.cpp:1635`, `guitar_pro_binary.cpp:1487` and
+  `musicxml.cpp:1781`; "program changes dropped" in `midi_import.cpp:1460`
+- Blocks of rules by importer: `musicxml.cpp` 1146-1158 and 1770-1807 (about
+  51 lines), `midi_import.cpp` 1441-1481 (41), `guitar_pro.cpp` 1523-1564 and
+  1597-1643 (about 89), `guitar_pro_binary.cpp` 1416-1500 (85); about 265 in
+  all
+- `Song::setMixChanges` (`src/core/src/song.cpp:337`) sorts with
+  `mixChangeBefore` and throws `std::invalid_argument` on a range; it neither
+  removes repeats nor filters, so it is no seam for these rules
+- Shared headers there are, none of which covers mix changes:
+  `midi_shared.hpp` 37 lines, `musicxml_shared.hpp` 268, `general_midi.hpp`
+  147, `warnings.hpp` 139
+- Mentions of `MixChange` in the tests: `test_midi.cpp` 22,
+  `test_musicxml_export.cpp` 15, `test_native_format.cpp` 15,
+  `test_guitar_pro.cpp` 12, `test_musicxml.cpp` 9,
+  `test_guitar_pro_binary.cpp` 7; the rules are checked format by format
+  today
+- The tuning change (ADR-0201) does not show the same repetition: only
+  `musicxml.cpp:1445`, `musicxml_export.cpp:1031` and `native_format.cpp:530`
+  and 1360 read or write it
+- The files the changes behind these rules touched are counted under
+  candidate 3
+
+**ADRs.** It contradicts none. ADR-0191 (line 64, "at one place, the last
+one") and ADR-0208 (lines 52 and 65, "one that keeps the program in force is
+none") state the rules format by format; the candidate would give them one
+implementation. ADR-0006 to ADR-0010 (one reader per format in `elara_io`)
+and ADR-0194 (gradual transitions of Guitar Pro 3 to 5) stand as they are.
+ADR-0191 and ADR-0208 were read only at the lines cited, not whole: check
+there whether the different filtering of volume and pan in Guitar Pro is
+deliberate.
+
+**Priority.** Not first: it is bounded (about 265 lines, four files) and of
+low risk, but whether the differences between formats are deliberate has to
+be decided before, and the rest of the area already has reasonable seams by
+format.
+
+## 5. One entry to lay out a view of the song on pages or strips
+
+**Strength:** Worth exploring · **Dependencies:** in-process
+
+**Files**
+
+- `src/notation/include/elara/notation/staff_size.hpp`
+- `src/notation/include/elara/notation/page_layout.hpp`
+- `src/notation/src/staff_size.cpp`
+- `src/notation/src/page_layout.cpp`
+- `src/app/src/score_document.cpp`
+- `src/cli/src/render_commands.cpp`
+- `src/notation/src/layout_common.hpp`
+
+**Problem.** The public interface of notation does make its callers know the
+order of the phases: app and cli chain by hand `selectTracks`,
+`pageOptions(settings)`, `paperFit(settings)`, `layoutFitted` or
+`ViewLayout::layout` and, for the continuous view, also set the page height
+to 0 before laying out, work out `pageOptions` again with the fitted staff
+space and call `cutIntoStrips` on the first page. That protocol lives copied
+outside the module (twice whole and a third time without strips, in the PDF
+export), and `staff_size.hpp` also publishes the steps in between of the
+fitting that `layoutFitted` already sequences. As for `layout_common`: it is
+a drawer (973 lines of header for three different readers), but what it
+shares earns its keep; `StaffWriter` is a real seam with two adapters
+(`standard_staff` and `tab_staff`) and only those two use its helpers, so it
+is not the best candidate for deepening.
+
+**Solution.** Let the layout module take which staves are shown, the score's
+settings and whether pages or strips are wanted, and resolve inside the
+paper and the options, the fitting of the staff space, the endless page and
+the cut into strips, handing back the display lists with the staff space and
+the options used (what the layout issues need). The steps in between of the
+fitting would leave the interface; `layoutSystem` stays apart for the single
+line of the cli, and the options the cli overrides (first measure, number of
+measures, measures per system, credits, width) would still have to be
+expressible, which is what lowers the strength to worth exploring.
+
+**Measured**
+
+- The whole recipe in app: `src/app/src/score_document.cpp:354-369`
+  (`selectTracks` at 356, `pageOptions` at 359, height 0 at 361, `paperFit`
+  and `ViewLayout::layout` at 364, `pageOptions` again at 366,
+  `cutIntoStrips` at 369)
+- The whole recipe in cli: `src/cli/src/render_commands.cpp:627`
+  (`pageOptions`), 633 (height 0 for scroll and strips), 685 (`paperFit`),
+  690 (`layoutFitted`), 696 (`pageOptions` again), 697 (`cutIntoStrips`)
+- A third copy without strips in the PDF export:
+  `src/app/src/score_document.cpp:2720-2724` (`selectTracks`, `paperFit`,
+  `pageOptions`, `layoutFitted`)
+- The same `core::LayoutSettings` are passed twice at each place, to
+  `pageOptions(settings)` and to `paperFit(settings)`; the comment of
+  `layoutFitted` (`staff_size.hpp:94-99`) warns that the width, height and
+  margin of `rest` are replaced by the paper's and that a height of 0 means
+  an endless page
+- `staff_size.hpp` (131 lines) publishes 4 steps in between of the fitting
+  (`typicalSystemHeight`, `fittedStaffSpace`, `widthOverflow`,
+  `narrowedStaffSpace`); outside `src/notation` only `fittedStaffSpace` is
+  used, once, at `render_commands.cpp:667`
+- `FittedPages` already returns `options` (`staff_size.hpp:91`), but
+  `score_document.cpp:366` works the options out again with a local helper
+  (`score_document.cpp:160-163`) instead of using them; a search for
+  `fitted.options` in the app finds nothing
+- `layout_common.hpp`: 973 lines, 18 structs or classes, 72 functions or
+  constants at file level, included by 7 `.cpp` files (caret, layout_issues,
+  layout_marks, page_layout, standard_staff, system_layout, tab_staff)
+- `layout_common.cpp`: 2006 lines; `TechniqueLanes`, `DynamicMarks`,
+  `AboveRow` and `LyricsRow` appear only in `standard_staff.cpp` and
+  `tab_staff.cpp` (once each), never in `system_layout` or `page_layout`
+- `StaffWriter` (`layout_common.hpp:686-857`): 8 virtual members, 2 adapters
+  (`makeStandardWriter`, `makeTabWriter`), used only by `system_layout.cpp`
+  (5 mentions): a real seam
+- The section "Lines of music" of `layout_common.hpp` (lines 868 to 973:
+  `Spring`, `MeasureWidth`, `measureWidths`, `LineOptions`, `layoutLine`,
+  `nameIndent`, `braceRoom`) is not mentioned in `layout_common.cpp`; it is
+  implemented in `system_layout.cpp` and used by `page_layout.cpp`
+  (`MeasureWidth` 9 mentions, `measureWidths` 3, `layoutLine` 2)
+- Sizes of the area: `standard_staff.cpp` 3057 lines, `layout_common.cpp`
+  2006, `system_layout.cpp` 1394, `page_layout.cpp` 1024, `tab_staff.cpp` 774
+
+**ADRs.** Related: ADR-0057 (the continuous view; `cutIntoStrips` cuts the
+endless page), ADR-0153 (callers pass paper, staff space and margin to
+`layoutFitted` and `ViewLayout`), ADR-0171 and ADR-0176 (fitting the staff
+space), ADR-0052 (incremental relayout), ADR-0012 and ADR-0013 (the
+engraving constants live in `layout_common.hpp`). The candidate disputes no
+layout decision nor where the constants live; it only touches the sentence
+of ADR-0153 on who works out paper and options, which the module would do.
+Of those ADRs only the lines that cite these symbols were read, not the
+whole text: read ADR-0057 and ADR-0153 again before deciding.
+
+**Priority.** Not first: the repetition is real and measured, but it is
+three callers and about fifteen lines at each, and the cli needs to override
+several options, so the leverage is moderate; worth doing when the
+continuous view or the fitting of the staff space is touched again.
+
+## 6. One editing interface: the swap commands become implementation
+
+**Strength:** Worth exploring · **Dependencies:** in-process
+
+**Files**
+
+- `src/core/include/elara/core/commands.hpp`
+- `src/core/src/commands.cpp`
+- `src/core/include/elara/core/song.hpp`
+- `src/core/src/song.cpp`
+- `src/cli/src/edit_steps.cpp`
+- `src/app/src/score_document.cpp`
+- `tests/core/test_document.cpp`
+
+**Problem.** The interface of commands has two levels at once: 17 command
+classes that swap (anyone can construct them, without the rule "nothing
+changes" and, in `SetMeasureHeader`, without checking the marks) and 19
+checked edits (`change*`, `saveLoop`, `fillRests`...) that check, name the
+undo step and return null when nothing changes. Eight edits (a track's name,
+sound and mix, the starting tempo, the song's information, inserting and
+removing measures and tracks) exist only at the low level, so the CLI and
+the app still "read, compare, construct" on their own, and differ: the CLI
+compares before renaming or changing the sound but not before changing the
+mix or the starting tempo. The invariants of `Song` are spread out: those of
+size and range in `Song`'s setters (35 `throw` in `song.cpp`), those of the
+marks of the measure's header only in the `change*` functions
+(`Song::measureHeader` hands out a mutable reference without checking), and
+the rule of the named loop written twice. It is the friction ADR-0123
+resolved for marks and effects, pending for the rest. The area of
+`entry.hpp` and `entry.cpp` is not a candidate: about 59 functions over 1808
+lines of one uniform shape (song and cursor to `Entry`).
+
+**Solution.** Complete the direction of ADR-0123: every edit of a song is
+asked for as a checked edit (the eight missing ones are added, each with its
+check, its step name and its null when nothing changes), and the 17 swap
+classes stop being part of the interface the CLI and the app see, staying as
+implementation inside core (`entry.cpp`, `clipboard.cpp`, `retune.cpp`,
+`transpose.cpp` and `fretting.cpp` go on using them). The swap mechanism of
+ADR-0005 does not change. The tests of edits move to exercise the checked
+interface; the property test of revert goes on using the classes inside.
+
+**Measured**
+
+- `commands.hpp` 529 lines against `commands.cpp` 1032: the header is 51 %
+  of the implementation (it includes the comments of the contract)
+- `commands.hpp` declares 17 public command classes and 19 free functions of
+  checked edits, plus 1 that reads (`layoutAdjustmentCount`)
+- Command classes constructed directly with `make_unique` outside
+  `commands.cpp`: `src/app/src/score_document.cpp` 14,
+  `src/cli/src/edit_steps.cpp` 11, the rest of core 28 (`entry.cpp` 12,
+  `clipboard.cpp` 6, `retune.cpp` 5, `transpose.cpp` 3, `fretting.cpp` 2),
+  the tests 108 (77 in `tests/core/test_document.cpp`)
+- A comparison written by the caller before the edit:
+  `src/cli/src/edit_steps.cpp:1017` (a track's name) and 1026 (its sound);
+  `src/app/src/score_document.cpp:1585` and 1594 (title and artist)
+- No comparison by the caller: `src/cli/src/edit_steps.cpp:1040`
+  (`SetTrackMix`) and 1073 (`SetStartTempo`); whether `Document::execute`
+  drops a step that changes nothing was not checked
+- `checkRepeatTimes` is called from core only at
+  `src/core/src/commands.cpp:763` (`changeRepeats`); `SetMeasureHeader::apply`
+  (`commands.cpp:236-276`) swaps the header without checking it, and
+  `Song::measureHeader` (`song.cpp:498`) returns a mutable reference
+- `SetMeasureHeader` is constructed directly outside `commands.cpp` at
+  `src/core/src/clipboard.cpp:83` and `src/core/src/transpose.cpp:249`, and 6
+  times in `tests/core/test_document.cpp`
+- The rule of the named loop twice: `src/core/src/commands.cpp:669-674`
+  (`saveLoop`) and `src/core/src/song.cpp:461-466` (`Song::setLoops`)
+- The range check "Song: no such measure" repeated at
+  `src/core/src/commands.cpp:800`, 833 and 866 besides `song.cpp:575`
+- `throw` statements: `song.cpp` 35, `commands.cpp` 17, `entry.cpp` 9
+- `entry.hpp` 462 lines against `entry.cpp` 1808 (26 %), about 59 free
+  functions of the same shape
+
+**ADRs.** ADR-0005 (undo with reversible commands): not contradicted; the
+swap, the coarse and generic commands and the "all or nothing" stay, and
+only who may construct them changes. One nuance: ADR-0005 says that "the UI
+and the CLI edit through a command", which is read today as constructing the
+classes directly. ADR-0123 (marks and effects are edited in core, "the front
+ends parse and bind"): the candidate extends it to the eight edits left out.
+ADR-0180 (refusals as a value) and ADR-0129 (the model's value types) are
+not affected.
+
+**Priority.** Not first: the area is already fairly deep (coarse commands,
+and ADR-0123 applied), the measured difference is small (two edits of the
+CLI without a comparison before), and the change means migrating about 108
+direct constructions in the tests, so it is best done when the next edit
+without a function of its own is touched.
+
+## 7. Each step of `elara-cli edit` declared in one place
+
+**Strength:** Worth exploring · **Dependencies:** in-process
+
+**Files**
+
+- `src/cli/src/edit_steps.cpp`
+- `src/cli/src/edit_steps.hpp`
+- `src/cli/src/edit_commands.cpp`
+- `src/cli/README.md`
+- `tests/cli/test_edit_steps.cpp`
+- `tests/cli/CMakeLists.txt`
+
+**Problem.** Seen from outside, the module of steps is deep already:
+`edit_steps.hpp` (72 lines) shows 2 functions (`runStep`, `stepForms`)
+against 1412 lines of implementation. The friction is inside, and one of
+locality: every verb lives spread over the table `kStepForms`, one of two
+`if`/`else` chains (`runEntryStep` and `runParsedStep`) and, if it reports
+something, a field of its own in `StepState` (`cleared`, `restsFilled`,
+`fretted`) that `edit_commands.cpp` writes twice, in JSON and in text. A new
+step with a result of its own means touching up to 7 places: the table of
+forms, the `if`/`else` branch, `StepState` in the header, the JSON writer,
+the text writer, the README and the tests' CMakeLists. The second guiding
+question is not confirmed: the CLI does not repeat logic of
+`score_document.cpp`; both are thin callers of core, and the variation there
+is has good reasons (for example, filling rests in the app groups by the
+tracks shown and gives a notice; in the CLI it keeps the count).
+
+**Solution.** Let each step be one entry that gathers its form, how its
+words are read, what it runs and what it reports; the help and the refusal
+of unknown verbs would come from that same table, and a step's result would
+travel as a generic report that the `edit` subcommand prints in JSON and in
+text without knowing verbs. The outside interface (`runStep`, `stepForms`)
+does not change, nor does the seam with core. The README would still be
+written by hand unless generating it from the table is decided.
+
+**Measured**
+
+- `src/cli/src/edit_steps.hpp`: 72 lines, 2 public functions (`runStep`,
+  `stepForms`) and `StepState` with 6 fields; `src/cli/src/edit_steps.cpp`:
+  1412 lines
+- `kStepForms` at `edit_steps.cpp:49-147`: 97 forms of 92 different verbs;
+  `knownVerb` (`edit_steps.cpp:150`) goes through it apart from the branches
+- 88 comparisons `verb == "..."` in `edit_steps.cpp` (85 different verbs): 44
+  in `runEntryStep` (lines 537 to 838) and the rest in `runParsedStep` (lines
+  946 to 1401, 456 lines in one `if`/`else` chain)
+- 92 verbs in the table against 85 in direct comparisons: the other 7 are
+  resolved some other way, which was not checked
+- `StepState` has 3 result fields tied to one verb each
+  (`edit_steps.hpp:43-59`: `cleared`, `restsFilled`, `fretted`); each is
+  written twice in `edit_commands.cpp` (JSON at 102-124, text at 145-158)
+- `edit_commands.cpp` (346 lines) holds no comparison of a verb: it only
+  calls `stepForms` (line 37) and `runStep` (line 219)
+- `tests/cli/test_edit_steps.cpp`: 235 lines and 10 `TEST_CASE`s;
+  `tests/cli/CMakeLists.txt`: 2716 lines, with 187 cases that run `edit` as a
+  process
+- `fill-rests`, `reset-layout`, `lock-breaks`, `mix-change`, `feel`,
+  `fretting` and `program` appear each in `edit_steps.cpp`,
+  `src/cli/README.md` (514 lines) and `tests/cli/CMakeLists.txt`, and none in
+  `test_edit_steps.cpp`
+- The CLI against the app: of the 17 different `core::` functions
+  `edit_steps.cpp` calls, `src/app/src/score_document.cpp` (3620 lines) calls
+  16 as well; of 10 kinds of command made with `make_unique` in the CLI, 9
+  are made in the app too
+- An example of variation with good reason, not repetition: `core::fillRests`
+  at `edit_steps.cpp:1236` against `score_document.cpp:1999`
+- How often it changes: of the last 150 commits at fe95d67, 40 touch
+  `src/cli/README.md` and 46 `tests/cli/CMakeLists.txt`; the seven places
+  come from reading the code, not from the history
+
+**ADRs.** It contradicts none. ADR-0005 (undo with reversible commands) and
+ADR-0127 (the `EditSession` shared by the CLI and the app, cited at
+`edit_steps.hpp:31-32`) stand as they are; ADR-0152 (layout adjustments)
+documents `reset-layout` and `lock-breaks` and is not affected. Of these
+ADRs only what the code cites and the index were read, not the whole text.
+
+**Priority.** Not first: the outside interface is deep already and the CLI
+does not repeat the app, so the gain is only locality inside when steps are
+added, with no risk to correctness that would make it urgent.
