@@ -28,7 +28,10 @@ Three targets with different rules:
   (`SequenceOptions`, ADR-0024), which `OfflineRenderer` and `Player` play on
   wood blocks at a fixed level. `carriedPosition()` finds where playback
   goes on in a new sequence: the same place in the music after another speed
-  or a tempo edit;
+  or a tempo edit. Each `PlayedNote` knows where it is written: its measure,
+  beat, grace, note and string, the first note of a tied chain and the one
+  note every attack of a tremolo, trill or ornament and every pass of a repeat
+  is played from, in the 64 bytes it took before (ADR-0211);
 - the built-in synthesizer (`Synth`: one track in one `Timbre`, picked from the
   instrument by `timbreFor()`; plucked timbres also play each note's `Touch`:
   palm mute, dead note or harmonic, ADR-0022; `glide()` moves a sounding
@@ -36,7 +39,13 @@ Three targets with different rules:
   through one sound per track into stereo, with an event log (ADR-0018). Each
   track sits in the stereo mix at its volume and pan, and mute and solo
   silence tracks (ADR-0020); its mix changes move them as it plays, from the
-  sequence's `mixPoints()` and `mixValueAt()` (ADR-0191);
+  sequence's `mixPoints()` and `mixValueAt()` (ADR-0191). It renders a range
+  as playback plays it from its start, paused at its end, or one track alone
+  as a stem (`RenderOptions::range`, `track`, ADR-0210);
+- export as audio (ADR-0210): `renderInto()` writes what a renderer has left
+  into a `WavFileWriter` a block at a time, so memory stays flat however
+  long the song, with its progress and a stop; `stemPath()` names a track's
+  file beside the mix's;
 - sound banks (ADR-0043): a `SoundBank` gives each track a `TrackSound`, the
   real-time-safe interface the renderer and the player strike notes on.
   `builtinBank()` wraps the built-in `Synth`; `RenderOptions::bank` and
@@ -105,7 +114,8 @@ Three targets with different rules:
   (ADR-0122, ADR-0126). `SystemAudio` is the one that plays through the sound
   card; the app tests play through one of their own;
 - the tone generator, fade envelope and the WAV writers (whole buffers, or
-  block by block with `WavFileWriter`), `readWav()`/`decodeWav()` for
+  block by block with `WavFileWriter`; 16 or 24 bits, with TPDF dither or
+  without, or 32-bit floats, ADR-0210), `readWav()`/`decodeWav()` for
   PCM and float WAV files, `readFlac()`/`decodeFlac()` for FLAC files, decoded
   by Elara from RFC 9639 (ADR-0067), and `readAudioFile()` for either;
 - the tuner's `PitchDetector` (YIN, ADR-0028) and `tunerReading()`, which names

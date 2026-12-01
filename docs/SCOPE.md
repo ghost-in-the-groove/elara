@@ -66,6 +66,15 @@ guitar tablature and scores, on Windows, macOS and Linux.
   measures, slowed down and looped without changing its pitch; only played,
   never recorded (2026-12-01).
 
+**Chat**
+- A chat panel where the player asks in words and an agent they choose does
+  it in Elara: Claude Code, Codex, Gemini CLI, OpenCode, a model on their own
+  machine or a key of their own. It knows where the caret is, and reads,
+  edits, plays and shows the score through Elara's own tools (MCP, the steps
+  of `elara-cli edit`), each turn one undo step; nothing sent until the player
+  writes, as few tokens as the tools allow, and nothing running while it is
+  closed (2026-12-01: `docs/chat-study.md`).
+
 **Platforms**
 - Windows, macOS and Linux with CI and installers for all three.
 
@@ -82,6 +91,8 @@ guitar tablature and scores, on Windows, macOS and Linux.
   1.0, only played).
 - VST3 and LV2 plugins, planned for after 1.0 (`docs/effects-study.md`).
 - Advanced orchestral notation: parts/cues, cue notes, cross-staff beaming.
+- A model of Elara's own, an account or a server: the chat uses the agent or
+  the model the player already has (`docs/chat-study.md`).
 
 ## Constraints
 

@@ -1616,6 +1616,25 @@ add_test(NAME cli.export_rejects_guitar_pro
 set_tests_properties(cli.export_rejects_guitar_pro PROPERTIES
   FIXTURES_REQUIRED cli_imported WILL_FAIL TRUE)
 
+# Text tablature (ADR-0209): staves found among prose, every guess a warning.
+add_test(NAME cli.import_text_tab
+  COMMAND elara-cli --json import "${ELARA_CORPUS}/text/riff.txt")
+set_tests_properties(cli.import_text_tab PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"text\",\"out\":null,\"warnings\":\\[[^]]*\"no time signature written: 4/4 assumed\".*\"title\":\"Corpus Riff\"")
+add_test(NAME cli.import_text_tab_text
+  COMMAND elara-cli import "${ELARA_CORPUS}/text/rhythm-line.txt")
+set_tests_properties(cli.import_text_tab_text PROPERTIES
+  PASS_REGULAR_EXPRESSION "imported [^\n]*rhythm-line\\.txt \\(text tablature\\).*warning: Electric Guitar: rhythm guessed from the spacing \\(measure 3\\)")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/no-staff.txt" "Only words here.\n---------------\n")
+add_test(NAME cli.import_text_tab_without_staff
+  COMMAND elara-cli import "${CMAKE_CURRENT_BINARY_DIR}/no-staff.txt")
+set_tests_properties(cli.import_text_tab_without_staff PROPERTIES
+  PASS_REGULAR_EXPRESSION "no-staff\\.txt: no tablature found")
+add_test(NAME cli.export_rejects_text_tab
+  COMMAND elara-cli export "${ELARA_CLI_IMPORTED}" "${CMAKE_CURRENT_BINARY_DIR}/out.txt")
+set_tests_properties(cli.export_rejects_text_tab PROPERTIES
+  FIXTURES_REQUIRED cli_imported WILL_FAIL TRUE)
+
 # Paths are UTF-8 on every platform (on Windows through the elara-cli manifest).
 set(_unicode_score "${CMAKE_CURRENT_BINARY_DIR}/canción-曲.musicxml")
 file(COPY_FILE "${ELARA_CORPUS}/musicxml/melody.musicxml" "${_unicode_score}" ONLY_IF_DIFFERENT)
@@ -1838,7 +1857,8 @@ file(GLOB _corpus_files CONFIGURE_DEPENDS
   "${ELARA_CORPUS}/midi/*.kar"
   "${ELARA_CORPUS}/gp/*.gp"
   "${ELARA_CORPUS}/gp/*.gp[345]"
-  "${ELARA_CORPUS}/gp/*.gpx")
+  "${ELARA_CORPUS}/gp/*.gpx"
+  "${ELARA_CORPUS}/text/*.txt")
 foreach(_file IN LISTS _corpus_files)
   file(RELATIVE_PATH _relative "${ELARA_CORPUS}" "${_file}")
   string(REGEX REPLACE "\.[^./]+$" "" _name "${_relative}")
@@ -1954,7 +1974,7 @@ set_tests_properties(cli.sequence_exported_double_coda PROPERTIES
 add_test(NAME cli.sequence_events
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/musicxml/melody.musicxml" --notes --events)
 set_tests_properties(cli.sequence_events PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"duration\":8\\.4,.*\"notes\":\\[{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":0,\"start\":0,\"end\":0\\.6,\"key\":60,\"velocity\":80},.*\"events\":\\[{\"time\":0,\"kind\":\"on\",\"track\":0,\"key\":60,\"velocity\":80},{\"time\":0\\.6,\"kind\":\"off\",\"track\":0,\"key\":60,\"velocity\":0},{\"time\":0\\.6,\"kind\":\"on\",\"track\":0,\"key\":62,")
+  PASS_REGULAR_EXPRESSION "\"duration\":8\\.4,.*\"notes\":\\[{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":0,\"measure\":0,\"beat\":0,\"note\":0,\"start\":0,\"end\":0\\.6,\"key\":60,\"velocity\":80},.*\"events\":\\[{\"time\":0,\"kind\":\"on\",\"track\":0,\"key\":60,\"velocity\":80},{\"time\":0\\.6,\"kind\":\"off\",\"track\":0,\"key\":60,\"velocity\":0},{\"time\":0\\.6,\"kind\":\"on\",\"track\":0,\"key\":62,")
 # Articulations (ADR-0022): the palm mute, the natural harmonic that rings
 # until its string is struck again in the next pass, the accented dead note
 # (ff 112 + 16, at most 127) and the staccato note (half of the 0.75 s its
@@ -1998,7 +2018,7 @@ set_tests_properties(cli.render_audio_touches PROPERTIES
 add_test(NAME cli.sequence_hairpins
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/guitar-techniques.gp" --notes)
 set_tests_properties(cli.sequence_hairpins PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"start\":1.2,\"end\":1.8,\"key\":59,\"velocity\":80\},\{[^}]*\"start\":1.8,\"end\":6.9,\"key\":73,\"velocity\":88,.*\"pass\":5,\"start\":12.6,[^}]*\"velocity\":80\}.*\"pass\":5,\"start\":13.725,\"end\":14.1,\"key\":59,\"velocity\":68\}")
+  PASS_REGULAR_EXPRESSION "\"start\":1.2,\"end\":1.8,\"key\":59,\"velocity\":80\},\{[^}]*\"start\":1.8,\"end\":6.9,\"key\":73,\"velocity\":88,.*\"pass\":5,[^}]*\"start\":12.6,[^}]*\"velocity\":80\}.*\"pass\":5,[^}]*\"start\":13.725,\"end\":14.1,\"key\":59,\"velocity\":68\}")
 # Grace notes (ADR-0079): the thirty-second before the last beat of the Guitar
 # Pro 3 melody cuts the eighth before it short and the beat's open E is
 # hammered on from it; the eighth grace before the first beat of the last
@@ -2011,7 +2031,20 @@ set_tests_properties(cli.sequence_grace_before_beat PROPERTIES
 add_test(NAME cli.sequence_grace_on_measure_start
   COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/guitar-techniques.gp" --notes)
 set_tests_properties(cli.sequence_grace_on_measure_start PROPERTIES
-  PASS_REGULAR_EXPRESSION "\"pass\":5,\"start\":12\\.6,\"end\":12\\.975,\"key\":59,\"velocity\":80\},\{[^}]*\"pass\":5,\"start\":12\\.975,\"end\":13\\.35,\"key\":57,")
+  PASS_REGULAR_EXPRESSION "\"pass\":5,\"measure\":2,\"beat\":0,\"grace\":0,\"note\":0,\"string\":4,\"start\":12\\.6,\"end\":12\\.975,\"key\":59,\"velocity\":80\},\{[^}]*\"pass\":5,\"measure\":2,\"beat\":0,\"note\":0,\"string\":4,\"start\":12\\.975,\"end\":13\\.35,\"key\":57,")
+# Each played note knows where it is written (ADR-0211): the palm-muted E on
+# the sixth string, struck in the first and the third pass of measure 1; the
+# hammer-on of the third beat, played without a new attack, at its own place
+# on the fifth string; a simile measure plays the notes of the measure it
+# repeats, which is where they are written.
+add_test(NAME cli.sequence_written_places
+  COMMAND elara-cli --json sequence "${ELARA_CORPUS}/gp/guitar-techniques.gp" --notes)
+set_tests_properties(cli.sequence_written_places PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"notes\":\\[{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":0,\"measure\":0,\"beat\":0,\"note\":0,\"string\":6,\"start\":0,[^}]*},{[^}]*\"pass\":0,\"measure\":0,\"beat\":1,\"note\":0,\"string\":5,[^}]*},{[^}]*\"pass\":0,\"measure\":0,\"beat\":2,\"note\":0,\"string\":5,[^}]*\"struck\":false}.*{\"track\":0,\"staff\":0,\"voice\":0,\"pass\":2,\"measure\":0,\"beat\":0,\"note\":0,\"string\":6,\"start\":5\\.1,")
+add_test(NAME cli.sequence_written_places_simile
+  COMMAND elara-cli sequence "${ELARA_CORPUS}/gp/simile.gp" --notes)
+set_tests_properties(cli.sequence_written_places_simile PROPERTIES
+  PASS_REGULAR_EXPRESSION "\n +2\\.000 +2\\.500  track 0 staff 0 voice 0  measure 1 beat 1 note 1 string 5  key  48 velocity  80\n")
 add_test(NAME cli.sequence_rejects_missing_file
   COMMAND elara-cli sequence "${ELARA_CORPUS}/missing.gp")
 set_tests_properties(cli.sequence_rejects_missing_file PROPERTIES WILL_FAIL TRUE)
@@ -2053,6 +2086,46 @@ add_test(NAME cli.render_audio_band
   COMMAND elara-cli render-audio "${ELARA_CORPUS}/gp/band.gp" --sample-rate 44100 --tail 1)
 set_tests_properties(cli.render_audio_band PROPERTIES
   PASS_REGULAR_EXPRESSION "rendered 6\\.333 s \\(279300 frames @ 44100 Hz, stereo\\), peak 0\\.[0-9]+, rms 0\\.[0-9]+, 96 events\n  track 1 Bass: bass\n  track 2 Piano: piano\n  track 3 Drums: drums\n  track 4 Clarinet: wind\n")
+# WAV of 24 bits and of 32-bit floats (ADR-0210): melody.musicxml's 8.4 s
+# without a tail are 403200 stereo frames, 3 or 4 bytes a sample.
+set(_melody24_wav "${CMAKE_CURRENT_BINARY_DIR}/melody24.wav")
+add_test(NAME cli.render_audio_24_bits
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/musicxml/melody.musicxml" --tail 0
+          --format wav24 --out "${_melody24_wav}")
+set_tests_properties(cli.render_audio_24_bits PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"wav24\",\"bits\":24,\"dither\":true,\"range\":null,\"files\":\\[{\"path\":\"[^\"]*melody24\\.wav\",\"track\":null,\"name\":\"\",\"frames\":403200,.*\"frames\":403200,\"seconds\":8\\.4,"
+  FIXTURES_SETUP melody24_wav)
+add_test(NAME cli.render_audio_24_bits_file
+  COMMAND "${CMAKE_COMMAND}" -DFILE=${_melody24_wav} -DEXPECTED_SIZE=2419244
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/check_file_size.cmake")
+set_tests_properties(cli.render_audio_24_bits_file PROPERTIES FIXTURES_REQUIRED melody24_wav)
+set(_melody32_wav "${CMAKE_CURRENT_BINARY_DIR}/melody32f.wav")
+add_test(NAME cli.render_audio_float
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/musicxml/melody.musicxml" --tail 0
+          --format wav32f --out "${_melody32_wav}")
+set_tests_properties(cli.render_audio_float PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"wav32f\",\"bits\":32,\"dither\":false,"
+  FIXTURES_SETUP melody32_wav)
+add_test(NAME cli.render_audio_float_file
+  COMMAND "${CMAKE_COMMAND}" -DFILE=${_melody32_wav} -DEXPECTED_SIZE=3225644
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/check_file_size.cmake")
+set_tests_properties(cli.render_audio_float_file PROPERTIES FIXTURES_REQUIRED melody32_wav)
+add_test(NAME cli.render_audio_no_dither
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/musicxml/melody.musicxml" --tail 0
+          --no-dither)
+set_tests_properties(cli.render_audio_no_dither PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"wav16\",\"bits\":16,\"dither\":false,")
+# Stems: one file per track heard, beside --out and named after it and the
+# track: band.gp's four, 5.333 s each.
+add_test(NAME cli.render_audio_stems
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/gp/band.gp" --tail 0 --stems
+          --out "${CMAKE_CURRENT_BINARY_DIR}/band.wav")
+set_tests_properties(cli.render_audio_stems PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"files\":\\[{\"path\":\"[^\"]*band-1-Bass\\.wav\",\"track\":0,\"name\":\"Bass\",\"frames\":256000,\"peak\":0\\.[0-9]+,\"rms\":0\\.[0-9]+},{\"path\":\"[^\"]*band-2-Piano\\.wav\",\"track\":1,.*\"path\":\"[^\"]*band-3-Drums\\.wav\",\"track\":2,.*\"path\":\"[^\"]*band-4-Clarinet\\.wav\",\"track\":3,\"name\":\"Clarinet\",[^}]*}\\],\"soundFont\":null,")
+add_test(NAME cli.render_audio_stems_need_out
+  COMMAND elara-cli render-audio "${ELARA_CORPUS}/gp/band.gp" --stems)
+set_tests_properties(cli.render_audio_stems_need_out PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: --stems needs --out")
 add_test(NAME cli.render_audio_rejects_missing_file
   COMMAND elara-cli render-audio "${ELARA_CORPUS}/missing.gp")
 set_tests_properties(cli.render_audio_rejects_missing_file PROPERTIES WILL_FAIL TRUE)
@@ -2297,6 +2370,34 @@ add_test(NAME cli.trainer_rejects_missing_loop_name
 set_tests_properties(cli.trainer_rejects_missing_loop_name PROPERTIES
   FIXTURES_REQUIRED cli_named_loops
   PASS_REGULAR_EXPRESSION "error: the song has no loop named \"Coda\"")
+# Export as audio (ADR-0210): a range of the song, rendered as playback plays
+# it from its start, paused at its end; "Last" is 6 to 8 s, 96000 frames with
+# no tail. Written measures 1 to 2 hold the repeat, 0 to 6 s.
+add_test(NAME cli.render_audio_named_loop
+  COMMAND elara-cli --json render-audio "${ELARA_CLI_LOOPS}" --loop-named Last --tail 0)
+set_tests_properties(cli.render_audio_named_loop PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "\"range\":{\"from\":6,\"to\":8},\"files\":\\[\\],.*\"frames\":96000,\"seconds\":2,")
+add_test(NAME cli.render_audio_measures
+  COMMAND elara-cli --json render-audio "${ELARA_CLI_LOOPS}" --measures 1 2 --tail 1)
+set_tests_properties(cli.render_audio_measures PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "\"range\":{\"from\":0,\"to\":6},.*\"frames\":336000,\"seconds\":7,")
+add_test(NAME cli.render_audio_rejects_missing_loop_name
+  COMMAND elara-cli render-audio "${ELARA_CLI_LOOPS}" --loop-named Coda)
+set_tests_properties(cli.render_audio_rejects_missing_loop_name PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "error: the song has no loop named \"Coda\"")
+add_test(NAME cli.render_audio_rejects_measures
+  COMMAND elara-cli render-audio "${ELARA_CLI_LOOPS}" --measures 3 2)
+set_tests_properties(cli.render_audio_rejects_measures PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "error: --measures needs 1 <= FIRST <= LAST <= 3")
+add_test(NAME cli.render_audio_rejects_measures_and_loop
+  COMMAND elara-cli render-audio "${ELARA_CLI_LOOPS}" --measures 1 2 --loop-named Last)
+set_tests_properties(cli.render_audio_rejects_measures_and_loop PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "excludes")
 add_test(NAME cli.trainer_needs_a_loop
   COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml")
 set_tests_properties(cli.trainer_needs_a_loop PROPERTIES

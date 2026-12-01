@@ -16,6 +16,11 @@ writes songs.
 - Opens Guitar Pro 3, 4, 5, 6 (`.gpx`) and 7-8 (`.gp`) files, MusicXML
   (`.musicxml`, `.xml`, `.mxl`), MIDI and its own `.elara` files, and says
   what an import approximated or left out.
+- Reads text tablature (`.txt`), as most tabs on the web are written: the
+  staves among the prose, their tuning and capo, bar lines and repeats,
+  hammer-ons, pull-offs, bends, slides, vibrato, dead notes, harmonics, palm
+  mutes and tapping, chord names, and the rhythm from a rhythm line or
+  guessed from the spacing, saying what it guessed.
 - Saves `.elara` files and exports MusicXML, MIDI and PDF, saying what a format
   leaves out.
 - Keeps a copy of unsaved changes and offers it back after a crash.
@@ -53,6 +58,10 @@ writes songs.
   Sound from here sets one at the caret.
 - A metronome with count-in, an A-B loop, speeds from 25 to 200 %, and a tuner
   that listens to the microphone.
+- `elara-cli render-audio` exports a song as audio: WAV of 16 or 24 bits,
+  dithered, or of 32-bit floats; the whole song, some measures or a saved
+  loop; the mix or one file per track (stems). It writes the file as it
+  renders, so a long song takes no more memory than a short one.
 
 ### Editing
 
@@ -72,5 +81,7 @@ writes songs.
 - The window opens as it was closed: its place and size, its panels, its zoom,
   its page and its view.
 - `elara-cli` does from a terminal what the app does, with JSON output.
+  `elara-cli sequence --notes` lists the notes as played with where each is
+  written: its measure, beat, note and string.
 - Installers for Windows (MSI) and Linux (AppImage), a disk image for macOS,
   and portable archives, with MuseScore General and a guitar SFZ instrument.

@@ -96,22 +96,31 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       a song; `elara-cli import` reads it, with snapshot tests and a fuzz test
       as the other importers have, on files of a self-made corpus
       (`tests/corpus/text/`)
-  - [ ] As light as reading a text: one pass over the lines, the time and
-        memory of a long file recorded in `docs/performance.md`
-  - [ ] Staves found among the prose: blocks of four to eight lines of dashes
+  - [x] `elara-cli import` reads `.txt` files, with a self-made corpus, its
+        snapshots and a fuzz test (ADR-0209)
+  - [x] As light as reading a text: one pass over the lines, the time and
+        memory of a long file recorded in `docs/performance.md` (debug build;
+        the release figure still to take)
+  - [x] Staves found among the prose: blocks of four to eight lines of dashes
         and frets, bar lines, the tuning from the letters at their start (or
         standard tuning, said), the capo and a tuning written above them; chord
-        names and lyrics between the blocks kept as chord symbols and lyrics
-  - [ ] Techniques as text tabs write them: `h`, `p`, `b` with `r`, `/` and
+        names kept as chord symbols
+  - [x] Techniques as text tabs write them: `h`, `p`, `b` with `r`, `/` and
         `\`, `~`, `x`, `PM` and its dashes, `<12>` and `[12]` harmonics, `t`,
         `s`; `|*` and `*|` as repeats, "x2" and "x4" after a bar
-  - [ ] Rhythm, which text tabs rarely hold, guessed from the spacing inside
+  - [x] Rhythm, which text tabs rarely hold, guessed from the spacing inside
         each bar against the time signature (written above or 4/4, said);
         where a rhythm line (`q e s` or `W H Q E S`) is written, taken from it
+  - [ ] What the first version leaves: lyrics between the blocks, triplets in
+        the spacing, a time signature taken from a rhythm line, pre-bends
+        written `(7)b9`, techniques across a bar line, a guitar and a bass
+        written as one run of ten lines
   - [ ] Simple: it opens with what it guessed, each guess listed as a warning
-        (ADR-0007's way); deep on demand: "Reading options" beside the
+        (ADR-0007's way, done); deep on demand: "Reading options" beside the
         warnings sets the tuning, the time signature and the spacing of a
         beat, the song read again as they change, one undo step
+  - [ ] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
+        in the Open dialog's filters
 - [x] `elara-cli import <file> --json` snapshot tests per corpus file
 - [x] Export as MusicXML… and Export as MIDI… in the app, beside Export as PDF…,
       telling what the format leaves out
@@ -316,21 +325,29 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [ ] Export as audio: File ▸ Export as audio… and `elara-cli render-audio`,
       rendering what the app plays, its effects and rigs included, through the
       same code as playback
-  - [ ] As light as a render can be: rendered faster than real time on a
-        worker, the window going on, its progress shown and stoppable; written
-        to the file as it is made, so its memory does not grow with the song
-        (`render-audio` holds every sample today); the time and memory of a
-        minute of the large song recorded in `docs/performance.md`
-  - [ ] WAV (16 and 24 bits, 32-bit float) and FLAC; MP3 and Ogg Vorbis
-        through encoders whose licences fit AGPL-3.0 (LAME, libvorbis), in
-        `THIRD_PARTY_NOTICES.md`; dither when the bits are reduced
+  - [x] Written to the file as it is made, so its memory does not grow with
+        the song: one minute and the whole large song peak at the same 68 MiB,
+        a minute rendered about 115 times faster than real time
+        (`docs/performance.md`, ADR-0210)
+  - [ ] In the app: rendered on a worker, the window going on, its progress
+        shown and stoppable (`renderInto` already asks after each block)
+  - [x] WAV in 16 and 24 bits, with TPDF dither from a fixed seed
+        (`--no-dither` to leave it out), and 32-bit float: `--format`
+  - [ ] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
+        AGPL-3.0 (LAME, libvorbis), in `THIRD_PARTY_NOTICES.md`
+  - [x] In `elara-cli`: the range (`--measures`, `--loop-named`), the sample
+        rate, each track heard to a file of its own (`--stems`, mute and solo
+        kept), and `--json` naming what was written
   - [ ] Simple: one button that writes the whole song as the mixer has it, in
         the last format chosen; deep on demand: the range (the song, the
-        selection, the A-B loop or a saved loop), the sample rate, each track
-        to a file of its own (stems), with or without the master's chain,
-        normalised to a peak or a loudness (LUFS)
+        selection, the A-B loop or a saved loop), the sample rate, the stems,
+        with or without the master's chain (each stem goes through the
+        master's limiter today), normalised to a peak or a loudness (LUFS)
+  - [ ] Stems rendered side by side instead of one after another (20 stems of
+        a minute take 3.2 s)
   - [ ] Tested: a render matches playback's output for the same song,
-        sample by sample, with the built-in synthesizer
+        sample by sample, with the built-in synthesizer (it matches the
+        offline render held in memory today)
 
 ## Milestone 5 - Editor
 
@@ -550,6 +567,16 @@ Guitar Pro, MuseScore and Dorico lay out the same job.
         pointing at the right thing after a preset or a version changes
   - [ ] The full views drawn only while open: a panel on its face costs what
         the feature cost without the full view (`elara.py usage`)
+- [ ] A strip of panels at the right edge, about 36 px wide (decided on
+      2026-12-01, `docs/chat-study.md`, section 7; an ADR when built): at the
+      top the panels docked at the right (the song and its tracks, the tuner,
+      the chat), one at a time as now; at the bottom the views of the lower
+      panel (the piano roll, the fretboard and keyboard, the chain and the
+      rig); each icon lit while its panel is open, with its key and its command
+      in the palette; the panels' buttons leave the command bar to the
+      transport and the practice tools; one side panel at a time in a narrow
+      window, as now; the strip draws icons only, nothing more held or done
+      while its panels are closed (`elara.py usage`)
 
 ## The piano roll
 
@@ -576,7 +603,9 @@ limits.
   - [ ] Paid by the songs that use it: a note's played start and length and its
         own velocity held apart from it, so a song without them is as big as
         before (ADR-0129); what the link from played to written notes costs a
-        note measured
+        note measured (its size: none, a played note is 64 bytes as before,
+        ADR-0211; the time it adds to sequencing still to take in the release
+        build)
   - [ ] The audio thread as it is: nothing it does allocates or locks
   - [ ] The panel's memory, the processor while it follows playback and the
         time of an edit made in it recorded in `docs/performance.md`
@@ -608,8 +637,8 @@ limits.
       its small lanes open these
 - [ ] The notes, to read: the caret's track as bars on pitch rows, as they
       play
-  - [ ] Each played note knows where it is written (measure, beat, note,
-        string), and `elara-cli sequence --notes` prints it
+  - [x] Each played note knows where it is written (measure, beat, note,
+        string), and `elara-cli sequence --notes` prints it (ADR-0211)
   - [ ] Bars as they play, ties joined; where let ring or staccato make a note
         differ from its written length, the written length marked too
   - [ ] Each bar shows its note's techniques: a bend, a slide, vibrato and the
@@ -1111,22 +1140,34 @@ task keeps to the limits of its first two.
       neural network that copies what an amp at fixed settings does to the
       guitar's signal, played by NeuralAmpModelerCore (MIT licence, recorded in
       `THIRD_PARTY_NOTICES.md`); the community shares thousands (TONE3000)
-  - [ ] Measured first on Elara's own songs: reports give a Standard model
-        about 8 % of a core, a Feather about 4 %, a Nano about 3 %, and the A2
-        models as good as a Standard for a fraction; the defaults chosen from
-        what is measured
-  - [ ] Light first: A2-Lite where the player supports it, Feather and Nano
-        by default, Standard on request; a capture asleep in silence; run only
-        on the tracks whose rig has one
+  - [x] Measured first (`tools/nam-bench`, `docs/performance.md`, ADR-0212):
+        on one core at 48 kHz a Standard takes about 8 %, an A2-Full the same,
+        an A2-Lite about 2 %, a Nano 2 % and a Feather 3 %; nothing is
+        allocated once a model is prepared; the trainer now writes an A2-Lite
+        and an A2-Full together in one file
+  - [ ] Measured again on an idle machine and on the reference machine (the
+        first figures were taken under other builds' load, good to about
+        20 %), then inside Elara's chain on its own songs
+  - [ ] Light first (ADR-0212): A2-Lite by default; one door deeper a single
+        "Quality" control (Automatic, Light, Full), Automatic playing Full on
+        as many tracks as a processor budget timed once on the player's
+        machine allows; Full when exporting; a choice the player makes kept
+        with the song; a capture asleep in silence; run only on the tracks
+        whose rig has one
+  - [ ] Off the audio thread: a capture loaded, prepared for the largest
+        block and given its size on a worker and handed over ready, the old
+        one freed there; the audio thread only calls `process()`; files that
+        swap their network while playing (`SlimmableWavenet`) not played
   - [ ] A song played at a rate other than the capture's (48 kHz) resampled
-        around it, its cost measured; never oversampled, as the capture learnt
-        its amp at that rate
+        around it (r8brain-free-src, MIT, about 0.25 % of a core a track);
+        never oversampled, as the capture learnt its amp at that rate
   - [ ] A capture holds its knobs where they were when it was made: a tone
         stack before and after it, and the capture's own name, author and
         settings shown
-  - [ ] Kilobytes each (about 20 KB for a Nano, 300 KB for a Standard): a few
-        included in the packages, chosen among those whose licence lets them be
-        shared (CC0, CC-BY) or made for Elara; each one's author and licence
+  - [ ] Kilobytes each (about 128 KiB deflated for both A2 sizes, 18 KiB for
+        a Lite alone): a few included in the packages, made for Elara under
+        CC0 (none published as CC0 or CC-BY was found; GPL-3.0 community
+        captures only with each author's word); each one's author and licence
         shown, the player's own files loaded from disk
 - [ ] A cabinet: impulse responses loaded from WAV files of any rate and length,
       trimmed to what is heard (a cabinet is mostly in its first 10-20 ms),
@@ -1153,6 +1194,135 @@ task keeps to the limits of its first two.
         (ADR-0002)
 - [ ] A spring reverb (dispersive allpass chains), once patent US8391504 is
       checked
+
+## The chat
+
+A panel at the right where the player asks in words and an agent they choose
+does it in Elara: Claude Code, Codex, Gemini CLI, OpenCode, a model on their
+own machine or a key of their own. It knows where the caret is and what is
+shown, and it reads, edits, plays and shows the score through Elara's own
+tools, the steps of `elara-cli edit`, each turn one undo step. Elara serves
+the tools over MCP from the open song and hosts the agents over ACP; local
+models and API keys go through a loop of its own. Added to 1.0 on 2026-12-01
+(`docs/SCOPE.md`), after a look at the music programs that already have
+servers of tools, at the two protocols and at what keeps the tokens down
+(`docs/chat-study.md`). Every task keeps to the first two's limits.
+
+- [ ] Few tokens: what Elara sends held to its limits by tests, and recorded
+      (`docs/chat-study.md`, section 5)
+  - [ ] At most eight tools, their whole definition under 4 KB; the grammar
+        of the edit steps a resource read on demand, by section, never in the
+        definitions
+  - [ ] Each message's context a header under 300 bytes (the song, the track
+        and staff, the caret's measure and beat, the selection, the view); the
+        song's summary under 1 KB with the first message and again only when
+        it changes; the whole song only when the player widens the context to
+        it
+  - [ ] Measures read in a compact notation, one line per measure and staff
+        in the terms of the edit steps, at most a third of the bytes of
+        `elara-cli dump --json` for the same measures, written back with the
+        same steps (an ADR); JSON only when asked
+  - [ ] A tool's reply under 4 KB by default, saying how much more there is,
+        with a cursor; up to 32 KB when asked; an edit replies with what
+        changed (measures, issues raised or cleared, the undo step's name),
+        never with the song
+  - [ ] One call for one intention: many steps in one `edit`, applied as one
+        undo step; several tracks and a range in one `read`; `find` filters in
+        Elara and sends the matches only
+  - [ ] The tool list and Elara's instructions the same byte for byte from one
+        turn to the next (no clock, no counts, a fixed order), so the
+        providers' prompt caches hit; what changes goes after them
+  - [ ] A set of tasks replayed in the tests (write four measures, a drum
+        fill, transpose a section, change a tuning, explain a passage, clear a
+        validation issue): the bytes sent and the tool calls of each recorded
+        in `docs/performance.md`; a change that raises them says why
+- [ ] Fast, and nothing while it is not used: measured with `elara.py usage`
+      and recorded in `docs/performance.md`
+  - [ ] The chat closed: no QML of it loaded, no thread, no process, no socket;
+        memory and start-up as before
+  - [ ] The chat open and idle: no timer and no polling, the song's changes
+        reaching the context through the document's signals; the panel open in
+        under 100 ms and under 20 MB besides the agent's own process; the
+        agent started at the first message and stopped after ten idle minutes
+  - [ ] A read under 5 ms on the large song (release build); an edit costing
+        what the same edit typed costs, one undo step, one layout and one
+        sequence; the relay of `elara-cli mcp` under 1 ms a call; nothing of
+        the chat on the audio thread
+  - [ ] The answer appended as it streams, at most once a frame; the score
+        laid out only when an edit lands; a long chat drawing only the messages
+        in view
+- [ ] Elara's tools over MCP (specification 2025-11-25), served by the app on
+      the song the player sees
+  - [ ] The tools: `context` (the caret, the selection, the song's summary),
+        `read`, `edit` (the steps of `elara-cli edit`, parsed by
+        `elara_cli_steps`), `find` (notes, techniques, sections, issues),
+        `play` (play, stop, loop, speed), `view` (a measure, a track, a view
+        shown), `render` (an image of measures, only on request) and `file`
+        (save, export, open; always asking)
+  - [ ] The tool list built from the steps' declarations, so a new step of
+        `elara-cli edit` reaches the chat with no code of its own; a wrong
+        step answered with the parser's message, naming the right form
+  - [ ] `elara-cli mcp`: over standard input and output, a relay to the
+        running app through a local socket with a token, for the agents that
+        only take a server they start (every ACP agent does); with `--in
+        FILE`, the same tools on a file, for the tests and for agents run
+        outside Elara
+  - [ ] The library chosen after trying cxxmcp, mcpp, cpp-mcp and gopher-mcp
+        (licence fit for AGPL-3.0, maturity, size), or JSON-RPC of Elara's own
+        over the JSON it already reads if they cost more than they give (an
+        ADR)
+  - [ ] Reached from outside (Claude Desktop, an agent in a terminal) only
+        when the player turns it on, on the loopback or the local socket, with
+        a token
+- [ ] Agents hosted over ACP, JSON-RPC over the agent's standard input and
+      output (`QProcess`), with no SDK
+  - [ ] Initialise, a session with Elara's MCP server, prompts, the answer
+        streamed, permission asked, cancel; a chat resumed where the agent
+        allows it
+  - [ ] The registry's agents offered when installed: Claude Code (through
+        `claude-agent-acp`), Codex, Gemini CLI, OpenCode; one that is missing
+        named with how to install it, nothing installed by Elara
+  - [ ] Sign-in left to each agent's CLI, as "use the CLI's sign-in"; no
+        secrets of these kept by Elara
+  - [ ] Elara's tools offered and nothing else: whatever an agent asks to do
+        outside them (a command, a file written) asks the player and is
+        refused by default
+- [ ] Local models and API keys through a loop of Elara's own, the OpenAI chat
+      API with tools, over the network code of the update check (ADR-0192)
+  - [ ] Ollama, LM Studio and llama.cpp's server found on the machine and
+        their models listed; any server of that API given by its address
+  - [ ] A key for a provider's API kept in the system's keychain (Windows'
+        Credential Manager, macOS' Keychain, the Secret Service), never in the
+        settings or the song
+  - [ ] The loop: the tool calls run, their replies sent, until the answer or
+        a limit of tool calls a turn; streamed; stopped at any time
+  - [ ] Made for small models: the context window read from the server, the
+        history trimmed to it, the oldest tool replies shortened first
+- [ ] The chat panel, opened from the strip of panels (`docs/chat-study.md`,
+      section 7)
+  - [ ] A header with the agent picker, a new chat and the history; chats kept
+        as text in the app's data, never in the song
+  - [ ] The chip of what goes with the message, removed or widened to the
+        track or the song with a click; `@` naming a place or a track
+        (`@m12-16`, `@Bass`, `@Chorus`)
+  - [ ] Each action of the agent one line with its undo, its calls unfolded
+        on request; the measures it changed lit in the score; each turn one
+        undo step named after the request, undone whole
+  - [ ] Permissions asked in the chat: allow once, always in this chat, deny;
+        reading never asks; saving, exporting and opening files always ask
+  - [ ] Deep on demand (`docs/interface.md`, principle 6): the tokens and the
+        cost of each turn where the agent reports them, the bytes sent, the
+        model, each tool's permission, the player's own instructions, the
+        address for outside agents
+  - [ ] From the command palette, a sentence that is no command offers "Ask in
+        the chat"; every action of the panel in the palette, with keys
+- [ ] Safe and private: nothing leaves the machine until the player picks an
+      agent and writes, and then only what the chip shows, the panel naming
+      where it goes; a turn that fails leaves the song as it was; no telemetry,
+      no account, no server of Elara's
+- [ ] Tested with no network: a fake ACP agent and a fake server of the OpenAI
+      chat API replaying recorded turns; the MCP tools through `elara-cli mcp
+      --in FILE` in CTest; the panel in the app's smoke test
 
 ## Milestone 10 - VST3 and LV2 (after 1.0)
 

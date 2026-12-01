@@ -177,6 +177,9 @@ one that replaces them.
 | [0206](0206-a-tracks-sound-by-its-general-midi-program.md) | A track's sound, by its General MIDI program | Accepted |
 | [0207](0207-the-soundfont-plays-in-stereo.md) | The SoundFont plays in stereo | Accepted |
 | [0208](0208-a-tracks-sound-changing-during-the-song.md) | A track's sound changing during the song | Accepted |
+| [0209](0209-text-tablature-import.md) | Text tablature import | Accepted |
+| [0210](0210-export-as-audio-streamed-to-the-file.md) | Export as audio, streamed to the file | Accepted |
+| [0211](0211-each-played-note-knows-where-it-is-written.md) | Each played note knows where it is written | Accepted |
 | [0212](0212-amp-captures-light-by-default-full-on-request.md) | Amp captures: light by default, full on request | Accepted |
 
 ## Template

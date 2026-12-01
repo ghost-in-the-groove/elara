@@ -1,0 +1,372 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "Electric Guitar: rhythm guessed from the spacing (4 times, first in measure 1)",
+  "Electric Guitar: repeat with no start written: repeated from the first measure of its staff (measure 2)",
+  "no time signature written: 4/4 assumed"
+ ],
+ "song": {
+  "format": "elara",
+  "formatVersion": 1,
+  "generator": "Elara",
+  "info": {
+   "title": "Corpus Riff",
+   "artist": "Ghost in the Groove",
+   "transcriber": "Ghost in the Groove"
+  },
+  "tempo": {
+   "bpm": 100
+  },
+  "measures": [
+   {
+    "repeatStart": true
+   },
+   {
+    "repeatTimes": 2
+   },
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "8",
+          "chord": {
+           "name": "Em"
+          },
+          "notes": [
+           {
+            "pitch": "E2",
+            "string": 6,
+            "fret": 0,
+            "effects": {
+             "palmMute": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E2",
+            "string": 6,
+            "fret": 0,
+            "effects": {
+             "palmMute": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B2",
+            "string": 5,
+            "fret": 2,
+            "effects": {
+             "palmMute": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4.",
+          "notes": [
+           {
+            "pitch": "B2",
+            "string": 5,
+            "fret": 2,
+            "effects": {
+             "palmMute": true
+            }
+           },
+           {
+            "pitch": "E2",
+            "string": 6,
+            "fret": 0,
+            "effects": {
+             "palmMute": true
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "8",
+          "chord": {
+           "name": "G"
+          },
+          "notes": [
+           {
+            "pitch": "G3",
+            "string": 4,
+            "fret": 5
+           },
+           {
+            "pitch": "G2",
+            "string": 6,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A3",
+            "string": 4,
+            "fret": 7,
+            "effects": {
+             "legatoFromPrevious": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4.",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               33,
+               200
+              ],
+              [
+               66,
+               200
+              ],
+              [
+               100,
+               0
+              ]
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D3",
+            "string": 5,
+            "fret": 5,
+            "effects": {
+             "vibrato": "slight"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2",
+          "chord": {
+           "name": "C"
+          },
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 1,
+            "fret": 0
+           },
+           {
+            "pitch": "C4",
+            "string": 2,
+            "fret": 1
+           },
+           {
+            "pitch": "G3",
+            "string": 3,
+            "fret": 0
+           },
+           {
+            "pitch": "E3",
+            "string": 4,
+            "fret": 2
+           },
+           {
+            "pitch": "C3",
+            "string": 5,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 1,
+            "fret": 0
+           },
+           {
+            "pitch": "C4",
+            "string": 2,
+            "fret": 1
+           },
+           {
+            "pitch": "G3",
+            "string": 3,
+            "fret": 0
+           },
+           {
+            "pitch": "E3",
+            "string": 4,
+            "fret": 2
+           },
+           {
+            "pitch": "C3",
+            "string": 5,
+            "fret": 3
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "chord": {
+           "name": "D"
+          },
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 1,
+            "fret": 2
+           },
+           {
+            "pitch": "D4",
+            "string": 2,
+            "fret": 3
+           },
+           {
+            "pitch": "A3",
+            "string": 3,
+            "fret": 2
+           },
+           {
+            "pitch": "D3",
+            "string": 4,
+            "fret": 0
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 1,
+            "fret": 2
+           },
+           {
+            "pitch": "D4",
+            "string": 2,
+            "fret": 3
+           },
+           {
+            "pitch": "A3",
+            "string": 3,
+            "fret": 2
+           },
+           {
+            "pitch": "D3",
+            "string": 4,
+            "fret": 0
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 1,
+            "fret": 2
+           },
+           {
+            "pitch": "D4",
+            "string": 2,
+            "fret": 3
+           },
+           {
+            "pitch": "A3",
+            "string": 3,
+            "fret": 2
+           },
+           {
+            "pitch": "D3",
+            "string": 4,
+            "fret": 0
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 1,
+            "fret": 2
+           },
+           {
+            "pitch": "D4",
+            "string": 2,
+            "fret": 3
+           },
+           {
+            "pitch": "A3",
+            "string": 3,
+            "fret": 2
+           },
+           {
+            "pitch": "D3",
+            "string": 4,
+            "fret": 0
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 9.6,
+ "issues": []
+}
