@@ -855,7 +855,7 @@ limits.
           edit, save and export, on large and huge songs with the piano roll,
           effects and rigs in use; recorded in `docs/performance.md` and kept
           within each milestone's limits (`elara.py usage`)
-      - [ ] What the resource study of 2026-12-01 could not measure
+      - [x] What the resource study of 2026-12-01 could not measure
             (`docs/resource-study/measurements.md`): the release build run
             whole through `scripts/usage.py` at its defaults on a quiet
             machine, the app's scenarios with it (start, each view, idle,
