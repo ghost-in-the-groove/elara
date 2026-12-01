@@ -1376,7 +1376,7 @@ QString ScoreDocument::songTitle() const {
 }
 
 int ScoreDocument::tempo() const {
-    return song_ ? static_cast<int>(std::lround(song_->startTempo().bpm())) : 120;
+    return song_ ? static_cast<int>(std::lround(song_->tempoAt(0).bpm())) : 120;
 }
 
 int ScoreDocument::timeNumerator() const {
@@ -1614,9 +1614,11 @@ void ScoreDocument::setTempo(int bpm) {
         bpm > static_cast<int>(core::Tempo::kMaxBpm)) {
         return;
     }
-    // In the beat the song counts in (ADR-0042).
-    execute(std::make_unique<core::SetStartTempo>(
-        core::Tempo(bpm, document_->song().startTempo().beatUnit())));
+    // What the first measure plays: a change at its very start when it has
+    // one, otherwise the song's own tempo, in the beat it counts in (ADR-0042).
+    if (auto change = core::changeTempo(document_->song(), 0, bpm)) {
+        execute(std::move(change));
+    }
 }
 
 QVariantMap ScoreDocument::layoutSettings() const {

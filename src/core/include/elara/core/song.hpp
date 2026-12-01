@@ -597,7 +597,9 @@ public:
     /// after it (al Coda). Never longer than 256 times the measures.
     [[nodiscard]] std::vector<std::size_t> playOrder() const;
 
-    /// Tempo in force at the start of the song.
+    /// The song's own tempo. A tempo change at the very start of the first
+    /// measure, as Guitar Pro files write, replaces it (ADR-0042): tempoAt(0)
+    /// is the one heard.
     [[nodiscard]] const Tempo& startTempo() const noexcept { return startTempo_; }
     void setStartTempo(const Tempo& tempo) noexcept { startTempo_ = tempo; }
 

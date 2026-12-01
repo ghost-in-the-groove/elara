@@ -796,6 +796,13 @@ TEST_CASE("The first measure's tempo is the song's, in the beat it counts in", "
     CHECK(other.song().startTempo() == imported.startTempo());
     other.execute(elara::core::changeTempo(other.song(), 0, std::nullopt));
     CHECK(other.song().tempoAt(0) == imported.startTempo());
+
+    // Before the song has a measure, the first measure's tempo is the song's.
+    Document empty{Song{}};
+    empty.execute(elara::core::changeTempo(empty.song(), 0, 90));
+    CHECK(empty.song().startTempo() == Tempo(90));
+    CHECK(empty.song().tempoAt(0) == Tempo(90));
+    CHECK_THROWS_AS(elara::core::changeTempo(Song{}, 1, 90), std::out_of_range);
 }
 
 TEST_CASE("A key signature change runs until the next change", "[core][document]") {
