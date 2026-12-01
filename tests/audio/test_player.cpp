@@ -6,6 +6,8 @@
 #include <elara/audio/tone_generator.hpp>
 #include <elara/core/song.hpp>
 
+#include "counting_bank.hpp"
+#include "pitch_detection.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -13,6 +15,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 #include <thread>
@@ -106,6 +109,27 @@ std::span<const float> between(const std::vector<float>& samples, double from, d
     const auto first = static_cast<std::size_t>(std::lround(from * kRate));
     const auto last = static_cast<std::size_t>(std::lround(to * kRate));
     return std::span<const float>(samples).subspan(first, last - first);
+}
+
+constexpr int kOrgan = 16;
+constexpr int kGuitar = 25;
+
+// An organ holding `key` through its first measure (two seconds) and resting
+// in the second, and a guitar resting in both.
+Song heldNote(int key = 60) {
+    Song result;
+    result.addTrack(Track(
+        "Organ", Instrument{.kind = InstrumentKind::Keyboard, .midiProgram = kOrgan}, {Staff{}}));
+    result.addTrack(Track(
+        "Guitar", Instrument{.kind = InstrumentKind::Fretted, .midiProgram = kGuitar}, {Staff{}}));
+    result.appendMeasures(2);
+    for (std::size_t t = 0; t < 2; ++t) {
+        for (std::size_t m = 0; m < 2; ++m) {
+            result.track(t).staff(0).measure(m).voices[0].beats = {
+                t == 0 && m == 0 ? beat(NoteValue::Whole, {key}) : beat(NoteValue::Whole)};
+        }
+    }
+    return result;
 }
 
 } // namespace
@@ -714,5 +738,164 @@ TEST_CASE("Player: a song handed over for the loop's next pass plays from where 
         CHECK_FALSE(player.publishAtLoop(player.preparer()(s, half), 3.0, 3.0));
         CHECK_FALSE(player.publishAtLoop(player.preparer()(s, half), 9.0, 12.0));
         CHECK(player.atLoop() == Player::AtLoop::None);
+    }
+}
+
+// ADR-0222: a track that mute or solo keeps quiet costs nothing while it stays
+// quiet: from the block after its level reaches silence, its sound no longer
+// runs, playing or paused.
+TEST_CASE("Player: a muted or soloed-out track's sound does not run while it stays silent",
+          "[audio][player][mix]") {
+    const auto bank = std::make_shared<elara::audio::test::CountingBank>();
+    const Song s = song(2, 60); // the organ and the guitar, both playing
+    Song muted = s;
+    muted.track(0).setMix(TrackMix{.mute = true});
+    Player player(kRate);
+    player.setSoundBank(bank);
+    player.load(muted, Sequence(muted));
+    player.play();
+    static_cast<void>(play(player, 0.5));
+    CHECK(bank->frames(kOrgan) == 0); // silent from the start
+    CHECK(bank->frames(kGuitar) == 24000);
+
+    // A solo on the organ: the guitar fades out over a block, then stops.
+    Song soloed = s;
+    soloed.track(0).setMix(TrackMix{.solo = true});
+    player.updateMix(soloed);
+    static_cast<void>(play(player, 480 * kFrame));
+    const std::size_t guitar = bank->frames(kGuitar);
+    CHECK(guitar == 24480);
+    CHECK(peakLevel(play(player, 0.5)) > 0.02f);
+    CHECK(bank->frames(kGuitar) == guitar);
+    CHECK(bank->frames(kOrgan) == 24480);
+
+    // Paused, the organ's notes ring out and the guitar's sound stays still.
+    player.pause();
+    static_cast<void>(play(player, 0.2));
+    CHECK(bank->frames(kOrgan) > 24480);
+    CHECK(bank->frames(kGuitar) == guitar);
+
+    // Heard again, it runs again.
+    player.updateMix(s);
+    player.play();
+    static_cast<void>(play(player, 0.1));
+    CHECK(bank->frames(kGuitar) == guitar + 4800);
+}
+
+// ADR-0222: a track that sounds again strikes the notes it still holds, so a
+// long note is heard to its end.
+TEST_CASE("Player: a note held when its track sounds again is heard", "[audio][player][mix]") {
+    const Song s = heldNote();
+    Song quiet = s;
+    SECTION("after a mute") {
+        quiet.track(0).setMix(TrackMix{.mute = true});
+    }
+    SECTION("after a solo on another track") {
+        quiet.track(1).setMix(TrackMix{.solo = true});
+    }
+    const auto bank = std::make_shared<elara::audio::test::CountingBank>();
+    Player player(kRate);
+    player.setSoundBank(bank);
+    player.load(s, Sequence(s));
+    player.play();
+    const std::vector<float> before = play(player, 0.5);
+    const float held = peakLevel(between(before, 0.3, 0.5));
+    REQUIRE(held > 0.02f);
+
+    player.updateMix(quiet);
+    const std::size_t organ = bank->frames(kOrgan);
+    const std::vector<float> silent = play(player, 0.5); // 0.5 to 1 s
+    CHECK(peakLevel(between(silent, 0.01, 0.5)) == 0.0f);
+    CHECK(bank->frames(kOrgan) == organ + 480); // the block it fades out in, then nothing
+    player.updateMix(s);
+    const std::vector<float> back = play(player, 0.5); // 1 to 1.5 s
+    CHECK(peakLevel(between(back, 0.1, 0.5)) > 0.5f * held);
+}
+
+TEST_CASE("Player: a track sounding again strikes only the notes it holds, as it holds them",
+          "[audio][player][mix]") {
+    SECTION("a note struck while the track was muted") {
+        const Song s = heldNote();
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(muted, Sequence(muted));
+        player.play();
+        CHECK(peakLevel(play(player, 1.0)) == 0.0f);
+        player.updateMix(s);
+        const std::vector<float> back = play(player, 0.5); // 1 to 1.5 s
+        CHECK(peakLevel(between(back, 0.1, 0.5)) > 0.02f);
+    }
+    SECTION("a note that ended while the track was muted") {
+        const Song s = heldNote();
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(s, Sequence(s));
+        player.play();
+        CHECK(peakLevel(play(player, 1.0)) > 0.02f);
+        player.updateMix(muted);
+        static_cast<void>(play(player, 1.5)); // past its end at 2 s
+        player.updateMix(s);
+        CHECK(peakLevel(play(player, 0.5)) == 0.0f);
+    }
+    SECTION("a note let go by a pause") {
+        const Song s = heldNote();
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(muted, Sequence(muted));
+        player.play();
+        static_cast<void>(play(player, 0.5));
+        player.pause(); // lets every note go, as for the tracks heard
+        static_cast<void>(play(player, 0.5));
+        player.updateMix(s);
+        player.play();
+        CHECK(peakLevel(play(player, 0.5)) == 0.0f);
+    }
+    SECTION("a note struck again as a loop goes round") {
+        const Song s = heldNote();
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(muted, Sequence(muted));
+        player.setLoop(0.0, 1.0); // inside the held note
+        player.play();
+        CHECK(peakLevel(play(player, 1.5)) == 0.0f); // round at 1 s, then 0.5 s on
+        player.updateMix(s);
+        const std::vector<float> back = play(player, 0.4); // 0.5 to 0.9 s of the next pass
+        CHECK(peakLevel(between(back, 0.1, 0.4)) > 0.02f);
+    }
+    SECTION("no drum hit: struck late, it would sound off the beat") {
+        Song s;
+        s.addTrack(Track("Drums", Instrument{.kind = InstrumentKind::Percussion}, {Staff{}}));
+        s.appendMeasures(1);
+        s.track(0).staff(0).measure(0).voices[0].beats = {beat(NoteValue::Whole, {49})};
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(muted, Sequence(muted));
+        player.play();
+        static_cast<void>(play(player, 0.5)); // the crash written to last two seconds
+        player.updateMix(s);
+        CHECK(peakLevel(play(player, 0.5)) == 0.0f);
+    }
+    SECTION("a bent note, at the pitch it was bent to") {
+        Song s = heldNote(57);
+        s.track(0).staff(0).measure(0).voices[0].beats[0].notes[0].effects.bend =
+            elara::core::BendCurve({{.position = 0, .cents = 0}, {.position = 5, .cents = 200}});
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(s, Sequence(s));
+        player.play();
+        static_cast<void>(play(player, 1.0)); // bent up a whole step by 0.83 s
+        player.updateMix(muted);
+        static_cast<void>(play(player, 0.2));
+        player.updateMix(s);
+        const std::vector<float> back = play(player, 0.5); // 1.2 to 1.7 s
+        const double pitch = elara::audio::test::pitchOf(between(back, 0.1, 0.4), kRate);
+        const double expected = elara::audio::test::keyFrequency(59);
+        CHECK(std::abs(pitch - expected) < 0.01 * expected);
     }
 }

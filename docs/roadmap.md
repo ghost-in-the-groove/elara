@@ -883,10 +883,11 @@ limits.
             interface thread (UI-1, IO-1)
       - [ ] The track list built once for an edit, not once more for every row
             of the song panel, and the tuning presets parsed once (UI-2)
-      - [ ] A muted or soloed-out track costs nothing while it stays silent: a
+      - [x] A muted or soloed-out track costs nothing while it stays silent: a
             note held when it comes back still heard, the offline render the
             same byte for byte (AUDIO-1); a track with no voice sounding
-            measured, and skipped if it shows (AUDIO-2)
+            measured, and skipped if it shows (AUDIO-2: at most 0.08 % of a
+            core a track, not skipped; ADR-0222)
       - [ ] The views kept laid out bounded by bytes, the budget taken from the
             measured working set of the six "All tracks" views of the large
             song (LAYOUT-2, DESIGN-1)

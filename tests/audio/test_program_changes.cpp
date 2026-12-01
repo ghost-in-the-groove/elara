@@ -220,3 +220,24 @@ TEST_CASE("Program changes: the player starts where it lands on the program in f
         CHECK(struck(bank->log) == std::vector<std::string>{"on 30 62", "on 50 64", "on 30 62"});
     }
 }
+
+// ADR-0222: a track heard again after a mute strikes each note it holds on the
+// program that struck it, then plays on in the program in force.
+TEST_CASE("Program changes: a track heard again strikes its notes on their own programs",
+          "[audio][program][mix]") {
+    const auto bank = std::make_shared<ProgramBank>();
+    const Song keys = song();
+    Song muted = keys;
+    muted.track(0).setMix({.mute = true});
+    Player player(kRate);
+    player.setSoundBank(bank);
+    player.load(keys, Sequence(keys));
+    player.play();
+    play(player, 0.1); // C4 struck on program 0
+    player.updateMix(muted);
+    play(player, 0.05); // the block it fades out in
+    play(player, 0.2);  // the change to program 30 at 0.25 s, while muted
+    player.updateMix(keys);
+    play(player, 0.3); // C4 struck again, on 0; D4 at 0.5 s, on 30
+    CHECK(struck(bank->log) == std::vector<std::string>{"on 0 60", "on 0 60", "on 30 62"});
+}

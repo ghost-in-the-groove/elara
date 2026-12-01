@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Micro-benchmarks for elara_audio: the sequencer, the built-in synthesizer and
-// offline rendering, the tuner's pitch detector, the SFZ sampler and the FLAC
-// decoder. Run optimised builds only:
+// offline rendering, the player (also through a SoundFont), the tuner's pitch
+// detector, the SFZ sampler and the FLAC decoder. Run optimised builds only:
 //   python scripts/elara.py bench -- "[audio]"
+// The SoundFont rows play the tests' small SoundFont, or the file the
+// environment variable ELARA_BENCH_SOUNDFONT names.
 #include <elara/audio/flac_reader.hpp>
 #include <elara/audio/offline_renderer.hpp>
 #include <elara/audio/pitch_detector.hpp>
@@ -10,12 +12,14 @@
 #include <elara/audio/sequence.hpp>
 #include <elara/audio/sfz_bank.hpp>
 #include <elara/audio/sound_bank.hpp>
+#include <elara/audio/sound_font.hpp>
 #include <elara/audio/synth.hpp>
 #include <elara/audio/wav_reader.hpp>
 #include <elara/core/instrument.hpp>
 #include <elara/core/performance.hpp>
 #include <elara/core/song.hpp>
 
+#include "../audio/test_soundfont.hpp"
 #include "bench_songs.hpp"
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -26,10 +30,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -134,10 +140,54 @@ TEST_CASE("offline rendering benchmarks", "[benchmark][audio]") {
     };
 }
 
+namespace {
+
+// One second of `player` in 512-frame blocks, as an audio device asks for it.
+float playSecond(elara::audio::Player& player, std::vector<float>& left,
+                 std::vector<float>& right) {
+    for (int b = 0; b < 94; ++b) {
+        player.render(left, right);
+    }
+    return left[0];
+}
+
+// A player of `song` through `bank`, playing its first minute again and
+// again: every track heard, or only the first, the others muted.
+std::unique_ptr<elara::audio::Player>
+playingPlayer(const elara::core::Song& song, const elara::audio::Sequence& sequence,
+              std::shared_ptr<const elara::audio::SoundBank> bank, bool onlyFirst) {
+    auto player = std::make_unique<elara::audio::Player>(48000.0);
+    player->setSoundBank(std::move(bank));
+    player->load(song, sequence);
+    if (onlyFirst) {
+        std::vector<elara::core::TrackMix> mixes(song.trackCount(),
+                                                 elara::core::TrackMix{.mute = true});
+        mixes.front().mute = false;
+        player->updateMix(mixes);
+    }
+    player->setLoop(0.0, 60.0);
+    player->play();
+    return player;
+}
+
+// One second at 48 kHz in 512-frame buffers of a sound with no voice sounding.
+float idleSecond(elara::audio::TrackSound& sound) {
+    sound.reset();
+    std::vector<float> left(512);
+    std::vector<float> right(512);
+    for (int block = 0; block < 94; ++block) {
+        sound.renderStereo(left, right);
+    }
+    return left[0];
+}
+
+} // namespace
+
 TEST_CASE("player benchmarks", "[benchmark][audio][player]") {
     const elara::core::Song song = elara::bench::largeSong();
+    const elara::audio::Sequence sequence(song);
     elara::audio::Player player(48000.0);
-    player.load(song, elara::audio::Sequence(song));
+    player.load(song, sequence);
     std::vector<float> left(512);
     std::vector<float> right(512);
     // Played for a second, then paused for ten: the notes ring out first.
@@ -157,14 +207,86 @@ TEST_CASE("player benchmarks", "[benchmark][audio][player]") {
         return left[0];
     };
 
+    // Playing, every track heard, then all but one muted: the sound of a
+    // track that mute or solo keeps quiet does not run (ADR-0222).
+    const auto allHeard = playingPlayer(song, sequence, elara::audio::builtinBank(), false);
+    BENCHMARK("1 s of the large song playing, all 20 tracks heard (512-frame blocks)") {
+        return playSecond(*allHeard, left, right);
+    };
+    const auto oneHeard = playingPlayer(song, sequence, elara::audio::builtinBank(), true);
+    BENCHMARK("1 s of the large song playing, 19 of its 20 tracks muted") {
+        return playSecond(*oneHeard, left, right);
+    };
+
+    // A track's sound while no voice of it sounds: what a track resting for
+    // a while costs as the song plays.
+    const auto idle = elara::audio::builtinBank()->sound(song.track(0).instrument(), 48000.0);
+    BENCHMARK("1 s of a built-in synthesizer with no voice sounding") {
+        return idleSecond(*idle);
+    };
+
     // What adopting a new sequence costs once the sounds are made: the
     // events put on each track, in frames.
-    const elara::audio::Sequence sequence(song);
     elara::audio::Player loading(48000.0);
     loading.load(song, sequence);
     BENCHMARK("load the large song's sequence into a player, its sounds kept") {
         loading.load(song, sequence);
         return loading.isPlaying();
+    };
+}
+
+namespace {
+
+// The SoundFont the SoundFont benchmarks play: the file ELARA_BENCH_SOUNDFONT
+// names (MuseScore General, as the packages hold it), or else the tests' small
+// one, a looped sine, written to the temporary folder.
+std::filesystem::path benchSoundFont() {
+    std::string named;
+#ifdef _MSC_VER
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, "ELARA_BENCH_SOUNDFONT") == 0 && value != nullptr) {
+        named = value;
+        std::free(value);
+    }
+#else
+    if (const char* value = std::getenv("ELARA_BENCH_SOUNDFONT")) {
+        named = value;
+    }
+#endif
+    if (!named.empty()) {
+        return named;
+    }
+    const auto path = std::filesystem::temp_directory_path() / "elara-bench-soundfont.sf2";
+    elara::audio::test::writeTestSoundFont(path, elara::audio::test::defaultTestPresets());
+    return path;
+}
+
+} // namespace
+
+// The player through a SoundFont, one FluidSynth for each track (ADR-0146).
+TEST_CASE("SoundFont player benchmarks", "[benchmark][audio][player][soundfont]") {
+    const std::filesystem::path path = benchSoundFont();
+    const auto font = elara::audio::SoundFont::open(path);
+    REQUIRE(font.has_value());
+    WARN("SoundFont: " << path.string());
+    const elara::core::Song song = elara::bench::largeSong();
+    const elara::audio::Sequence sequence(song);
+    std::vector<float> left(512);
+    std::vector<float> right(512);
+    {
+        const auto allHeard = playingPlayer(song, sequence, *font, false);
+        BENCHMARK("1 s of the large song through a SoundFont, all 20 tracks heard") {
+            return playSecond(*allHeard, left, right);
+        };
+    }
+    const auto oneHeard = playingPlayer(song, sequence, *font, true);
+    BENCHMARK("1 s of the large song through a SoundFont, 19 of its 20 tracks muted") {
+        return playSecond(*oneHeard, left, right);
+    };
+    const auto idle = (*font)->sound(song.track(0).instrument(), 48000.0);
+    BENCHMARK("1 s of a SoundFont synthesizer with no voice sounding") {
+        return idleSecond(*idle);
     };
 }
 
@@ -307,6 +429,13 @@ TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
     };
     BENCHMARK("1 s of 6 sampled voices through a distortion") {
         return second(*driven, 6, false);
+    };
+    // No voice sounding: a track resting for a while.
+    BENCHMARK("1 s of a sampler with no voice sounding") {
+        return second(*clean, 0, false);
+    };
+    BENCHMARK("1 s of a sampler with no voice sounding, through a distortion") {
+        return second(*driven, 0, false);
     };
     std::filesystem::remove_all(folder);
 }
