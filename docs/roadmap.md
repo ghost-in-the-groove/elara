@@ -96,22 +96,31 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       a song; `elara-cli import` reads it, with snapshot tests and a fuzz test
       as the other importers have, on files of a self-made corpus
       (`tests/corpus/text/`)
-  - [ ] As light as reading a text: one pass over the lines, the time and
-        memory of a long file recorded in `docs/performance.md`
-  - [ ] Staves found among the prose: blocks of four to eight lines of dashes
+  - [x] `elara-cli import` reads `.txt` files, with a self-made corpus, its
+        snapshots and a fuzz test (ADR-0209)
+  - [x] As light as reading a text: one pass over the lines, the time and
+        memory of a long file recorded in `docs/performance.md` (debug build;
+        the release figure still to take)
+  - [x] Staves found among the prose: blocks of four to eight lines of dashes
         and frets, bar lines, the tuning from the letters at their start (or
         standard tuning, said), the capo and a tuning written above them; chord
-        names and lyrics between the blocks kept as chord symbols and lyrics
-  - [ ] Techniques as text tabs write them: `h`, `p`, `b` with `r`, `/` and
+        names kept as chord symbols
+  - [x] Techniques as text tabs write them: `h`, `p`, `b` with `r`, `/` and
         `\`, `~`, `x`, `PM` and its dashes, `<12>` and `[12]` harmonics, `t`,
         `s`; `|*` and `*|` as repeats, "x2" and "x4" after a bar
-  - [ ] Rhythm, which text tabs rarely hold, guessed from the spacing inside
+  - [x] Rhythm, which text tabs rarely hold, guessed from the spacing inside
         each bar against the time signature (written above or 4/4, said);
         where a rhythm line (`q e s` or `W H Q E S`) is written, taken from it
+  - [ ] What the first version leaves: lyrics between the blocks, triplets in
+        the spacing, a time signature taken from a rhythm line, pre-bends
+        written `(7)b9`, techniques across a bar line, a guitar and a bass
+        written as one run of ten lines
   - [ ] Simple: it opens with what it guessed, each guess listed as a warning
-        (ADR-0007's way); deep on demand: "Reading options" beside the
+        (ADR-0007's way, done); deep on demand: "Reading options" beside the
         warnings sets the tuning, the time signature and the spacing of a
         beat, the song read again as they change, one undo step
+  - [ ] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
+        in the Open dialog's filters
 - [x] `elara-cli import <file> --json` snapshot tests per corpus file
 - [x] Export as MusicXML… and Export as MIDI… in the app, beside Export as PDF…,
       telling what the format leaves out
@@ -316,21 +325,29 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [ ] Export as audio: File ▸ Export as audio… and `elara-cli render-audio`,
       rendering what the app plays, its effects and rigs included, through the
       same code as playback
-  - [ ] As light as a render can be: rendered faster than real time on a
-        worker, the window going on, its progress shown and stoppable; written
-        to the file as it is made, so its memory does not grow with the song
-        (`render-audio` holds every sample today); the time and memory of a
-        minute of the large song recorded in `docs/performance.md`
-  - [ ] WAV (16 and 24 bits, 32-bit float) and FLAC; MP3 and Ogg Vorbis
-        through encoders whose licences fit AGPL-3.0 (LAME, libvorbis), in
-        `THIRD_PARTY_NOTICES.md`; dither when the bits are reduced
+  - [x] Written to the file as it is made, so its memory does not grow with
+        the song: one minute and the whole large song peak at the same 68 MiB,
+        a minute rendered about 115 times faster than real time
+        (`docs/performance.md`, ADR-0210)
+  - [ ] In the app: rendered on a worker, the window going on, its progress
+        shown and stoppable (`renderInto` already asks after each block)
+  - [x] WAV in 16 and 24 bits, with TPDF dither from a fixed seed
+        (`--no-dither` to leave it out), and 32-bit float: `--format`
+  - [ ] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
+        AGPL-3.0 (LAME, libvorbis), in `THIRD_PARTY_NOTICES.md`
+  - [x] In `elara-cli`: the range (`--measures`, `--loop-named`), the sample
+        rate, each track heard to a file of its own (`--stems`, mute and solo
+        kept), and `--json` naming what was written
   - [ ] Simple: one button that writes the whole song as the mixer has it, in
         the last format chosen; deep on demand: the range (the song, the
-        selection, the A-B loop or a saved loop), the sample rate, each track
-        to a file of its own (stems), with or without the master's chain,
-        normalised to a peak or a loudness (LUFS)
+        selection, the A-B loop or a saved loop), the sample rate, the stems,
+        with or without the master's chain (each stem goes through the
+        master's limiter today), normalised to a peak or a loudness (LUFS)
+  - [ ] Stems rendered side by side instead of one after another (20 stems of
+        a minute take 3.2 s)
   - [ ] Tested: a render matches playback's output for the same song,
-        sample by sample, with the built-in synthesizer
+        sample by sample, with the built-in synthesizer (it matches the
+        offline render held in memory today)
 
 ## Milestone 5 - Editor
 
@@ -576,7 +593,9 @@ limits.
   - [ ] Paid by the songs that use it: a note's played start and length and its
         own velocity held apart from it, so a song without them is as big as
         before (ADR-0129); what the link from played to written notes costs a
-        note measured
+        note measured (its size: none, a played note is 64 bytes as before,
+        ADR-0211; the time it adds to sequencing still to take in the release
+        build)
   - [ ] The audio thread as it is: nothing it does allocates or locks
   - [ ] The panel's memory, the processor while it follows playback and the
         time of an edit made in it recorded in `docs/performance.md`
@@ -608,8 +627,8 @@ limits.
       its small lanes open these
 - [ ] The notes, to read: the caret's track as bars on pitch rows, as they
       play
-  - [ ] Each played note knows where it is written (measure, beat, note,
-        string), and `elara-cli sequence --notes` prints it
+  - [x] Each played note knows where it is written (measure, beat, note,
+        string), and `elara-cli sequence --notes` prints it (ADR-0211)
   - [ ] Bars as they play, ties joined; where let ring or staccato make a note
         differ from its written length, the written length marked too
   - [ ] Each bar shows its note's techniques: a bend, a slide, vibrato and the
@@ -1044,22 +1063,34 @@ task keeps to the limits of its first two.
       neural network that copies what an amp at fixed settings does to the
       guitar's signal, played by NeuralAmpModelerCore (MIT licence, recorded in
       `THIRD_PARTY_NOTICES.md`); the community shares thousands (TONE3000)
-  - [ ] Measured first on Elara's own songs: reports give a Standard model
-        about 8 % of a core, a Feather about 4 %, a Nano about 3 %, and the A2
-        models as good as a Standard for a fraction; the defaults chosen from
-        what is measured
-  - [ ] Light first: A2-Lite where the player supports it, Feather and Nano
-        by default, Standard on request; a capture asleep in silence; run only
-        on the tracks whose rig has one
+  - [x] Measured first (`tools/nam-bench`, `docs/performance.md`, ADR-0212):
+        on one core at 48 kHz a Standard takes about 8 %, an A2-Full the same,
+        an A2-Lite about 2 %, a Nano 2 % and a Feather 3 %; nothing is
+        allocated once a model is prepared; the trainer now writes an A2-Lite
+        and an A2-Full together in one file
+  - [ ] Measured again on an idle machine and on the reference machine (the
+        first figures were taken under other builds' load, good to about
+        20 %), then inside Elara's chain on its own songs
+  - [ ] Light first (ADR-0212): A2-Lite by default; one door deeper a single
+        "Quality" control (Automatic, Light, Full), Automatic playing Full on
+        as many tracks as a processor budget timed once on the player's
+        machine allows; Full when exporting; a choice the player makes kept
+        with the song; a capture asleep in silence; run only on the tracks
+        whose rig has one
+  - [ ] Off the audio thread: a capture loaded, prepared for the largest
+        block and given its size on a worker and handed over ready, the old
+        one freed there; the audio thread only calls `process()`; files that
+        swap their network while playing (`SlimmableWavenet`) not played
   - [ ] A song played at a rate other than the capture's (48 kHz) resampled
-        around it, its cost measured; never oversampled, as the capture learnt
-        its amp at that rate
+        around it (r8brain-free-src, MIT, about 0.25 % of a core a track);
+        never oversampled, as the capture learnt its amp at that rate
   - [ ] A capture holds its knobs where they were when it was made: a tone
         stack before and after it, and the capture's own name, author and
         settings shown
-  - [ ] Kilobytes each (about 20 KB for a Nano, 300 KB for a Standard): a few
-        included in the packages, chosen among those whose licence lets them be
-        shared (CC0, CC-BY) or made for Elara; each one's author and licence
+  - [ ] Kilobytes each (about 128 KiB deflated for both A2 sizes, 18 KiB for
+        a Lite alone): a few included in the packages, made for Elara under
+        CC0 (none published as CC0 or CC-BY was found; GPL-3.0 community
+        captures only with each author's word); each one's author and licence
         shown, the player's own files loaded from disk
 - [ ] A cabinet: impulse responses loaded from WAV files of any rate and length,
       trimmed to what is heard (a cabinet is mostly in its first 10-20 ms),
