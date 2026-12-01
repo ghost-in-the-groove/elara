@@ -478,17 +478,20 @@ TEST_CASE("Player: a track muted while its SoundFont sounds lets its voices go",
     const float held = play(0.5);
     REQUIRE(held > 0.05f);
 
+    // Muted, the guitar's sound runs for the block it fades out in and the
+    // one that ends its voices, then stops.
     player.updateMix(muted);
+    const std::size_t guitar = bank->frames(25);
     CHECK(play(0.5) == 0.0f);
+    CHECK(bank->frames(25) == guitar + 960);
     // Heard again, the SoundFont strikes the note held.
     player.updateMix(song);
     CHECK(play(0.5) > 0.5f * held);
 
-    // Muted again and paused: whatever rang ends, and then no sound runs.
+    // Muted again and paused: nothing is left ringing, so no sound runs.
     player.updateMix(muted);
     static_cast<void>(play(0.2));
     player.pause();
-    static_cast<void>(play(1.0));
     const std::size_t paused = ran();
     static_cast<void>(play(0.5));
     CHECK(ran() == paused);

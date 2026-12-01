@@ -853,7 +853,7 @@ TEST_CASE("Player: a track sounding again strikes only the notes it holds, as it
         player.play();
         CHECK(peakLevel(play(player, 0.5)) == 0.0f);
     }
-    SECTION("a note struck again by a loop's next pass") {
+    SECTION("a note struck again as a loop goes round") {
         const Song s = heldNote();
         Song muted = s;
         muted.track(0).setMix(TrackMix{.mute = true});
