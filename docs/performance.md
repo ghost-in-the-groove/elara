@@ -584,6 +584,71 @@ processor, the memory and the disk is in `docs/resource-study/` (start at its
 and on smaller songs, so it adds no row here; it names what to measure next,
 and the roadmap's "Checks before 1.0" carries that as tasks.
 
+**2026-12-01, Windows package, the whole run.** This run is the baseline for
+the checks before 1.0. What was measured:
+- Program: the release package of `main` at 7b0c0fc1.
+- Command: `python scripts/elara.py usage --no-package -- --json usage.json`,
+  that is `scripts/usage.py` whole at its defaults.
+- Machine: the reference machine, quiet (one thread of 24 was busy with
+  another program).
+- Settings: three runs per scenario, the app on the real screen in a
+  1280 x 860 window.
+
+How it was taken in full, and against which figures, is in
+`docs/resource-study/measurements.md`. Times: wall s, CPU s. Memory: peak
+working set / peak private MiB.
+
+| Scenario | Time | Memory |
+|---|---|---|
+| CLI: import the huge MusicXML, save `.elara` | 0.79, 1.30 | 413 / 407 |
+| CLI: import the huge MIDI | 0.34, 1.55 | 181 / 183 |
+| CLI: open the huge `.elara`, save it again | 0.61, 0.66 | 158 / 180 |
+| CLI: transpose the huge song 20 times | 2.16, 2.19 | 400 / 406 |
+| CLI: export the huge song as MusicXML (274 MiB) | 0.57, 3.25 | 337 / 334 |
+| CLI: export it as `.mxl` | 1.53, 3.58 | 224 / 373 |
+| CLI: export it as MIDI | 0.28, 0.83 | 158 / 180 |
+| CLI: sequence it | 0.28, 0.70 | 190 / 187 |
+| CLI: render the large song's audio, built-in synthesizer | 2.80, 32.3 | 71 / 65 |
+| the same through the included SoundFont | 32.8, 464 | 200 / 203 |
+| CLI: one track of the large song as PDF pages | 0.10, 0.23 | 59 / 63 |
+| App: start, show the welcome pane, quit | 1.60, 0.70 | 169 / 160 |
+| App: open the large song, first track | 1.76, 1.80 | 278 / 347 |
+| App: open it with all its tracks | 1.95, 3.05 | 431 / 427 |
+| App: open it in the continuous view | 1.85, 1.77 | 322 / 353 |
+| App: open it in notation only | 1.85, 1.36 | 285 / 355 |
+| App: open it in tablature only | 1.83, 1.50 | 280 / 355 |
+
+| App state, held 10 s | CPU | Working set / private |
+|---|---|---|
+| welcome pane, idle | 0.0 % | 142 / 126 MiB |
+| the large song open, idle | 0.0 % | 246 / 267 MiB |
+| playing it, built-in synthesizer | 4.9 % | 254 / 269 MiB |
+| playing it through the included SoundFont | 21.2 % | 397 / 421 MiB |
+| playing it, guitars through the included SFZ | 5.9 % | 276 / 290 MiB |
+
+Programs: `elara.exe` 9.8 MiB, `elara-cli.exe` 3.5 MiB. Install folder:
+114.5 MiB in 121 files. Zip: 66.1 MiB.
+
+The study measured 831 MiB for the twenty transpositions, on 400 measures.
+That figure came from its debug build: on the same song the release build
+takes 311 MiB and keeps all 20 undo steps, and the debug build 834 MiB here.
+On the default song the release build takes 400 MiB, against 391 MiB on
+2026-11-27, with the same 5 steps kept.
+
+Against the rows above:
+- Lower:
+  - playing through the built-in synthesizer and the SFZ costs less: 4.9 %
+    against 9.0 %, and 5.9 % against 14.9 %;
+  - MIDI export and rendering through the built-in synthesizer are faster.
+- Higher:
+  - MusicXML export takes twice the processor time in the same wall time;
+  - opening the large song with all its tracks peaks at 431 MiB against
+    347 MiB;
+  - the app starts 10 MiB larger;
+  - playing holds 15 to 18 MiB more working set.
+
+None of these has been traced to a change yet.
+
 ## Switching tracks
 
 How long the app takes, after another track or "All tracks" is chosen, to show
