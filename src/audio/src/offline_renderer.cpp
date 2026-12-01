@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <span>
 
 namespace elara::audio {
 
@@ -46,9 +47,13 @@ struct OfflineRenderer::TrackPlayer {
     std::unique_ptr<TrackSound> sound;
     std::vector<detail::FrameEvent> events{};
     std::size_t next = 0;
+    std::size_t stop = 0;        // the first event not played: at or after the range's end
+    std::int64_t releaseAt = -1; // where every note is let go: the range's end, if any
+    bool included = true;        // rendered and mixed: false outside a stem's track
     std::vector<float> buffer{};
     std::vector<float> right{}; // a stereo sound's right channel (ADR-0207), empty for mono
     std::vector<LoggedEvent> dispatched{};
+    std::size_t played = 0; // events dispatched
     // How the track's volume and pan change (ADR-0191), from its mix.
     detail::MixCurve curve{};
     core::TrackMix mix{};
@@ -59,24 +64,54 @@ struct OfflineRenderer::TrackPlayer {
         return curve.levelAt(static_cast<double>(frame) / rate, mix, audible, headroom);
     }
 
+    // Starts at `frame` as a player seeking there does: on the program in
+    // force, with the events from there on (ADR-0210).
+    void seat(std::int64_t frame) {
+        next = detail::firstAt(events, frame);
+        const auto before = std::span(events).first(next);
+        const auto program =
+            std::ranges::find_last(before, EventKind::Program, &detail::FrameEvent::kind);
+        if (!program.empty()) {
+            sound->changeProgram(program.front().key);
+        }
+    }
+
     void render(std::int64_t from, std::size_t count, std::size_t track, bool log) {
         buffer.assign(count, 0.0f);
         if (sound->stereo()) {
             right.assign(count, 0.0f);
         }
-        detail::playTrack(*sound, events, next, from, buffer, right,
-                          [&](const detail::FrameEvent& event) {
-                              if (log) {
-                                  dispatched.push_back({.frame = event.frame,
-                                                        .kind = event.kind,
-                                                        .touch = event.touch,
-                                                        .cents = event.cents,
-                                                        .glide = event.glide,
-                                                        .track = track,
-                                                        .key = event.key,
-                                                        .velocity = event.velocity});
-                              }
-                          });
+        const auto playable = std::span<const detail::FrameEvent>(events).first(stop);
+        const auto play = [&](std::int64_t at, std::size_t offset, std::size_t frames) {
+            const std::span<float> rightPart =
+                right.empty() ? std::span<float>() : std::span(right).subspan(offset, frames);
+            detail::playTrack(*sound, playable, next, at, std::span(buffer).subspan(offset, frames),
+                              rightPart, [&](const detail::FrameEvent& event) {
+                                  ++played;
+                                  if (log) {
+                                      dispatched.push_back({.frame = event.frame,
+                                                            .kind = event.kind,
+                                                            .touch = event.touch,
+                                                            .cents = event.cents,
+                                                            .glide = event.glide,
+                                                            .track = track,
+                                                            .key = event.key,
+                                                            .velocity = event.velocity});
+                                  }
+                              });
+        };
+        const std::int64_t end = from + static_cast<std::int64_t>(count);
+        if (releaseAt < from || releaseAt >= end) {
+            play(from, 0, count);
+            return;
+        }
+        // Paused at the range's end: what still sounds rings out from there.
+        const auto before = static_cast<std::size_t>(releaseAt - from);
+        if (before > 0) {
+            play(from, 0, before);
+        }
+        sound->releaseAll();
+        play(releaseAt, before, count - before);
     }
 };
 
@@ -84,7 +119,18 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
                                  RenderOptions options)
     : options_(options) {
     const double rate = options_.sampleRate;
-    frames_ = std::llround((sequence.duration() + std::max(0.0, options_.tail)) * rate);
+    const double tail = std::max(0.0, options_.tail);
+    std::int64_t stopAt = -1; // the range's end
+    if (options_.range) {
+        const double from = std::clamp(options_.range->first, 0.0, sequence.duration());
+        const double to = std::clamp(options_.range->second, from, sequence.duration());
+        start_ = std::llround(from * rate);
+        stopAt = std::llround(to * rate);
+        frames_ = std::llround((to + tail) * rate);
+    } else {
+        frames_ = std::llround((sequence.duration() + tail) * rate);
+    }
+    position_ = start_;
     const std::size_t tracks = song.trackCount();
     auto events = detail::eventsByTrack(sequence, tracks + 1, rate); // the metronome's last
     const float headroom = detail::headroom(std::span(events).first(tracks));
@@ -119,6 +165,15 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
             .sound = builtinBank()->sound({.kind = core::InstrumentKind::Percussion}, rate),
             .events = std::move(events[tracks])});
     }
+    for (std::size_t t = 0; t < players_.size(); ++t) {
+        TrackPlayer& player = players_[t];
+        player.included = !options_.track || *options_.track == t;
+        player.stop = stopAt < 0 ? player.events.size() : detail::firstAt(player.events, stopAt);
+        player.releaseAt = stopAt;
+        if (start_ > 0) {
+            player.seat(start_);
+        }
+    }
 }
 
 OfflineRenderer::~OfflineRenderer() = default;
@@ -135,7 +190,9 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
     const unsigned threads = core::threadsFor(options_.threads, count * players_.size(),
                                               kParallelFrames, players_.size());
     core::forEachIndex(0, players_.size(), threads, [&](std::size_t t) {
-        players_[t].render(position_, count, t, options_.logEvents);
+        if (players_[t].included) {
+            players_[t].render(position_, count, t, options_.logEvents);
+        }
     });
 
     // Mix in track order, so the sums do not depend on the threads.
@@ -144,6 +201,9 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
     const std::span<float> right(mix_.data() + count, count);
     for (std::size_t t = 0; t < players_.size(); ++t) {
         const TrackPlayer& player = players_[t];
+        if (!player.included) {
+            continue;
+        }
         if (player.curve.empty()) {
             const detail::TrackLevel level{.left = levels_[2 * t], .right = levels_[(2 * t) + 1]};
             detail::mixInto(player.buffer, player.right, level, level, left, right);
@@ -189,6 +249,14 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
             [](const LoggedEvent& a, const LoggedEvent& b) { return a.frame < b.frame; });
     }
     position_ += static_cast<std::int64_t>(count);
+    return count;
+}
+
+std::size_t OfflineRenderer::eventCount() const noexcept {
+    std::size_t count = 0;
+    for (const TrackPlayer& player : players_) {
+        count += player.played;
+    }
     return count;
 }
 

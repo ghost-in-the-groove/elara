@@ -2086,6 +2086,46 @@ add_test(NAME cli.render_audio_band
   COMMAND elara-cli render-audio "${ELARA_CORPUS}/gp/band.gp" --sample-rate 44100 --tail 1)
 set_tests_properties(cli.render_audio_band PROPERTIES
   PASS_REGULAR_EXPRESSION "rendered 6\\.333 s \\(279300 frames @ 44100 Hz, stereo\\), peak 0\\.[0-9]+, rms 0\\.[0-9]+, 96 events\n  track 1 Bass: bass\n  track 2 Piano: piano\n  track 3 Drums: drums\n  track 4 Clarinet: wind\n")
+# WAV of 24 bits and of 32-bit floats (ADR-0210): melody.musicxml's 8.4 s
+# without a tail are 403200 stereo frames, 3 or 4 bytes a sample.
+set(_melody24_wav "${CMAKE_CURRENT_BINARY_DIR}/melody24.wav")
+add_test(NAME cli.render_audio_24_bits
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/musicxml/melody.musicxml" --tail 0
+          --format wav24 --out "${_melody24_wav}")
+set_tests_properties(cli.render_audio_24_bits PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"wav24\",\"bits\":24,\"dither\":true,\"range\":null,\"files\":\\[{\"path\":\"[^\"]*melody24\\.wav\",\"track\":null,\"name\":\"\",\"frames\":403200,.*\"frames\":403200,\"seconds\":8\\.4,"
+  FIXTURES_SETUP melody24_wav)
+add_test(NAME cli.render_audio_24_bits_file
+  COMMAND "${CMAKE_COMMAND}" -DFILE=${_melody24_wav} -DEXPECTED_SIZE=2419244
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/check_file_size.cmake")
+set_tests_properties(cli.render_audio_24_bits_file PROPERTIES FIXTURES_REQUIRED melody24_wav)
+set(_melody32_wav "${CMAKE_CURRENT_BINARY_DIR}/melody32f.wav")
+add_test(NAME cli.render_audio_float
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/musicxml/melody.musicxml" --tail 0
+          --format wav32f --out "${_melody32_wav}")
+set_tests_properties(cli.render_audio_float PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"wav32f\",\"bits\":32,\"dither\":false,"
+  FIXTURES_SETUP melody32_wav)
+add_test(NAME cli.render_audio_float_file
+  COMMAND "${CMAKE_COMMAND}" -DFILE=${_melody32_wav} -DEXPECTED_SIZE=3225644
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/check_file_size.cmake")
+set_tests_properties(cli.render_audio_float_file PROPERTIES FIXTURES_REQUIRED melody32_wav)
+add_test(NAME cli.render_audio_no_dither
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/musicxml/melody.musicxml" --tail 0
+          --no-dither)
+set_tests_properties(cli.render_audio_no_dither PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"format\":\"wav16\",\"bits\":16,\"dither\":false,")
+# Stems: one file per track heard, beside --out and named after it and the
+# track: band.gp's four, 5.333 s each.
+add_test(NAME cli.render_audio_stems
+  COMMAND elara-cli --json render-audio "${ELARA_CORPUS}/gp/band.gp" --tail 0 --stems
+          --out "${CMAKE_CURRENT_BINARY_DIR}/band.wav")
+set_tests_properties(cli.render_audio_stems PROPERTIES
+  PASS_REGULAR_EXPRESSION "\"files\":\\[{\"path\":\"[^\"]*band-1-Bass\\.wav\",\"track\":0,\"name\":\"Bass\",\"frames\":256000,\"peak\":0\\.[0-9]+,\"rms\":0\\.[0-9]+},{\"path\":\"[^\"]*band-2-Piano\\.wav\",\"track\":1,.*\"path\":\"[^\"]*band-3-Drums\\.wav\",\"track\":2,.*\"path\":\"[^\"]*band-4-Clarinet\\.wav\",\"track\":3,\"name\":\"Clarinet\",[^}]*}\\],\"soundFont\":null,")
+add_test(NAME cli.render_audio_stems_need_out
+  COMMAND elara-cli render-audio "${ELARA_CORPUS}/gp/band.gp" --stems)
+set_tests_properties(cli.render_audio_stems_need_out PROPERTIES
+  PASS_REGULAR_EXPRESSION "error: --stems needs --out")
 add_test(NAME cli.render_audio_rejects_missing_file
   COMMAND elara-cli render-audio "${ELARA_CORPUS}/missing.gp")
 set_tests_properties(cli.render_audio_rejects_missing_file PROPERTIES WILL_FAIL TRUE)
@@ -2330,6 +2370,34 @@ add_test(NAME cli.trainer_rejects_missing_loop_name
 set_tests_properties(cli.trainer_rejects_missing_loop_name PROPERTIES
   FIXTURES_REQUIRED cli_named_loops
   PASS_REGULAR_EXPRESSION "error: the song has no loop named \"Coda\"")
+# Export as audio (ADR-0210): a range of the song, rendered as playback plays
+# it from its start, paused at its end; "Last" is 6 to 8 s, 96000 frames with
+# no tail. Written measures 1 to 2 hold the repeat, 0 to 6 s.
+add_test(NAME cli.render_audio_named_loop
+  COMMAND elara-cli --json render-audio "${ELARA_CLI_LOOPS}" --loop-named Last --tail 0)
+set_tests_properties(cli.render_audio_named_loop PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "\"range\":{\"from\":6,\"to\":8},\"files\":\\[\\],.*\"frames\":96000,\"seconds\":2,")
+add_test(NAME cli.render_audio_measures
+  COMMAND elara-cli --json render-audio "${ELARA_CLI_LOOPS}" --measures 1 2 --tail 1)
+set_tests_properties(cli.render_audio_measures PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "\"range\":{\"from\":0,\"to\":6},.*\"frames\":336000,\"seconds\":7,")
+add_test(NAME cli.render_audio_rejects_missing_loop_name
+  COMMAND elara-cli render-audio "${ELARA_CLI_LOOPS}" --loop-named Coda)
+set_tests_properties(cli.render_audio_rejects_missing_loop_name PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "error: the song has no loop named \"Coda\"")
+add_test(NAME cli.render_audio_rejects_measures
+  COMMAND elara-cli render-audio "${ELARA_CLI_LOOPS}" --measures 3 2)
+set_tests_properties(cli.render_audio_rejects_measures PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "error: --measures needs 1 <= FIRST <= LAST <= 3")
+add_test(NAME cli.render_audio_rejects_measures_and_loop
+  COMMAND elara-cli render-audio "${ELARA_CLI_LOOPS}" --measures 1 2 --loop-named Last)
+set_tests_properties(cli.render_audio_rejects_measures_and_loop PROPERTIES
+  FIXTURES_REQUIRED cli_named_loops
+  PASS_REGULAR_EXPRESSION "excludes")
 add_test(NAME cli.trainer_needs_a_loop
   COMMAND elara-cli trainer "${ELARA_CORPUS}/musicxml/melody.musicxml")
 set_tests_properties(cli.trainer_needs_a_loop PROPERTIES

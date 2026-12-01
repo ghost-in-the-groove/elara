@@ -9,8 +9,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace elara::core {
@@ -27,6 +29,14 @@ struct RenderOptions {
     /// Where the tracks get their sound; the built-in synthesizer when null.
     /// The metronome always clicks on the built-in drums.
     std::shared_ptr<const SoundBank> bank{};
+    /// The seconds rendered, from and to (ADR-0210): as playback plays them
+    /// when it starts at the first and pauses at the second, the tail after
+    /// it. Notes struck before the start are not heard, those still held at
+    /// the end are let go there. The whole song when empty.
+    std::optional<std::pair<double, double>> range{};
+    /// Only this track, at its place in the mix: a stem (ADR-0210); the
+    /// metronome's is Sequence::metronomeTrack(). Every track when empty.
+    std::optional<std::size_t> track{};
 };
 
 /// A note event as the renderer dispatched it: at a sample frame.
@@ -63,11 +73,18 @@ public:
 
     [[nodiscard]] const RenderOptions& options() const noexcept { return options_; }
 
-    /// Frames from the start to the end of the tail.
+    /// The frame after the end of the tail, counted from the start of the
+    /// song.
     [[nodiscard]] std::int64_t frames() const noexcept { return frames_; }
 
-    /// Frames rendered so far.
+    /// The first frame rendered: the start of the range, 0 without one.
+    [[nodiscard]] std::int64_t start() const noexcept { return start_; }
+
+    /// The frame rendered next, counted from the start of the song.
     [[nodiscard]] std::int64_t position() const noexcept { return position_; }
+
+    /// How many frames are rendered in all: frames() - start().
+    [[nodiscard]] std::int64_t length() const noexcept { return frames_ - start_; }
 
     /// The built-in timbre of each track's instrument, in track order.
     [[nodiscard]] const std::vector<Timbre>& timbres() const noexcept { return timbres_; }
@@ -87,11 +104,15 @@ public:
     /// then track, each track's in the order they were dispatched.
     [[nodiscard]] const std::vector<LoggedEvent>& log() const noexcept { return log_; }
 
+    /// How many events were dispatched so far, logged or not.
+    [[nodiscard]] std::size_t eventCount() const noexcept;
+
     struct TrackPlayer;
 
 private:
     RenderOptions options_;
     std::int64_t frames_ = 0;
+    std::int64_t start_ = 0;
     std::int64_t position_ = 0;
     std::vector<float> levels_; // each track's left and right level (ADR-0020)
     std::vector<Timbre> timbres_;

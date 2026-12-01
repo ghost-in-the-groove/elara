@@ -58,7 +58,7 @@ elara_add_unit_tests(core
 target_compile_definitions(elara_core_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
 
 elara_add_unit_tests(audio
-  SOURCES audio/test_offline_renderer.cpp audio/test_player.cpp audio/test_sequence.cpp
+  SOURCES audio/test_audio_export.cpp audio/test_offline_renderer.cpp audio/test_player.cpp audio/test_sequence.cpp
           audio/test_synth.cpp audio/test_tone_generator.cpp
           audio/test_wav_reader.cpp audio/test_wav_writer.cpp audio/test_pitch_detector.cpp
           audio/test_tuner.cpp audio/test_sound_bank.cpp audio/test_sound_font.cpp
