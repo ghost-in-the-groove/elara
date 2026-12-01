@@ -3,14 +3,14 @@
  "out": null,
  "warnings": [],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Simile",
    "artist": "Ghost in the Groove",
    "copyright": "CC0 1.0",
-   "transcriber": "Elara contributors"
+   "transcriber": "Ghostnote contributors"
   },
   "tempo": {
    "bpm": 120

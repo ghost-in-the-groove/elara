@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The music font's glyph outlines and the PDF writer (ADR-0074).
-#include <elara/io/compression.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/font_outlines.hpp>
-#include <elara/notation/pdf.hpp>
-#include <elara/notation/smufl.hpp>
+#include <ghostnote/io/compression.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/font_outlines.hpp>
+#include <ghostnote/notation/pdf.hpp>
+#include <ghostnote/notation/smufl.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -21,28 +21,29 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::notation::BeamItem;
-using elara::notation::CurveItem;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::FontOutlines;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::LineItem;
-using elara::notation::OutlineStep;
-using elara::notation::PdfOptions;
-using elara::notation::Point;
-using elara::notation::PolygonItem;
-using elara::notation::Role;
-using elara::notation::TextAlign;
-using elara::notation::TextFace;
-using elara::notation::TextItem;
+using ghostnote::notation::BeamItem;
+using ghostnote::notation::CurveItem;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::FontOutlines;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::LineItem;
+using ghostnote::notation::OutlineStep;
+using ghostnote::notation::PdfOptions;
+using ghostnote::notation::Point;
+using ghostnote::notation::PolygonItem;
+using ghostnote::notation::Role;
+using ghostnote::notation::TextAlign;
+using ghostnote::notation::TextFace;
+using ghostnote::notation::TextItem;
 
 namespace {
 
 const FontOutlines& outlines() {
     static const FontOutlines font = [] {
-        auto loaded = FontOutlines::fromFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.otf");
+        auto loaded =
+            FontOutlines::fromFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) / "Bravura.otf");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -51,8 +52,8 @@ const FontOutlines& outlines() {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -168,9 +169,9 @@ std::vector<DisplayList> twoPages() {
 
 TEST_CASE("Font outlines: every glyph fills the box the font's metadata gives it",
           "[notation][pdf]") {
-    for (std::size_t g = 0; g < elara::notation::kGlyphCount; ++g) {
+    for (std::size_t g = 0; g < ghostnote::notation::kGlyphCount; ++g) {
         const auto glyph = static_cast<Glyph>(g);
-        INFO(elara::notation::glyphName(glyph));
+        INFO(ghostnote::notation::glyphName(glyph));
         const std::vector<OutlineStep>& outline = outlines().outline(glyph);
         REQUIRE(!outline.empty());
         CHECK(outline.front().kind == OutlineStep::Kind::Move);
@@ -190,17 +191,17 @@ TEST_CASE("Font outlines: files that are no OpenType font with CFF outlines are 
     CHECK(!FontOutlines::fromBytes(text).has_value());
     CHECK(!FontOutlines::fromBytes({}).has_value());
     const auto json =
-        FontOutlines::fromFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        FontOutlines::fromFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) / "Bravura.json");
     REQUIRE(!json.has_value());
     CHECK(json.error().find("Bravura.json") != std::string::npos);
-    CHECK(!FontOutlines::fromFile(std::filesystem::path(ELARA_FONT_DIR) / "missing.otf"));
+    CHECK(!FontOutlines::fromFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) / "missing.otf"));
 }
 
 TEST_CASE("PDF: a page per display list, each object where the cross-reference table says",
           "[notation][pdf]") {
     const std::vector<DisplayList> pages = twoPages();
     const std::string pdf =
-        elara::notation::toPdf(pages, outlines(), {.staffSpace = 5.0, .title = "Song"});
+        ghostnote::notation::toPdf(pages, outlines(), {.staffSpace = 5.0, .title = "Song"});
     CHECK(pdf.starts_with("%PDF-1.7\n"));
     CHECK(pdf.ends_with("%%EOF\n"));
     checkCrossReferences(pdf);
@@ -230,7 +231,7 @@ TEST_CASE("PDF: a page per display list, each object where the cross-reference t
     const std::size_t space = rest.find(' ');
     REQUIRE(space != std::string_view::npos);
     const double left = std::stod(std::string(rest.substr(0, space)));
-    CHECK_THAT(left, WithinAbs(50.0 - elara::notation::textWidth("Título (1)", 2.0) / 2, 1e-3));
+    CHECK_THAT(left, WithinAbs(50.0 - ghostnote::notation::textWidth("Título (1)", 2.0) / 2, 1e-3));
     const std::string_view after = " 10 Tm (T\xEDtulo \\(1\\)) Tj ET";
     CHECK(rest.substr(space, after.size()) == after);
     // The bold text in Helvetica-Bold.
@@ -248,7 +249,7 @@ TEST_CASE("PDF: numbers have at most four decimals and no negative zero", "[nota
                                   .to = {-12.34567, 0.5},
                                   .thickness = 0.1,
                                   .role = Role::StaffLine});
-    const std::string pdf = elara::notation::toPdf(std::span(&page, 1), outlines());
+    const std::string pdf = ghostnote::notation::toPdf(std::span(&page, 1), outlines());
     CHECK(pdf.find("0 2 m -12.3457 0.5 l S") != std::string::npos);
 }
 
@@ -262,25 +263,25 @@ TEST_CASE("PDF: pages written on every core make the same document as on one thr
     }
     PdfOptions one{.title = "Song", .threads = 1};
     PdfOptions every{.title = "Song", .threads = 4};
-    CHECK(elara::notation::toPdf(pages, outlines(), one) ==
-          elara::notation::toPdf(pages, outlines(), every));
+    CHECK(ghostnote::notation::toPdf(pages, outlines(), one) ==
+          ghostnote::notation::toPdf(pages, outlines(), every));
     const auto compress = [](std::string_view data) {
-        return elara::io::zlibCompress(data);
+        return ghostnote::io::zlibCompress(data);
     };
     one.compress = compress;
     every.compress = compress;
-    const std::string packed = elara::notation::toPdf(pages, outlines(), every);
-    CHECK(elara::notation::toPdf(pages, outlines(), one) == packed);
+    const std::string packed = ghostnote::notation::toPdf(pages, outlines(), every);
+    CHECK(ghostnote::notation::toPdf(pages, outlines(), one) == packed);
     CHECK(count(packed, "/Type /Page ") == 12);
     checkCrossReferences(packed);
 }
 
 TEST_CASE("PDF: compressed streams inflate to the plain ones", "[notation][pdf]") {
     const std::vector<DisplayList> pages = twoPages();
-    const std::string plain = elara::notation::toPdf(pages, outlines(), {.title = "Song"});
-    const std::string packed = elara::notation::toPdf(
+    const std::string plain = ghostnote::notation::toPdf(pages, outlines(), {.title = "Song"});
+    const std::string packed = ghostnote::notation::toPdf(
         pages, outlines(), {.title = "Song", .compress = [](std::string_view data) {
-                                return elara::io::zlibCompress(data);
+                                return ghostnote::io::zlibCompress(data);
                             }});
     CHECK(packed.size() < plain.size());
     checkCrossReferences(packed);
@@ -295,7 +296,7 @@ TEST_CASE("PDF: compressed streams inflate to the plain ones", "[notation][pdf]"
     const std::size_t length = numberAt(packed, lengthAt);
     const std::size_t data = at + std::string_view("/Filter /FlateDecode >>\nstream\n").size();
     const auto inflated =
-        elara::io::zlibDecompress(std::string_view(packed).substr(data, length), 1U << 20U);
+        ghostnote::io::zlibDecompress(std::string_view(packed).substr(data, length), 1U << 20U);
     REQUIRE(inflated.has_value());
     CHECK(inflated->starts_with("5 0 0 -5") == false); // 1.75 mm staff spaces by default
     CHECK(plain.find(*inflated) != std::string::npos);

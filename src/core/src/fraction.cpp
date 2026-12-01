@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/fraction.hpp>
+#include <ghostnote/core/fraction.hpp>
 
 #include <format>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 std::string Fraction::toString() const {
     if (den_ == 1) {
@@ -12,4 +12,4 @@ std::string Fraction::toString() const {
     return std::format("{}/{}", num_, den_);
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

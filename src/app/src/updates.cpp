@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -153,7 +153,8 @@ bool Updates::tell() {
 
 void Updates::fetch(const std::string& url) {
     QNetworkRequest request{QUrl(fromStd(url))};
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Elara/%1").arg(version()));
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QStringLiteral("Ghostnote/%1").arg(version()));
     request.setRawHeader("Accept", "application/vnd.github+json");
     request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
     request.setTransferTimeout(kTimeoutMs);
@@ -200,4 +201,4 @@ void Updates::save(const QString& key, const QVariant& value) const {
     }
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

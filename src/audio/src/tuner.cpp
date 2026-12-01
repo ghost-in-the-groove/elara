@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/tuner.hpp>
+#include <ghostnote/audio/tuner.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -108,4 +108,4 @@ void Tuner::update() {
     reading_ = tunerReading(median(), options_.a4, options_.tuning);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

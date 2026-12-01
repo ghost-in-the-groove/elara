@@ -6,7 +6,7 @@
 ## Context
 
 A trill alternates a note quickly with the note above it for as long as the
-note lasts. Elara dropped trills everywhere:
+note lasts. Ghostnote dropped trills everywhere:
 
 - MusicXML writes `<trill-mark/>` in a note's `<ornaments>`, often followed by
   a `<wavy-line>` running to where the trill ends. The other note is the next

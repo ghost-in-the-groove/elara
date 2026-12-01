@@ -1,9 +1,9 @@
-# Elara
+# Ghostnote
 
 A free and open-source guitar tablature editor, score editor and (later) music
 studio for Windows, macOS and Linux.
 
-> **Status:** alpha. Elara opens Guitar Pro, MusicXML, MIDI and its own files,
+> **Status:** alpha. Ghostnote opens Guitar Pro, MusicXML, MIDI and its own files,
 > shows them as notation, tablature or both, page by page, and plays them with a
 > mixer; songs can be edited (tracks, measures, signatures, tuning, notes, effects
 > and dynamics), with keyboard entry in the app in progress. It has a tuner. See
@@ -22,12 +22,12 @@ studio for Windows, macOS and Linux.
 Every push to `main` builds packages for Windows (an MSI installer and a ZIP
 archive), macOS (a disk image) and Linux (an AppImage and a tarball), kept as
 artifacts of the `package` workflow's latest run on GitHub Actions. They are
-unsigned alpha builds: install or unpack them and run `elara`, or the
-command-line `elara-cli` next to it (on macOS, inside `elara.app/Contents/MacOS`).
+unsigned alpha builds: install or unpack them and run `ghostnote`, or the
+command-line `ghostnote-cli` next to it (on macOS, inside `ghostnote.app/Contents/MacOS`).
 Versions will be published as GitHub releases ([CHANGELOG.md](CHANGELOG.md),
 [docs/releasing.md](docs/releasing.md)); none has been yet.
 
-At start, and from Help ▸ Check for updates…, Elara asks GitHub whether a newer
+At start, and from Help ▸ Check for updates…, Ghostnote asks GitHub whether a newer
 version is out (while none is released, whether `main` has changes the build
 lacks) and tells you; it sends nothing about you and installs nothing. Turn it
 off with Help ▸ Check for updates at start.
@@ -38,9 +38,9 @@ Requirements: CMake 3.28+, Ninja, a C++23 compiler (MSVC 2022, GCC 13+, Clang 17
 Qt 6.12, vcpkg, Python 3.11+. Full setup: [docs/development.md](docs/development.md).
 
 ```sh
-python scripts/elara.py doctor   # checks the toolchain
-python scripts/elara.py check    # builds and runs every test
-python scripts/elara.py app      # launches the app (or: app -- song.gp)
+python scripts/ghostnote.py doctor   # checks the toolchain
+python scripts/ghostnote.py check    # builds and runs every test
+python scripts/ghostnote.py app      # launches the app (or: app -- song.gp)
 ```
 
 ## Contributing
@@ -50,5 +50,5 @@ and the definition of done.
 
 ## Licence
 
-Elara is licensed under the [GNU AGPL v3 or later](LICENSE). Third-party
+Ghostnote is licensed under the [GNU AGPL v3 or later](LICENSE). Third-party
 components and their licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

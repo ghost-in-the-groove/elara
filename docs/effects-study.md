@@ -4,7 +4,7 @@ Date: 2026-12-01. The owner asked for track effects, first after 1.0 and then,
 the same day, before it: equalisation,
 compression, reverb and whatever else matters most, taking the basic functions
 and the way of working of FabFilter Pro-Q 4 and Pro-C 3 and of the best
-reverbs, with interfaces of Elara's own, integrated with the app and with each
+reverbs, with interfaces of Ghostnote's own, integrated with the app and with each
 other, and as efficient as they can be. This study looked at what players
 praise and dislike in the effects they know, at why some sound better, and at
 what each costs. The tasks are in `docs/roadmap.md`: "Milestone 8 - Mixing
@@ -209,7 +209,7 @@ or the oversampling filters comb the blend.
   four fuzzes, two compressor pedals, a volume pedal, a vibe and a rotary
   speaker. A wah is one filter swept by the pedal's position (the Cry Baby
   measured at CCRMA); an auto-wah sweeps it with an envelope. Audio pitch
-  shifters lag and wobble on chords; Elara knows every note, so an octave below
+  shifters lag and wobble on chords; Ghostnote knows every note, so an octave below
   or a whammy pedal can be made note by note, without latency or artefacts, and
   the score's whammy bar can drive it. Fuzz belongs in the saturation, a
   compressor pedal in the compressor's presets, a vibe in the phaser.
@@ -225,7 +225,7 @@ the master has a compressor/limiter, a reverb and an EQ. Opinion on its sampled
 engine is mixed ("sounds worse than MIDI"), and players ask for plugins.
 MuseScore 4 has two aux sends with its own reverb, which players call terrible
 and cannot adjust. Amp and cabinet simulation matters when a library plays clean
-direct samples, as the one Elara includes does; Elara's drive (ADR-0203) already
+direct samples, as the one Ghostnote includes does; Ghostnote's drive (ADR-0203) already
 simulates a cabinet with two low-passes.
 
 **Integration.** Loved: Ableton's chain of a track's effects in the bottom panel;
@@ -235,14 +235,14 @@ buses; A/B and A/B/C/D snapshots. Disliked: plugin parameters that must be
 enabled before they can be automated (Pro Tools); knob moves left out of undo
 (Cubase) or flooding it (Renoise: twenty steps a knob).
 
-## 9. What Elara takes from it
+## 9. What Ghostnote takes from it
 
 - **One chain per track, two send buses, one master.** Effects go after a
   track's sound, before its fader and pan, where the drive already sits; a reverb
   bus and a delay bus shared by every track; a master chain before the output.
   MIDI's reverb and chorus sends (controllers 91 and 93) and Guitar Pro's track
   and master effects, where a file holds them, fill them in on import.
-- **Interfaces of Elara's own** that work the way Pro-Q, Pro-C and Pro-R do (the
+- **Interfaces of Ghostnote's own** that work the way Pro-Q, Pro-C and Pro-R do (the
   display is the interface, controls float over it, every control named for what
   is heard), drawn in the app's theme and the track's hue, with one header
   (bypass, preset, A/B, reset), one decibel scale and one set of knobs and meters
@@ -278,13 +278,13 @@ From most to least value for songs built around guitars, in three milestones:
    shaper; utility and meters; multiband dynamics last.
 2. **The guitar rig** (the instrument's own sound, as Guitar Pro's pedals and
    amps): rigs saved and changed during the song; a gate; drives and fuzz on the
-   saturation core; wahs, with the wah marks Guitar Pro files hold and Elara
+   saturation core; wahs, with the wah marks Guitar Pro files hold and Ghostnote
    drops today; an octaver and a whammy pedal made note by note; a volume pedal;
    modulation (chorus, tremolo, phaser with a vibe, flanger) and a rotary
    speaker; an amp; cabinets from impulse responses; a spring reverb
    (dispersive allpass chains; a patent, US8391504, to be checked first).
    Captures of real amplifiers (Neural Amp Modeler) are planned beside an amp
-   of Elara's own: a capture is a small network (about 20 KB for a Nano, 300 KB
+   of Ghostnote's own: a capture is a small network (about 20 KB for a Nano, 300 KB
    for a Standard) copying an amp at fixed settings, played by an MIT-licensed
    C++ core. Reports, not measurements of ours: a Standard takes about 8 % of a
    desktop core, a Feather about 4 %, a Nano about 3 %; the newer A2 models are

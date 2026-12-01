@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// JSON written as it goes, for elara-cli's --json output.
+// JSON written as it goes, for ghostnote-cli's --json output.
 #pragma once
 
 #include <concepts>
@@ -9,7 +9,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 /// Escapes text for a JSON string literal (without the quotes).
 [[nodiscard]] std::string jsonEscape(std::string_view text);
@@ -82,4 +82,4 @@ private:
     bool afterKey_ = false;
 };
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

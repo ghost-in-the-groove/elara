@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Tablature of a fretted staff: fret numbers on string lines and guitar
 // techniques (ADR-0012).
-#include <elara/core/duration.hpp>
-#include <elara/core/effects.hpp>
-#include <elara/core/fraction.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/signature.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tuning.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/signature.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include "layout_common.hpp"
 
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::notation::detail {
+namespace ghostnote::notation::detail {
 
 namespace {
 
@@ -771,4 +771,4 @@ std::unique_ptr<StaffWriter> makeTabWriter(const core::Song& song, std::size_t t
                                            : std::span<const core::MixChange>());
 }
 
-} // namespace elara::notation::detail
+} // namespace ghostnote::notation::detail

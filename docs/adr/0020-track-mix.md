@@ -6,7 +6,7 @@
 ## Context
 
 The mixer (milestone 4) sets each track's volume and pan and mutes or solos
-tracks. Every format Elara reads already carries these settings: Guitar Pro
+tracks. Every format Ghostnote reads already carries these settings: Guitar Pro
 keeps a channel volume and balance per track (and, since version 5, mute and
 solo), Guitar Pro 6 and 7 a channel strip, MIDI files the channel volume and
 pan controllers, MusicXML a volume and pan per MIDI instrument. Until now the
@@ -81,7 +81,7 @@ channel and MusicXML the volume and pan of each MIDI instrument, both only
 when they differ from the default. Neither format has mute or solo: they are
 dropped with a warning.
 
-**Headless.** `elara-cli dump` and `import` show each track's mix (in
+**Headless.** `ghostnote-cli dump` and `import` show each track's mix (in
 `song.json` when it is not the default, and in the text report), `edit` prints
 it for every track, and the `edit` step `mix <track> <volume> <pan> [mute]
 [solo]` changes it (ADR-0003).
@@ -89,7 +89,7 @@ it for every track, and the `edit` step `mix <track> <volume> <pan> [mute]
 ## Consequences
 
 - Playback and the mixer panel read the mix from one place, and a saved song
-  plays back as it was mixed, in Elara and in the files it exports.
+  plays back as it was mixed, in Ghostnote and in the files it exports.
 - Muting or soloing a track is an edit: it marks the document modified and can
   be undone. That matches Guitar Pro, which saves both with the song; a mixer
   panel should merge one fader drag into one undo step.

@@ -6,7 +6,7 @@
 // takes the keyboard from the score, and never covers it.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Rectangle {
     id: root

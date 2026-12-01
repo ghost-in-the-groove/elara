@@ -3,8 +3,8 @@
 // what an edit does to the pages.
 #pragma once
 
-#include <elara/core/effects.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <algorithm>
 #include <array>
@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::notation::test {
+namespace ghostnote::notation::test {
 
 /// One of `count` things, from the generator's own output: the same on every
 /// standard library (distributions are not), so a failure seen on one platform
@@ -76,7 +76,7 @@ inline std::optional<core::Note> stepBelow(const core::Staff& staff, const core:
 /// measure's header, a staff's clef or a track's sound changes. Returns what it did, to name it
 /// when a check fails.
 inline std::string edit(core::Song& song, std::mt19937& random) {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     const std::size_t m = pick(random, song.measureCount());
     const std::size_t t = pick(random, song.trackCount());
     Track& track = song.track(t);
@@ -296,4 +296,4 @@ inline std::string edit(core::Song& song, std::mt19937& random) {
     }
 }
 
-} // namespace elara::notation::test
+} // namespace ghostnote::notation::test

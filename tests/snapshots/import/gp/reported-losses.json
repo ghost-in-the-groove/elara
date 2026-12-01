@@ -3,16 +3,16 @@
  "out": null,
  "warnings": [],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Pérdidas",
    "subtitle": "Canción del ñandú",
    "artist": "Ghost in the Groove",
    "album": "Été",
    "copyright": "CC0 1.0",
-   "transcriber": "Elara contributors"
+   "transcriber": "Ghostnote contributors"
   },
   "tempo": {
    "bpm": 90

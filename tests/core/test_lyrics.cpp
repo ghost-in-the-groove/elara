@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/lyrics.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,21 +10,21 @@
 #include <string_view>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::placeVerse;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Syllable;
-using elara::core::syllablesOf;
-using elara::core::Track;
-using elara::core::VerseText;
-using elara::core::verseText;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::placeVerse;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Syllable;
+using ghostnote::core::syllablesOf;
+using ghostnote::core::Track;
+using ghostnote::core::VerseText;
+using ghostnote::core::verseText;
 
 namespace {
 
@@ -115,7 +115,7 @@ TEST_CASE("Lyrics text: words in brackets are comments", "[core][lyrics]") {
 }
 
 TEST_CASE("Lyrics text: an underscore after a syllable holds it", "[core][lyrics]") {
-    // Elara's addition to Guitar Pro's syntax, for typing (ADR-0084).
+    // Ghostnote's addition to Guitar Pro's syntax, for typing (ADR-0084).
     CHECK(spelled("love_ me be_-low") == std::vector<std::string>{"love~", "me", "be-~", "low"});
     CHECK(spelled("oh__") == std::vector<std::string>{"oh~"});
 }

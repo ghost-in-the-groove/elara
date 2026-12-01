@@ -3,9 +3,9 @@
 // inside a zip archive; this reader follows the structure of files saved by
 // Guitar Pro (the format has no public specification). Guitar Pro 3-5 files go
 // to guitar_pro_binary.cpp.
-#include <elara/core/lyrics.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/io/guitar_pro.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/guitar_pro.hpp>
 
 #include "archive.hpp"
 #include "general_midi.hpp"
@@ -36,7 +36,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
@@ -1901,4 +1901,4 @@ std::expected<ImportResult, FormatError> importGuitarProFile(const std::filesyst
     return importGuitarPro(*bytes, options);
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

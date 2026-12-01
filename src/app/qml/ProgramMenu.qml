@@ -6,7 +6,7 @@
 // changes the sound there.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 AppMenu {
     id: root

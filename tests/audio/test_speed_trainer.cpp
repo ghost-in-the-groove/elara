@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The speed trainer's passes (ADR-0195).
-#include <elara/audio/speed_trainer.hpp>
+#include <ghostnote/audio/speed_trainer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,9 +8,9 @@
 #include <limits>
 #include <vector>
 
-using elara::audio::SpeedTrainer;
-using elara::audio::trainerLength;
-using elara::audio::trainerSpeed;
+using ghostnote::audio::SpeedTrainer;
+using ghostnote::audio::trainerLength;
+using ghostnote::audio::trainerSpeed;
 
 namespace {
 

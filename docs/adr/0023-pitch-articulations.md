@@ -60,7 +60,7 @@ now reads its delay line behind a write position that goes round the whole
 line, so the delay can change while it rings; with a fixed delay it sounds as
 before.
 
-`elara-cli sequence` and `render-audio` print pitch events with their `cents`
+`ghostnote-cli sequence` and `render-audio` print pitch events with their `cents`
 and `glide`, and `"struck":false` for joined notes.
 
 ## Consequences

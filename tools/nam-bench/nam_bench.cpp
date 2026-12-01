@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Measures what Neural Amp Modeler captures cost before Elara adopts them:
+// Measures what Neural Amp Modeler captures cost before Ghostnote adopts them:
 // processor time per second of audio at several block sizes, load and
 // prepare time, file size, and (in the heap build) the memory a loaded model
 // holds and whether processing allocates once the model is prepared.
-// Not part of Elara's build; see README.md.
+// Not part of Ghostnote's build; see README.md.
 
 #include <algorithm>
 #include <chrono>

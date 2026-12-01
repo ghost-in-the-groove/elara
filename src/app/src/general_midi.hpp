@@ -6,7 +6,7 @@
 #include <QString>
 #include <QVariantList>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The name of General MIDI program `program` (from 0), translated; empty
 /// outside 0 to 127.
@@ -20,4 +20,4 @@ namespace elara::app {
 /// name}]}], 16 families of 8 in General MIDI's order.
 [[nodiscard]] QVariantList generalMidiSounds();
 
-} // namespace elara::app
+} // namespace ghostnote::app

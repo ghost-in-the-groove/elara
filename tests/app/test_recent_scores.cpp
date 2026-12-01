@@ -9,7 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <recent_scores.hpp>
 
-using elara::app::RecentScores;
+using ghostnote::app::RecentScores;
 
 namespace {
 
@@ -37,7 +37,7 @@ TEST_CASE("Recent scores: the latest file first, each once", "[app][recent]") {
     RecentScores recent;
     recent.add(QUrl::fromLocalFile(touch(dir, "a.gp")));
     recent.add(QUrl::fromLocalFile(touch(dir, "b.musicxml")));
-    recent.add(QUrl::fromLocalFile(touch(dir, "c.elara")));
+    recent.add(QUrl::fromLocalFile(touch(dir, "c.ghost")));
     CHECK(namesOf(recent) == QStringList{"c", "b", "a"});
     // Opened again, a file moves to the top instead of showing twice.
     recent.add(QUrl::fromLocalFile(dir.filePath("a.gp")));
@@ -47,7 +47,7 @@ TEST_CASE("Recent scores: the latest file first, each once", "[app][recent]") {
     CHECK(first.value("url").toUrl() == QUrl::fromLocalFile(dir.filePath("a.gp")));
     CHECK(first.value("format").toString() == "GP");
     CHECK(first.value("folder").toString() == QDir::toNativeSeparators(dir.path()));
-    CHECK(recent.scores()[1].toMap().value("format").toString() == "ELARA");
+    CHECK(recent.scores()[1].toMap().value("format").toString() == "GHOST");
     CHECK(recent.scores()[2].toMap().value("format").toString() == "XML");
 }
 

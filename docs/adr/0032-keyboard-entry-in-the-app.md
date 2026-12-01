@@ -7,7 +7,7 @@
 
 The core can enter notes at a caret (ADR-0021): a caret on a beat and a string,
 the moves of the arrow keys, and edits for typing frets, durations, rests and
-deletes, each returned as a command. `elara-cli edit` drives them in scripts.
+deletes, each returned as a command. `ghostnote-cli edit` drives them in scripts.
 The app needs the same on the score: a caret drawn where typing goes, keys that
 move it and type, a click that puts it under the pointer, and controls for the
 note value. Pages are display lists laid out on worker threads (ADR-0015),
@@ -19,7 +19,7 @@ which until now did not say where a beat is.
 notes start, shared by every staff of a system) are placed by the layout and
 then thrown away. The display list now keeps them as `ColumnBox`es (measure,
 start time, x), moved with their system onto the page. They cost a few bytes
-per column and are listed by `elara-cli render --json` under `"columns"`.
+per column and are listed by `ghostnote-cli render --json` under `"columns"`.
 
 **Caret geometry lives in the notation module.** `notation::caretBox()` turns a
 caret into a rectangle on a page: on its string over the fret number on

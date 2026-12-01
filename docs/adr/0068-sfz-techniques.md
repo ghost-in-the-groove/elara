@@ -40,7 +40,7 @@ plays the touch on it, for that note alone.**
   recorded only on the lower strings, a controller range that silences the
   note), the note is played as before: the current keyswitch and the
   sampler's imitation. A technique never makes a note silent.
-- `elara-cli sfz` reports the techniques: `"techniques": {"palm-mute",
+- `ghostnote-cli sfz` reports the techniques: `"techniques": {"palm-mute",
   "dead", "harmonic"}`, each `{"keyswitch" or "cc": N, "label"}` or null.
 
 ## Consequences

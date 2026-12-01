@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/measure.hpp>
-#include <elara/core/retune.hpp>
-#include <elara/core/signature.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/retune.hpp>
+#include <ghostnote/core/signature.hpp>
 
 #include "fret_placement.hpp"
 
@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -180,4 +180,4 @@ std::unique_ptr<Command> makeTuningChange(const Song& song, const TuningChange& 
     return std::make_unique<CommandGroup>("Change tuning", std::move(commands));
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

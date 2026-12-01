@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <optional>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -430,4 +430,4 @@ std::vector<Issue> voiceLengthIssues(const Song& song, std::span<const std::size
     return issues;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

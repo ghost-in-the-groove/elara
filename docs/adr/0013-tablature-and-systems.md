@@ -73,7 +73,7 @@ the staccato dot in a space when inside the staff.
 
 ## Consequences
 
-- `elara-cli render --view standard|tab|both` shows a staff as notation,
+- `ghostnote-cli render --view standard|tab|both` shows a staff as notation,
   tablature or both, as JSON or SVG; tests check fret numbers, alignment and each
   technique through the display list.
 - The engraving constants live in `layout_common.hpp` (spacing),

@@ -2,7 +2,7 @@
 // The songs open in the window, one of them shown (ADR-0160).
 #pragma once
 
-#include <elara/core/clipboard.hpp>
+#include <ghostnote/core/clipboard.hpp>
 
 #include "score_document.hpp"
 #include <QAbstractListModel>
@@ -18,7 +18,7 @@
 #include <memory>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The songs open in the window, each a ScoreDocument of its own, and the one
 /// shown (ADR-0160). It always holds one song at least: an empty one while no
@@ -37,7 +37,7 @@ class DocumentSet : public QAbstractListModel {
     Q_OBJECT
     QML_ELEMENT
     /// The song shown.
-    Q_PROPERTY(elara::app::ScoreDocument* current READ current NOTIFY currentChanged)
+    Q_PROPERTY(ghostnote::app::ScoreDocument* current READ current NOTIFY currentChanged)
     Q_PROPERTY(int currentIndex READ currentIndex WRITE setCurrentIndex NOTIFY currentChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
     /// Whether a song has changes no file holds, or a save being written.
@@ -68,7 +68,7 @@ public:
     [[nodiscard]] bool unsaved() const;
 
     /// Song `index`, in the order of the tabs; null out of range.
-    Q_INVOKABLE [[nodiscard]] elara::app::ScoreDocument* at(int index) const;
+    Q_INVOKABLE [[nodiscard]] ghostnote::app::ScoreDocument* at(int index) const;
     /// Where `document` is among the songs; -1 when it is not one of them.
     Q_INVOKABLE [[nodiscard]] int indexOf(const QObject* document) const;
     /// The song read from `file`, or being opened from it; -1 when none is.
@@ -149,4 +149,4 @@ private:
     bool relaying_ = false; ///< telling the songs that the clipboard changed
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

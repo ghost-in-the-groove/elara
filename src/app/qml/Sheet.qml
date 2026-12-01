@@ -3,7 +3,7 @@
 // surface, hairline and shadow, that fades in and out.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Popup {
     id: root

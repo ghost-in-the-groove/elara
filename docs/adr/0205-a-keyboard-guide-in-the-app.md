@@ -5,7 +5,7 @@
 
 ## Context
 
-Elara is typed from the keys (ADR-0021): frets, note names, durations,
+Ghostnote is typed from the keys (ADR-0021): frets, note names, durations,
 tuplets, voices and note effects each have a key in the score. The menus show
 the keys of every command, and the command palette finds a command by name
 (ADR-0135), but the keys the score itself reads are written nowhere a player

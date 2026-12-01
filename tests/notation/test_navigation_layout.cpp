@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Signs and jumps above the first staff (ADR-0049).
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -16,29 +16,29 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::JumpThen;
-using elara::core::JumpTo;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutStaff;
-using elara::notation::MeasureBox;
-using elara::notation::Role;
-using elara::notation::TextAlign;
-using elara::notation::TextFace;
-using elara::notation::TextItem;
-using elara::notation::textWidth;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::JumpThen;
+using ghostnote::core::JumpTo;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutStaff;
+using ghostnote::notation::MeasureBox;
+using ghostnote::notation::Role;
+using ghostnote::notation::TextAlign;
+using ghostnote::notation::TextFace;
+using ghostnote::notation::TextItem;
+using ghostnote::notation::textWidth;
 
 namespace {
 
@@ -46,8 +46,8 @@ constexpr double kEpsilon = 1e-6;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();

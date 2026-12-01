@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A track's sound changing during the song (ADR-0208): notes struck after a
 // program change sound on its program, those struck before ring on.
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sound_bank.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -21,24 +21,24 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::OfflineRenderer;
-using elara::audio::Player;
-using elara::audio::Sequence;
-using elara::audio::SoundBank;
-using elara::audio::Touch;
-using elara::audio::TrackSound;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Fraction;
-using elara::core::Instrument;
-using elara::core::MixChange;
-using elara::core::MixParameter;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
+using ghostnote::audio::OfflineRenderer;
+using ghostnote::audio::Player;
+using ghostnote::audio::Sequence;
+using ghostnote::audio::SoundBank;
+using ghostnote::audio::Touch;
+using ghostnote::audio::TrackSound;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Fraction;
+using ghostnote::core::Instrument;
+using ghostnote::core::MixChange;
+using ghostnote::core::MixParameter;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
 
 namespace {
 

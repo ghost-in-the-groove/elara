@@ -2,13 +2,13 @@
 // What values of the model hold on the heap, for approximateBytes() (ADR-0121).
 #pragma once
 
-#include <elara/core/shared_value.hpp>
+#include <ghostnote/core/shared_value.hpp>
 
 #include <cstddef>
 #include <string>
 #include <vector>
 
-namespace elara::core::detail {
+namespace ghostnote::core::detail {
 
 template <class T>
 [[nodiscard]] std::size_t heapBytes(const std::vector<T>& values) noexcept {
@@ -36,4 +36,4 @@ template <class T>
     return values ? sharedBytes<std::vector<T>>() + heapBytes(*values) : 0;
 }
 
-} // namespace elara::core::detail
+} // namespace ghostnote::core::detail

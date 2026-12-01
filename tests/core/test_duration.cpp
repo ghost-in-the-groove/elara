@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/duration.hpp>
+#include <ghostnote/core/duration.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <stdexcept>
 
-using elara::core::Duration;
-using elara::core::Fraction;
-using elara::core::NoteValue;
-using elara::core::Tuplet;
+using ghostnote::core::Duration;
+using ghostnote::core::Fraction;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Tuplet;
 
 TEST_CASE("Plain note values are powers of two of a whole note", "[core][duration]") {
     CHECK(Duration(NoteValue::DoubleWhole).length() == Fraction(2));

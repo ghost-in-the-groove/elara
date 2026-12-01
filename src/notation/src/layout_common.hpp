@@ -3,16 +3,16 @@
 // drives them through (ADR-0012).
 #pragma once
 
-#include <elara/core/duration.hpp>
-#include <elara/core/effects.hpp>
-#include <elara/core/fraction.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/signature.hpp>
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/signature.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include "ink.hpp"
 
@@ -28,12 +28,12 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 class Song;
 class Staff;
-} // namespace elara::core
+} // namespace ghostnote::core
 
-namespace elara::notation::detail {
+namespace ghostnote::notation::detail {
 
 // ---- Staff positions ---------------------------------------------------------------
 
@@ -970,4 +970,4 @@ struct LineOptions {
                                      const EngravingFont& font, std::size_t first, std::size_t last,
                                      const LineOptions& options);
 
-} // namespace elara::notation::detail
+} // namespace ghostnote::notation::detail

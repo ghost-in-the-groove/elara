@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -22,40 +22,40 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::BendCurve;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::FretPosition;
-using elara::core::Grace;
-using elara::core::HarmonicKind;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::SlideIn;
-using elara::core::SlideOut;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::BoundingBox;
-using elara::notation::capHeight;
-using elara::notation::CurveItem;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutSystem;
-using elara::notation::LineItem;
-using elara::notation::PolygonItem;
-using elara::notation::Role;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
-using elara::notation::TextFace;
-using elara::notation::TextItem;
-using elara::notation::textWidth;
+using ghostnote::core::Beat;
+using ghostnote::core::BendCurve;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Grace;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::SlideIn;
+using ghostnote::core::SlideOut;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::BoundingBox;
+using ghostnote::notation::capHeight;
+using ghostnote::notation::CurveItem;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::LineItem;
+using ghostnote::notation::PolygonItem;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
+using ghostnote::notation::TextFace;
+using ghostnote::notation::TextItem;
+using ghostnote::notation::textWidth;
 
 namespace {
 
@@ -65,8 +65,8 @@ constexpr double kFretSize = 1.8; // font size of fret numbers (ADR-0131)
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -426,7 +426,7 @@ TEST_CASE("Tablature layout: bends rise to arrows above the staff", "[notation][
     int up = 0;
     for (const PolygonItem& arrow : arrows) {
         REQUIRE(arrow.points.size() == 3);
-        const elara::notation::Point tip = arrow.points[0];
+        const ghostnote::notation::Point tip = arrow.points[0];
         const bool pointsUp = tip.y < arrow.points[1].y;
         up += pointsUp ? 1 : 0;
         if (pointsUp) {
@@ -530,11 +530,11 @@ TEST_CASE("Tablature layout: a palm mute the next line goes on with has no hook"
 
 TEST_CASE("Tablature layout: vibrato and pick strokes above the staff", "[notation][tab]") {
     Note shaken = fretted(2, 7);
-    shaken.effects.vibrato = elara::core::Vibrato::Slight;
+    shaken.effects.vibrato = ghostnote::core::Vibrato::Slight;
     Beat down = play(1, 0);
-    down.effects.pickStroke = elara::core::PickStroke::Down;
+    down.effects.pickStroke = ghostnote::core::PickStroke::Down;
     Beat up = play(1, 0);
-    up.effects.pickStroke = elara::core::PickStroke::Up;
+    up.effects.pickStroke = ghostnote::core::PickStroke::Up;
     const Song song = guitar({{beatOf({shaken}, NoteValue::Half), down, up}});
     const DisplayList list = tab(song);
     const auto waves = byRole(list.glyphs, Role::Vibrato);
@@ -552,10 +552,10 @@ TEST_CASE("Tablature layout: vibrato and pick strokes above the staff", "[notati
 
 TEST_CASE("Tablature layout: strums and tremolo picking above the staff", "[notation][tab]") {
     Beat downStrum = beatOf({fretted(3, 0), fretted(2, 1), fretted(1, 0)});
-    downStrum.effects.strum = elara::core::Strum::Down;
+    downStrum.effects.strum = ghostnote::core::Strum::Down;
     Beat upStrum = downStrum;
-    upStrum.effects.strum = elara::core::Strum::Up;
-    upStrum.effects.pickStroke = elara::core::PickStroke::Up;
+    upStrum.effects.strum = ghostnote::core::Strum::Up;
+    upStrum.effects.pickStroke = ghostnote::core::PickStroke::Up;
     Beat fast = play(1, 5);
     fast.effects.tremoloPicking = NoteValue::Sixteenth;
     Beat faster = play(1, 5);
@@ -616,7 +616,7 @@ TEST_CASE("Tablature layout: standard notation shows ties and articulations", "[
     held.effects.staccato = true;
     Note tied = fretted(1, 0);
     tied.effects.tiedFromPrevious = true;
-    tied.effects.accent = elara::core::Accent::Accent;
+    tied.effects.accent = ghostnote::core::Accent::Accent;
     Note low = fretted(6, 3); // G2, written G3: stem up
     low.effects.staccato = true;
     const Song song = guitar({{beatOf({held}, NoteValue::Half), beatOf({tied}), beatOf({low})}});
@@ -648,7 +648,7 @@ TEST_CASE("Tablature layout: tenuto by the notehead, beyond a staccato dot, acce
     // ADR-0088.
     Note held = fretted(1, 0); // written E5: stem down, marks above
     held.effects.tenuto = true;
-    held.effects.accent = elara::core::Accent::Accent;
+    held.effects.accent = ghostnote::core::Accent::Accent;
     Note portato = fretted(6, 3); // written G3: stem up, marks below
     portato.effects.staccato = true;
     portato.effects.tenuto = true;
@@ -724,9 +724,9 @@ TEST_CASE("Standard notation: a breath mark over the staff and a caesura through
     // ADR-0095: right of their beats, which make room for them among sixteenths.
     Note note = fretted(3, 2); // A3, written A4
     Beat comma = beatOf({note}, NoteValue::Sixteenth);
-    comma.effects.breath = elara::core::Breath::Comma;
+    comma.effects.breath = ghostnote::core::Breath::Comma;
     Beat caesura = beatOf({note}, NoteValue::Sixteenth);
-    caesura.effects.breath = elara::core::Breath::Caesura;
+    caesura.effects.breath = ghostnote::core::Breath::Caesura;
     const StaffSelection standard{};
     const auto headsOf = [&](const Song& song) {
         const DisplayList list = layoutSystem(song, std::span(&standard, 1), bravura());
@@ -869,7 +869,7 @@ TEST_CASE("Tablature layout: rhythm under the tablature without notation", "[not
         CHECK(shortest.right.x - shortest.left.x < stems[5].from.x - stems[4].from.x);
     }
     SECTION("a triplet: its number under the beam") {
-        const elara::core::Tuplet triplet(3, 2);
+        const ghostnote::core::Tuplet triplet(3, 2);
         const auto eighth = [&](int string, int fret) {
             return Beat{.duration = Duration(NoteValue::Eighth, 0, triplet),
                         .notes = {fretted(string, fret)}};
@@ -912,8 +912,8 @@ TEST_CASE("Tablature layout: rejects what it cannot show", "[notation][tab]") {
 }
 
 TEST_CASE("Tablature layout: whole tracks as notation, tablature or both", "[notation][tab]") {
-    using elara::notation::selectTracks;
-    using elara::notation::TrackView;
+    using ghostnote::notation::selectTracks;
+    using ghostnote::notation::TrackView;
     Song song = guitar({{play(1, 0)}});
     song.addTrack(
         Track("Piano", Instrument{.name = "Piano"}, {Staff(Clef::Treble), Staff(Clef::Bass)}));
@@ -936,25 +936,25 @@ TEST_CASE("Tablature layout: whole tracks as notation, tablature or both", "[not
                                              {.track = 1, .staff = 1}});
     CHECK_NOTHROW(layoutSystem(song, all, bravura()));
 
-    CHECK(elara::notation::hasTablature(song, both));
+    CHECK(ghostnote::notation::hasTablature(song, both));
     const std::array<std::size_t, 1> piano{1};
-    CHECK_FALSE(elara::notation::hasTablature(song, piano));
+    CHECK_FALSE(ghostnote::notation::hasTablature(song, piano));
     const std::array<std::size_t, 1> missing{2};
     CHECK_THROWS_AS(selectTracks(song, missing, TrackView::Both), std::out_of_range);
 }
 
 TEST_CASE("Tablature layout: whammy bar and bass techniques above the staff", "[notation][tab]") {
-    using elara::core::BendForm;
-    using elara::core::whammyCurve;
+    using ghostnote::core::BendForm;
+    using ghostnote::core::whammyCurve;
     Beat dip = play(3, 5);
     dip.effects.whammyBar = whammyCurve(BendForm::BendRelease, -300);
     Beat dive = play(3, 7);
     dive.effects.whammyBar = whammyCurve(BendForm::Bend, -200);
     Beat slap = play(4, 3);
-    slap.effects.bassTechnique = elara::core::BassTechnique::Slap;
+    slap.effects.bassTechnique = ghostnote::core::BassTechnique::Slap;
     Beat pull = play(1, 5);
     pull.effects.whammyBar = whammyCurve(BendForm::PreBend, 100);
-    pull.effects.bassTechnique = elara::core::BassTechnique::Pop;
+    pull.effects.bassTechnique = ghostnote::core::BassTechnique::Pop;
     const Song song = guitar({{dip, dive, slap, pull}});
     const DisplayList list = tab(song);
 
@@ -1004,8 +1004,8 @@ TEST_CASE("Tablature layout: whammy bar and bass techniques above the staff", "[
 
 TEST_CASE("Tablature layout: whammy-bar depths stand over the curve, clear of each other",
           "[notation][tab]") {
-    using elara::core::BendForm;
-    using elara::core::whammyCurve;
+    using ghostnote::core::BendForm;
+    using ghostnote::core::whammyCurve;
     constexpr double kLabelGap = 0.4;
     const auto sortedLabels = [](const DisplayList& list) {
         auto labels = texts(list, Role::Bend);

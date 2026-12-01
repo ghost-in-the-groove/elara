@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/version.hpp>
+#include <ghostnote/core/version.hpp>
 
 #include "included_sound.hpp"
 #include "score_document.hpp"
@@ -36,7 +36,7 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
+using ghostnote::app::ScoreDocument;
 
 bool hasArgument(int argc, char* argv[], const char* name) {
     for (int i = 1; i < argc; ++i) {
@@ -67,19 +67,20 @@ std::optional<QString> argumentValue(int argc, char* argv[], std::string_view na
 // the system's languages, falling back to English. English has a catalog of
 // its own for plural forms ("1 measure"). Qt's own strings, such as the
 // parser's help, come from Qt's catalogs when they are installed.
-bool installTranslations(const std::optional<QString>& language, QTranslator& elara,
+bool installTranslations(const std::optional<QString>& language, QTranslator& ghostnote,
                          QTranslator& qt) {
     const QString directory = QStringLiteral(":/i18n");
     QLocale locale;
     if (language) {
-        if (!elara.load(QStringLiteral("elara_") + *language, directory)) {
+        if (!ghostnote.load(QStringLiteral("ghostnote_") + *language, directory)) {
             return false;
         }
         locale = QLocale(*language);
-    } else if (!elara.load(locale, QStringLiteral("elara"), QStringLiteral("_"), directory)) {
-        static_cast<void>(elara.load(QStringLiteral("elara_en"), directory));
+    } else if (!ghostnote.load(locale, QStringLiteral("ghostnote"), QStringLiteral("_"),
+                               directory)) {
+        static_cast<void>(ghostnote.load(QStringLiteral("ghostnote_en"), directory));
     }
-    QCoreApplication::installTranslator(&elara);
+    QCoreApplication::installTranslator(&ghostnote);
     if (qt.load(locale, QStringLiteral("qtbase"), QStringLiteral("_"),
                 QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
         QCoreApplication::installTranslator(&qt);
@@ -96,26 +97,27 @@ int main(int argc, char* argv[]) {
         qputenv("QSG_RENDER_LOOP", QByteArrayLiteral("basic"));
     }
     QGuiApplication app(argc, argv);
-    QGuiApplication::setApplicationName(QStringLiteral("Elara"));
-    QGuiApplication::setOrganizationName(QStringLiteral("Elara"));
-    QGuiApplication::setApplicationVersion(QString::fromUtf8(
-        elara::core::version().data(), static_cast<qsizetype>(elara::core::version().size())));
+    QGuiApplication::setApplicationName(QStringLiteral("Ghostnote"));
+    QGuiApplication::setOrganizationName(QStringLiteral("Ghost in the Groove"));
+    QGuiApplication::setApplicationVersion(
+        QString::fromUtf8(ghostnote::core::version().data(),
+                          static_cast<qsizetype>(ghostnote::core::version().size())));
     // The app icon, drawn from its SVG by the build (ADR-0064), and the desktop
     // entry Linux desktops find it through.
     QIcon icon;
     for (const int size : {16, 24, 32, 48, 64, 128, 256}) {
-        icon.addFile(QStringLiteral(":/icons/elara-%1.png").arg(size), QSize(size, size));
+        icon.addFile(QStringLiteral(":/icons/ghostnote-%1.png").arg(size), QSize(size, size));
     }
     QGuiApplication::setWindowIcon(icon);
-    QGuiApplication::setDesktopFileName(QStringLiteral("io.github.ghost_in_the_groove.Elara"));
-    // The check for a newer Elara goes through the system's proxy, if any (ADR-0192).
+    QGuiApplication::setDesktopFileName(QStringLiteral("io.github.ghost_in_the_groove.Ghostnote"));
+    // The check for a newer Ghostnote goes through the system's proxy, if any (ADR-0192).
     QNetworkProxyFactory::setUseSystemConfiguration(true);
 
     const std::optional<QString> language = argumentValue(argc, argv, "--language");
-    QTranslator elaraTranslator;
+    QTranslator ghostnoteTranslator;
     QTranslator qtTranslator;
-    if (!installTranslations(language, elaraTranslator, qtTranslator)) {
-        std::fprintf(stderr, "elara: no translation for language \"%s\"; try en or es\n",
+    if (!installTranslations(language, ghostnoteTranslator, qtTranslator)) {
+        std::fprintf(stderr, "ghostnote: no translation for language \"%s\"; try en or es\n",
                      language->toLocal8Bit().constData());
         return EXIT_FAILURE;
     }
@@ -222,12 +224,13 @@ int main(int argc, char* argv[]) {
         QStringLiteral("file"));
     const QCommandLineOption includedSoundFontOption(
         QStringLiteral("included-soundfont"),
-        QCoreApplication::translate("main", "Play through the SoundFont that comes with Elara."));
+        QCoreApplication::translate("main",
+                                    "Play through the SoundFont that comes with Ghostnote."));
     const QCommandLineOption includedGuitarSfzOption(
         QStringLiteral("included-guitar-sfz"),
         QCoreApplication::translate("main",
                                     "Play the guitars through the SFZ instrument that comes with "
-                                    "Elara."));
+                                    "Ghostnote."));
     const QCommandLineOption guitarSfzOption(
         QStringLiteral("guitar-sfz"),
         QCoreApplication::translate("main", "Play the guitars through this SFZ instrument."),
@@ -286,7 +289,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(updatesFromOption);
     parser.process(app);
 
-    elara::app::StartupOptions options;
+    ghostnote::app::StartupOptions options;
     for (const QString& file : parser.positionalArguments()) {
         options.files.append(QUrl::fromLocalFile(QDir::current().absoluteFilePath(file)));
     }
@@ -302,7 +305,7 @@ int main(int argc, char* argv[]) {
         } else if (number && index >= 1) {
             options.track = index - 1;
         } else {
-            std::fprintf(stderr, "elara: --track takes a track number from 1, or \"all\"\n");
+            std::fprintf(stderr, "ghostnote: --track takes a track number from 1, or \"all\"\n");
             return EXIT_FAILURE;
         }
     }
@@ -315,7 +318,7 @@ int main(int argc, char* argv[]) {
         } else if (view == QStringLiteral("both")) {
             options.view = ScoreDocument::View::Both;
         } else {
-            std::fprintf(stderr, "elara: --view takes notation, tab or both\n");
+            std::fprintf(stderr, "ghostnote: --view takes notation, tab or both\n");
             return EXIT_FAILURE;
         }
     }
@@ -323,7 +326,7 @@ int main(int argc, char* argv[]) {
         bool number = false;
         const double seconds = parser.value(seekOption).toDouble(&number);
         if (!number || seconds < 0.0) {
-            std::fprintf(stderr, "elara: --seek takes a number of seconds\n");
+            std::fprintf(stderr, "ghostnote: --seek takes a number of seconds\n");
             return EXIT_FAILURE;
         }
         options.seek = seconds;
@@ -332,7 +335,7 @@ int main(int argc, char* argv[]) {
         bool number = false;
         const double seconds = parser.value(holdOption).toDouble(&number);
         if (!number || seconds <= 0.0 || seconds > 3600.0) {
-            std::fprintf(stderr, "elara: --hold takes a number of seconds, up to 3600\n");
+            std::fprintf(stderr, "ghostnote: --hold takes a number of seconds, up to 3600\n");
             return EXIT_FAILURE;
         }
         options.hold = seconds;
@@ -342,9 +345,10 @@ int main(int argc, char* argv[]) {
         options.soundFont = QDir::current().absoluteFilePath(parser.value(soundFontOption));
     }
     if (parser.isSet(includedSoundFontOption)) {
-        options.soundFont = elara::app::includedSoundFont(QCoreApplication::applicationDirPath());
+        options.soundFont =
+            ghostnote::app::includedSoundFont(QCoreApplication::applicationDirPath());
         if (options.soundFont.isEmpty()) {
-            std::fprintf(stderr, "elara: no SoundFont comes with this build of Elara\n");
+            std::fprintf(stderr, "ghostnote: no SoundFont comes with this build of Ghostnote\n");
             return EXIT_FAILURE;
         }
     }
@@ -352,10 +356,11 @@ int main(int argc, char* argv[]) {
         options.guitarSfz = QDir::current().absoluteFilePath(parser.value(guitarSfzOption));
     }
     if (parser.isSet(includedGuitarSfzOption)) {
-        options.guitarSfz = elara::app::includedGuitarSfz(QCoreApplication::applicationDirPath());
+        options.guitarSfz =
+            ghostnote::app::includedGuitarSfz(QCoreApplication::applicationDirPath());
         if (options.guitarSfz.isEmpty()) {
-            std::fprintf(stderr,
-                         "elara: no guitar SFZ instrument comes with this build of Elara\n");
+            std::fprintf(
+                stderr, "ghostnote: no guitar SFZ instrument comes with this build of Ghostnote\n");
             return EXIT_FAILURE;
         }
     }
@@ -379,7 +384,7 @@ int main(int argc, char* argv[]) {
             size = QSize(parts.front().toInt(&width), parts.back().toInt(&height));
         }
         if (!width || !height || size.width() <= 0 || size.height() <= 0) {
-            std::fprintf(stderr, "elara: --size takes a width and a height, as 1280x860\n");
+            std::fprintf(stderr, "ghostnote: --size takes a width and a height, as 1280x860\n");
             return EXIT_FAILURE;
         }
         options.size = size;
@@ -398,7 +403,7 @@ int main(int argc, char* argv[]) {
         !QStringList{QStringLiteral("file"), QStringLiteral("edit"), QStringLiteral("view"),
                      QStringLiteral("layout"), QStringLiteral("sound"), QStringLiteral("help")}
              .contains(options.menu)) {
-        std::fprintf(stderr, "elara: --menu takes file, edit, view, layout, sound or help\n");
+        std::fprintf(stderr, "ghostnote: --menu takes file, edit, view, layout, sound or help\n");
         return EXIT_FAILURE;
     }
     options.tuner = parser.isSet(tunerOption);
@@ -407,10 +412,10 @@ int main(int argc, char* argv[]) {
         options.smokeTest || !options.screenshot.isEmpty() || options.hold.has_value();
     if (checking) {
         // The catalog the UI is shown with, which app.smoke_spanish checks.
-        std::printf("ui language: %s\n", qPrintable(elaraTranslator.language()));
+        std::printf("ui language: %s\n", qPrintable(ghostnoteTranslator.language()));
     }
 
-    // The music font for the logo and the UI's music symbols.
+    // The music font for the UI's music symbols.
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Bravura.otf"));
 
     // Where unsaved songs are copied while the app runs (ADR-0106). Checks
@@ -460,7 +465,7 @@ int main(int argc, char* argv[]) {
          {QStringLiteral("windowStateFile"), options.windowState},
          // Checks leave the settings of the person using the app alone.
          {QStringLiteral("rememberSettings"), !checking}});
-    engine.loadFromModule("Elara.App", "Main");
+    engine.loadFromModule("Ghostnote.App", "Main");
 
     auto* window = engine.rootObjects().isEmpty()
                        ? nullptr
@@ -468,13 +473,13 @@ int main(int argc, char* argv[]) {
     if (window == nullptr || (checking && qmlWarnings)) {
         if (checking) {
             // Headless check used by CTest (app.smoke): the window must load cleanly.
-            elara::app::reportSmokeTest(false, QStringLiteral("the window did not load"));
+            ghostnote::app::reportSmokeTest(false, QStringLiteral("the window did not load"));
         }
         return EXIT_FAILURE;
     }
     if (checking || options.track || options.view || options.seek || options.continuous ||
         options.size || options.play) {
-        auto* startup = new elara::app::Startup(window, options, qmlWarnings);
+        auto* startup = new ghostnote::app::Startup(window, options, qmlWarnings);
         startup->start();
     }
     return QGuiApplication::exec();

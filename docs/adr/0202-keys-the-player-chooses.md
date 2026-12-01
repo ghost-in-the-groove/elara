@@ -20,7 +20,7 @@ a command takes it from the score.
 
 ## Decision
 
-- `KeyMap` (elara_app_view, the QML singleton `KeyMap`) holds each command's
+- `KeyMap` (ghostnote_app_view, the QML singleton `KeyMap`) holds each command's
   keys. A command is named by an id that stays from one start and one
   language to the next (`file.open`, `edit.chord`, `layout.looser`); the
   menus' items carry it as `command`. Its keys by default are the window's

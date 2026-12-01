@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Audio subcommands: sequence, render-audio, play, trainer, soundfont, sfz, render-tone, devices,
 // tone, tune, listen.
-#include <elara/audio/audio_export.hpp>
-#include <elara/audio/flac_reader.hpp>
-#include <elara/audio/microphone_input.hpp>
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/pitch_detector.hpp>
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sfz_bank.hpp>
-#include <elara/audio/sound_font.hpp>
-#include <elara/audio/speed_trainer.hpp>
-#include <elara/audio/system_audio.hpp>
-#include <elara/audio/tone_generator.hpp>
-#include <elara/audio/tuner.hpp>
-#include <elara/audio/wav_reader.hpp>
-#include <elara/audio/wav_writer.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/flac_reader.hpp>
+#include <ghostnote/audio/microphone_input.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/pitch_detector.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sfz_bank.hpp>
+#include <ghostnote/audio/sound_font.hpp>
+#include <ghostnote/audio/speed_trainer.hpp>
+#include <ghostnote/audio/system_audio.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
+#include <ghostnote/audio/tuner.hpp>
+#include <ghostnote/audio/wav_reader.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -40,7 +40,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -1435,7 +1435,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
     auto* sequence = app.add_subcommand(
         "sequence", "Play a song through the sequencer without sound: the measures in play order "
                     "(repeats unrolled), its notes and note events, in seconds");
-    sequence->add_option("file", sequenced->file, "A .elara file or any file import reads")
+    sequence->add_option("file", sequenced->file, "A .ghost file or any file import reads")
         ->required();
     sequence->add_flag("--notes", sequenced->notes,
                        "List the notes as played, with where each is written");
@@ -1451,7 +1451,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
         "render-audio", "Play a song offline through the built-in synthesizer or a SoundFont, "
                         "optionally into a stereo WAV file (or one per track), and report its "
                         "level and the events dispatched");
-    renderAudio->add_option("file", rendering->file, "A .elara file or any file import reads")
+    renderAudio->add_option("file", rendering->file, "A .ghost file or any file import reads")
         ->required();
     renderAudio->add_option("--out", rendering->out, "Output WAV path");
     renderAudio->add_option("--sample-rate", rendering->sampleRate, "Sample rate in Hz")
@@ -1494,7 +1494,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
     auto playing = std::make_shared<PlayOptions>();
     auto* playCommand = app.add_subcommand(
         "play", "Play a song through the built-in synthesizer or a SoundFont on an output device");
-    playCommand->add_option("file", playing->file, "A .elara file or any file import reads")
+    playCommand->add_option("file", playing->file, "A .ghost file or any file import reads")
         ->required();
     playCommand->add_option("--from", playing->from, "Start this many seconds into the song")
         ->check(CLI::NonNegativeNumber)
@@ -1523,7 +1523,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
     auto* trainerCommand = app.add_subcommand(
         "trainer", "Play a loop pass after pass with the speed trainer, with no device: each "
                    "pass at the speed the trainer gives it, and what each pass played");
-    trainerCommand->add_option("file", training->file, "A .elara file or any file import reads")
+    trainerCommand->add_option("file", training->file, "A .ghost file or any file import reads")
         ->required();
     auto* trainerLoop =
         trainerCommand
@@ -1566,7 +1566,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
 
     auto sfz = std::make_shared<SfzOptions>();
     auto* sfzCommand = app.add_subcommand(
-        "sfz", "Read an SFZ instrument and its samples, and say what Elara plays of it");
+        "sfz", "Read an SFZ instrument and its samples, and say what Ghostnote plays of it");
     sfzCommand->add_option("file", sfz->file, "An .sfz file")->required();
     sfzCommand->callback([&context, sfz] { context.exitCode = runSfz(context.json, *sfz); });
 
@@ -1622,4 +1622,4 @@ void addAudioCommands(CLI::App& app, Context& context) {
         [&context, listening] { context.exitCode = runListen(context.json, *listening); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

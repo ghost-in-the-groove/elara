@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/effects.hpp>
-#include <elara/core/measure.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/measure.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,38 +14,38 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::BendCurve;
-using elara::core::BendPoint;
-using elara::core::CommandGroup;
-using elara::core::Document;
-using elara::core::Duration;
-using elara::core::findInstrumentPreset;
-using elara::core::Fraction;
-using elara::core::Grace;
-using elara::core::InsertMeasures;
-using elara::core::InsertTrack;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::Measure;
-using elara::core::MeasureHeader;
-using elara::core::NoteValue;
-using elara::core::RemoveMeasures;
-using elara::core::RemoveTrack;
-using elara::core::ReplaceMeasure;
-using elara::core::SetMeasureHeader;
-using elara::core::SetSongInfo;
-using elara::core::SetStartTempo;
-using elara::core::SetTrackMix;
-using elara::core::SetTrackName;
-using elara::core::SetTrackProgram;
-using elara::core::Song;
-using elara::core::SongInfo;
-using elara::core::Tempo;
-using elara::core::TempoChange;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::TrackMix;
+using ghostnote::core::Beat;
+using ghostnote::core::BendCurve;
+using ghostnote::core::BendPoint;
+using ghostnote::core::CommandGroup;
+using ghostnote::core::Document;
+using ghostnote::core::Duration;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::Fraction;
+using ghostnote::core::Grace;
+using ghostnote::core::InsertMeasures;
+using ghostnote::core::InsertTrack;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::Measure;
+using ghostnote::core::MeasureHeader;
+using ghostnote::core::NoteValue;
+using ghostnote::core::RemoveMeasures;
+using ghostnote::core::RemoveTrack;
+using ghostnote::core::ReplaceMeasure;
+using ghostnote::core::SetMeasureHeader;
+using ghostnote::core::SetSongInfo;
+using ghostnote::core::SetStartTempo;
+using ghostnote::core::SetTrackMix;
+using ghostnote::core::SetTrackName;
+using ghostnote::core::SetTrackProgram;
+using ghostnote::core::Song;
+using ghostnote::core::SongInfo;
+using ghostnote::core::Tempo;
+using ghostnote::core::TempoChange;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::TrackMix;
 
 namespace {
 
@@ -203,7 +203,7 @@ TEST_CASE("The newest step is kept however much it holds", "[core][document]") {
 TEST_CASE("Undo and redo carry a step's bytes along, and an edit drops the redo steps' bytes",
           "[core][document]") {
     Document doc(smallSong());
-    const std::size_t track = elara::core::approximateBytes(doc.song().track(0));
+    const std::size_t track = ghostnote::core::approximateBytes(doc.song().track(0));
     doc.execute(std::make_unique<RemoveTrack>(0)); // holds the track
     CHECK(doc.historyBytes() == track);
     doc.undo(); // the song holds it again
@@ -213,7 +213,7 @@ TEST_CASE("Undo and redo carry a step's bytes along, and an edit drops the redo 
 
     doc.execute(std::make_unique<InsertTrack>(0, guitar()));
     CHECK(doc.historyBytes() == track); // the song holds the new track
-    const std::size_t added = elara::core::approximateBytes(doc.song().track(0));
+    const std::size_t added = ghostnote::core::approximateBytes(doc.song().track(0));
     doc.undo(); // the step keeps it to redo
     CHECK(doc.historyBytes() == track + added);
     doc.execute(std::make_unique<SetStartTempo>(Tempo(90.0)));
@@ -224,19 +224,19 @@ TEST_CASE("A measure's approximate bytes grow with what it holds", "[core][docum
     const Song song = smallSong();
     const Measure empty;
     const Measure note = wholeNote(song, 0, 5);
-    CHECK(elara::core::approximateBytes(empty) == sizeof(Measure));
-    CHECK(elara::core::approximateBytes(note) > elara::core::approximateBytes(empty));
+    CHECK(ghostnote::core::approximateBytes(empty) == sizeof(Measure));
+    CHECK(ghostnote::core::approximateBytes(note) > ghostnote::core::approximateBytes(empty));
     Measure more = note;
     Beat lyric = more.voices[0].beats[0];
     more.voices[0].beats.push_back(lyric);
-    CHECK(elara::core::approximateBytes(more) > elara::core::approximateBytes(note));
-    CHECK(elara::core::approximateBytes(song.track(0)) >
-          song.measureCount() * elara::core::approximateBytes(empty));
+    CHECK(ghostnote::core::approximateBytes(more) > ghostnote::core::approximateBytes(note));
+    CHECK(ghostnote::core::approximateBytes(song.track(0)) >
+          song.measureCount() * ghostnote::core::approximateBytes(empty));
 }
 
 TEST_CASE("A measure's approximate bytes count the points of its bend and whammy curves",
           "[core][document]") {
-    using elara::core::approximateBytes;
+    using ghostnote::core::approximateBytes;
     const Song song = smallSong();
     const Measure plain = wholeNote(song, 0, 5);
     const BendCurve curve = BendCurve::bendRelease(200);
@@ -281,10 +281,10 @@ TEST_CASE("A measure's approximate bytes count the points of its bend and whammy
 
 TEST_CASE("The history counts the curves of the measures a step holds", "[core][document]") {
     Song song = smallSong();
-    const std::size_t plain = elara::core::approximateBytes(song.track(0).staff(0).measure(1));
+    const std::size_t plain = ghostnote::core::approximateBytes(song.track(0).staff(0).measure(1));
     const BendCurve curve = BendCurve::bendRelease(200);
     song.track(0).staff(0).measure(1).voices[0].beats[0].notes[0].effects.bend = curve;
-    const std::size_t bent = elara::core::approximateBytes(song.track(0).staff(0).measure(1));
+    const std::size_t bent = ghostnote::core::approximateBytes(song.track(0).staff(0).measure(1));
     REQUIRE(bent == plain + (curve.points().capacity() * sizeof(BendPoint)));
 
     Document doc(song);
@@ -304,9 +304,9 @@ TEST_CASE("A track plays another General MIDI program as one undo step", "[core]
     CHECK(doc.song().track(0).instrument().midiProgram == clean);
     CHECK(doc.undoName() == "Change sound");
     // Only what plays changes: the pages stay as they are.
-    CHECK(doc.lastChanges() == elara::core::Changes{.notation = false, .sound = true});
+    CHECK(doc.lastChanges() == ghostnote::core::Changes{.notation = false, .sound = true});
     // The rest of the instrument and the notes stay.
-    CHECK(doc.song().track(1).instrument().kind == elara::core::InstrumentKind::Fretted);
+    CHECK(doc.song().track(1).instrument().kind == ghostnote::core::InstrumentKind::Fretted);
     CHECK(doc.song().track(1).staff(0).measure(0) == smallSong().track(1).staff(0).measure(0));
 
     // Out of range, a missing track, and a drum track, which plays the kit
@@ -396,11 +396,11 @@ TEST_CASE("Header edits are named for what they change", "[core][document]") {
 TEST_CASE("The triplet feel changes from a measure until the next change",
           "[core][document][feel]") {
     // ADR-0104, as the signatures change.
-    using elara::core::TripletFeel;
+    using ghostnote::core::TripletFeel;
     Song song = smallSong();
     song.measureHeader(2).tripletFeel = TripletFeel::Sixteenth;
     Document doc(song);
-    doc.execute(elara::core::changeTripletFeel(doc.song(), 0, TripletFeel::Eighth));
+    doc.execute(ghostnote::core::changeTripletFeel(doc.song(), 0, TripletFeel::Eighth));
     const auto feels = [&doc] {
         std::vector<TripletFeel> all;
         for (std::size_t m = 0; m < doc.song().measureCount(); ++m) {
@@ -412,8 +412,8 @@ TEST_CASE("The triplet feel changes from a measure until the next change",
                                  TripletFeel::None});
     CHECK(doc.undoCount() == 1);
     CHECK(doc.undoName() == "Change triplet feel");
-    CHECK(elara::core::changeTripletFeel(doc.song(), 1, TripletFeel::Eighth) == nullptr);
-    CHECK_THROWS_AS(elara::core::changeTripletFeel(doc.song(), 4, TripletFeel::None),
+    CHECK(ghostnote::core::changeTripletFeel(doc.song(), 1, TripletFeel::Eighth) == nullptr);
+    CHECK_THROWS_AS(ghostnote::core::changeTripletFeel(doc.song(), 4, TripletFeel::None),
                     std::out_of_range);
     doc.undo();
     CHECK(doc.song() == song);
@@ -423,7 +423,7 @@ TEST_CASE("A group is one undo step", "[core][document]") {
     const Song original = smallSong();
     Document doc(original);
 
-    std::vector<std::unique_ptr<elara::core::Command>> steps;
+    std::vector<std::unique_ptr<ghostnote::core::Command>> steps;
     steps.push_back(std::make_unique<InsertMeasures>(4, 1));
     steps.push_back(std::make_unique<ReplaceMeasure>(0, 0, 4, wholeNote(original, 0, 7)));
     doc.execute(std::make_unique<CommandGroup>("Add a measure with a note", std::move(steps)));
@@ -447,7 +447,7 @@ TEST_CASE("A failing command changes nothing and is not recorded", "[core][docum
                     std::out_of_range);
 
     // The second step fails after the first one was applied: the group rolls back.
-    std::vector<std::unique_ptr<elara::core::Command>> steps;
+    std::vector<std::unique_ptr<ghostnote::core::Command>> steps;
     steps.push_back(std::make_unique<InsertMeasures>(0, 2));
     steps.push_back(std::make_unique<RemoveMeasures>(5, 4));
     CHECK_THROWS_AS(doc.execute(std::make_unique<CommandGroup>("Broken", std::move(steps))),
@@ -607,7 +607,7 @@ TEST_CASE("A time signature change runs until the next change", "[core][document
     const Song original = smallSong();
     Document doc(original);
 
-    doc.execute(elara::core::changeTimeSignature(doc.song(), 0, TimeSignature(6, 8)));
+    doc.execute(ghostnote::core::changeTimeSignature(doc.song(), 0, TimeSignature(6, 8)));
     CHECK(doc.song().measureHeader(0).timeSignature == TimeSignature(6, 8));
     CHECK(doc.song().measureHeader(1).timeSignature == TimeSignature(6, 8));
     CHECK(doc.song().measureHeader(2).timeSignature == TimeSignature(3, 4));
@@ -615,7 +615,7 @@ TEST_CASE("A time signature change runs until the next change", "[core][document
     CHECK(doc.undoName() == "Change time signature");
 
     // From the middle of a run: the measures before it keep theirs.
-    doc.execute(elara::core::changeTimeSignature(doc.song(), 3, TimeSignature(2, 4)));
+    doc.execute(ghostnote::core::changeTimeSignature(doc.song(), 3, TimeSignature(2, 4)));
     CHECK(doc.song().measureHeader(2).timeSignature == TimeSignature(3, 4));
     CHECK(doc.song().measureHeader(3).timeSignature == TimeSignature(2, 4));
 
@@ -624,8 +624,8 @@ TEST_CASE("A time signature change runs until the next change", "[core][document
     CHECK(doc.song() == original);
 
     // Nothing to change, and a measure the song does not have.
-    CHECK(elara::core::changeTimeSignature(original, 2, TimeSignature(3, 4)) == nullptr);
-    CHECK_THROWS_AS(elara::core::changeTimeSignature(original, 4, TimeSignature(3, 4)),
+    CHECK(ghostnote::core::changeTimeSignature(original, 2, TimeSignature(3, 4)) == nullptr);
+    CHECK_THROWS_AS(ghostnote::core::changeTimeSignature(original, 4, TimeSignature(3, 4)),
                     std::out_of_range);
 }
 
@@ -634,9 +634,9 @@ TEST_CASE("A shorter time signature keeps tempo and mix changes inside their mea
     // ADR-0042, ADR-0191: what is anchored past a measure's new end moves to
     // the start of the next measure, the last of each kind there; a change
     // already starting that measure wins, and in the last measure it goes.
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
-    using elara::core::SetMixChanges;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
+    using ghostnote::core::SetMixChanges;
     Song song = smallSong(); // 4/4, 4/4, 3/4, 4/4
     song.measureHeader(1).tempoChanges = {
         TempoChange{.offset = Fraction(1, 2), .tempo = Tempo(100)},
@@ -654,7 +654,7 @@ TEST_CASE("A shorter time signature keeps tempo and mix changes inside their mea
     const Song original = song;
     Document doc(song);
 
-    doc.execute(elara::core::changeTimeSignature(doc.song(), 0, TimeSignature(2, 4)));
+    doc.execute(ghostnote::core::changeTimeSignature(doc.song(), 0, TimeSignature(2, 4)));
     CHECK(doc.undoCount() == 1);
     CHECK(doc.undoName() == "Change time signature");
     const Song& fitted = doc.song();
@@ -671,12 +671,12 @@ TEST_CASE("A shorter time signature keeps tempo and mix changes inside their mea
     CHECK(fitted.track(1).mixChanges() == original.track(1).mixChanges());
 
     // Measure 2 alone: its volume change meets the one starting measure 3.
-    doc.execute(elara::core::changeTimeSignature(doc.song(), 2, TimeSignature(2, 4)));
+    doc.execute(ghostnote::core::changeTimeSignature(doc.song(), 2, TimeSignature(2, 4)));
     CHECK(doc.song().track(1).mixChanges().size() == 2);
     CHECK(doc.song().track(1).mixChanges()[0] == MixChange{.measure = 3, .value = 0.875});
     CHECK(doc.song().measureHeader(2).tempoChanges.size() == 1); // at 0: still inside
     // The last measure: nothing follows it.
-    doc.execute(elara::core::changeTimeSignature(doc.song(), 3, TimeSignature(2, 4)));
+    doc.execute(ghostnote::core::changeTimeSignature(doc.song(), 3, TimeSignature(2, 4)));
     const std::vector<MixChange> last{{.measure = 3, .value = 0.875}};
     CHECK(doc.song().track(1).mixChanges() == last);
 
@@ -699,28 +699,28 @@ TEST_CASE("A tempo change can be made gradual and sudden again", "[core][documen
     // ADR-0082: a measure without a change starts one at the tempo in force.
     const Song original = smallSong();
     Document doc(original);
-    doc.execute(elara::core::changeTempoGradual(doc.song(), 1, true));
+    doc.execute(ghostnote::core::changeTempoGradual(doc.song(), 1, true));
     CHECK(
         doc.song().measureHeader(1).tempoChanges ==
         std::vector<TempoChange>{TempoChange{.offset = {}, .tempo = Tempo(120), .gradual = true}});
     CHECK(doc.undoName() == "Change tempo");
-    CHECK(elara::core::changeTempoGradual(doc.song(), 1, true) == nullptr);
+    CHECK(ghostnote::core::changeTempoGradual(doc.song(), 1, true) == nullptr);
 
     // Another tempo keeps it gradual; it can be sudden again.
-    doc.execute(elara::core::changeTempo(doc.song(), 1, 90));
+    doc.execute(ghostnote::core::changeTempo(doc.song(), 1, 90));
     CHECK(doc.song().measureHeader(1).tempoChanges.front() ==
           TempoChange{.offset = {}, .tempo = Tempo(90), .gradual = true});
-    doc.execute(elara::core::changeTempoGradual(doc.song(), 1, false));
+    doc.execute(ghostnote::core::changeTempoGradual(doc.song(), 1, false));
     CHECK_FALSE(doc.song().measureHeader(1).tempoChanges.front().gradual);
     CHECK(doc.song().tempoAt(1) == Tempo(90));
-    CHECK(elara::core::changeTempoGradual(doc.song(), 2, false) == nullptr);
+    CHECK(ghostnote::core::changeTempoGradual(doc.song(), 2, false) == nullptr);
     doc.undo();
     doc.undo();
     doc.undo();
     CHECK(doc.song() == original);
 
-    CHECK_THROWS_AS(elara::core::changeTempoGradual(original, 0, true), std::invalid_argument);
-    CHECK_THROWS_AS(elara::core::changeTempoGradual(original, 4, true), std::out_of_range);
+    CHECK_THROWS_AS(ghostnote::core::changeTempoGradual(original, 0, true), std::invalid_argument);
+    CHECK_THROWS_AS(ghostnote::core::changeTempoGradual(original, 4, true), std::out_of_range);
 }
 
 TEST_CASE("A tempo change starts a measure and holds until the next one", "[core][document]") {
@@ -730,7 +730,7 @@ TEST_CASE("A tempo change starts a measure and holds until the next one", "[core
         TempoChange{.offset = Fraction(1, 2), .tempo = Tempo(140)});
     Document doc(original);
 
-    doc.execute(elara::core::changeTempo(doc.song(), 1, 90));
+    doc.execute(ghostnote::core::changeTempo(doc.song(), 1, 90));
     REQUIRE(doc.song().measureHeader(1).tempoChanges.size() == 2);
     CHECK(doc.song().measureHeader(1).tempoChanges.front() ==
           TempoChange{.offset = {}, .tempo = Tempo(90)});
@@ -740,10 +740,10 @@ TEST_CASE("A tempo change starts a measure and holds until the next one", "[core
     CHECK(doc.undoName() == "Change tempo");
 
     // Another tempo replaces it, and none takes it away.
-    doc.execute(elara::core::changeTempo(doc.song(), 1, 100));
+    doc.execute(ghostnote::core::changeTempo(doc.song(), 1, 100));
     CHECK(doc.song().measureHeader(1).tempoChanges.size() == 2);
     CHECK(doc.song().tempoAt(1).bpm() == 100.0);
-    doc.execute(elara::core::changeTempo(doc.song(), 1, std::nullopt));
+    doc.execute(ghostnote::core::changeTempo(doc.song(), 1, std::nullopt));
     CHECK(doc.song().measureHeader(1) == original.measureHeader(1));
     CHECK(doc.undoCount() == 3);
     doc.undo();
@@ -752,13 +752,13 @@ TEST_CASE("A tempo change starts a measure and holds until the next one", "[core
     CHECK(doc.song() == original);
 
     // Nothing to change: no tempo to take away, or the same one again.
-    CHECK(elara::core::changeTempo(original, 2, std::nullopt) == nullptr);
-    doc.execute(elara::core::changeTempo(doc.song(), 2, 75));
-    CHECK(elara::core::changeTempo(doc.song(), 2, 75) == nullptr);
+    CHECK(ghostnote::core::changeTempo(original, 2, std::nullopt) == nullptr);
+    doc.execute(ghostnote::core::changeTempo(doc.song(), 2, 75));
+    CHECK(ghostnote::core::changeTempo(doc.song(), 2, 75) == nullptr);
 
     // Tempos out of range and measures the song does not have are refused.
-    CHECK_THROWS_AS(elara::core::changeTempo(original, 1, 5), std::invalid_argument);
-    CHECK_THROWS_AS(elara::core::changeTempo(original, 4, 90), std::out_of_range);
+    CHECK_THROWS_AS(ghostnote::core::changeTempo(original, 1, 5), std::invalid_argument);
+    CHECK_THROWS_AS(ghostnote::core::changeTempo(original, 4, 90), std::out_of_range);
 }
 
 TEST_CASE("A tempo change counts in the beat the song counts in there", "[core][document]") {
@@ -766,7 +766,7 @@ TEST_CASE("A tempo change counts in the beat the song counts in there", "[core][
     const Duration dottedQuarter(NoteValue::Quarter, 1);
     original.setStartTempo(Tempo(60, dottedQuarter));
     Document doc(original);
-    doc.execute(elara::core::changeTempo(doc.song(), 3, 80));
+    doc.execute(ghostnote::core::changeTempo(doc.song(), 3, 80));
     CHECK(doc.song().tempoAt(3) == Tempo(80, dottedQuarter));
 }
 
@@ -777,32 +777,32 @@ TEST_CASE("The first measure's tempo is the song's, in the beat it counts in", "
     const Duration dottedQuarter(NoteValue::Quarter, 1);
     original.setStartTempo(Tempo(60, dottedQuarter));
     Document doc(original);
-    doc.execute(elara::core::changeTempo(doc.song(), 0, 80));
+    doc.execute(ghostnote::core::changeTempo(doc.song(), 0, 80));
     CHECK(doc.song().startTempo() == Tempo(80, dottedQuarter));
     CHECK(doc.song().measureHeader(0) == original.measureHeader(0));
     CHECK(doc.undoName() == "Change tempo");
     // The same again, or none: the first measure always has a tempo.
-    CHECK(elara::core::changeTempo(doc.song(), 0, 80) == nullptr);
-    CHECK(elara::core::changeTempo(doc.song(), 0, std::nullopt) == nullptr);
-    CHECK_THROWS_AS(elara::core::changeTempo(doc.song(), 0, 5), std::invalid_argument);
+    CHECK(ghostnote::core::changeTempo(doc.song(), 0, 80) == nullptr);
+    CHECK(ghostnote::core::changeTempo(doc.song(), 0, std::nullopt) == nullptr);
+    CHECK_THROWS_AS(ghostnote::core::changeTempo(doc.song(), 0, 5), std::invalid_argument);
 
     // A change written at the very start, as Guitar Pro files have, is what
     // the first measure plays: that is the one changed, or taken away.
     Song imported = original;
     imported.measureHeader(0).tempoChanges = {TempoChange{.offset = {}, .tempo = Tempo(90)}};
     Document other(imported);
-    other.execute(elara::core::changeTempo(other.song(), 0, 100));
+    other.execute(ghostnote::core::changeTempo(other.song(), 0, 100));
     CHECK(other.song().tempoAt(0) == Tempo(100));
     CHECK(other.song().startTempo() == imported.startTempo());
-    other.execute(elara::core::changeTempo(other.song(), 0, std::nullopt));
+    other.execute(ghostnote::core::changeTempo(other.song(), 0, std::nullopt));
     CHECK(other.song().tempoAt(0) == imported.startTempo());
 
     // Before the song has a measure, the first measure's tempo is the song's.
     Document empty{Song{}};
-    empty.execute(elara::core::changeTempo(empty.song(), 0, 90));
+    empty.execute(ghostnote::core::changeTempo(empty.song(), 0, 90));
     CHECK(empty.song().startTempo() == Tempo(90));
     CHECK(empty.song().tempoAt(0) == Tempo(90));
-    CHECK_THROWS_AS(elara::core::changeTempo(Song{}, 1, 90), std::out_of_range);
+    CHECK_THROWS_AS(ghostnote::core::changeTempo(Song{}, 1, 90), std::out_of_range);
 }
 
 TEST_CASE("A key signature change runs until the next change", "[core][document]") {
@@ -810,7 +810,8 @@ TEST_CASE("A key signature change runs until the next change", "[core][document]
     original.measureHeader(3).keySignature = KeySignature(-1, KeyMode::Minor);
     Document doc(original);
 
-    doc.execute(elara::core::changeKeySignature(doc.song(), 1, KeySignature(2, KeyMode::Major)));
+    doc.execute(
+        ghostnote::core::changeKeySignature(doc.song(), 1, KeySignature(2, KeyMode::Major)));
     CHECK(doc.song().measureHeader(0).keySignature == KeySignature());
     CHECK(doc.song().measureHeader(1).keySignature == KeySignature(2, KeyMode::Major));
     CHECK(doc.song().measureHeader(2).keySignature == KeySignature(2, KeyMode::Major));
@@ -821,32 +822,32 @@ TEST_CASE("A key signature change runs until the next change", "[core][document]
 
     doc.undo();
     CHECK(doc.song() == original);
-    CHECK(elara::core::changeKeySignature(original, 0, KeySignature()) == nullptr);
+    CHECK(ghostnote::core::changeKeySignature(original, 0, KeySignature()) == nullptr);
 }
 
 TEST_CASE("Each line of the credits is set on its own as one undo step", "[core][document]") {
-    using elara::core::Credit;
+    using ghostnote::core::Credit;
     Song original = smallSong();
     original.info().title = "Etude";
     Document doc(original);
 
-    doc.execute(elara::core::changeCredit(doc.song(), Credit::Album, "Studies"));
-    doc.execute(elara::core::changeCredit(doc.song(), Credit::Words, "A. Poet"));
+    doc.execute(ghostnote::core::changeCredit(doc.song(), Credit::Album, "Studies"));
+    doc.execute(ghostnote::core::changeCredit(doc.song(), Credit::Words, "A. Poet"));
     doc.execute(
-        elara::core::changeCredit(doc.song(), Credit::Notes, "Play it slowly.\nThen faster."));
+        ghostnote::core::changeCredit(doc.song(), Credit::Notes, "Play it slowly.\nThen faster."));
     const SongInfo& info = doc.song().info();
     CHECK(info.title == "Etude");
     CHECK(info.album == "Studies");
     CHECK(info.words == "A. Poet");
     CHECK(info.notes == "Play it slowly.\nThen faster.");
-    CHECK(elara::core::creditOf(info, Credit::Words) == "A. Poet");
-    CHECK(elara::core::creditOf(info, Credit::Copyright).empty());
+    CHECK(ghostnote::core::creditOf(info, Credit::Words) == "A. Poet");
+    CHECK(ghostnote::core::creditOf(info, Credit::Copyright).empty());
     CHECK(doc.undoName() == "Edit song info");
     CHECK(doc.undoCount() == 3);
 
     // A credit that reads the text already needs no edit; an empty one clears it.
-    CHECK(elara::core::changeCredit(doc.song(), Credit::Album, "Studies") == nullptr);
-    doc.execute(elara::core::changeCredit(doc.song(), Credit::Title, ""));
+    CHECK(ghostnote::core::changeCredit(doc.song(), Credit::Album, "Studies") == nullptr);
+    doc.execute(ghostnote::core::changeCredit(doc.song(), Credit::Title, ""));
     CHECK(doc.song().info().title.empty());
 
     while (doc.canUndo()) {
@@ -859,8 +860,8 @@ TEST_CASE("A section is named at the measure it starts and only there", "[core][
     Song original = smallSong();
     Document doc(original);
 
-    doc.execute(elara::core::changeSection(doc.song(), 0, "Intro"));
-    doc.execute(elara::core::changeSection(doc.song(), 2, "Chorus"));
+    doc.execute(ghostnote::core::changeSection(doc.song(), 0, "Intro"));
+    doc.execute(ghostnote::core::changeSection(doc.song(), 2, "Chorus"));
     CHECK(doc.song().measureHeader(0).section == "Intro");
     CHECK(doc.song().measureHeader(1).section.empty());
     CHECK(doc.song().measureHeader(2).section == "Chorus");
@@ -870,19 +871,19 @@ TEST_CASE("A section is named at the measure it starts and only there", "[core][
     CHECK(doc.song().measureHeader(0).continuation().section.empty());
 
     // The name it has already needs no edit; an empty name takes it off.
-    CHECK(elara::core::changeSection(doc.song(), 2, "Chorus") == nullptr);
-    doc.execute(elara::core::changeSection(doc.song(), 0, ""));
+    CHECK(ghostnote::core::changeSection(doc.song(), 2, "Chorus") == nullptr);
+    doc.execute(ghostnote::core::changeSection(doc.song(), 0, ""));
     CHECK(doc.song().measureHeader(0).section.empty());
 
     while (doc.canUndo()) {
         doc.undo();
     }
     CHECK(doc.song() == original);
-    CHECK_THROWS_AS(elara::core::changeSection(original, 4, "Outro"), std::out_of_range);
+    CHECK_THROWS_AS(ghostnote::core::changeSection(original, 4, "Outro"), std::out_of_range);
 }
 
 TEST_CASE("Edits say whether they change what the pages show and what plays", "[core][document]") {
-    using elara::core::Changes;
+    using ghostnote::core::Changes;
     const Song original = smallSong();
     Document doc(original);
     const auto last = [&doc] {
@@ -896,7 +897,7 @@ TEST_CASE("Edits say whether they change what the pages show and what plays", "[
 
     // Text written above a beat does not sound; a fret does.
     Measure written = doc.song().track(0).staff(0).measure(1);
-    written.voices[0].beats[0].text = elara::core::SharedOptional<std::string>("riff");
+    written.voices[0].beats[0].text = ghostnote::core::SharedOptional<std::string>("riff");
     doc.execute(std::make_unique<ReplaceMeasure>(0, 0, 1, written));
     CHECK(last() == Changes{.notation = true, .sound = false});
     doc.execute(std::make_unique<ReplaceMeasure>(0, 0, 1, wholeNote(doc.song(), 0, 9)));
@@ -913,7 +914,7 @@ TEST_CASE("Edits say whether they change what the pages show and what plays", "[
     CHECK(last() == Changes{});
 
     // A group changes what any of its edits changes.
-    std::vector<std::unique_ptr<elara::core::Command>> quiet;
+    std::vector<std::unique_ptr<ghostnote::core::Command>> quiet;
     quiet.push_back(std::make_unique<SetTrackMix>(0, TrackMix{.volume = 0.25}));
     quiet.push_back(std::make_unique<SetSongInfo>(SongInfo{.title = "Study"}));
     doc.execute(std::make_unique<CommandGroup>("Quiet", std::move(quiet)));
@@ -933,9 +934,9 @@ TEST_CASE("Edits say whether they change what the pages show and what plays", "[
 
     // Volume and pan during the song are not drawn; a sound change is
     // (ADR-0208), and so is taking it away, undone or redone.
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
-    using elara::core::SetMixChanges;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
+    using ghostnote::core::SetMixChanges;
     const MixChange volume{.measure = 1, .value = 0.5};
     const MixChange sound{.measure = 2, .parameter = MixParameter::Program, .value = 29};
     doc.execute(std::make_unique<SetMixChanges>(0, std::vector{volume}));
@@ -954,9 +955,9 @@ TEST_CASE("Edits say whether they change what the pages show and what plays", "[
 
 TEST_CASE("Mix changes are one undoable edit and come back with removed measures",
           "[core][document]") {
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
-    using elara::core::SetMixChanges;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
+    using ghostnote::core::SetMixChanges;
     Document doc(smallSong());
     const Song original = doc.song();
     const std::vector<MixChange> changes{
@@ -983,9 +984,9 @@ TEST_CASE("Mix changes are one undoable edit and come back with removed measures
 }
 
 TEST_CASE("A mix change is set, changed or taken away at its place", "[core][document]") {
-    using elara::core::changeMix;
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::changeMix;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     Document doc(smallSong());
     const Song original = doc.song();
     const Fraction half(1, 2);

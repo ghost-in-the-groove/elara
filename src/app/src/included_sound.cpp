@@ -5,10 +5,10 @@
 #include <QFileInfo>
 #include <QStringList>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 QString includedSoundFont(const QString& appDir) {
-    const QStringList folders{QStringLiteral("../share/elara/soundfonts"),
+    const QStringList folders{QStringLiteral("../share/ghostnote/soundfonts"),
                               QStringLiteral("../Resources/soundfonts")};
     for (const QString& folder : folders) {
         const QDir dir(QDir(appDir).filePath(folder));
@@ -22,7 +22,7 @@ QString includedSoundFont(const QString& appDir) {
 }
 
 QString includedGuitarSfz(const QString& appDir) {
-    const QStringList folders{QStringLiteral("../share/elara/sfz"),
+    const QStringList folders{QStringLiteral("../share/ghostnote/sfz"),
                               QStringLiteral("../Resources/sfz")};
     for (const QString& folder : folders) {
         const QDir dir(QDir(appDir).filePath(folder));
@@ -50,4 +50,4 @@ QString startingSoundFont(const std::optional<QString>& saved, const QString& in
     return QFileInfo::exists(*saved) ? *saved : included;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

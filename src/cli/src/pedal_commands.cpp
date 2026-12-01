@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Foot pedals through MIDI (ADR-0199): the inputs connected, and what a
 // pedal's messages ask for under a map of triggers.
-#include <elara/audio/midi_input.hpp>
-#include <elara/audio/pedal.hpp>
+#include <ghostnote/audio/midi_input.hpp>
+#include <ghostnote/audio/pedal.hpp>
 
 #include "common.hpp"
 #include "json_writer.hpp"
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -188,4 +188,4 @@ void addPedalCommands(CLI::App& app, Context& context) {
     pedal->callback([&context, options] { context.exitCode = runPedal(context.json, *options); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

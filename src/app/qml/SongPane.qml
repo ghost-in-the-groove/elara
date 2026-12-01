@@ -9,7 +9,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Shapes
 import QtQuick.Templates as T
-import Elara.App
+import Ghostnote.App
 
 Rectangle {
     id: root
@@ -388,7 +388,7 @@ Rectangle {
                 }
 
                 // The other lines of the credits (ADR-0059), in the order of
-                // elara::core::Credit; the score shows the subtitle, the words
+                // ghostnote::core::Credit; the score shows the subtitle, the words
                 // and music and the copyright.
                 Repeater {
                     model: [

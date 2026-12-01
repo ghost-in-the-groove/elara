@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/parallel.hpp>
+#include <ghostnote/core/parallel.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-using elara::core::forEachIndex;
+using ghostnote::core::forEachIndex;
 
 TEST_CASE("forEachIndex runs every index once, whatever the thread count", "[parallel]") {
     for (const unsigned threads : {1U, 2U, 3U, 8U, 64U}) {

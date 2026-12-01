@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An amplifier's drive for clean sampled guitars (ADR-0203).
-#include <elara/audio/drive.hpp>
-#include <elara/core/instrument.hpp>
+#include <ghostnote/audio/drive.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,13 +12,13 @@
 #include <span>
 #include <vector>
 
-using elara::audio::Drive;
-using elara::audio::driveFor;
-using elara::audio::DriveKind;
-using elara::audio::driveName;
-using elara::audio::namesADrive;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
+using ghostnote::audio::Drive;
+using ghostnote::audio::driveFor;
+using ghostnote::audio::DriveKind;
+using ghostnote::audio::driveName;
+using ghostnote::audio::namesADrive;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
 
 namespace {
 

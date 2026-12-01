@@ -56,12 +56,12 @@ loose:
   `"go  \nnow"` one);
 - a comment in brackets, with the spaces around it, separates like a line
   break;
-- an underscore after a syllable holds it (Elara's addition: Guitar Pro has
+- an underscore after a syllable holds it (Ghostnote's addition: Guitar Pro has
   no extenders), so `"love_ me"` draws a line after "love".
 
 Files written by hand were found to disagree with the manual in places (a
 double space inside a line leaving no blank); the beats Guitar Pro dispatched
-are what Elara reads from those files, so the rule only places Guitar Pro 3-6
+are what Ghostnote reads from those files, so the rule only places Guitar Pro 3-6
 lyrics and typed verses.
 
 **Typing.** A verse is typed whole, as text, not syllable by syllable at the
@@ -78,7 +78,7 @@ on the first voice, where lyrics are placed; syllables on rests or tied notes
 read from files are not part of the text and go when the verse is typed
 again. A staff sings at most 16 verses, as many as MusicXML numbers in
 practice. The app types a verse in a lyrics popup (Ctrl+Shift+L) with a chip
-per verse, the first measure and the text; `elara-cli edit` has
+per verse, the first measure and the text; `ghostnote-cli edit` has
 `lyrics <verse> <measure> <text>`.
 
 **Reading.** Guitar Pro 4-5: the five lines go on the first staff of their
@@ -127,12 +127,12 @@ that way, a syllable that is not joins the next. Karaoke files (.kar, marked
 by a text event "@KMIDI KARAOKE FILE") keep their words in text events after
 a header of "@" lines: their words are the lyrics unless the file also has
 Lyric events, and the first two "@T" lines are the song's title and artist.
-Elara does not write .kar files: its MIDI lyrics are Lyric events, which
+Ghostnote does not write .kar files: its MIDI lyrics are Lyric events, which
 karaoke players read too.
 
 **Drawing.** Lyrics go right under the staff's notes, where the eye looks
 for them, and dynamics and hairpins go under the lyrics. Engraving manuals put
-the dynamics of a vocal staff above it instead; Elara keeps them in one place
+the dynamics of a vocal staff above it instead; Ghostnote keeps them in one place
 on every staff, and a vocal line in a songbook seldom has many. Each verse has
 its own line, in order, also where only a later verse sings, so a verse is
 read along one line. On a staff shown both ways the syllables go under the
@@ -158,7 +158,7 @@ of MusicXML, fold them into the joining hyphen and the extender.
 ## Consequences
 
 - Lyrics come through Guitar Pro 4-8 files, MusicXML both ways and the
-  native format, and show in `elara-cli import --json` and `dump`.
+  native format, and show in `ghostnote-cli import --json` and `dump`.
 - Lyrics draw in every layout (lines, pages, strips, SVG, PDF and the app);
   a `lyric` role marks their texts and lines in the display list.
 - Verses are typed whole in the app and the CLI.

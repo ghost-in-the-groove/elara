@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Writes the test SFZ instruments into the folder given, for the elara-cli
+// Writes the test SFZ instruments into the folder given, for the ghostnote-cli
 // tests that play one (ADR-0066): test-guitar.sfz, the map it includes and
 // two plucked-string samples made here, so no sample sits in the repository,
 // test-flac.sfz, whose one sample libFLAC encodes (through libsndfile), and
 // test-legato.sfz, with a keyswitch for hammer-ons and pull-offs (ADR-0070),
 // and test-takes.sfz, whose two takes play at random (lorand, hirand).
-#include <elara/audio/wav_writer.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
 
 #include <sndfile.h>
 
@@ -64,20 +64,20 @@ bool writeText(const std::filesystem::path& path, std::string_view text) {
 int main(int argc, char** argv) {
     const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
     if (arguments.size() != 2) {
-        std::fputs("usage: elara_make_test_sfz <folder>\n", stderr);
+        std::fputs("usage: ghostnote_make_test_sfz <folder>\n", stderr);
         return 2;
     }
     const std::filesystem::path folder(arguments[1]);
     std::filesystem::create_directories(folder / "samples");
     std::filesystem::create_directories(folder / "maps");
     constexpr std::uint32_t kRate = 22050;
-    bool ok = elara::audio::writeWavPcm16(folder / "samples" / "pluck-a2.wav",
-                                          pluck(110.0, 1.0, kRate), {.sampleRate = kRate})
+    bool ok = ghostnote::audio::writeWavPcm16(folder / "samples" / "pluck-a2.wav",
+                                              pluck(110.0, 1.0, kRate), {.sampleRate = kRate})
                   .has_value();
-    ok = ok && elara::audio::writeWavPcm16(folder / "samples" / "pluck-a3.wav",
-                                           pluck(220.0, 1.0, kRate), {.sampleRate = kRate})
+    ok = ok && ghostnote::audio::writeWavPcm16(folder / "samples" / "pluck-a3.wav",
+                                               pluck(220.0, 1.0, kRate), {.sampleRate = kRate})
                    .has_value();
-    ok = ok && writeText(folder / "test-guitar.sfz", R"(// The elara-cli tests' SFZ guitar.
+    ok = ok && writeText(folder / "test-guitar.sfz", R"(// The ghostnote-cli tests' SFZ guitar.
 <control>
 default_path=samples/
 label_cc70=Muting
@@ -85,7 +85,7 @@ set_cc70=0
 
 <global>
 ampeg_release=0.3
-lfo01_pitch_oncc1=50 // vibrato: not played by Elara
+lfo01_pitch_oncc1=50 // vibrato: not played by Ghostnote
 
 #include "maps/plucks.sfz"
 

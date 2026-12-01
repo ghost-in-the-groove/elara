@@ -54,7 +54,7 @@ that outlived its song.
 - `ScoreDocument` has a session and delegates to it. It keeps what is Qt's:
   the properties and invokables QML binds to, the signals, the caret's box on
   the pages, the translated messages. QML does not change.
-- The steps of `elara-cli edit` keep their caret and input duration in a
+- The steps of `ghostnote-cli edit` keep their caret and input duration in a
   session too, so a run of steps does what the same keys do in the app. One
   thing changed for it: a step's input duration used to stay as the last
   `duration` step left it, and now follows the beat the caret moves to, as the

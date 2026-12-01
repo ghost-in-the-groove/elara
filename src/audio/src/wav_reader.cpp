@@ -2,7 +2,7 @@
 // RIFF/WAVE decoding from the published format: a "RIFF" header, then chunks
 // of a four-letter id, a little-endian 32-bit size and the data, padded to an
 // even length. "fmt " says how the samples in "data" are stored.
-#include <elara/audio/wav_reader.hpp>
+#include <ghostnote/audio/wav_reader.hpp>
 
 #include <bit>
 #include <cstddef>
@@ -13,7 +13,7 @@
 #include <string_view>
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -176,4 +176,4 @@ std::expected<WavAudio, std::string> readWav(const std::filesystem::path& path) 
     return decodeWav(bytes);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

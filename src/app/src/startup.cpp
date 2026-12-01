@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "startup.hpp"
 
-#include <elara/audio/sequence.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/update/check.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/update/check.hpp>
 
 #include "audio_controller.hpp"
 #include "caret_editor.hpp"
@@ -60,7 +60,7 @@ Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
                                     Qt::KeyboardModifiers modifiers, const QString& text,
                                     bool autorepeat, ushort count);
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -723,8 +723,8 @@ void Startup::queueChosenKeys() {
     };
     const auto keyMap = [this] {
         QQmlEngine* engine = qmlEngine(window_);
-        return engine != nullptr ? engine->singletonInstance<KeyMap*>(QStringLiteral("Elara.App"),
-                                                                      QStringLiteral("KeyMap"))
+        return engine != nullptr ? engine->singletonInstance<KeyMap*>(
+                                       QStringLiteral("Ghostnote.App"), QStringLiteral("KeyMap"))
                                  : nullptr;
     };
     // The menu item that runs `command`.
@@ -879,7 +879,7 @@ void Startup::queueLayoutIssues() {
         if (!scratch_) {
             scratch_.emplace();
         }
-        const QString file = scratch_->filePath(QStringLiteral("too-wide.elara"));
+        const QString file = scratch_->filePath(QStringLiteral("too-wide.ghost"));
         io::saveNative(song, std::filesystem::path(file.toStdU16String()));
         score_->open(QUrl::fromLocalFile(file));
         return true;
@@ -1025,7 +1025,7 @@ void Startup::queueRecover() {
     });
 }
 
-// The check for a newer Elara (ADR-0192) against GitHub's answers saved in a
+// The check for a newer Ghostnote (ADR-0192) against GitHub's answers saved in a
 // folder: nothing released, main a change ahead of this build. A notice tells
 // it once, its button opens the dialog with main's newest change, and a second
 // check tells nothing new. A build that does not know its commit cannot
@@ -2695,7 +2695,7 @@ void Startup::queueHoldStill() {
         heldScroll_ = scroll();
         heldZoom_ = view()->property("shownZoom").toDouble();
         saved_.reset();
-        score_->save(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("held.elara"))));
+        score_->save(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("held.ghost"))));
         return false;
     });
     steps_.emplace_back([this, view, scroll, problem] {
@@ -2703,7 +2703,7 @@ void Startup::queueHoldStill() {
             again_ = true;
             return false;
         }
-        if (!*saved_ || score_->source().fileName() != QStringLiteral("held.elara")) {
+        if (!*saved_ || score_->source().fileName() != QStringLiteral("held.ghost")) {
             problem(QStringLiteral("the new song was not saved to its file"));
         } else if (std::abs(scroll() - heldScroll_) > 1.0 ||
                    std::abs(view()->property("shownZoom").toDouble() - heldZoom_) > 1e-9) {
@@ -3318,4 +3318,4 @@ void Startup::finish(bool ok, const QString& detail) {
     QCoreApplication::exit(ok ? EXIT_SUCCESS : EXIT_FAILURE);
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

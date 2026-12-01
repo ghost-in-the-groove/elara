@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/instrument.hpp>
-#include <elara/notation/caret.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/notation/caret.hpp>
 
 #include "drum_map.hpp"
 #include "layout_common.hpp"
@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <limits>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -394,4 +394,4 @@ std::optional<NotePlace> notePlaceAt(const DisplayList& list, const core::Song& 
     };
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

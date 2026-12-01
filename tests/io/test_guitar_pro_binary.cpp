@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Guitar Pro 3, 4 and 5 files: the corpus files written by
 // tests/corpus/gp/generate_binary.py.
-#include <elara/core/validation.hpp>
-#include <elara/io/guitar_pro.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/guitar_pro.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -18,17 +18,17 @@
 #include <string_view>
 #include <vector>
 
-namespace core = elara::core;
+namespace core = ghostnote::core;
 using core::Duration;
 using core::NoteValue;
-using elara::io::importGuitarPro;
-using elara::io::importGuitarProFile;
-using elara::io::ImportResult;
+using ghostnote::io::importGuitarPro;
+using ghostnote::io::importGuitarProFile;
+using ghostnote::io::ImportResult;
 
 namespace {
 
 std::filesystem::path corpusDir() {
-    return std::filesystem::path(ELARA_CORPUS_DIR) / "gp";
+    return std::filesystem::path(GHOSTNOTE_CORPUS_DIR) / "gp";
 }
 
 ImportResult load(const std::string& name) {
@@ -74,7 +74,7 @@ TEST_CASE("Guitar Pro 5: a guitar keeps its tuning, capo, fret positions and tec
     CHECK(song.info().subtitle == "Guitar Pro 5");
     CHECK(song.info().music == "Ghost in the Groove");
     CHECK(song.info().words.empty());
-    CHECK(song.info().transcriber == "Elara contributors");
+    CHECK(song.info().transcriber == "Ghostnote contributors");
     CHECK(song.info().notes == "Play with a pick\nSelf-made test file");
     // Intro |: 2 |1. 3 :|2. 4 |
     CHECK(song.measureHeader(1).repeatStart);

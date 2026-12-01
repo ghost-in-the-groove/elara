@@ -6,7 +6,7 @@
 #include <format>
 #include <string_view>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 namespace {
 
@@ -309,4 +309,4 @@ std::expected<MidiFile, FormatError> readSmf(std::span<const std::uint8_t> bytes
     return file;
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

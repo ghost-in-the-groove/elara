@@ -1,7 +1,7 @@
 # Piano roll study: what players love and hate
 
 Date: 2026-12-01. The owner moved the piano roll into 1.0 (`docs/SCOPE.md`).
-Before planning Elara's (`docs/roadmap.md`, "The piano roll"), this study looked
+Before planning Ghostnote's (`docs/roadmap.md`, "The piano roll"), this study looked
 at the piano rolls players come from: what they praise, what they complain about,
 and how the programs that also write scores keep both views of the same notes.
 
@@ -135,7 +135,7 @@ has changed since. Nothing was tried by hand in the programs.
   and length, with a command that puts them back to the notation; players found
   it more intuitive than a piano roll.
 
-## 4. What Elara takes from it
+## 4. What Ghostnote takes from it
 
 The tasks are in `docs/roadmap.md`, "The piano roll". In short:
 
@@ -150,10 +150,10 @@ The tasks are in `docs/roadmap.md`, "The piano roll". In short:
   where let ring or staccato make that differ from its written length,
   the written length is marked too, so the two never look alike by surprise.
 - **Pitch edits keep the hand.** A note keeps its string and changes fret when it
-  can, otherwise goes where the hand already is: the fretting Elara has
+  can, otherwise goes where the hand already is: the fretting Ghostnote has
   (ADR-0196) already keeps tied and legato notes on their strings, keeps written
   fingers and weighs open strings against shifts.
-- **Velocity comes from the score.** Elara plays velocities from dynamics,
+- **Velocity comes from the score.** Ghostnote plays velocities from dynamics,
   accents, ghost notes and hairpins (ADR-0045, ADR-0078). The dynamics lane shows
   the velocity each note gets and edits the dynamics and hairpins that make it,
   so nothing lives only in the lane, unlike Dorico's hidden dynamics.
@@ -180,7 +180,7 @@ Planned too, each a task of its own in `docs/roadmap.md`:
   from them or a value of its own, as MuseScore 3 kept them, marked on the
   note's stalk. A MIDI file's velocities are kept note by note.
 - **One MIDI channel per string** for MIDI guitars (Guitar Pro, Cubase before
-  14, Logic). Elara's MIDI export uses one channel per track, so it drops the
+  14, Logic). Ghostnote's MIDI export uses one channel per track, so it drops the
   strings, bends, slides and vibrato; a channel per string keeps the strings
   and writes each string's bends as pitch bend.
 

@@ -339,7 +339,7 @@ def guitar_techniques() -> str:
     ]]
     return score(
         info={"Title": "Corpus Guitar Techniques", "Artist": "Ghost in the Groove",
-              "Copyright": "CC0 1.0", "Tabber": "Elara contributors"},
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
         tempos=[(0, 0, "100 2", False), (1, 0.5, "80 2", False)],
         tracks=[guitar],
                 # |: 1 |1.2. 2 :|3. 3 |, played three times
@@ -623,7 +623,7 @@ def double_coda() -> str:
         master_bars.append({"time": "4/4", "bars": [("G2", bar)], "extra": extra})
     return score(
         info={"Title": "Corpus Navigation", "Artist": "Ghost in the Groove",
-              "Copyright": "CC0 1.0", "Tabber": "Elara contributors"},
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
         tempos=[(0, 0, "120 2", False)], tracks=[guitar], master_bars=master_bars)
 
 
@@ -645,7 +645,7 @@ def simile() -> str:
             ("G2", [[Beat("Whole", [Note(string=1, fret=3, midi=GUITAR[1] + 3)])]])]
     return score(
         info={"Title": "Corpus Simile", "Artist": "Ghost in the Groove",
-              "Copyright": "CC0 1.0", "Tabber": "Elara contributors"},
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
         tempos=[(0, 0, "120 2", False)], tracks=[guitar],
         master_bars=[{"time": "4/4", "bars": [bar]} for bar in bars])
 
@@ -669,7 +669,7 @@ def sound_change() -> str:
     kit = [[Beat("Half", [Note(articulation=0)]), Beat("Half", [Note(articulation=0)])]]
     return score(
         info={"Title": "Corpus Sound Change", "Artist": "Ghost in the Groove",
-              "Copyright": "CC0 1.0", "Tabber": "Elara contributors"},
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
         tempos=[(0, 0, "120 2", False)], tracks=[guitar, drums],
         master_bars=[{"time": "4/4", "bars": [("G2", riff), ("Neutral", kit)]}
                      for _ in range(3)])
@@ -717,7 +717,7 @@ def reported_losses() -> str:
     return score(
         info={"Title": "Corpus Pérdidas", "SubTitle": "Canción del ñandú",
               "Artist": "Ghost in the Groove", "Album": "Été", "Copyright": "CC0 1.0",
-              "Tabber": "Elara contributors"},
+              "Tabber": "Ghostnote contributors"},
         tempos=[(0, 0, "90 2", False)],
         tracks=[guitar],
         master_bars=[

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The steps of `elara-cli edit`: each declared once in a table of
+// The steps of `ghostnote-cli edit`: each declared once in a table of
 // edit_steps.cpp (ADR-0218), parsed and run against a document as an undoable
 // edit (ADR-0005). The edit subcommand reads them from its arguments and prints
 // the result; tests run them directly. The library uses core and notation only.
 #pragma once
 
-#include <elara/core/clipboard.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/edit_session.hpp>
-#include <elara/core/fretting.hpp>
-#include <elara/core/measure_layout.hpp>
+#include <ghostnote/core/clipboard.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/edit_session.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/measure_layout.hpp>
 
 #include <filesystem>
 #include <optional>
@@ -18,7 +18,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 /// A step that is not well formed (as opposed to one the song rejects): the
 /// edit subcommand exits with 2 for it and with 1 for any other exception.
@@ -70,4 +70,4 @@ struct StepState {
 /// malformed step, and what the song's edits throw for one it rejects.
 void runStep(core::Document& doc, std::string_view text, StepState& state);
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

@@ -1,5 +1,5 @@
 # Every string of the UI has a translation. Refreshes a copy of each .ts file
-# from the app's sources, as `python scripts/elara.py translations` does, and
+# from the app's sources, as `python scripts/ghostnote.py translations` does, and
 # fails when:
 #   - the copy differs from the committed file: a string was added, changed or
 #     removed in the sources without refreshing the translations;
@@ -47,7 +47,7 @@ foreach(ts IN LISTS ts_files)
   string(REPLACE "\r\n" "\n" refreshed "${refreshed}")
   if(NOT committed STREQUAL refreshed)
     list(APPEND problems
-      "${name}: out of date with the sources; run `python scripts/elara.py translations`")
+      "${name}: out of date with the sources; run `python scripts/ghostnote.py translations`")
   endif()
 
   string(REGEX MATCHALL "<source>[^<]*</source>[ \n]*<translation type=\"unfinished\""

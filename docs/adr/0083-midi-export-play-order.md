@@ -10,7 +10,7 @@ run of time. The MIDI export (ADR-0009) wrote each measure once, in written
 order, with no warning, so a song with a repeated chorus came out shorter than
 it plays, and its first and second endings both sounded, one after the other.
 Playback and audio rendering already go through `Song::playOrder()` (ADR-0016,
-ADR-0049): the file disagreed with what Elara plays.
+ADR-0049): the file disagreed with what Ghostnote plays.
 
 ## Decision
 
@@ -43,7 +43,7 @@ a repeated passage from music written out twice, and does not try.
 
 ## Consequences
 
-- MIDI files of songs with repeats and jumps play as long as Elara plays them,
+- MIDI files of songs with repeats and jumps play as long as Ghostnote plays them,
   and other programs hear the same song.
 - A round trip through MIDI unrolls repeats; the warning says so.
 - Steps of a gradual change whose sixteenths do not meet a barline get an

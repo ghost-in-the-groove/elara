@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Placing the notes of a fretted staff on strings that play their pitches,
-// for transposition (ADR-0026) and pasting (ADR-0027). Private to elara_core.
+// for transposition (ADR-0026) and pasting (ADR-0027). Private to ghostnote_core.
 #pragma once
 
-#include <elara/core/measure.hpp>
-#include <elara/core/tuning.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include <array>
 #include <cstddef>
 
-namespace elara::core::detail {
+namespace ghostnote::core::detail {
 
 /// The string each string's last note went to, so a tie or a hammer-on stays
 /// with its note; 0 before any note.
@@ -29,4 +29,4 @@ using FollowedByVoice = std::array<Followed, Measure::kMaxVoices>;
 void placeOnStrings(Measure& content, const Tuning& tuning, int capo, FollowedByVoice& followed,
                     std::size_t measure);
 
-} // namespace elara::core::detail
+} // namespace ghostnote::core::detail

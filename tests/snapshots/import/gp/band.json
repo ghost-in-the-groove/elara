@@ -5,9 +5,9 @@
   "Clarinet: short voices filled with rests (measure 2)"
  ],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Band",
    "words": "Ghost in the Groove",

@@ -12,8 +12,8 @@ mean two widget systems, two message loops and painful embedding.
 
 - Qt owns the UI. JUCE is used only for audio: `juce_core`, `juce_events`,
   `juce_audio_basics`, `juce_audio_devices` (later `juce_audio_processors` for
-  plugin hosting). We do not use `juce_gui_basics` for Elara's UI.
-- All JUCE code lives in `src/audio/backend_juce` (`elara_audio_juce`). Its
+  plugin hosting). We do not use `juce_gui_basics` for Ghostnote's UI.
+- All JUCE code lives in `src/audio/backend_juce` (`ghostnote_audio_juce`). Its
   public header is plain C++ and hides JUCE behind a pimpl. The architecture
   guard rejects JUCE includes anywhere else.
 - JUCE modules are compiled into that one static library (linked `PRIVATE`), so

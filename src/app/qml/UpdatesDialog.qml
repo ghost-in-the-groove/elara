@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What a check for a newer Elara found (ADR-0192): the newer release or,
+// What a check for a newer Ghostnote found (ADR-0192): the newer release or,
 // while nothing is released, the changes on main this build lacks; where to
 // read about them and where to get them.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Elara.App
+import Ghostnote.App
 
 AppDialog {
     id: root
@@ -16,11 +16,11 @@ AppDialog {
     readonly property string finding: {
         switch (updates.status) {
         case "checking":
-            return qsTr("Asking GitHub for the latest Elara…");
+            return qsTr("Asking GitHub for the latest Ghostnote…");
         case "up-to-date":
-            return qsTr("You have the latest Elara (%1).").arg(updates.version);
+            return qsTr("You have the latest Ghostnote (%1).").arg(updates.version);
         case "new-release":
-            return qsTr("Elara %1 is out, from %2. You have %3.").arg(updates.newVersion)
+            return qsTr("Ghostnote %1 is out, from %2. You have %3.").arg(updates.newVersion)
                 .arg(updates.date).arg(updates.version);
         case "new-on-main":
             return qsTr("No version is released yet. Main has %n change(s) this build lacks, the newest from %1:",

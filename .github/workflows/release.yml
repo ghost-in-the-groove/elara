@@ -32,7 +32,7 @@ jobs:
       - name: The version the sources carry
         id: version
         run: |
-          version=$(python3 scripts/elara.py release version)
+          version=$(python3 scripts/ghostnote.py release version)
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::the tag is $GITHUB_REF_NAME but the sources carry $version"
             exit 1
@@ -43,9 +43,9 @@ jobs:
       - name: Release notes
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            python3 scripts/elara.py release notes "${{ steps.version.outputs.version }}" > notes.md
+            python3 scripts/ghostnote.py release notes "${{ steps.version.outputs.version }}" > notes.md
           else
-            python3 scripts/elara.py release notes > notes.md
+            python3 scripts/ghostnote.py release notes > notes.md
           fi
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
@@ -76,8 +76,8 @@ jobs:
       - name: Checksums
         working-directory: assets
         run: |
-          rm -f Elara-*.sha256
-          sha256sum Elara-* > SHA256SUMS
+          rm -f Ghostnote-*.sha256
+          sha256sum Ghostnote-* > SHA256SUMS
           cat SHA256SUMS
 
       - name: Draft release
@@ -88,5 +88,5 @@ jobs:
           prerelease=""
           case "$VERSION" in 0.*) prerelease="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
-            $prerelease --title "Elara $VERSION" --notes-file assets/notes.md \
-            assets/Elara-* assets/SHA256SUMS
+            $prerelease --title "Ghostnote $VERSION" --notes-file assets/notes.md \
+            assets/Ghostnote-* assets/SHA256SUMS

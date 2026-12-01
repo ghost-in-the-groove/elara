@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// elara-cli: headless access to Elara for tests and scripts (ADR-0003).
+// ghostnote-cli: headless access to Ghostnote for tests and scripts (ADR-0003).
 //
 // Subcommands live in *_commands.cpp; each registers itself with a callback that
 // stores its exit code in the shared Context.
-#include <elara/core/version.hpp>
-#include <elara/update/check.hpp>
+#include <ghostnote/core/version.hpp>
+#include <ghostnote/update/check.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -23,38 +23,38 @@ namespace {
 int runVersion(bool json) {
     if (json) {
         // The commit the sources were at, empty outside a git checkout (ADR-0192).
-        const elara::update::Build build = elara::update::thisBuild();
-        elara::cli::JsonWriter out;
+        const ghostnote::update::Build build = ghostnote::update::thisBuild();
+        ghostnote::cli::JsonWriter out;
         out.beginObject()
-            .field("name", "elara")
-            .field("version", elara::core::version())
+            .field("name", "ghostnote")
+            .field("version", ghostnote::core::version())
             .field("commit", build.commit)
             .field("commitTime", build.commitTime)
             .endObject();
         std::cout << out.text() << '\n';
     } else {
-        std::cout << "elara " << elara::core::version() << '\n';
+        std::cout << "ghostnote " << ghostnote::core::version() << '\n';
     }
-    return elara::cli::kExitOk;
+    return ghostnote::cli::kExitOk;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    using namespace elara::cli;
+    using namespace ghostnote::cli;
 #ifdef _WIN32
     // Output is UTF-8 (as are arguments, through the manifest): show it so.
     SetConsoleOutputCP(CP_UTF8);
 #endif
 
-    CLI::App app{"Elara command-line tools (headless)", "elara-cli"};
+    CLI::App app{"Ghostnote command-line tools (headless)", "ghostnote-cli"};
     app.require_subcommand(1);
     app.fallthrough();
 
     Context context;
     app.add_flag("--json", context.json, "Print one machine-readable JSON object on stdout");
 
-    app.add_subcommand("version", "Print the Elara version")->callback([&context] {
+    app.add_subcommand("version", "Print the Ghostnote version")->callback([&context] {
         context.exitCode = runVersion(context.json);
     });
     addAudioCommands(app, context);

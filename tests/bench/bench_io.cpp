@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Benchmarks for elara_io: the native format, MusicXML, MIDI and Guitar Pro.
-#include <elara/core/performance.hpp>
-#include <elara/io/guitar_pro.hpp>
-#include <elara/io/midi.hpp>
-#include <elara/io/musicxml.hpp>
-#include <elara/io/native_format.hpp>
+// Benchmarks for ghostnote_io: the native format, MusicXML, MIDI and Guitar Pro.
+#include <ghostnote/core/performance.hpp>
+#include <ghostnote/io/guitar_pro.hpp>
+#include <ghostnote/io/midi.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "bench_songs.hpp"
 #include <catch2/benchmark/catch_benchmark.hpp>
@@ -34,7 +34,7 @@ std::string largeMusicXml() {
     }
     xml += "</part-list>";
     const auto note = [](int midi, int string, int fret, bool chord) {
-        const auto pitch = elara::core::Pitch::fromMidi(midi);
+        const auto pitch = ghostnote::core::Pitch::fromMidi(midi);
         return std::format(
             "<note>{}<pitch><step>{}</step>{}<octave>{}</octave></pitch><duration>1</duration>"
             "<voice>1</voice><type>eighth</type><notations><technical><string>{}</string>"
@@ -74,96 +74,97 @@ std::string largeMusicXml() {
 } // namespace
 
 TEST_CASE("native format benchmarks", "[benchmark][io]") {
-    const elara::core::Song song = elara::bench::largeSong();
-    const std::string json = elara::io::songToJson(song);
-    const std::vector<std::uint8_t> file = elara::io::encodeNative(song);
-    std::printf("large song: song.json %zu bytes, .elara file %zu bytes\n", json.size(),
+    const ghostnote::core::Song song = ghostnote::bench::largeSong();
+    const std::string json = ghostnote::io::songToJson(song);
+    const std::vector<std::uint8_t> file = ghostnote::io::encodeNative(song);
+    std::printf("large song: song.json %zu bytes, .ghost file %zu bytes\n", json.size(),
                 file.size());
 
     BENCHMARK("write song.json of the large song") {
-        return elara::io::songToJson(song).size();
+        return ghostnote::io::songToJson(song).size();
     };
     BENCHMARK("read song.json of the large song") {
-        return elara::io::songFromJson(json)->measureCount();
+        return ghostnote::io::songFromJson(json)->measureCount();
     };
-    BENCHMARK("encode the large song as a .elara file (JSON + deflate)") {
-        return elara::io::encodeNative(song).size();
+    BENCHMARK("encode the large song as a .ghost file (JSON + deflate)") {
+        return ghostnote::io::encodeNative(song).size();
     };
-    BENCHMARK("decode the large song from a .elara file") {
-        return elara::io::decodeNative(file)->measureCount();
+    BENCHMARK("decode the large song from a .ghost file") {
+        return ghostnote::io::decodeNative(file)->measureCount();
     };
 
     // Layout adjustments (ADR-0152): a break before every measure of every scope.
-    const elara::core::Song broken = elara::bench::withBreaksEverywhere(song);
-    const std::vector<std::uint8_t> brokenFile = elara::io::encodeNative(broken);
+    const ghostnote::core::Song broken = ghostnote::bench::withBreaksEverywhere(song);
+    const std::vector<std::uint8_t> brokenFile = ghostnote::io::encodeNative(broken);
     std::printf("with a break before every measure of every scope: song.json %zu bytes, "
-                ".elara file %zu bytes\n",
-                elara::io::songToJson(broken).size(), brokenFile.size());
+                ".ghost file %zu bytes\n",
+                ghostnote::io::songToJson(broken).size(), brokenFile.size());
     BENCHMARK("encode the large song, a break before every measure of every scope") {
-        return elara::io::encodeNative(broken).size();
+        return ghostnote::io::encodeNative(broken).size();
     };
     BENCHMARK("decode the same") {
-        return elara::io::decodeNative(brokenFile)->measureCount();
+        return ghostnote::io::decodeNative(brokenFile)->measureCount();
     };
 
     // Room before every beat (ADR-0152).
-    const elara::core::Song roomy = elara::bench::withRoomEverywhere(song);
-    const std::vector<std::uint8_t> roomyFile = elara::io::encodeNative(roomy);
-    std::printf("with room before every beat: song.json %zu bytes, .elara file %zu bytes\n",
-                elara::io::songToJson(roomy).size(), roomyFile.size());
+    const ghostnote::core::Song roomy = ghostnote::bench::withRoomEverywhere(song);
+    const std::vector<std::uint8_t> roomyFile = ghostnote::io::encodeNative(roomy);
+    std::printf("with room before every beat: song.json %zu bytes, .ghost file %zu bytes\n",
+                ghostnote::io::songToJson(roomy).size(), roomyFile.size());
     BENCHMARK("encode the large song, room before every beat") {
-        return elara::io::encodeNative(roomy).size();
+        return ghostnote::io::encodeNative(roomy).size();
     };
     BENCHMARK("decode the same ") {
-        return elara::io::decodeNative(roomyFile)->measureCount();
+        return ghostnote::io::decodeNative(roomyFile)->measureCount();
     };
 }
 
 TEST_CASE("MusicXML import benchmarks", "[benchmark][io]") {
     const std::string xml = largeMusicXml();
-    const auto imported = elara::io::importMusicXml(xml);
+    const auto imported = ghostnote::io::importMusicXml(xml);
     REQUIRE(imported.has_value());
     REQUIRE(imported->warnings.empty());
-    REQUIRE(imported->song == elara::bench::largeSong());
+    REQUIRE(imported->song == ghostnote::bench::largeSong());
     std::printf("large song as MusicXML: %zu bytes\n", xml.size());
 
     BENCHMARK("import the large song from MusicXML") {
-        return elara::io::importMusicXml(xml)->song.measureCount();
+        return ghostnote::io::importMusicXml(xml)->song.measureCount();
     };
 }
 
 TEST_CASE("MusicXML export benchmarks", "[benchmark][io]") {
-    const elara::core::Song song = elara::bench::largeSong();
-    const elara::io::ExportResult exported = elara::io::exportMusicXml(song);
+    const ghostnote::core::Song song = ghostnote::bench::largeSong();
+    const ghostnote::io::ExportResult exported = ghostnote::io::exportMusicXml(song);
     REQUIRE(exported.warnings.empty());
-    const auto back = elara::io::importMusicXml(exported.data);
+    const auto back = ghostnote::io::importMusicXml(exported.data);
     REQUIRE(back.has_value());
     REQUIRE(back->warnings.empty());
     REQUIRE(back->song == song);
-    const elara::io::ExportResult compressed =
-        elara::io::exportMusicXml(song, {.compressed = true});
+    const ghostnote::io::ExportResult compressed =
+        ghostnote::io::exportMusicXml(song, {.compressed = true});
     std::printf("large song exported: MusicXML %zu bytes, .mxl %zu bytes\n", exported.data.size(),
                 compressed.data.size());
 
     BENCHMARK("export the large song as MusicXML") {
-        return elara::io::exportMusicXml(song).data.size();
+        return ghostnote::io::exportMusicXml(song).data.size();
     };
     BENCHMARK("export the large song as MusicXML on one thread") {
-        return elara::io::exportMusicXml(song, {.threads = 1}).data.size();
+        return ghostnote::io::exportMusicXml(song, {.threads = 1}).data.size();
     };
     BENCHMARK("export the large song as .mxl (MusicXML + deflate)") {
-        return elara::io::exportMusicXml(song, {.compressed = true}).data.size();
+        return ghostnote::io::exportMusicXml(song, {.compressed = true}).data.size();
     };
 }
 
 namespace {
 
 // (track, start, length, key, velocity) of every note, sorted: what a song plays.
-std::vector<std::tuple<std::size_t, elara::core::Fraction, elara::core::Fraction, int, int>>
-playedNotes(const elara::core::Song& song) {
-    std::vector<std::tuple<std::size_t, elara::core::Fraction, elara::core::Fraction, int, int>>
+std::vector<std::tuple<std::size_t, ghostnote::core::Fraction, ghostnote::core::Fraction, int, int>>
+playedNotes(const ghostnote::core::Song& song) {
+    std::vector<
+        std::tuple<std::size_t, ghostnote::core::Fraction, ghostnote::core::Fraction, int, int>>
         notes;
-    for (const auto& note : elara::core::soundingNotes(song)) {
+    for (const auto& note : ghostnote::core::soundingNotes(song)) {
         notes.emplace_back(note.track, note.start, note.length, note.key, note.velocity);
     }
     std::ranges::sort(notes);
@@ -173,29 +174,29 @@ playedNotes(const elara::core::Song& song) {
 } // namespace
 
 TEST_CASE("MIDI benchmarks", "[benchmark][io]") {
-    const elara::core::Song song = elara::bench::largeSong();
-    const elara::io::ExportResult exported = elara::io::exportMidi(song);
+    const ghostnote::core::Song song = ghostnote::bench::largeSong();
+    const ghostnote::io::ExportResult exported = ghostnote::io::exportMidi(song);
     const std::vector<std::uint8_t> bytes(exported.data.begin(), exported.data.end());
-    const auto back = elara::io::importMidi(bytes);
+    const auto back = ghostnote::io::importMidi(bytes);
     REQUIRE(back.has_value());
     REQUIRE(back->warnings.empty());
     REQUIRE(playedNotes(back->song) == playedNotes(song)); // fret positions are not in MIDI
     std::printf("large song as MIDI: %zu bytes\n", exported.data.size());
 
     BENCHMARK("export the large song as MIDI") {
-        return elara::io::exportMidi(song).data.size();
+        return ghostnote::io::exportMidi(song).data.size();
     };
     BENCHMARK("export the large song as MIDI on one thread") {
-        return elara::io::exportMidi(song, {.threads = 1}).data.size();
+        return ghostnote::io::exportMidi(song, {.threads = 1}).data.size();
     };
     BENCHMARK("import the large song from MIDI") {
-        return elara::io::importMidi(bytes)->song.measureCount();
+        return ghostnote::io::importMidi(bytes)->song.measureCount();
     };
     BENCHMARK("import the large song from MIDI on one thread") {
-        return elara::io::importMidi(bytes, {.threads = 1})->song.measureCount();
+        return ghostnote::io::importMidi(bytes, {.threads = 1})->song.measureCount();
     };
     BENCHMARK("sounding notes of the large song") {
-        return elara::core::soundingNotes(song).size();
+        return ghostnote::core::soundingNotes(song).size();
     };
 }
 
@@ -327,29 +328,29 @@ std::vector<std::uint8_t> literalGpx(const std::string& score) {
 
 TEST_CASE("Guitar Pro import benchmarks", "[benchmark][io]") {
     const std::string gpif = largeGpif();
-    const auto imported = elara::io::importGpif(gpif);
+    const auto imported = ghostnote::io::importGpif(gpif);
     REQUIRE(imported.has_value());
     REQUIRE(imported->warnings.empty());
-    REQUIRE(playedNotes(imported->song) == playedNotes(elara::bench::largeSong()));
+    REQUIRE(playedNotes(imported->song) == playedNotes(ghostnote::bench::largeSong()));
     const std::string small = largeGpif(2);
     const std::vector<std::uint8_t> gpx = literalGpx(small);
-    const auto unpacked = elara::io::importGuitarPro(gpx);
+    const auto unpacked = ghostnote::io::importGuitarPro(gpx);
     REQUIRE(unpacked.has_value());
-    REQUIRE(unpacked->song == elara::io::importGpif(small)->song);
+    REQUIRE(unpacked->song == ghostnote::io::importGpif(small)->song);
     std::printf("large song as GPIF: %zu bytes; 2 of its tracks: %zu bytes, %zu as a "
                 "literal-only .gpx\n",
                 gpif.size(), small.size(), gpx.size());
 
     BENCHMARK("import the large song from GPIF") {
-        return elara::io::importGpif(gpif)->song.measureCount();
+        return ghostnote::io::importGpif(gpif)->song.measureCount();
     };
     BENCHMARK("import the large song from GPIF on one thread") {
-        return elara::io::importGpif(gpif, {.threads = 1})->song.measureCount();
+        return ghostnote::io::importGpif(gpif, {.threads = 1})->song.measureCount();
     };
     BENCHMARK("import 2 tracks x 500 measures from GPIF") {
-        return elara::io::importGpif(small)->song.measureCount();
+        return ghostnote::io::importGpif(small)->song.measureCount();
     };
     BENCHMARK("import the same from a .gpx container (literal bytes only)") {
-        return elara::io::importGuitarPro(gpx)->song.measureCount();
+        return ghostnote::io::importGuitarPro(gpx)->song.measureCount();
     };
 }

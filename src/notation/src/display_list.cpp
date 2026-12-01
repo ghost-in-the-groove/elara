@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/notation/display_list.hpp>
+#include <ghostnote/notation/display_list.hpp>
 
 #include <array>
 #include <cstddef>
 #include <string_view>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -156,4 +156,4 @@ double textWidth(const TextItem& text) noexcept {
     return textWidth(text.text, text.size, text.face);
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

@@ -63,7 +63,7 @@ overdrive, bass) play touches; the others play every touch as normal:
 **Drums.** Accents, ghost notes and staccato apply to percussion tracks.
 Harmonics and touches do not: their keys are drums, not pitches.
 
-`elara-cli sequence --notes --events` and `elara-cli render-audio --events`
+`ghostnote-cli sequence --notes --events` and `ghostnote-cli render-audio --events`
 print a `touch` field (JSON) or the touch's name (text) for every note and
 event that is not struck normally.
 

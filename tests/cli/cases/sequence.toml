@@ -1,4 +1,4 @@
-# End-to-end cases of elara-cli: the sequencer: measures in play order, their notes and events.
+# End-to-end cases of ghostnote-cli: the sequencer: measures in play order, their notes and events.
 # One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
 
 # The sequencer (ADR-0017): measures in play order with their times, notes and

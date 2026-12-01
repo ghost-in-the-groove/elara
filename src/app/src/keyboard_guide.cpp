@@ -7,7 +7,7 @@
 #include <span>
 #include <string_view>
 
-namespace elara::app {
+namespace ghostnote::app {
 namespace {
 
 // A line as written here: up to two keys (portable text) or a command.
@@ -27,130 +27,137 @@ struct Section {
 // The score's keys are those ScoreView.qml reads; the commands are KeyMap's.
 constexpr std::array kMoving{
     Line{.keys = {"Left", "Right"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "The beat before or after")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "The beat before or after")},
     Line{.keys = {"Ctrl+Left", "Ctrl+Right"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "The measure before or after")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "The measure before or after")},
     Line{.keys = {"Up", "Down"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "The string above or below; on drums, the lane")},
     Line{.keys = {"PgUp", "PgDown"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "The page before or after")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "The page before or after")},
     Line{.keys = {"Shift+Left", "Shift+Right"},
-         .what =
-             QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Select measures, one more each time")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
+                                   "Select measures, one more each time")},
     Line{.keys = {"Esc"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Let the selected measures go")},
+         .what =
+             QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Let the selected measures go")},
     Line{.command = "edit.selectAll",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Select every measure")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Select every measure")},
 };
 
 constexpr std::array kWriting{
     Line{.keys = {"0", "9"},
          .through = true,
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "A fret on the caret's string; two digits close together "
                                    "are one fret (Edit ▸ Second digit of a fret)")},
     Line{.keys = {"A", "G"},
          .through = true,
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "A note by its name, in the octave nearest the note before")},
     Line{.keys = {"Shift+A", "Shift+G"},
          .through = true,
-         .what =
-             QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "That note added to the beat's chord")},
-    Line{.keys = {"Ins"}, .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "A rest")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
+                                   "That note added to the beat's chord")},
+    Line{.keys = {"Ins"}, .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "A rest")},
     Line{.keys = {"Return"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "On drums, the lane's hit added or removed")},
     Line{.keys = {"Del", "Backspace"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Delete the note")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Delete the note")},
     Line{.keys = {"Ctrl+Del"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Delete the beat")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Delete the beat")},
     Line{.keys = {"Ctrl+Up", "Ctrl+Down"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "The note moved to the string above or below")},
     Line{.keys = {"Alt+Up", "Alt+Down"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "A semitone higher or lower, or the selected measures "
                                    "transposed")},
     Line{.keys = {"Ctrl+Alt+Up", "Ctrl+Alt+Down"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "An octave higher or lower")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "An octave higher or lower")},
     Line{.command = "edit.insertMode",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "Insert mode: a note typed goes on a new beat before the "
                                    "caret's")},
     Line{.command = "edit.fillWithRests",
-         .what =
-             QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Rests where the measure falls short")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
+                                   "Rests where the measure falls short")},
     Line{.command = "edit.notesByClick",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "Notes by click: a click on a staff puts the note there")},
 };
 
 constexpr std::array kDurations{
     Line{.keys = {"+", "-"},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "A longer or a shorter duration")},
+         .what =
+             QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "A longer or a shorter duration")},
     Line{.keys = {"."},
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Dotted, or not any more")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Dotted, or not any more")},
     Line{.keys = {"Ctrl+2", "Ctrl+9"},
          .through = true,
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "A tuplet of that number, 3 a triplet (but 8); again for "
                                    "none")},
     Line{.keys = {"Alt+1", "Alt+4"},
          .through = true,
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "The voice typing goes into")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "The voice typing goes into")},
 };
 
 constexpr std::array kEffects{
     Line{.command = "view.noteEffects",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "The palette of note effects, each with its key")},
 };
 
 constexpr std::array kWindow{
     Line{.command = "sound.play",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Play from the caret, or pause")},
+         .what =
+             QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Play from the caret, or pause")},
     Line{.command = "sound.stop",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Back to the start")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Back to the start")},
     Line{.command = "sound.loop",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "The A-B loop: A, then B, then its end")},
     Line{.command = "sound.slower",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Slower")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Slower")},
     Line{.command = "sound.faster",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Faster")},
-    Line{.command = "edit.undo", .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Undo")},
-    Line{.command = "edit.redo", .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Redo")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Faster")},
+    Line{.command = "edit.undo",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Undo")},
+    Line{.command = "edit.redo",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Redo")},
     Line{.command = "edit.measure",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide",
                                    "The caret's measure: time, key, tempo, repeats…")},
     Line{.command = "edit.chord",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "A chord symbol over the beat")},
+         .what =
+             QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "A chord symbol over the beat")},
     Line{.command = "edit.text",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "A text over the beat")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "A text over the beat")},
     Line{.command = "edit.lyrics",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Lyrics under the staff")},
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Lyrics under the staff")},
     Line{.command = "help.findCommand",
-         .what = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Find any command by its name")},
+         .what =
+             QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Find any command by its name")},
 };
 
 constexpr std::array kSections{
-    Section{.title = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Moving through the score"),
+    Section{.title = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Moving through the score"),
             .lines = kMoving},
-    Section{.title = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Writing notes"),
+    Section{.title = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Writing notes"),
             .lines = kWriting},
-    Section{.title = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Durations and voices"),
+    Section{.title = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Durations and voices"),
             .lines = kDurations},
-    Section{.title = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Note effects"),
+    Section{.title = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Note effects"),
             .lines = kEffects,
             .effects = true},
-    Section{.title = QT_TRANSLATE_NOOP("elara::app::KeyboardGuide", "Playing and the window"),
+    Section{.title = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Playing and the window"),
             .lines = kWindow},
 };
 
 QString translated(const char* text) {
-    return QCoreApplication::translate("elara::app::KeyboardGuide", text);
+    return QCoreApplication::translate("ghostnote::app::KeyboardGuide", text);
 }
 
 QString latin1(std::string_view text) {
@@ -182,4 +189,4 @@ std::vector<GuideSection> keyboardGuide() {
     return sections;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

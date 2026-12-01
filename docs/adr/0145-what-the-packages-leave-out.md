@@ -13,7 +13,7 @@ imports and following them from the programs and the plugins:
 - **Shader compilers, 19.6 MB.** `dxcompiler.dll` and `dxil.dll` (15 MB)
   compile shaders for Direct3D 12 only; Qt Quick draws through Direct3D 11.
   `d3dcompiler_47.dll` (4.5 MB), which Direct3D 11 uses, is part of Windows 10
-  and later, where Elara runs. No program imports any of the three; Qt loads
+  and later, where Ghostnote runs. No program imports any of the three; Qt loads
   them by name.
 - **Qt Quick Controls styles, about 15 MB.** `QtQuick.Controls` may pick any
   style at run time, so the deployment brings all seven (Basic, Material,
@@ -27,7 +27,7 @@ imports and following them from the programs and the plugins:
 
 On Linux the package workflow's artifact (the tarball and the AppImage) was
 349 MB against 163 MB on Windows: the release preset builds with `-g`, and
-the debug information stayed inside `elara` and `elara-cli`.
+the debug information stayed inside `ghostnote` and `ghostnote-cli`.
 
 ## Decision
 
@@ -56,6 +56,6 @@ Qt on the path (ADR-0048), on all three platforms in the package workflow.
 - A new Qt Quick Controls style for the app means taking its name out of the
   removal list in `src/app/CMakeLists.txt`.
 - Forcing Qt Quick onto Direct3D 12 (`QSG_RHI_BACKEND=d3d12`) in a package
-  would fail to compile shaders at run time; nothing in Elara does.
+  would fail to compile shaders at run time; nothing in Ghostnote does.
 - Debugging a crash from a Linux package needs a build of the same commit for
   its symbols.

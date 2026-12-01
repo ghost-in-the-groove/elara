@@ -23,11 +23,11 @@ need no MIDI, only keys that turn the score's pages.
   program change. A trigger asks for one action at a time. The map is learned
   from the pedal, not guessed: `pressOf()` says what a message presses, so
   pressing the pedal once binds it.
-- `audio::MidiInputPort` (elara_audio_juce, JUCE behind a pimpl as for the
+- `audio::MidiInputPort` (ghostnote_audio_juce, JUCE behind a pimpl as for the
   microphone, ADR-0002) listens to one MIDI input; its callback, on the
   system's MIDI thread, queues short channel messages in a lock-free ring that
   the interface thread reads. System messages (clock, sysex) are left out.
-- `elara-cli midi-inputs` lists the inputs; `elara-cli pedal --map
+- `ghostnote-cli midi-inputs` lists the inputs; `ghostnote-cli pedal --map
   ACTION=TRIGGER ... --messages ...` reports what each message presses and
   asks for, and `--listen SECONDS [--input ID]` does it for an input's
   messages, so a pedal can be tried without the window.

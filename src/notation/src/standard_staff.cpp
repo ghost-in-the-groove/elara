@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/duration.hpp>
-#include <elara/core/fraction.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/pitch.hpp>
-#include <elara/core/signature.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/pitch.hpp>
+#include <ghostnote/core/signature.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "drum_map.hpp"
 #include "layout_common.hpp"
@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::notation::detail {
+namespace ghostnote::notation::detail {
 
 namespace {
 
@@ -3054,4 +3054,4 @@ std::unique_ptr<StaffWriter> makeStandardWriter(const core::Song& song, std::siz
                                             techniques);
 }
 
-} // namespace elara::notation::detail
+} // namespace ghostnote::notation::detail

@@ -3,7 +3,7 @@
 
 #include <algorithm>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 int TrackList::rowCount(const QModelIndex& parent) const {
     return parent.isValid() ? 0 : static_cast<int>(rows_.size());
@@ -55,4 +55,4 @@ void TrackList::setTracks(const QVariantList& tracks) {
     }
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

@@ -40,7 +40,7 @@ would give it, without the notehead:
 Beam groups and tuplet groups are computed by one function each
 (`beamGroups()`, `tupletSpans()` in `layout_common`), shared with the standard
 staff, so the two views always group the same notes. The items carry the
-existing roles (`stem`, `beam`, `flag`, `dot`, `tuplet`), so `elara-cli render
+existing roles (`stem`, `beam`, `flag`, `dot`, `tuplet`), so `ghostnote-cli render
 --json` counts them and renderers need nothing new. They count in the staff's
 ink, so systems make room under the tablature.
 

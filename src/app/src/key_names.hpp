@@ -7,7 +7,7 @@
 #include <QString>
 #include <QtQml/qqmlregistration.h>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// `KeyNames.native("Ctrl+S")` in QML: "Ctrl+S" on Windows and Linux, the
 /// Command sign and an S on macOS.
@@ -27,4 +27,4 @@ public:
     }
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

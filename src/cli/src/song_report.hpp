@@ -2,9 +2,9 @@
 // How subcommands describe a song: JSON values and a short text summary.
 #pragma once
 
-#include <elara/core/fretting.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include "json_writer.hpp"
 
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 /// `[{"name":"Lead","mix":{...},"tuning":"E2 A2 D3 G3 B3 E4","capo":0,"staves":1,
 /// "beats":8,"notes":16}, ...]`: the tuning and capo of the first staff (tuning
@@ -45,4 +45,4 @@ void printSongText(const core::Song& song);
 /// The path as UTF-8 text for messages and JSON.
 [[nodiscard]] std::string displayPath(const std::filesystem::path& path);
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

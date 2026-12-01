@@ -20,13 +20,13 @@ the position and the loop, had no test either: the app tests built neither
 
 ## Decision
 
-- `elara_audio` declares `OutputDevice`, the interface of a device the
+- `ghostnote_audio` declares `OutputDevice`, the interface of a device the
   transport plays through: `open(OutputDeviceChoice)`, `outputDevices()`,
   `deviceDescription()`, `sampleRate()`, `setSource()`, `playTone()`,
   `stop()`, `isPlaying()`, with the threads of ADR-0122 as part of it.
   `OutputDeviceInfo`, `OutputDeviceChoice` and `parseOutputDeviceChoice()`
   move there from `system_audio.hpp`. It is plain C++: no JUCE, no Qt.
-- `SystemAudio` (`elara_audio_juce`) is the `OutputDevice` that plays through
+- `SystemAudio` (`ghostnote_audio_juce`) is the `OutputDevice` that plays through
   the sound card. The CLI keeps using it directly.
 - `AudioController` takes a factory of devices, called on the interface
   thread the first time a device is needed. Its default constructor, the one
@@ -43,5 +43,5 @@ the position and the loop, had no test either: the app tests built neither
   (a device that writes a file, say) would plug in the same way.
 - A change to `OutputDevice` changes both adapters; it is a small interface,
   and the tests' device is a page long.
-- `elara_app_tests` compiles `score_document.cpp` and `audio_controller.cpp`
+- `ghostnote_app_tests` compiles `score_document.cpp` and `audio_controller.cpp`
   and links the audio backends, so it takes longer to build.

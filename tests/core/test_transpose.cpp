@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/document.hpp>
-#include <elara/core/transpose.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/transpose.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,32 +12,32 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::ChordDiagram;
-using elara::core::ChordSymbol;
-using elara::core::Document;
-using elara::core::Duration;
-using elara::core::findInstrumentPreset;
-using elara::core::FretPosition;
-using elara::core::Grace;
-using elara::core::HarmonicKind;
-using elara::core::Interval;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::makeTranspose;
-using elara::core::Measure;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::SharedOptional;
-using elara::core::Song;
-using elara::core::Step;
-using elara::core::Track;
-using elara::core::transposed;
-using elara::core::transposedChordName;
-using elara::core::transposedDiagram;
-using elara::core::Transposition;
-using elara::core::Tuning;
+using ghostnote::core::Beat;
+using ghostnote::core::ChordDiagram;
+using ghostnote::core::ChordSymbol;
+using ghostnote::core::Document;
+using ghostnote::core::Duration;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Grace;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::Interval;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::makeTranspose;
+using ghostnote::core::Measure;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::SharedOptional;
+using ghostnote::core::Song;
+using ghostnote::core::Step;
+using ghostnote::core::Track;
+using ghostnote::core::transposed;
+using ghostnote::core::transposedChordName;
+using ghostnote::core::transposedDiagram;
+using ghostnote::core::Transposition;
+using ghostnote::core::Tuning;
 
 namespace {
 

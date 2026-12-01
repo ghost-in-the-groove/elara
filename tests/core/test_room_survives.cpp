@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/clipboard.hpp>
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/retune.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/transpose.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/clipboard.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/retune.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/transpose.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -29,7 +29,7 @@
 // Room (ADR-0152) lives in the beat, so it follows the music by construction:
 // these tests make sure no edit rebuilds a beat and forgets it.
 
-using namespace elara::core;
+using namespace ghostnote::core;
 
 namespace {
 

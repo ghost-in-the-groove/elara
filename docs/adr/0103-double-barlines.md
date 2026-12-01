@@ -7,7 +7,7 @@
 
 A double barline, two thin lines, closes a section of a piece: the verse
 before the chorus, the bars before a key change or a coda. Guitar Pro and
-MusicXML files carry it, and Elara dropped it without a warning, drawing a
+MusicXML files carry it, and Ghostnote dropped it without a warning, drawing a
 single barline, so the sections of an imported score no longer stood out.
 
 How the formats keep it:
@@ -44,5 +44,5 @@ are read as before, as single barlines.
   barlines lay out and save exactly as before.
 - A double barline costs its measure the separation and a line's width.
 - The measure popup sets it with a Double chip under the repeats, and
-  `elara-cli edit` with `barline <m> double|single`; each is one undo step,
+  `ghostnote-cli edit` with `barline <m> double|single`; each is one undo step,
   "Change barline".

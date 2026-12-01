@@ -13,7 +13,7 @@
 #include <cmath>
 #include <memory>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -193,4 +193,4 @@ QSGNode* ScorePage::updatePaintNode(QSGNode* old, UpdatePaintNodeData* /*data*/)
     return node;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

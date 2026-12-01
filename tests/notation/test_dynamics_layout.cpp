@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Dynamics marks and hairpins under the staff (ADR-0044, ADR-0078).
-#include <elara/core/effects.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tuning.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tuning.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -23,32 +23,32 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Dynamic;
-using elara::core::FretPosition;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::Anchor;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutStaff;
-using elara::notation::layoutSystem;
-using elara::notation::LineItem;
-using elara::notation::Role;
-using elara::notation::StaffBox;
-using elara::notation::StaffLayoutOptions;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Dynamic;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::Anchor;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutStaff;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::LineItem;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffBox;
+using ghostnote::notation::StaffLayoutOptions;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
 
 namespace {
 
@@ -56,8 +56,8 @@ constexpr double kEpsilon = 1e-6;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -315,7 +315,7 @@ TEST_CASE("Dynamics: under the standard notation, or under tablature shown alone
 
 namespace {
 
-Beat under(Beat beat, elara::core::Hairpin hairpin) {
+Beat under(Beat beat, ghostnote::core::Hairpin hairpin) {
     beat.effects.hairpin = hairpin;
     return beat;
 }
@@ -340,7 +340,7 @@ std::pair<double, double> openings(const std::vector<LineItem>& lines) {
 
 TEST_CASE("Hairpins: a wedge under the notes it covers, clear of the dynamics",
           "[notation][layout][dynamics]") {
-    using elara::core::Hairpin;
+    using ghostnote::core::Hairpin;
     // p C <D E | F f: a crescendo over the middle two beats, up to the forte.
     const DisplayList list =
         layout(songOf({{play(Dynamic::P), under(play(Dynamic::P), Hairpin::Crescendo),
@@ -371,7 +371,7 @@ TEST_CASE("Hairpins: a wedge under the notes it covers, clear of the dynamics",
 
 TEST_CASE("Hairpins: a diminuendo closes, and a wedge runs over a barline",
           "[notation][layout][dynamics]") {
-    using elara::core::Hairpin;
+    using ghostnote::core::Hairpin;
     const Hairpin dim = Hairpin::Diminuendo;
     // f C >D E F | G> A2.: one wedge from D to A.
     const Song song = songOf({{play(Dynamic::F), under(play(Dynamic::F), dim),
@@ -392,7 +392,7 @@ TEST_CASE("Hairpins: a diminuendo closes, and a wedge runs over a barline",
 
 TEST_CASE("Hairpins: a wedge cut by the end of a line stays partly open",
           "[notation][layout][dynamics]") {
-    using elara::core::Hairpin;
+    using ghostnote::core::Hairpin;
     const Hairpin cresc = Hairpin::Crescendo;
     const Song song = songOf(
         {{play(Dynamic::P), under(play(Dynamic::P), cresc), under(play(Dynamic::P), cresc),
@@ -411,7 +411,7 @@ TEST_CASE("Hairpins: a wedge cut by the end of a line stays partly open",
 
 TEST_CASE("Hairpins: under tablature shown alone, and none for a song without them",
           "[notation][layout][dynamics]") {
-    using elara::core::Hairpin;
+    using ghostnote::core::Hairpin;
     Song song = guitar({fretted(1, 0, Dynamic::P), fretted(1, 2, Dynamic::P),
                         fretted(1, 3, Dynamic::P), fretted(1, 5, Dynamic::F)});
     auto& beats = song.track(0).staff(0).measure(0).voices[0].beats;

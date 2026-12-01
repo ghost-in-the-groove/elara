@@ -13,7 +13,7 @@
 
 #include <span>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// What the window looked like when the app last quit, kept in the settings
 /// for the next start while `remember` is on (off for checks and screenshots,
@@ -137,4 +137,4 @@ private:
     int secondDigit_ = 700;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

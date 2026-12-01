@@ -3,9 +3,9 @@
  "out": null,
  "warnings": [],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Band"
   },

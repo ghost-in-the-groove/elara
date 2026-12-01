@@ -23,8 +23,8 @@ Not read in the time box: the per-measure path of `retune.cpp`, the merge in `pe
 | CORE-2 | Tuning and clef in force are found by a backward scan per call, quadratic when a caller asks once per measure | cpu | low | S | partial | `src/core/src/song.cpp:182`, `src/core/src/transpose.cpp:103`, `src/notation/src/layout_common.cpp:1031` |
 | CORE-3 | A whole-song transposition is one command per measure and holds 49 to 58 MB per undo step | memory | low | M | partial | `src/core/src/transpose.cpp:232` |
 | CORE-1 | `ReplaceMeasure::apply` copies beats to decide whether the sound changed | cpu | low | S | partial | `src/core/src/commands.cpp:177` |
-| CORE-4 | `threadsFor` is all-or-nothing and the pool shares the cores with Qt's pool without a budget | cpu | low | S | partial | `src/core/include/elara/core/parallel.hpp:21` |
-| CORE-5 | Command objects, headers and song information are not counted by the history cap | memory | low | S | partial | `src/core/src/commands.cpp:390`, `src/core/include/elara/core/document.hpp:58` |
+| CORE-4 | `threadsFor` is all-or-nothing and the pool shares the cores with Qt's pool without a budget | cpu | low | S | partial | `src/core/include/ghostnote/core/parallel.hpp:21` |
+| CORE-5 | Command objects, headers and song information are not counted by the history cap | memory | low | S | partial | `src/core/src/commands.cpp:390`, `src/core/include/ghostnote/core/document.hpp:58` |
 
 ### CORE-2 · Tuning and clef in force are found by a backward scan per call
 
@@ -124,7 +124,7 @@ Second reading: the code is as quoted, at the line given. The first reading coun
 
 ### CORE-4 · `threadsFor` is all-or-nothing and the pool shares the cores with Qt's pool without a budget
 
-Where: `src/core/include/elara/core/parallel.hpp:21`; `src/core/src/parallel.cpp:27` and `:39`.
+Where: `src/core/include/ghostnote/core/parallel.hpp:21`; `src/core/src/parallel.cpp:27` and `:39`.
 
 DESIGN-3 in `design-and-measurement-gaps.md` covers the two pools running together.
 
@@ -153,7 +153,7 @@ Second reading: the code is as quoted. Two corrections. The call at `score_docum
 
 ### CORE-5 · Command objects, headers and song information are not counted by the history cap
 
-Where: `src/core/src/commands.cpp:390`; `src/core/include/elara/core/document.hpp:58`; `src/core/src/document.cpp:42`.
+Where: `src/core/src/commands.cpp:390`; `src/core/include/ghostnote/core/document.hpp:58`; `src/core/src/document.cpp:42`.
 
 Axis, impact, effort, verdict: memory, low, S, partial.
 

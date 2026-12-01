@@ -27,7 +27,7 @@ Each strip is an ordinary display list with its origin at its own top, so
 everything that works on pages (painting, the caret, clicks, the playback
 cursor, selections) works on strips unchanged.
 
-**CLI.** `elara-cli render --layout strips` lays out the endless page of
+**CLI.** `ghostnote-cli render --layout strips` lays out the endless page of
 `--layout scroll` and cuts it into strips `--strip-height` staff spaces high
 (the paper's height by default); `--svg` writes one file per strip.
 

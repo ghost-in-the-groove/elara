@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The steps of `elara-cli edit` (edit_steps.hpp), each declared once in the
+// The steps of `ghostnote-cli edit` (edit_steps.hpp), each declared once in the
 // table kSteps at the end of this file (ADR-0218) and run against a document
 // as an undoable edit.
 #include "edit_steps.hpp"
 
-#include <elara/core/clipboard.hpp>
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/edit_session.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/fretting.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/lyrics.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/refusal.hpp>
-#include <elara/core/retune.hpp>
-#include <elara/core/transpose.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/clipboard.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/edit_session.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/refusal.hpp>
+#include <ghostnote/core/retune.hpp>
+#include <ghostnote/core/transpose.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <algorithm>
 #include <array>
@@ -43,7 +43,7 @@
 #include <variant>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -1726,4 +1726,4 @@ void runStep(core::Document& doc, std::string_view text, StepState& state) {
     state.session.songChanged(doc.song());
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

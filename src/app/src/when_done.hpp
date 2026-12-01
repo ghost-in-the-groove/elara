@@ -9,7 +9,7 @@
 
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// Calls `done` with the result of `job` on `context`'s thread, always from
 /// its event loop and never inside this call, or not at all once `context` is
@@ -29,4 +29,4 @@ void whenDone(QFuture<T> job, QObject* context, Done done) {
     });
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

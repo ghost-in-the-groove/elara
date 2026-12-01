@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Offers back the songs that were left with unsaved changes when Elara last
+// Offers back the songs that were left with unsaved changes when Ghostnote last
 // closed without saving them, as after a crash (ADR-0106).
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Elara.App
+import Ghostnote.App
 
 AppDialog {
     id: root
@@ -54,7 +54,7 @@ AppDialog {
 
         Label {
             Layout.fillWidth: true
-            text: qsTr("Elara closed before these changes were saved. Recover a song to go on with it, or discard it.")
+            text: qsTr("Ghostnote closed before these changes were saved. Recover a song to go on with it, or discard it.")
             wrapMode: Text.Wrap
             color: Theme.inkSoft
         }

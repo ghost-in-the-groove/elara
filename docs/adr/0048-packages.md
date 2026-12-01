@@ -5,7 +5,7 @@
 
 ## Context
 
-Milestone 7 asks for installers on every platform. Until now Elara ran only
+Milestone 7 asks for installers on every platform. Until now Ghostnote ran only
 from a build tree, where the app finds Qt through the kit it was built with and
 the CLI finds its fonts in `build/<preset>/bin/fonts`. Testers need something
 they can download and run, and CI must prove that what ships actually starts:
@@ -21,8 +21,8 @@ The project stays alpha: no releases are published (`CONTRIBUTING.md`).
   found by Qt's deployment script (`qt_generate_deploy_qml_app_script`):
   windeployqt on Windows, macdeployqt on macOS, Qt's own deployment on Linux
   (with the `$ORIGIN/../lib` run path `qt_standard_project_setup` sets).
-- `elara-cli` installs next to the app with the fonts it renders SVG with and
-  their licences; on macOS inside the app bundle (`elara.app/Contents/MacOS`),
+- `ghostnote-cli` installs next to the app with the fonts it renders SVG with and
+  their licences; on macOS inside the app bundle (`ghostnote.app/Contents/MacOS`),
   so the disk image holds one thing to drag.
 - On Windows the libraries vcpkg builds as DLLs and the Visual C++ runtime
   install as DLLs next to the executables (the universal CRT is part of
@@ -34,7 +34,7 @@ The project stays alpha: no releases are published (`CONTRIBUTING.md`).
   image on macOS, a tarball on Linux, each with a SHA-256 file.
 
 **Every package is smoke-tested from its install tree.** `python
-scripts/elara.py package` builds the app and the CLI in the release preset,
+scripts/ghostnote.py package` builds the app and the CLI in the release preset,
 installs them into `build/package/stage`, runs the installed app's
 `--smoke-test` (the window's QML must load without warnings) and a CLI edit and
 SVG render with no Qt kit on `PATH`, and only then packs. On Windows the

@@ -1,53 +1,53 @@
-# elara-cli
+# ghostnote-cli
 
 Headless command-line front end (ADR-0003). Tests and CI cannot hear audio or
 look at a score, so every capability must be observable from here:
 
 ```text
-elara-cli [--json] version                         # with --json, the commit it was built from too
-elara-cli [--json] update-check --releases FILE [--main FILE] [--main-link LINK]
+ghostnote-cli [--json] version                         # with --json, the commit it was built from too
+ghostnote-cli [--json] update-check --releases FILE [--main FILE] [--main-link LINK]
                                  [--build-version V] [--build-commit SHA] [--build-time T]
-                                 # what a check for a newer Elara finds in GitHub's
+                                 # what a check for a newer Ghostnote finds in GitHub's
                                  # answers saved in files (ADR-0192); no network
-elara-cli [--json] render-tone --out tone.wav [--frequency 440] [--seconds 1] [--sample-rate 48000]
-elara-cli [--json] devices                         # outputs and inputs
-elara-cli [--json] midi-inputs                     # the MIDI inputs connected
-elara-cli [--json] pedal [--map ACTION=TRIGGER]... (--messages "B0 40 7F"... | --listen SECONDS [--input ID])
-elara-cli [--json] tone [--frequency 440] [--seconds 1] [--device "TYPE / NAME"]
-elara-cli [--json] tune <FILE.wav/.flac> [--a4 440] [--tuning guitar]   # the tuner's reading of a recording
-elara-cli [--json] listen [--seconds 5] [--a4 440] [--tuning guitar] # tune from the default input
-elara-cli [--json] pitch <PITCH|MIDI> [--flats] [--a4 440]
-elara-cli [--json] fret --string N --fret N [--tuning guitar] [--capo 0] [--flats]
-elara-cli [--json] positions <PITCH> [--tuning guitar] [--capo 0] [--max-fret 30]
-elara-cli [--json] tunings
-elara-cli [--json] key <KEY>                       # e.g. "D major", "Bb minor"
-elara-cli [--json] spell <MIDI> [--key "C major"]
-elara-cli [--json] meter <N/D> [--bpm 120] [--beat-unit quarter|dotted-quarter|eighth|...]
-elara-cli [--json] rests <N/D> <DURATION>...      # e.g. rests 6/8 8 -> 8 8 4.
-elara-cli [--json] new <FILE> [--title T] [--track PRESET]... [--measures 4] [--time 4/4]
+ghostnote-cli [--json] render-tone --out tone.wav [--frequency 440] [--seconds 1] [--sample-rate 48000]
+ghostnote-cli [--json] devices                         # outputs and inputs
+ghostnote-cli [--json] midi-inputs                     # the MIDI inputs connected
+ghostnote-cli [--json] pedal [--map ACTION=TRIGGER]... (--messages "B0 40 7F"... | --listen SECONDS [--input ID])
+ghostnote-cli [--json] tone [--frequency 440] [--seconds 1] [--device "TYPE / NAME"]
+ghostnote-cli [--json] tune <FILE.wav/.flac> [--a4 440] [--tuning guitar]   # the tuner's reading of a recording
+ghostnote-cli [--json] listen [--seconds 5] [--a4 440] [--tuning guitar] # tune from the default input
+ghostnote-cli [--json] pitch <PITCH|MIDI> [--flats] [--a4 440]
+ghostnote-cli [--json] fret --string N --fret N [--tuning guitar] [--capo 0] [--flats]
+ghostnote-cli [--json] positions <PITCH> [--tuning guitar] [--capo 0] [--max-fret 30]
+ghostnote-cli [--json] tunings
+ghostnote-cli [--json] key <KEY>                       # e.g. "D major", "Bb minor"
+ghostnote-cli [--json] spell <MIDI> [--key "C major"]
+ghostnote-cli [--json] meter <N/D> [--bpm 120] [--beat-unit quarter|dotted-quarter|eighth|...]
+ghostnote-cli [--json] rests <N/D> <DURATION>...      # e.g. rests 6/8 8 -> 8 8 4.
+ghostnote-cli [--json] new <FILE> [--title T] [--track PRESET]... [--measures 4] [--time 4/4]
                        [--key "C major"] [--tempo 120] [--force]
-elara-cli [--json] dump <FILE>                    # with --json: the whole model
-elara-cli [--json] import <FILE> [--out FILE.elara] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
-elara-cli [--json] export <FILE.elara> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
-elara-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
-elara-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
+ghostnote-cli [--json] dump <FILE>                    # with --json: the whole model
+ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
+ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
+ghostnote-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
+ghostnote-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
                                  # strings and frets that keep the hand from jumping
-elara-cli [--json] font [--metadata FILE] [--glyph NAME]      # the notation font
-elara-cli [--json] sequence <FILE> [--notes] [--events] [--speed 100] [--metronome]
+ghostnote-cli [--json] font [--metadata FILE] [--glyph NAME]      # the notation font
+ghostnote-cli [--json] sequence <FILE> [--notes] [--events] [--speed 100] [--metronome]
                              [--count-in-at SECONDS]
-elara-cli [--json] render-audio <FILE> [--out FILE.wav] [--sample-rate 48000] [--tail 2]
+ghostnote-cli [--json] render-audio <FILE> [--out FILE.wav] [--sample-rate 48000] [--tail 2]
                                  [--events] [--speed 100] [--metronome] [--soundfont FILE.sf2]
                                  [--sfz [TRACKS=]FILE.sfz]... [--format wav16|wav24|wav32f]
                                  [--no-dither] [--measures FIRST LAST | --loop-named NAME]
                                  [--stems]
-elara-cli [--json] play <FILE> [--from 0] [--seconds S] [--speed 100] [--metronome]
+ghostnote-cli [--json] play <FILE> [--from 0] [--seconds S] [--speed 100] [--metronome]
                          [--count-in] [--loop FROM TO | --loop-named NAME] [--soundfont FILE.sf2] [--sfz [TRACKS=]FILE.sfz]...
                          [--device "TYPE / NAME"]   # as devices lists it; NAME alone for any type
-elara-cli [--json] trainer <FILE> (--loop FROM TO | --loop-named NAME) [--speeds 50 100] [--step 5] [--every 1]
+ghostnote-cli [--json] trainer <FILE> (--loop FROM TO | --loop-named NAME) [--speeds 50 100] [--step 5] [--every 1]
                             [--passes N] [--metronome]   # the speed trainer, with no device
-elara-cli [--json] soundfont <FILE.sf2>                       # a SoundFont's presets
-elara-cli [--json] sfz <FILE.sfz>                             # what Elara plays of an SFZ
-elara-cli [--json] render <FILE> [--track 0] [--staff 0 | --tracks all|0,2] [--first 0]
+ghostnote-cli [--json] soundfont <FILE.sf2>                       # a SoundFont's presets
+ghostnote-cli [--json] sfz <FILE.sfz>                             # what Ghostnote plays of an SFZ
+ghostnote-cli [--json] render <FILE> [--track 0] [--staff 0 | --tracks all|0,2] [--first 0]
                            [--count N] [--view standard|tab|both] [--layout line|page|scroll|strips]
                            [--paper a4|letter] [--staff-space 1.75] [--fit-staves] [--margin 15]
                            [--width W] [--measures-per-system N] [--no-credits] [--svg OUT] [--pdf OUT]
@@ -82,16 +82,16 @@ or heard from an input for `--listen` seconds, `{"message", "trigger",
 "action"}`: the trigger it presses (none for a release) and the action that
 asks for (a controller presses once until it goes below 64 again).
 
-`new` creates a `.elara` song (ADR-0006) and refuses to replace a file without
+`new` creates a `.ghost` song (ADR-0006) and refuses to replace a file without
 `--force`. `dump --json` prints `{"file", "warnings", "song", "durationSeconds",
 "issues"}` where `song` is the file's complete `song.json`: the model snapshot
-later tests compare against; `warnings` says when a newer Elara saved the file,
+later tests compare against; `warnings` says when a newer Ghostnote saved the file,
 whose additions saving here leaves out (ADR-0139), which `edit --in` also says
 on stderr. `import --json` prints `{"file", "format", "out", "warnings",
 "song", "durationSeconds", "issues"}`, with `format` `musicxml`, `midi`, `guitarpro`
 or `text`: `warnings` lists what the file had that the model cannot hold yet (ADR-0007,
 ADR-0009), and for text tablature what was guessed (ADR-0209); `--out` also saves the
-song as `.elara`. `export --json` writes
+song as `.ghost`. `export --json` writes
 MusicXML (compressed for `.mxl`) or MIDI and prints `{"file", "out", "format",
 "compressed", "bytes", "warnings"}`, where `warnings` lists what the format
 could not hold (ADR-0008, ADR-0009).
@@ -105,12 +105,12 @@ short voice (`["8", "2"]`), null for a long one or a gap no such rests write
 `: 5/8 short, rests 8 2` or `: 1/8 long`.
 
 `font` shows what the notation engine reads from the SMuFL font (ADR-0011),
-by default `fonts/Bravura.json` next to `elara-cli`: `--json` prints `{"name",
+by default `fonts/Bravura.json` next to `ghostnote-cli`: `--json` prints `{"name",
 "version", "metadata", "glyphs", "described", "missing", "defaults"}`, and
 with `--glyph noteheadBlack` one glyph's `{"glyph", "codepoint", "bbox",
 "advanceWidth", "anchors"}` in staff spaces, y up.
 
-`render` lays out one staff of a `.elara` file or of any file `import` reads,
+`render` lays out one staff of a `.ghost` file or of any file `import` reads,
 as the notation engine does (ADR-0012, ADR-0013), from measure `--first`
 (0-based) for `--count` measures: in standard notation, as tablature
 (`--view tab`, fretted staves only) or both, notation above tablature.
@@ -142,7 +142,7 @@ a text says its `"face"`, `"regular"`, `"italic"` or `"bold"` (ADR-0133);
 `columns` say where the notes starting at each time of a measure
 are placed (`measure`, `start` in whole notes, `x`), as the editor finds its
 beats (ADR-0032). `--svg OUT` also writes SVG, loading the music font from `fonts/`
-next to `elara-cli`; pages go to `OUT-1.svg`, `OUT-2.svg`... when there are
+next to `ghostnote-cli`; pages go to `OUT-1.svg`, `OUT-2.svg`... when there are
 several. `--pdf OUT` writes every page (or the line) as one PDF document, the
 glyphs drawn from `Bravura.otf` next to the metadata (ADR-0074); `"pdf"` is then
 `{"file", "pages", "bytes"}` instead of `null`.
@@ -198,7 +198,7 @@ history, saves the result to `--out FILE` if given, and prints the song, its
 validation issues and the undo/redo state:
 
 ```text
-elara-cli --json edit "add-track electric-guitar" "append-measures 4" \n    "time 2 6/8" "note 0 0 6 3 4" "fill 0 0" undo redo save
+ghostnote-cli --json edit "add-track electric-guitar" "append-measures 4" \n    "time 2 6/8" "note 0 0 6 3 4" "fill 0 0" undo redo save
 ```
 
 Steps: `add-track <preset> [at]`, `remove-track <i>`, `rename-track <i> [name]`
@@ -260,7 +260,7 @@ and `margin` in mm, `density` 70 to 150 %, `staff-distance`, `staff-gap`,
 from measure `m` until the next change of it, as the app does; a step that
 changes nothing adds no undo step. Steps and reports name the model's
 enumerations (signs, jumps, triplet feels, credits, effects and their kinds)
-as `elara_core` does (`core::nameOf()`, `names.hpp`), as the native file does.
+as `ghostnote_core` does (`core::nameOf()`, `names.hpp`), as the native file does.
 
 `feel` changes the triplet feel from measure `m` until the next change of it,
 one undo step, "Change triplet feel" (ADR-0104); the measures list it as
@@ -504,20 +504,20 @@ imitates the touch (ADR-0068, ADR-0070); it fails when no sample can be read.
 release, the `cents` and `velocity` of a note joined to the key (a hammer-on
 or pull-off), or the `cents` and `glide` seconds of a pitch change.
 
-Run it with `python scripts/elara.py cli -- <args>`. Conventions:
+Run it with `python scripts/ghostnote.py cli -- <args>`. Conventions:
 
 - `--json` prints exactly one JSON object on stdout; human text otherwise.
 - Exit code 0 on success (and `--help`), 1 on a runtime error, 2 on bad arguments.
 - Errors go to stderr as `error: <message>`.
 - Arguments, file paths and output are UTF-8 on every platform. On Windows an
-  application manifest (`elara-cli.manifest`) makes UTF-8 the process code page,
+  application manifest (`ghostnote-cli.manifest`) makes UTF-8 the process code page,
   so paths such as `canción-曲.gp` reach the commands intact.
 - New features add a subcommand here *and* cases in `tests/cli/cases/`: what
   to run, the exit code and the output it must give, as data (ADR-0213).
 - Subcommands are grouped in `src/*_commands.cpp` (audio, theory); each registers
   itself with a callback that stores its exit code in the shared `Context`.
 - The steps of `edit` are parsed and run in `src/edit_steps.cpp`, the
-  `elara_cli_steps` library, which uses core and notation only so that the app
+  `ghostnote_cli_steps` library, which uses core and notation only so that the app
   can link it (ADR-0218): `runStep()` throws `StepSyntaxError` for a step that
   is not well formed (exit 2) and lets what the song refuses through (exit 1).
   The caret and the input duration of a run of steps are a `core::EditSession`,
@@ -536,4 +536,4 @@ Run it with `python scripts/elara.py cli -- <args>`. Conventions:
   `tests/cli/test_edit_steps.cpp` runs steps against a song with Catch2; the
   `cli.edit_rejects_*` cases check the message each step fails with.
 
-- **May depend on:** every Elara module except `app`. **Must not include:** Qt.
+- **May depend on:** every Ghostnote module except `app`. **Must not include:** Qt.

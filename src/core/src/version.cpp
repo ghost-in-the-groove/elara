@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/version.hpp>
+#include <ghostnote/core/version.hpp>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 std::string_view version() noexcept {
-    return ELARA_VERSION_STRING;
+    return GHOSTNOTE_VERSION_STRING;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

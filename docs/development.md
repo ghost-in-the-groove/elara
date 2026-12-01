@@ -1,6 +1,6 @@
 # Development setup
 
-`python scripts/elara.py doctor` tells you what is missing. Versions in use:
+`python scripts/ghostnote.py doctor` tells you what is missing. Versions in use:
 
 | Tool | Version | Notes |
 |---|---|---|
@@ -24,7 +24,7 @@ py scripts\install_qt.py --version 6.12.1 --outdir C:\Qt
 [Environment]::SetEnvironmentVariable('QT_ROOT_DIR','C:\Qt\6.12.1\msvc2022_64','User')
 ```
 
-You do not need a "Developer PowerShell": `scripts/elara.py` finds Visual Studio
+You do not need a "Developer PowerShell": `scripts/ghostnote.py` finds Visual Studio
 with `vswhere` and loads `vcvarsall.bat x64` itself.
 
 ## macOS
@@ -64,8 +64,8 @@ about half its size; CI does that for the runner's (ADR-0134).
 | `build/dev/` | Debug build (`dev` preset), `bin/` holds every executable |
 | `build/release/` | RelWithDebInfo build |
 | `build/_downloads/` | Cached third-party downloads (JUCE, the Bravura and Arimo fonts) shared by build trees |
-| `build/downloads/` | Files `elara.py package` downloads and checks once: the included SoundFont and its licence (ADR-0069), the included guitar SFZ instrument with its samples and licence (ADR-0072) |
-| `build/package/` | `elara.py package` output: the install tree (`stage/`), the packages and installers with their SHA-256, and what the installers' smoke tests unpacked (`msi/`, `Elara.AppDir/`) |
+| `build/downloads/` | Files `ghostnote.py package` downloads and checks once: the included SoundFont and its licence (ADR-0069), the included guitar SFZ instrument with its samples and licence (ADR-0072) |
+| `build/package/` | `ghostnote.py package` output: the install tree (`stage/`), the packages and installers with their SHA-256, and what the installers' smoke tests unpacked (`msi/`, `Ghostnote.AppDir/`) |
 
 The first configure downloads JUCE (~25 MB), builds JUCE's helper tool and
 builds the vcpkg packages; later builds are incremental.

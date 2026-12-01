@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/layout_settings.hpp>
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/layout_settings.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -18,33 +18,33 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::LayoutSettings;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::kA4;
-using elara::notation::layoutPages;
-using elara::notation::PageLayoutOptions;
-using elara::notation::pageOptions;
-using elara::notation::StaffBox;
-using elara::notation::StaffSelection;
-using elara::notation::SystemBox;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::LayoutSettings;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::kA4;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::pageOptions;
+using ghostnote::notation::StaffBox;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::SystemBox;
 
 namespace {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -150,7 +150,8 @@ TEST_CASE("Layout settings: density widens or narrows the ideal spaces, never un
     const SystemBox& first = pages.front().systems.front();
     std::vector<double> heads;
     for (const auto& glyph : pages.front().glyphs) {
-        if (glyph.role == elara::notation::Role::Notehead && glyph.measure < first.measureCount) {
+        if (glyph.role == ghostnote::notation::Role::Notehead &&
+            glyph.measure < first.measureCount) {
             heads.push_back(glyph.origin.x);
         }
     }

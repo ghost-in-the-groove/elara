@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Named loops (ADR-0197): passages saved with the song to practise, which
 // stay on their measures when measures come and go.
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-using namespace elara::core;
+using namespace ghostnote::core;
 
 namespace {
 

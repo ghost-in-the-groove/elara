@@ -3,7 +3,7 @@
 // size and in any colour, no image files.
 import QtQuick
 import QtQuick.Shapes
-import Elara.App
+import Ghostnote.App
 
 Item {
     id: root

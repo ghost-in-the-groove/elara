@@ -4,9 +4,9 @@
 // sound (ADR-0043), the notes a track holds (ADR-0222), and the mix.
 #pragma once
 
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/synth.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/synth.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@
 #include <span>
 #include <vector>
 
-namespace elara::audio::detail {
+namespace ghostnote::audio::detail {
 
 /// A note event of one track at a sample frame.
 struct FrameEvent {
@@ -343,4 +343,4 @@ void playTrack(Sound& synth, std::span<const FrameEvent> events, std::size_t& ne
     return std::copysign(kKnee + kRoom * std::tanh((magnitude - kKnee) / kRoom), sample);
 }
 
-} // namespace elara::audio::detail
+} // namespace ghostnote::audio::detail

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SoundFonts as sound banks, played through FluidSynth (ADR-0043).
-#include <elara/audio/sound_font.hpp>
-#include <elara/core/instrument.hpp>
+#include <ghostnote/audio/sound_font.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <fluidsynth.h>
 
@@ -18,7 +18,7 @@
 #include <system_error>
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -506,4 +506,4 @@ std::unique_ptr<TrackSound> SoundFont::sound(const core::Instrument& instrument,
     return builtinBank()->sound(instrument, sampleRate);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

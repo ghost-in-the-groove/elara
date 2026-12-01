@@ -2,8 +2,8 @@
 // The voices of the tracks shown that do not fill their measure: counted and
 // listed from the layout, the caret taken to one, and filled with rests as one
 // undo step (ADR-0021).
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
@@ -20,8 +20,8 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
 
 } // namespace
 
@@ -54,7 +54,7 @@ TEST_CASE("short measures: counted, listed and the caret taken to one") {
     song.score.caretToMeasure(2);
     REQUIRE(song.score.caret().measure == 2);
     song.score.showMeasureIssue(0);
-    const elara::core::Caret there = song.score.caret();
+    const ghostnote::core::Caret there = song.score.caret();
     CHECK((there.measure == 0 && there.staff == 0 && there.voice == 0 && there.beat == 1));
     song.score.showMeasureIssue(1); // no such issue: nothing moves
     CHECK(song.score.caret() == there);
@@ -114,13 +114,13 @@ TEST_CASE("short measures: a gap no rests write is said") {
     // An eighth of a 5:3 tuplet, which only a file brings: no rests add up to
     // the 7/40 left before the next beat.
     SongToEdit song("new");
-    elara::core::Song odd = *song.score.song();
-    odd.track(0).staff(0).measure(0).voices[0].beats = {
-        elara::core::Beat{.duration = elara::core::Duration(elara::core::NoteValue::Eighth, 0,
-                                                            elara::core::Tuplet(5, 3))}};
+    ghostnote::core::Song odd = *song.score.song();
+    odd.track(0).staff(0).measure(0).voices[0].beats = {ghostnote::core::Beat{
+        .duration = ghostnote::core::Duration(ghostnote::core::NoteValue::Eighth, 0,
+                                              ghostnote::core::Tuplet(5, 3))}};
     const QTemporaryDir dir;
-    const QString file = dir.filePath(QStringLiteral("odd.elara"));
-    elara::io::saveNative(odd, std::filesystem::path(file.toStdU16String()));
+    const QString file = dir.filePath(QStringLiteral("odd.ghost"));
+    ghostnote::io::saveNative(odd, std::filesystem::path(file.toStdU16String()));
     song.score.open(QUrl::fromLocalFile(file));
     REQUIRE(song.laidOut());
     REQUIRE(song.score.measureIssueCount() == 1);

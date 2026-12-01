@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,22 +13,22 @@
 #include <utility>
 #include <vector>
 
-using elara::core::approximateBytes;
-using elara::core::Break;
-using elara::core::changeBreaks;
-using elara::core::changeMeasureSpacing;
-using elara::core::Document;
-using elara::core::findInstrumentPreset;
-using elara::core::InsertMeasures;
-using elara::core::InsertTrack;
-using elara::core::LayoutScope;
-using elara::core::MeasureLayout;
-using elara::core::MeasureLayouts;
-using elara::core::RemoveMeasures;
-using elara::core::RemoveTrack;
-using elara::core::Song;
-using elara::core::Track;
-using elara::core::unlockBreaks;
+using ghostnote::core::approximateBytes;
+using ghostnote::core::Break;
+using ghostnote::core::changeBreaks;
+using ghostnote::core::changeMeasureSpacing;
+using ghostnote::core::Document;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::InsertMeasures;
+using ghostnote::core::InsertTrack;
+using ghostnote::core::LayoutScope;
+using ghostnote::core::MeasureLayout;
+using ghostnote::core::MeasureLayouts;
+using ghostnote::core::RemoveMeasures;
+using ghostnote::core::RemoveTrack;
+using ghostnote::core::Song;
+using ghostnote::core::Track;
+using ghostnote::core::unlockBreaks;
 
 namespace {
 

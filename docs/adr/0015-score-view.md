@@ -60,7 +60,7 @@ system's light or dark theme). Animations are short transitions on state
 changes (fades, the sliding view selector, zoom); nothing animates while the
 window is idle, so an idle window costs nothing.
 
-**Headless checks.** `elara --smoke-test FILE` opens the file, waits until its
+**Headless checks.** `ghostnote --smoke-test FILE` opens the file, waits until its
 first page is painted, shows it in every view and with all its tracks, and
 fails on any QML warning or error; `--screenshot OUT.png` saves the window.
 Both render on the GUI thread (`QSG_RENDER_LOOP=basic`) so that animations

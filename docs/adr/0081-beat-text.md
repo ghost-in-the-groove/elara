@@ -15,7 +15,7 @@ with a warning.
 - Guitar Pro 6-8 files write `<FreeText>` in a `<Beat>`.
 - MusicXML writes `<direction>` elements with `<words>`, before the note they
   belong to (after an `<offset>`). Words also spell jumps and signs ("D.S. al
-  Coda", "To Coda", "Fine"), which Elara reads as measure marks (ADR-0049), and
+  Coda", "To Coda", "Fine"), which Ghostnote reads as measure marks (ADR-0049), and
   they name tempos next to a `<metronome>` ("Allegro").
 
 ## Decision
@@ -70,7 +70,7 @@ status shows the text in quotes.
 
 - The model, the native format, the Guitar Pro 3-8 importers and MusicXML
   both ways keep beat texts, layout draws them, the caret types them, and
-  `elara-cli dump` and `import --json` show them.
+  `ghostnote-cli dump` and `import --json` show them.
 - A text longer than the room before the line's end runs past it, and a
   line with texts on several rows is taller by each row (about 1.5 staff
   spaces).

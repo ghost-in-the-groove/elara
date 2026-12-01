@@ -3,7 +3,7 @@
 // accent while it has the keyboard, and its placeholder shows while it is empty.
 import QtQuick
 import QtQuick.Templates as T
-import Elara.App
+import Ghostnote.App
 
 T.TextField {
     id: root

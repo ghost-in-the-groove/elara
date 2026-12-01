@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -23,34 +23,34 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::FretPosition;
-using elara::core::Instrument;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::CurveItem;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutPages;
-using elara::notation::layoutSystem;
-using elara::notation::PageLayoutOptions;
-using elara::notation::Role;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
-using elara::notation::SystemBox;
-using elara::notation::TextItem;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Instrument;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::CurveItem;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
+using ghostnote::notation::SystemBox;
+using ghostnote::notation::TextItem;
 
 namespace {
 
@@ -58,8 +58,8 @@ constexpr double kEpsilon = 1e-6;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -314,7 +314,7 @@ TEST_CASE("Page layout: the first page shows the title and credits", "[notation]
           std::vector<std::string>{"Night Train", "Live", "The Examples", "Music by A. Composer"});
     CHECK_THAT(credits[0].origin.x, WithinAbs(30.0, kEpsilon));
     CHECK(credits[0].size > credits[1].size);
-    CHECK(credits[3].align == elara::notation::TextAlign::Right);
+    CHECK(credits[3].align == ghostnote::notation::TextAlign::Right);
     // Without credits, the first system starts at the top margin.
     const auto bare = pages(song, narrow());
     CHECK(textsWithRole(bare.front(), Role::Credit).empty());
@@ -399,7 +399,7 @@ TEST_CASE("Page layout: notation and tablature systems stay together", "[notatio
         }
         // A line joins the staves of every system at its start.
         const auto joins =
-            std::ranges::count_if(page.lines, [&](const elara::notation::LineItem& line) {
+            std::ranges::count_if(page.lines, [&](const ghostnote::notation::LineItem& line) {
                 return line.role == Role::Barline && std::abs(line.from.x - 5.0) < 0.2 &&
                        line.to.y - line.from.y > 8.0;
             });
@@ -425,11 +425,11 @@ TEST_CASE("Page layout: the first system of several tracks names them", "[notati
     // Left of the staves of the first system, each centred on its staff.
     const auto& first = page.staves[0];
     const auto& second = page.staves[1];
-    CHECK(first.x > 5.0 + elara::notation::textWidth("Part", names[0].size));
+    CHECK(first.x > 5.0 + ghostnote::notation::textWidth("Part", names[0].size));
     CHECK(second.x == first.x);
-    CHECK(names[0].align == elara::notation::TextAlign::Right);
+    CHECK(names[0].align == ghostnote::notation::TextAlign::Right);
     CHECK(names[0].origin.x <= first.x);
-    CHECK(names[0].origin.x >= 5.0 + elara::notation::textWidth("Part", names[0].size));
+    CHECK(names[0].origin.x >= 5.0 + ghostnote::notation::textWidth("Part", names[0].size));
     CHECK(names[0].origin.y > first.y);
     CHECK(names[0].origin.y < first.y + first.height + 1.0);
     CHECK(names[1].origin.y > second.y);
@@ -547,14 +547,15 @@ TEST_CASE("Page layout: rejected options", "[notation]") {
 }
 
 TEST_CASE("Page layout: paper sizes in staff spaces", "[notation]") {
-    const PageLayoutOptions a4 = elara::notation::pageOptions(elara::notation::kA4, 2.0, 10.0);
+    const PageLayoutOptions a4 =
+        ghostnote::notation::pageOptions(ghostnote::notation::kA4, 2.0, 10.0);
     CHECK_THAT(a4.width, WithinAbs(105.0, kEpsilon));
     CHECK_THAT(a4.height, WithinAbs(148.5, kEpsilon));
     CHECK_THAT(a4.margin, WithinAbs(5.0, kEpsilon));
 }
 
 TEST_CASE("Page layout: a page cut into strips between its systems", "[notation]") {
-    using elara::notation::cutIntoStrips;
+    using ghostnote::notation::cutIntoStrips;
     Song song = quarters(64);
     song.info().title = "Strips";
     song.info().copyright = "Nobody";

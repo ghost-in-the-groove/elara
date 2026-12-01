@@ -1,10 +1,10 @@
-# elara_notation: the notation engine (ADR-0011). It reads SMuFL font metadata
+# ghostnote_notation: the notation engine (ADR-0011). It reads SMuFL font metadata
 # and lays out standard notation and tablature into a display list (ADR-0012). No Qt, no JUCE
 # (see README.md).
 find_package(yyjson CONFIG REQUIRED)
 find_package(Threads REQUIRED) # systems are laid out on several threads
 
-add_library(elara_notation STATIC
+add_library(ghostnote_notation STATIC
   src/caret.cpp
   src/cursor.cpp
   src/display_list.cpp
@@ -22,10 +22,10 @@ add_library(elara_notation STATIC
   src/symbol.cpp
   src/system_layout.cpp
   src/tab_staff.cpp)
-add_library(elara::notation ALIAS elara_notation)
+add_library(ghostnote::notation ALIAS ghostnote_notation)
 
-target_include_directories(elara_notation PUBLIC include)
-target_link_libraries(elara_notation
-  PUBLIC elara::core
+target_include_directories(ghostnote_notation PUBLIC include)
+target_link_libraries(ghostnote_notation
+  PUBLIC ghostnote::core
   PRIVATE yyjson::yyjson Threads::Threads)
-elara_target_warnings(elara_notation)
+ghostnote_target_warnings(ghostnote_notation)

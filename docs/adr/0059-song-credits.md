@@ -10,7 +10,7 @@ album, words, music, copyright, transcriber and notes. The importers read them
 all, the native format and MusicXML write them, and the first page shows the
 title, subtitle, artist, words, music and copyright. Only the title (the CLI's
 `title` step, the song panel) and the artist (the song panel) could be edited,
-so a song typed in Elara could not say who wrote it.
+so a song typed in Ghostnote could not say who wrote it.
 
 ## Decision
 
@@ -21,7 +21,7 @@ already use), and returns nothing when the line reads that text already. An
 empty text clears the line. Editing one line at a time keeps each field of the
 panel its own undo step and never overwrites a line another edit changed.
 
-**CLI.** `elara-cli edit` gains `credit <line> [text]`, the line named as in the
+**CLI.** `ghostnote-cli edit` gains `credit <line> [text]`, the line named as in the
 native format (`title`, `subtitle`, `artist`, `album`, `words`, `music`,
 `copyright`, `transcriber`, `notes`); without a text it clears the line. The
 `title` step stays.

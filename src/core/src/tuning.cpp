@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/tuning.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include <algorithm>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -108,4 +108,4 @@ std::span<const std::string_view> Tuning::presetNames() noexcept {
     return kPresetNames;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

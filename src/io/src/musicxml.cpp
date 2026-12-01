@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MusicXML import (ADR-0007), written from the MusicXML 4.0 specification.
-#include <elara/core/lyrics.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/io/musicxml.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/musicxml.hpp>
 
 #include "archive.hpp"
 #include "chord_pool.hpp"
@@ -31,7 +31,7 @@
 #include <variant>
 #include <vector>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
@@ -458,7 +458,7 @@ Clef clefFor(const ClefInfo& clef, const std::optional<Tuning>& tuning) {
 /// (ADR-0087), and whether the change's octave differs from the staff's: an
 /// octave clef's octave is in the instrument's written offset, the same for
 /// the whole staff, so a change keeps the staff's. Nullopt for a change
-/// Elara does not draw: to or from percussion or tablature.
+/// Ghostnote does not draw: to or from percussion or tablature.
 struct ClefChange {
     std::optional<Clef> clef;
     bool octaveDropped = false;
@@ -867,7 +867,7 @@ struct Navigation {
 };
 
 /// 2 for the second sign of a kind: the `segno`, `coda`, `tocoda` and
-/// `dalsegno` attributes name their sign, and Elara writes "segno-segno" and
+/// `dalsegno` attributes name their sign, and Ghostnote writes "segno-segno" and
 /// "double-coda" for the second ones.
 int signKind(std::string_view id, std::string_view second) {
     return id == second ? 2 : 1;
@@ -3381,4 +3381,4 @@ std::expected<ImportResult, FormatError> importMusicXmlFile(const std::filesyste
         [&options](std::vector<std::uint8_t> bytes) { return importOwnedBytes(bytes, options); });
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

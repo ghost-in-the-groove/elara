@@ -5,7 +5,7 @@
 
 ## Context
 
-An SFZ instrument plays the guitars through Elara's sampler (ADR-0066), and
+An SFZ instrument plays the guitars through Ghostnote's sampler (ADR-0066), and
 the one the packages carry is a clean electric guitar (ADR-0072). Guitar Pro
 files mark rock and metal parts with General MIDI's overdriven guitar
 (program 29, counting from 0) or distortion guitar (30). A SoundFont has
@@ -21,9 +21,9 @@ with drive sampled in are hundreds of megabytes each, one per amplifier.
 ## Decision
 
 **A track whose instrument is an overdriven or distortion guitar plays an SFZ
-instrument through a drive stage of Elara's own, after the sampler.**
+instrument through a drive stage of Ghostnote's own, after the sampler.**
 
-- `Drive` (`elara_audio`): a one-pole high-pass before the clipper (120 Hz
+- `Drive` (`ghostnote_audio`): a one-pole high-pass before the clipper (120 Hz
   for overdrive, 160 Hz for distortion) so the low strings stay tight, gain
   into a `tanh` clipper, asymmetric for overdrive (gain 8, bias 0.25: the even
   harmonics of a valve) and almost symmetric for distortion (gain 40), a DC

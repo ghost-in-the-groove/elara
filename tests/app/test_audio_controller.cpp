@@ -4,10 +4,10 @@
 // plays the source as the audio thread would, a number of seconds at a time.
 // Paused on a song to edit, it keeps its place in the music, and the A-B
 // loop's, through practice (ADR-0024) and edits.
-#include <elara/audio/audio_source.hpp>
-#include <elara/audio/output_device.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sound_bank.hpp>
+#include <ghostnote/audio/audio_source.hpp>
+#include <ghostnote/audio/output_device.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
 
 #include "audio_controller.hpp"
 #include "score_document.hpp"
@@ -35,11 +35,11 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::kSongsToEdit;
-using elara::app::testing::SongToEdit;
-using elara::audio::OutputDeviceChoice;
-using elara::audio::OutputDeviceInfo;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::kSongsToEdit;
+using ghostnote::app::testing::SongToEdit;
+using ghostnote::audio::OutputDeviceChoice;
+using ghostnote::audio::OutputDeviceInfo;
 
 template <typename Done>
 bool settle(Done done) {
@@ -60,7 +60,7 @@ void pump(int ms) {
     }
 }
 
-class FakeDevice final : public elara::audio::OutputDevice {
+class FakeDevice final : public ghostnote::audio::OutputDevice {
 public:
     // ---- What the test sets -------------------------------------------------
     /// open() waits while this is true, as a device that is slow to wake up.
@@ -78,7 +78,7 @@ public:
     }
     [[nodiscard]] int tones() const { return tones_.load(); }
     [[nodiscard]] bool hasSource() const { return source_ != nullptr; }
-    [[nodiscard]] const elara::audio::AudioSource* source() const { return source_; }
+    [[nodiscard]] const ghostnote::audio::AudioSource* source() const { return source_; }
 
     /// The device restarts at another rate, as when headphones are plugged in.
     void restartAt(double rate) { rate_.store(rate); }
@@ -127,7 +127,7 @@ public:
         return open_ ? "Fake / " + name_ : std::string();
     }
     [[nodiscard]] double sampleRate() const override { return open_ ? rate_.load() : 0.0; }
-    void setSource(elara::audio::AudioSource* source) override { source_ = source; }
+    void setSource(ghostnote::audio::AudioSource* source) override { source_ = source; }
     void playTone(double /*frequencyHz*/, double /*seconds*/) noexcept override { ++tones_; }
     void stop() noexcept override {}
     [[nodiscard]] bool isPlaying() const noexcept override { return false; }
@@ -139,21 +139,21 @@ private:
     std::atomic<int> tones_{0};
     std::string name_;
     bool open_ = false;
-    elara::audio::AudioSource* source_ = nullptr;
+    ghostnote::audio::AudioSource* source_ = nullptr;
 };
 
 // The built-in synthesizer, made to wait while `hold` is true (up to a few
 // seconds), as a large SoundFont's sounds wait while their samples are read.
 // It says whether a sound was ever made on the interface thread.
-class SlowBank final : public elara::audio::SoundBank {
+class SlowBank final : public ghostnote::audio::SoundBank {
 public:
     std::atomic<bool> hold{false};
 
     [[nodiscard]] int made() const { return made_.load(); }
     [[nodiscard]] bool madeOnInterfaceThread() const { return onInterfaceThread_.load(); }
 
-    [[nodiscard]] std::unique_ptr<elara::audio::TrackSound>
-    sound(const elara::core::Instrument& instrument, double sampleRate) const override {
+    [[nodiscard]] std::unique_ptr<ghostnote::audio::TrackSound>
+    sound(const ghostnote::core::Instrument& instrument, double sampleRate) const override {
         if (QThread::currentThread() == QCoreApplication::instance()->thread()) {
             onInterfaceThread_ = true;
         }
@@ -163,10 +163,11 @@ public:
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         ++made_;
-        return elara::audio::builtinBank()->sound(instrument, sampleRate);
+        return ghostnote::audio::builtinBank()->sound(instrument, sampleRate);
     }
-    [[nodiscard]] std::string soundName(const elara::core::Instrument& instrument) const override {
-        return elara::audio::builtinBank()->soundName(instrument);
+    [[nodiscard]] std::string
+    soundName(const ghostnote::core::Instrument& instrument) const override {
+        return ghostnote::audio::builtinBank()->soundName(instrument);
     }
 
 private:
@@ -178,7 +179,7 @@ private:
 struct Rig {
     std::unique_ptr<FakeDevice> made = std::make_unique<FakeDevice>();
     FakeDevice& device = *made;
-    elara::app::ScoreDocument score;
+    ghostnote::app::ScoreDocument score;
     AudioController audio;
 
     // The transport makes its device once, the first time it needs one.
@@ -195,7 +196,7 @@ struct Rig {
         return deviceSettled() && settle([this] { return audio.playingSong(); });
     }
     // A player made at the device's new rate has taken over from `before`.
-    bool switchedFrom(const elara::audio::AudioSource* before) {
+    bool switchedFrom(const ghostnote::audio::AudioSource* before) {
         return settle([this, before] { return device.source() != before; });
     }
     bool reaches(double seconds) {
@@ -223,7 +224,8 @@ struct Paused {
 
     // Waits for playback to be given a sequence other than `before`, built
     // without a relayout.
-    [[nodiscard]] bool sequencedAfter(const std::shared_ptr<const elara::audio::Sequence>& before) {
+    [[nodiscard]] bool
+    sequencedAfter(const std::shared_ptr<const ghostnote::audio::Sequence>& before) {
         const std::uint64_t layouts = song.score.layoutWork().asked;
         return settle([this, &before] {
                    return song.score.sequence() != before && !song.score.busy();
@@ -524,7 +526,7 @@ TEST_CASE("transport: practice at half speed with the metronome keeps the place 
     score.setSpeed(100);
     score.setMetronome(false);
     REQUIRE(paused.sequencedAfter(sequence));
-    CHECK(*score.sequence() == elara::audio::Sequence(*score.song()));
+    CHECK(*score.sequence() == ghostnote::audio::Sequence(*score.song()));
     CHECK(samePlace(audio.position(), before));
     CHECK(paused.song.unchanged());
 

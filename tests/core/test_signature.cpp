@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/signature.hpp>
+#include <ghostnote/core/signature.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <stdexcept>
 #include <vector>
 
-using elara::core::Fraction;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::Pitch;
-using elara::core::Step;
-using elara::core::TimeSignature;
+using ghostnote::core::Fraction;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::Pitch;
+using ghostnote::core::Step;
+using ghostnote::core::TimeSignature;
 
 TEST_CASE("Time signature gives the measure and beat lengths", "[core][signature]") {
     CHECK(TimeSignature{}.measureLength() == Fraction(1)); // 4/4 by default

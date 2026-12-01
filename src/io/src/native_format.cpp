@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/names.hpp>
-#include <elara/core/version.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/version.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "archive.hpp"
 #include "chord_pool.hpp"
@@ -25,15 +25,15 @@
 #include <utility>
 #include <vector>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
 using namespace core;
 
-constexpr std::string_view kFormatName = "elara";
-// "generator" is this name and the version: "Elara 0.1.0".
-constexpr std::string_view kGeneratorName = "Elara ";
+constexpr std::string_view kFormatName = "ghostnote";
+// "generator" is this name and the version: "Ghostnote 0.1.0".
+constexpr std::string_view kGeneratorName = "Ghostnote ";
 
 // Enumerations are written by their names in the model (core::EnumNames), so
 // renaming one there changes the format.
@@ -812,12 +812,12 @@ public:
         }
         const auto format = optionalText(root, "format");
         if (format != kFormatName) {
-            fail("not an Elara song (missing \"format\": \"elara\")");
+            fail("not a Ghostnote song (missing \"format\": \"ghostnote\")");
         }
         const std::int64_t formatVersion =
             integer(root, "formatVersion", 1, std::numeric_limits<int>::max());
         if (formatVersion > kNativeFormatVersion) {
-            fail(std::format("made by a newer version of Elara (format {}; this version reads "
+            fail(std::format("made by a newer version of Ghostnote (format {}; this version reads "
                              "format {})",
                              formatVersion, kNativeFormatVersion));
         }
@@ -856,7 +856,7 @@ public:
         return song;
     }
 
-    /// The "generator" of the song last read ("Elara 0.1.0"), or nothing.
+    /// The "generator" of the song last read ("Ghostnote 0.1.0"), or nothing.
     [[nodiscard]] const std::string& generator() const { return generator_; }
 
 private:
@@ -1690,7 +1690,7 @@ std::optional<Version> versionOf(std::string_view text) {
 }
 
 // What reading a song written by `generator` cannot keep (ADR-0139): a newer
-// Elara can have added data this one does not read.
+// Ghostnote can have added data this one does not read.
 std::optional<std::string> newerWarning(std::string_view generator) {
     if (!generator.starts_with(kGeneratorName)) {
         return std::nullopt;
@@ -1792,16 +1792,16 @@ std::expected<std::string, FormatError> nativeJson(std::span<const std::uint8_t>
     try {
         detail::ZipReader zip(bytes);
         if (!zip.ok()) {
-            return std::unexpected(FormatError{"not an Elara file (not a zip archive)"});
+            return std::unexpected(FormatError{"not a Ghostnote file (not a zip archive)"});
         }
         const auto mime = zip.entry("mimetype", 256);
         if (mime && *mime != kNativeMimeType) {
             return std::unexpected(
-                FormatError{std::format("not an Elara file (mimetype {})", *mime)});
+                FormatError{std::format("not a Ghostnote file (mimetype {})", *mime)});
         }
         auto json = zip.entry("song.json", detail::kMaxEntryBytes, YYJSON_PADDING_SIZE);
         if (!json) {
-            return std::unexpected(FormatError{"not an Elara file (no song.json)"});
+            return std::unexpected(FormatError{"not a Ghostnote file (no song.json)"});
         }
         return *std::move(json);
     } catch (const FormatError& failure) {
@@ -1858,4 +1858,4 @@ std::expected<ImportResult, FormatError> openNative(const std::filesystem::path&
     return std::move(json).and_then(readInPlace);
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

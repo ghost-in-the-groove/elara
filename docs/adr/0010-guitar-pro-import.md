@@ -6,7 +6,7 @@
 ## Context
 
 Most guitar tablature people already own is in Guitar Pro files, so reading
-them is what makes Elara useful to guitarists from day one (`docs/SCOPE.md`).
+them is what makes Ghostnote useful to guitarists from day one (`docs/SCOPE.md`).
 There are three generations:
 
 - Guitar Pro 3, 4 and 5 (`.gp3`, `.gp4`, `.gp5`): a binary stream.
@@ -14,7 +14,7 @@ There are three generations:
 - Guitar Pro 7 and 8 (`.gp`): a zip archive whose `Content/score.gpif` is the
   same kind of XML score.
 
-None of them has a public specification. Elara may not copy code from other
+None of them has a public specification. Ghostnote may not copy code from other
 projects that read them (`CONTRIBUTING.md`, golden rule 6), and the corpus may
 only hold files we made (`tests/corpus/README.md`).
 
@@ -23,7 +23,7 @@ only hold files we made (`tests/corpus/README.md`).
 **One entry point.** `importGuitarPro(bytes)` recognises every generation by its
 content: a zip archive (7-8), the `BCFZ`/`BCFS` container (6) or the `FICHIER
 GUITAR PRO` header (3-5); Guitar Pro 1 and 2 fail with a message that names
-them, so users know the file is not damaged. `elara-cli import` takes
+them, so users know the file is not damaged. `ghostnote-cli import` takes
 `.gp`, `.gpx`, `.gp5`, `.gp4` and `.gp3`. Guitar Pro 7-8 came first: they are what
 Guitar Pro writes today, and their XML also covers Guitar Pro 6 once its
 container is unpacked (`importGpif`). Guitar Pro 3-5 followed: most tablature

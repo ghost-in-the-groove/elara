@@ -5,9 +5,9 @@
   "pickup measure filled with leading rests (measure 1)"
  ],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Transposing"
   },

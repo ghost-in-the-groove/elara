@@ -1,22 +1,22 @@
 # Tests. One Catch2 executable per module plus end-to-end CTest cases that drive
-# elara-cli and the app headlessly (ADR-0003). Test names are prefixed with the
+# ghostnote-cli and the app headlessly (ADR-0003). Test names are prefixed with the
 # module ("core.", "io.", "notation.", "audio.", "cli.", "app.") so `ctest -R <module>` selects them.
 
 include(Catch)
 
-# elara_add_unit_tests(<module> SOURCES <files...> LIBRARIES <targets...>)
-function(elara_add_unit_tests module)
+# ghostnote_add_unit_tests(<module> SOURCES <files...> LIBRARIES <targets...>)
+function(ghostnote_add_unit_tests module)
   cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES" ${ARGN})
-  set(target elara_${module}_tests)
+  set(target ghostnote_${module}_tests)
   add_executable(${target} ${ARG_SOURCES})
   target_link_libraries(${target} PRIVATE ${ARG_LIBRARIES} Catch2::Catch2WithMain)
-  elara_target_warnings(${target})
+  ghostnote_target_warnings(${target})
   catch_discover_tests(${target}
     TEST_PREFIX "${module}."
     DISCOVERY_MODE PRE_TEST)
 endfunction()
 
-elara_add_unit_tests(core
+ghostnote_add_unit_tests(core
   SOURCES
     core/test_version.cpp
     core/test_clipboard.cpp
@@ -54,10 +54,10 @@ elara_add_unit_tests(core
     core/test_fill_rests.cpp
     core/test_fretting.cpp
     core/test_voice_lengths.cpp core/test_insert_mode.cpp
-  LIBRARIES elara::core)
-target_compile_definitions(elara_core_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
+  LIBRARIES ghostnote::core)
+target_compile_definitions(ghostnote_core_tests PRIVATE GHOSTNOTE_EXPECTED_VERSION="${PROJECT_VERSION}")
 
-elara_add_unit_tests(audio
+ghostnote_add_unit_tests(audio
   SOURCES audio/test_audio_export.cpp audio/test_offline_renderer.cpp audio/test_player.cpp audio/test_sequence.cpp
           audio/test_synth.cpp audio/test_tone_generator.cpp
           audio/test_wav_reader.cpp audio/test_wav_writer.cpp audio/test_pitch_detector.cpp
@@ -65,40 +65,40 @@ elara_add_unit_tests(audio
           audio/test_sfz.cpp audio/test_sfz_bank.cpp audio/test_drive.cpp
           audio/test_flac_reader.cpp audio/test_speed_trainer.cpp audio/test_pedal.cpp
           audio/test_program_changes.cpp
-  LIBRARIES elara::audio elara::audio_fluid)
+  LIBRARIES ghostnote::audio ghostnote::audio_fluid)
 
 # The FLAC decoder against libFLAC, which encodes the test files through
 # libsndfile (ADR-0067); it leaves a440.flac for the CLI tests.
 find_package(SndFile CONFIG REQUIRED)
-add_executable(elara_check_flac audio/check_flac.cpp)
-target_link_libraries(elara_check_flac PRIVATE elara::audio SndFile::sndfile)
-elara_target_warnings(elara_check_flac)
+add_executable(ghostnote_check_flac audio/check_flac.cpp)
+target_link_libraries(ghostnote_check_flac PRIVATE ghostnote::audio SndFile::sndfile)
+ghostnote_target_warnings(ghostnote_check_flac)
 add_test(NAME audio.flac_against_libflac
-  COMMAND elara_check_flac "${CMAKE_CURRENT_BINARY_DIR}/flac")
+  COMMAND ghostnote_check_flac "${CMAKE_CURRENT_BINARY_DIR}/flac")
 set_tests_properties(audio.flac_against_libflac PROPERTIES
   FIXTURES_SETUP flac_files
   PASS_REGULAR_EXPRESSION "flac check: ok")
 
 find_package(miniz CONFIG REQUIRED) # the .mxl tests build archives
-# Writes the test SoundFont for the elara-cli tests that play one (ADR-0043).
-add_executable(elara_make_test_soundfont audio/make_test_soundfont.cpp)
-elara_target_warnings(elara_make_test_soundfont)
-# Writes the test SFZ instrument for the elara-cli tests that play one (ADR-0066).
-add_executable(elara_make_test_sfz audio/make_test_sfz.cpp)
-target_link_libraries(elara_make_test_sfz PRIVATE elara::audio SndFile::sndfile)
-elara_target_warnings(elara_make_test_sfz)
+# Writes the test SoundFont for the ghostnote-cli tests that play one (ADR-0043).
+add_executable(ghostnote_make_test_soundfont audio/make_test_soundfont.cpp)
+ghostnote_target_warnings(ghostnote_make_test_soundfont)
+# Writes the test SFZ instrument for the ghostnote-cli tests that play one (ADR-0066).
+add_executable(ghostnote_make_test_sfz audio/make_test_sfz.cpp)
+target_link_libraries(ghostnote_make_test_sfz PRIVATE ghostnote::audio SndFile::sndfile)
+ghostnote_target_warnings(ghostnote_make_test_sfz)
 
-elara_add_unit_tests(io
+ghostnote_add_unit_tests(io
   SOURCES io/test_native_format.cpp io/test_musicxml.cpp io/test_musicxml_export.cpp
           io/test_musicxml_marks.cpp io/test_midi.cpp io/test_guitar_pro.cpp
           io/test_guitar_pro_binary.cpp io/test_guitar_pro_gpx.cpp io/test_open.cpp
           io/test_text_tab.cpp
-  LIBRARIES elara::io miniz::miniz)
-target_compile_definitions(elara_io_tests PRIVATE ELARA_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
+  LIBRARIES ghostnote::io miniz::miniz)
+target_compile_definitions(ghostnote_io_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 # The MusicXML marks test walks the tables both directions share (musicxml_shared.hpp).
-target_include_directories(elara_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
+target_include_directories(ghostnote_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
 
-elara_add_unit_tests(notation
+ghostnote_add_unit_tests(notation
   SOURCES notation/test_cursor.cpp notation/test_layout_settings.cpp notation/test_room_layout.cpp notation/test_breaks_layout.cpp notation/test_measure_spacing.cpp notation/test_smufl.cpp notation/test_staff_layout.cpp notation/test_caret.cpp
   notation/test_symbol.cpp notation/test_page_layout.cpp
   notation/test_tab_layout.cpp notation/test_repeat_layout.cpp notation/test_tempo_layout.cpp
@@ -112,47 +112,47 @@ elara_add_unit_tests(notation
   notation/test_ornament_layout.cpp notation/test_pedal_layout.cpp
   notation/test_fingering_layout.cpp notation/test_layout_issues.cpp notation/test_layout_marks.cpp notation/test_voice_layout.cpp
   notation/test_staff_size.cpp
-  LIBRARIES elara::notation elara::io)
+  LIBRARIES ghostnote::notation ghostnote::io)
 # The incremental layout is checked against a full one on the corpus files.
-target_compile_definitions(elara_notation_tests PRIVATE ELARA_FONT_DIR="${ELARA_FONT_DIR}"
-  ELARA_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
+target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
+  GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 
-# The steps of `elara-cli edit` against a song, without the executable.
-elara_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp
-  LIBRARIES elara_cli_steps elara_cli_json)
+# The steps of `ghostnote-cli edit` against a song, without the executable.
+ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp
+  LIBRARIES ghostnote_cli_steps ghostnote_cli_json)
 
-# Whether a newer Elara is out, from GitHub's answers (ADR-0192).
-elara_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES elara::update)
-target_compile_definitions(elara_update_tests PRIVATE ELARA_EXPECTED_VERSION="${PROJECT_VERSION}")
+# Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).
+ghostnote_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES ghostnote::update)
+target_compile_definitions(ghostnote_update_tests PRIVATE GHOSTNOTE_EXPECTED_VERSION="${PROJECT_VERSION}")
 
 add_subdirectory(cli)
 
-# Benchmarks: built on demand (`python scripts/elara.py bench`, release preset),
+# Benchmarks: built on demand (`python scripts/ghostnote.py bench`, release preset),
 # never part of CTest or the gate.
-add_executable(elara_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_core.cpp
+add_executable(ghostnote_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_core.cpp
   bench/bench_io.cpp bench/bench_notation.cpp)
 # libsndfile encodes the sampler's and the FLAC decoder's input, as in the tests;
 # FluidSynth plays the SoundFont rows.
-target_link_libraries(elara_benchmarks PRIVATE elara::audio elara::audio_fluid elara::core elara::io
-  elara::notation SndFile::sndfile Catch2::Catch2WithMain)
-target_compile_definitions(elara_benchmarks PRIVATE ELARA_FONT_DIR="${ELARA_FONT_DIR}")
-elara_target_warnings(elara_benchmarks)
+target_link_libraries(ghostnote_benchmarks PRIVATE ghostnote::audio ghostnote::audio_fluid ghostnote::core ghostnote::io
+  ghostnote::notation SndFile::sndfile Catch2::Catch2WithMain)
+target_compile_definitions(ghostnote_benchmarks PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
+ghostnote_target_warnings(ghostnote_benchmarks)
 
-if(TARGET elara)
+if(TARGET ghostnote)
   # The app's painting, on the offscreen platform (main.cpp sets it).
-  add_executable(elara_app_tests app/main.cpp app/test_command_search.cpp app/test_score_painter.cpp
+  add_executable(ghostnote_app_tests app/main.cpp app/test_command_search.cpp app/test_score_painter.cpp
     app/test_track_list.cpp
     app/test_when_done.cpp app/test_app_icon.cpp app/test_included_sound.cpp
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
-  target_link_libraries(elara_app_tests PRIVATE elara_app_view elara_app_icon elara::io
+  target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
   # The document and the transport, compiled again for the tests: their QML
   # types belong to the app's QML module, which a test cannot link. The
   # transport plays through a device of the tests' own (ADR-0126).
-  target_sources(elara_app_tests PRIVATE app/test_audio_controller.cpp app/test_fret_entry.cpp
+  target_sources(ghostnote_app_tests PRIVATE app/test_audio_controller.cpp app/test_fret_entry.cpp
     app/test_score_editing.cpp app/test_caret_editor.cpp app/test_symbols.cpp
     app/test_document_set.cpp
     app/test_mix_changes.cpp
@@ -171,25 +171,26 @@ if(TARGET elara)
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/audio_controller.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/pedal_controller.cpp")
-  set_target_properties(elara_app_tests PROPERTIES AUTOMOC ON)
-  target_link_libraries(elara_app_tests PRIVATE Qt6::Qml elara::notation elara::core
-    elara::audio_juce elara::audio_fluid)
+  set_target_properties(ghostnote_app_tests PROPERTIES AUTOMOC ON)
+  target_link_libraries(ghostnote_app_tests PRIVATE Qt6::Qml ghostnote::notation ghostnote::core
+    ghostnote::audio_juce ghostnote::audio_fluid)
   # The fonts the document lays scores out with, where the app has them.
-  qt_add_resources(elara_app_tests "test_fonts"
+  qt_add_resources(ghostnote_app_tests "test_fonts"
     PREFIX "/fonts"
-    BASE "${ELARA_FONT_DIR}"
+    BASE "${GHOSTNOTE_FONT_DIR}"
     FILES
-      "${ELARA_FONT_DIR}/Bravura.otf"
-      "${ELARA_FONT_DIR}/Bravura.json"
-      "${ELARA_FONT_DIR}/Arimo.ttf"
-      "${ELARA_FONT_DIR}/Arimo-Italic.ttf"
-      "${ELARA_FONT_DIR}/Arimo-Bold.ttf")
-  target_compile_definitions(elara_app_tests PRIVATE
-    ELARA_APP_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/elara.svg"
-    ELARA_FONT_DIR="${ELARA_FONT_DIR}"
-    ELARA_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
-  elara_target_warnings(elara_app_tests)
-  catch_discover_tests(elara_app_tests
+      "${GHOSTNOTE_FONT_DIR}/Bravura.otf"
+      "${GHOSTNOTE_FONT_DIR}/Bravura.json"
+      "${GHOSTNOTE_FONT_DIR}/Arimo.ttf"
+      "${GHOSTNOTE_FONT_DIR}/Arimo-Italic.ttf"
+      "${GHOSTNOTE_FONT_DIR}/Arimo-Bold.ttf")
+  target_compile_definitions(ghostnote_app_tests PRIVATE
+    GHOSTNOTE_APP_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote.svg"
+    GHOSTNOTE_APP_SMALL_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote-16.svg"
+    GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
+    GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
+  ghostnote_target_warnings(ghostnote_app_tests)
+  catch_discover_tests(ghostnote_app_tests
     TEST_PREFIX "app."
     DISCOVERY_MODE PRE_TEST
     DL_PATHS "$<TARGET_FILE_DIR:Qt6::Core>")
@@ -201,72 +202,72 @@ if(TARGET elara)
   # the app.editing and app.caret editor tests (ADR-0181).
   # The groups of the command bar and of the tool row must each fit in the
   # window beside the others of their bar.
-  add_test(NAME app.smoke COMMAND elara --smoke-test)
+  add_test(NAME app.smoke COMMAND ghostnote --smoke-test)
   # The same in the narrowest window, where the command bar and the tool row
   # give up what the menus also offer.
   add_test(NAME app.smoke_narrow
-    COMMAND elara --smoke-test --size 760x480 "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+    COMMAND ghostnote --smoke-test --size 760x480 "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
   add_test(NAME app.smoke_open_tracks
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
   add_test(NAME app.smoke_open_views
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
   add_test(NAME app.smoke_open_missing
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/missing.gp")
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/missing.gp")
   # The tuner opened at start. Without an audio input (as in CI) it says so
   # instead of listening; either way its QML must load without warnings.
-  add_test(NAME app.smoke_tuner COMMAND elara --smoke-test --tuner)
+  add_test(NAME app.smoke_tuner COMMAND ghostnote --smoke-test --tuner)
   # The tuner open over a bass: it tunes to the bass's strings, to a tuning of
   # the track's own when the bass is tuned a whole step down, and back on undo.
   add_test(NAME app.smoke_tuner_track
-    COMMAND elara --smoke-test --tuner "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+    COMMAND ghostnote --smoke-test --tuner "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
   # The song panel open, with the first track's tuning, while the song is
   # edited: its fields show the capo as it moves and comes back.
   add_test(NAME app.smoke_song_pane
-    COMMAND elara --smoke-test --tuning "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
+    COMMAND ghostnote --smoke-test --tuning "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
   # The measure popup open at the caret while the measures are edited: it
   # shows the caret's measure as it changes, and must stay inside the view,
   # scrolling when it is taller than it.
   add_test(NAME app.smoke_measure
-    COMMAND elara --smoke-test --measure "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
+    COMMAND ghostnote --smoke-test --measure "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
   # The lyrics popup open over a staff that sings while a verse is typed: it
   # shows the verse as typed.
   add_test(NAME app.smoke_lyrics
-    COMMAND elara --smoke-test --lyrics "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
+    COMMAND ghostnote --smoke-test --lyrics "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
   # The volume and pan of the caret's beat open at the caret, and the song
   # panel open on a song whose volume and pan change (ADR-0193): the popup
   # and the lanes load without warnings.
   add_test(NAME app.smoke_mix
-    COMMAND elara --smoke-test --mix --song-pane "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/fade.gp5")
+    COMMAND ghostnote --smoke-test --mix --song-pane "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/fade.gp5")
   # A menu open as the window shows: its items load without warnings, and it
   # closes for the click on the playback cursor.
   add_test(NAME app.smoke_menu
-    COMMAND elara --smoke-test --menu view "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+    COMMAND ghostnote --smoke-test --menu view "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
   # The caret holds still on screen while an edit above it changes the layout.
-  add_test(NAME app.smoke_hold_still COMMAND elara --smoke-test --hold-still)
+  add_test(NAME app.smoke_hold_still COMMAND ghostnote --smoke-test --hold-still)
   # The view follows playback through a song several pages long in a short
   # window, holds still once scrolled by hand and not at all with following off.
-  add_test(NAME app.smoke_follow COMMAND elara --smoke-test --follow --size 760x480)
+  add_test(NAME app.smoke_follow COMMAND ghostnote --smoke-test --follow --size 760x480)
   # The note effects palette open at the caret while effects are set: it
   # lights the tiles of what the caret's note has.
   add_test(NAME app.smoke_effects
-    COMMAND elara --smoke-test --effects "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
+    COMMAND ghostnote --smoke-test --effects "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
   # Several songs open at once (ADR-0160): two files named together load side
   # by side in tabs, a measure copied in one is pasted in the other, and the
   # changed one closes once its changes are discarded.
   add_test(NAME app.smoke_songs
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/melody.gp3"
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/melody.gp3"
       "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/dal-segno.gp5")
   # A song shown, playing, held open for a second with nothing of the check
   # running, as scripts/usage.py measures it; without an audio device (as in
   # CI) playback does not start, and the window must still close cleanly.
   add_test(NAME app.hold
-    COMMAND elara --hold 1 --play "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
-  # The check for a newer Elara against GitHub's answers saved in a folder
+    COMMAND ghostnote --hold 1 --play "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+  # The check for a newer Ghostnote against GitHub's answers saved in a folder
   # (ADR-0192): nothing released, main a change ahead. A notice tells it, its
   # button opens the dialog with main's newest change, and asked again, the
   # same news is not told twice.
   add_test(NAME app.smoke_updates
-    COMMAND elara --smoke-test --updates-from "${CMAKE_CURRENT_SOURCE_DIR}/app/updates")
+    COMMAND ghostnote --smoke-test --updates-from "${CMAKE_CURRENT_SOURCE_DIR}/app/updates")
   set_tests_properties(app.smoke_updates PROPERTIES
     PASS_REGULAR_EXPRESSION "updates: new-on-main, 1 change.*notice: .*dialog: .*2099-01-01.*Keep the caret where it was after an undo.*smoke-test: ok;updates: unknown-build.*smoke-test: ok")
   set_tests_properties(app.smoke app.smoke_narrow app.smoke_menu app.smoke_open_tracks
@@ -322,9 +323,9 @@ if(TARGET elara)
   add_test(NAME app.smoke_recovery_clean
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${_recovery_folder}")
   add_test(NAME app.smoke_recovery_crash
-    COMMAND elara --smoke-test --recovery-folder "${_recovery_folder}" --crash-after-recovery-copy)
+    COMMAND ghostnote --smoke-test --recovery-folder "${_recovery_folder}" --crash-after-recovery-copy)
   add_test(NAME app.smoke_recovery
-    COMMAND elara --smoke-test --recovery-folder "${_recovery_folder}")
+    COMMAND ghostnote --smoke-test --recovery-folder "${_recovery_folder}")
   set_tests_properties(app.smoke_recovery_clean PROPERTIES FIXTURES_SETUP recovery_clean)
   set_tests_properties(app.smoke_recovery_crash app.smoke_recovery PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
@@ -336,7 +337,7 @@ if(TARGET elara)
     PASS_REGULAR_EXPRESSION "smoke-test: ok \\(left a recovery copy\\)")
   # Alone: it tells the copy a crash left by taking the lock that run held
   # (ADR-0106), and among the parallel tests that lock was once found still
-  # taken (most likely the crashed run's process id given to another elara,
+  # taken (most likely the crashed run's process id given to another ghostnote,
   # or its lock file held open by another process).
   set_tests_properties(app.smoke_recovery PROPERTIES
     RUN_SERIAL TRUE
@@ -352,9 +353,9 @@ if(TARGET elara)
   add_test(NAME app.smoke_window_state_clean
     COMMAND "${CMAKE_COMMAND}" -E rm -f "${_window_state}")
   add_test(NAME app.smoke_window_state_keep
-    COMMAND elara --smoke-test --window-state "${_window_state}")
+    COMMAND ghostnote --smoke-test --window-state "${_window_state}")
   add_test(NAME app.smoke_window_state
-    COMMAND elara --smoke-test --window-state "${_window_state}")
+    COMMAND ghostnote --smoke-test --window-state "${_window_state}")
   set_tests_properties(app.smoke_window_state_clean PROPERTIES FIXTURES_SETUP window_state_clean)
   set_tests_properties(app.smoke_window_state_keep app.smoke_window_state PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
@@ -372,7 +373,7 @@ if(TARGET elara)
   # tests: the window plays through it, keeps it when another file fails to
   # open, and goes back to the built-in synthesizer.
   add_test(NAME app.smoke_soundfont
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp"
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp"
       --soundfont "${CMAKE_CURRENT_BINARY_DIR}/cli/test-soundfont.sf2")
   set_tests_properties(app.smoke_soundfont PROPERTIES
     FIXTURES_REQUIRED cli_soundfont
@@ -384,9 +385,9 @@ if(TARGET elara)
   # The SoundFont that comes with the packages (ADR-0069), where they put it
   # around the app: the test SoundFont, there for this test alone.
   if(APPLE)
-    set(_included_soundfonts "$<TARGET_BUNDLE_CONTENT_DIR:elara>/Resources/soundfonts")
+    set(_included_soundfonts "$<TARGET_BUNDLE_CONTENT_DIR:ghostnote>/Resources/soundfonts")
   else()
-    set(_included_soundfonts "$<TARGET_FILE_DIR:elara>/../share/elara/soundfonts")
+    set(_included_soundfonts "$<TARGET_FILE_DIR:ghostnote>/../share/ghostnote/soundfonts")
   endif()
   add_test(NAME app.included_soundfont_put
     COMMAND "${CMAKE_COMMAND}" "-DFROM=${CMAKE_CURRENT_BINARY_DIR}/cli/test-soundfont.sf2"
@@ -401,25 +402,25 @@ if(TARGET elara)
   set_tests_properties(app.included_soundfont_remove PROPERTIES
     FIXTURES_CLEANUP app_included_soundfont)
   add_test(NAME app.smoke_included_soundfont
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp" --included-soundfont)
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp" --included-soundfont)
   set_tests_properties(app.smoke_included_soundfont PROPERTIES
     FIXTURES_REQUIRED app_included_soundfont
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     TIMEOUT 60
     PASS_REGULAR_EXPRESSION "sound: test-soundfont[\r\n]+pages kept: [0-9]+[\r\n]+smoke-test: ok")
-  add_test(NAME app.included_soundfont_none COMMAND elara --included-soundfont)
+  add_test(NAME app.included_soundfont_none COMMAND ghostnote --included-soundfont)
   set_tests_properties(app.included_soundfont_none PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
-    PASS_REGULAR_EXPRESSION "no SoundFont comes with this build of Elara")
+    PASS_REGULAR_EXPRESSION "no SoundFont comes with this build of Ghostnote")
 
   # SFZ instruments from the command line (ADR-0066), the test guitar of the
   # CLI tests for the basses of band.gp: its bass track plays the instrument
   # and the others keep the built-in synthesizer; a file that fails keeps it,
   # and the basses can go back to the built-in synthesizer.
   add_test(NAME app.smoke_sfz
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp"
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp"
       --bass-sfz "${CMAKE_CURRENT_BINARY_DIR}/cli/test-sfz/test-guitar.sfz")
   set_tests_properties(app.smoke_sfz PROPERTIES
     FIXTURES_REQUIRED cli_sfz
@@ -432,9 +433,9 @@ if(TARGET elara)
   # they put it around the app: the CLI tests' SFZ folder, there for this test
   # alone, whose first instrument by name is test-flac.
   if(APPLE)
-    set(_included_sfz "$<TARGET_BUNDLE_CONTENT_DIR:elara>/Resources/sfz")
+    set(_included_sfz "$<TARGET_BUNDLE_CONTENT_DIR:ghostnote>/Resources/sfz")
   else()
-    set(_included_sfz "$<TARGET_FILE_DIR:elara>/../share/elara/sfz")
+    set(_included_sfz "$<TARGET_FILE_DIR:ghostnote>/../share/ghostnote/sfz")
   endif()
   add_test(NAME app.included_guitar_sfz_put
     COMMAND "${CMAKE_COMMAND}" "-DFROM=${CMAKE_CURRENT_BINARY_DIR}/cli/test-sfz"
@@ -449,7 +450,7 @@ if(TARGET elara)
   set_tests_properties(app.included_guitar_sfz_remove PROPERTIES
     FIXTURES_CLEANUP app_included_guitar_sfz)
   add_test(NAME app.smoke_included_guitar_sfz
-    COMMAND elara --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp"
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp"
       --included-guitar-sfz)
   set_tests_properties(app.smoke_included_guitar_sfz PROPERTIES
     FIXTURES_REQUIRED app_included_guitar_sfz
@@ -457,20 +458,20 @@ if(TARGET elara)
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     TIMEOUT 60
     PASS_REGULAR_EXPRESSION "sfz: guitars test-flac, basses none[\r\n]+sounds: test-flac[\r\n]+(.*[\r\n]+)?smoke-test: ok")
-  add_test(NAME app.included_guitar_sfz_none COMMAND elara --included-guitar-sfz)
+  add_test(NAME app.included_guitar_sfz_none COMMAND ghostnote --included-guitar-sfz)
   set_tests_properties(app.included_guitar_sfz_none PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
-    PASS_REGULAR_EXPRESSION "no guitar SFZ instrument comes with this build of Elara")
+    PASS_REGULAR_EXPRESSION "no guitar SFZ instrument comes with this build of Ghostnote")
 
   # A song of several pages: the notes typed on the first page leave the others
   # as they were, so those keep their textures instead of being painted again.
-  set(ELARA_APP_LONG_SONG "${CMAKE_CURRENT_BINARY_DIR}/app-long-song.elara")
+  set(GHOSTNOTE_APP_LONG_SONG "${CMAKE_CURRENT_BINARY_DIR}/app-long-song.ghost")
   add_test(NAME app.make_long_song
-    COMMAND elara-cli edit --out "${ELARA_APP_LONG_SONG}" "add-track electric-guitar"
+    COMMAND ghostnote-cli edit --out "${GHOSTNOTE_APP_LONG_SONG}" "add-track electric-guitar"
       "append-measures 160")
   set_tests_properties(app.make_long_song PROPERTIES FIXTURES_SETUP app_long_song)
-  add_test(NAME app.smoke_keeps_pages COMMAND elara --smoke-test "${ELARA_APP_LONG_SONG}")
+  add_test(NAME app.smoke_keeps_pages COMMAND ghostnote --smoke-test "${GHOSTNOTE_APP_LONG_SONG}")
   set_tests_properties(app.smoke_keeps_pages PROPERTIES
     FIXTURES_REQUIRED app_long_song
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
@@ -480,8 +481,8 @@ if(TARGET elara)
 
   # The UI in Spanish: the catalog compiled into the executable loads and the
   # window loads with it. Every string has a translation in every language.
-  add_test(NAME app.smoke_spanish COMMAND elara --smoke-test --language es)
-  add_test(NAME app.language_unknown COMMAND elara --smoke-test --language xx)
+  add_test(NAME app.smoke_spanish COMMAND ghostnote --smoke-test --language es)
+  add_test(NAME app.language_unknown COMMAND ghostnote --smoke-test --language xx)
   set_tests_properties(app.smoke_spanish app.language_unknown PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"

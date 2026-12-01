@@ -71,15 +71,15 @@ one that replaces them.
 | [0063](0063-section-marks.md) | Section marks in the score | Accepted |
 | [0064](0064-app-icon.md) | The app icon | Accepted |
 | [0065](0065-installers.md) | Installers | Accepted |
-| [0066](0066-sfz-sampler.md) | SFZ instruments through Elara's own sampler | Accepted |
-| [0067](0067-flac-decoder.md) | A FLAC decoder of Elara's own | Accepted |
+| [0066](0066-sfz-sampler.md) | SFZ instruments through Ghostnote's own sampler | Accepted |
+| [0067](0067-flac-decoder.md) | A FLAC decoder of Ghostnote's own | Accepted |
 | [0068](0068-sfz-techniques.md) | Guitar techniques on a library's keyswitches and controllers | Accepted |
 | [0069](0069-included-soundfont.md) | MuseScore General comes with the packages | Accepted |
 | [0070](0070-sfz-legato.md) | Hammer-ons and pull-offs play a library's legato samples | Accepted |
 | [0071](0071-recent-scores.md) | Recent scores | Accepted |
 | [0072](0072-included-guitar-sfz.md) | A clean electric guitar SFZ comes with the packages | Accepted |
 | [0073](0073-grand-staff.md) | A brace and the barlines join a grand staff | Accepted |
-| [0074](0074-pdf-export.md) | PDF export written by Elara | Accepted |
+| [0074](0074-pdf-export.md) | PDF export written by Ghostnote | Accepted |
 | [0075](0075-guitar-pro-keyboards-grand-staff.md) | Guitar Pro 3-5 keyboards on a grand staff | Accepted |
 | [0076](0076-arpeggio-lines.md) | Strums of keyboards are arpeggio lines | Accepted |
 | [0077](0077-techniques-of-strings.md) | Techniques of strings go on fretted staves only | Accepted |
@@ -136,7 +136,7 @@ one that replaces them.
 | [0135](0135-the-command-palette.md) | The command palette | Accepted |
 | [0137](0137-the-window-remembers-its-state.md) | The window remembers its state | Accepted |
 | [0138](0138-releases-are-drafted-from-a-tag.md) | Releases are drafted from a tag | Accepted |
-| [0139](0139-a-song-from-a-newer-elara-says-what-it-may-lose.md) | A song from a newer Elara says what it may lose | Accepted |
+| [0139](0139-a-song-from-a-newer-ghostnote-says-what-it-may-lose.md) | A song from a newer Ghostnote says what it may lose | Accepted |
 | [0144](0144-release-build-flags.md) | The release build optimised as MSVC's own release | Accepted |
 | [0145](0145-what-the-packages-leave-out.md) | What the packages leave out | Accepted |
 | [0146](0146-tracks-share-a-soundfont.md) | Tracks share a SoundFont | Accepted |
@@ -160,7 +160,7 @@ one that replaces them.
 | [0181](0181-the-smoke-test-checks-the-window.md) | The smoke test checks the window | Accepted |
 | [0190](0190-palm-mute-tremolo-and-whammy-marks-read-at-a-glance.md) | Palm mute, tremolo and whammy-bar marks read at a glance | Accepted |
 | [0191](0191-volume-and-pan-changing-during-the-song.md) | Volume and pan changing during the song | Accepted; shown and edited in the app by 0193 |
-| [0192](0192-the-app-asks-github-for-a-newer-elara.md) | The app asks GitHub for a newer Elara | Accepted |
+| [0192](0192-the-app-asks-github-for-a-newer-ghostnote.md) | The app asks GitHub for a newer Ghostnote | Accepted |
 | [0193](0193-volume-and-pan-changes-seen-and-edited-in-the-app.md) | Volume and pan changes seen and edited in the app | Accepted |
 | [0194](0194-guitar-pro-3-to-5-mix-transitions-as-gradual-changes.md) | Guitar Pro 3 to 5 mix transitions as gradual changes | Accepted |
 | [0195](0195-a-speed-trainer-that-changes-the-speed-at-each-pass.md) | A speed trainer that changes the speed at each pass of the loop | Accepted |
@@ -181,7 +181,7 @@ one that replaces them.
 | [0210](0210-export-as-audio-streamed-to-the-file.md) | Export as audio, streamed to the file | Accepted |
 | [0211](0211-each-played-note-knows-where-it-is-written.md) | Each played note knows where it is written | Accepted |
 | [0212](0212-amp-captures-light-by-default-full-on-request.md) | Amp captures: light by default, full on request | Accepted |
-| [0213](0213-elara-cli-cases-as-data.md) | The elara-cli cases are data | Accepted |
+| [0213](0213-ghostnote-cli-cases-as-data.md) | The ghostnote-cli cases are data | Accepted |
 | [0218](0218-the-edit-steps-declared-in-one-table.md) | The edit steps declared in one table | Accepted |
 | [0222](0222-a-quiet-track-runs-no-sound.md) | A track kept quiet by mute or solo runs no sound | Accepted |
 

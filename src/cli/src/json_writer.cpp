@@ -4,7 +4,7 @@
 #include <cmath>
 #include <format>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 std::string jsonEscape(std::string_view text) {
     std::string out;
@@ -144,4 +144,4 @@ JsonWriter& JsonWriter::raw(std::string_view json) {
     return *this;
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

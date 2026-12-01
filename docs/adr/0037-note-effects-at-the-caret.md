@@ -9,7 +9,7 @@ The model holds a rich set of note effects (`NoteEffects`: ties, hammer-ons
 and pull-offs, slides, bends, vibrato, palm mutes, dead and ghost notes, let
 ring, harmonics, accents, staccato), and the importers fill them in. Keyboard
 entry (ADR-0021, ADR-0034, ADR-0035) types notes but cannot add any of them, so
-a tablature written in Elara stays plain. Most effects have several forms (a
+a tablature written in Ghostnote stays plain. Most effects have several forms (a
 bend of any curve, five kinds of harmonic, three slides off a note); typing
 needs one key per effect, not a dialog for each.
 
@@ -48,7 +48,7 @@ the validator would report.
 and at a fret where no partial up to the 16th has a node
 (`naturalHarmonicSemitones`).
 
-**CLI.** `elara-cli edit` gains `effect <name>` with the names `tie`, `legato`,
+**CLI.** `ghostnote-cli edit` gains `effect <name>` with the names `tie`, `legato`,
 `slide`, `bend`, `vibrato`, `palm-mute`, `dead-note`, `let-ring`, `harmonic`,
 `ghost`, `accent` and `staccato`.
 

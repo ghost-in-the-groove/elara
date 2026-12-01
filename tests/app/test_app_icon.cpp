@@ -6,6 +6,7 @@
 #include <QColor>
 #include <QFile>
 #include <QImage>
+#include <QString>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
@@ -14,12 +15,12 @@
 
 namespace {
 
-using elara::app::icnsFile;
-using elara::app::icoFile;
-using elara::app::renderIcon;
+using ghostnote::app::icnsFile;
+using ghostnote::app::icoFile;
+using ghostnote::app::renderIcon;
 
-QByteArray iconSvg() {
-    QFile file(QStringLiteral(ELARA_APP_ICON_SVG));
+QByteArray readSvg(const QString& path) {
+    QFile file(path);
     REQUIRE(file.open(QIODevice::ReadOnly));
     return file.readAll();
 }
@@ -55,14 +56,18 @@ const QByteArray kPngSignature = QByteArray::fromHex("89504e470d0a1a0a");
 } // namespace
 
 TEST_CASE("The app icon is drawn as a rounded tile at any size", "[app][icon]") {
-    const QByteArray svg = iconSvg();
-    for (const int size : {16, 32, 256}) {
-        const QImage icon = renderIcon(svg, size);
-        REQUIRE(icon.width() == size);
-        REQUIRE(icon.height() == size);
-        // The tile's rounded corner leaves the corner clear; its middle is ink.
-        CHECK(icon.pixelColor(0, 0).alpha() == 0);
-        CHECK(icon.pixelColor(size / 2, size / 2).alpha() == 255);
+    // The full drawing and the one for the smallest size (ADR-0226).
+    for (const char* path : {GHOSTNOTE_APP_ICON_SVG, GHOSTNOTE_APP_SMALL_ICON_SVG}) {
+        INFO(path);
+        const QByteArray svg = readSvg(QString::fromUtf8(path));
+        for (const int size : {16, 32, 256}) {
+            const QImage icon = renderIcon(svg, size);
+            REQUIRE(icon.width() == size);
+            REQUIRE(icon.height() == size);
+            // The tile's rounded corner leaves the corner clear; its middle is ink.
+            CHECK(icon.pixelColor(0, 0).alpha() == 0);
+            CHECK(icon.pixelColor(size / 2, size / 2).alpha() == 255);
+        }
     }
     CHECK(renderIcon(QByteArrayLiteral("not an image"), 32).isNull());
 }

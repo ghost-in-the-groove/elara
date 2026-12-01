@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Chord symbols above the staff: names, and diagrams on fretted staves (ADR-0080).
-#include <elara/core/measure.hpp>
-#include <elara/core/shared_value.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tuning.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/shared_value.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tuning.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -23,34 +23,34 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::ChordDiagram;
-using elara::core::ChordSymbol;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::FretPosition;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::SharedOptional;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutSystem;
-using elara::notation::LineItem;
-using elara::notation::Role;
-using elara::notation::roleName;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
-using elara::notation::TextAlign;
-using elara::notation::TextItem;
-using elara::notation::textWidth;
+using ghostnote::core::Beat;
+using ghostnote::core::ChordDiagram;
+using ghostnote::core::ChordSymbol;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::SharedOptional;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::LineItem;
+using ghostnote::notation::Role;
+using ghostnote::notation::roleName;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
+using ghostnote::notation::TextAlign;
+using ghostnote::notation::TextItem;
+using ghostnote::notation::textWidth;
 
 namespace {
 
@@ -59,8 +59,8 @@ constexpr std::int8_t x = ChordDiagram::kMuted;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();

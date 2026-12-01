@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/wav_writer.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -39,7 +39,8 @@ std::uint16_t u16At(const std::vector<std::byte>& bytes, std::size_t offset) {
 
 TEST_CASE("encodeWavPcm16 writes a canonical 44-byte header", "[audio][wav]") {
     const std::vector<float> samples(10, 0.0f);
-    const auto bytes = elara::audio::encodeWavPcm16(samples, {.sampleRate = 44100, .channels = 2});
+    const auto bytes =
+        ghostnote::audio::encodeWavPcm16(samples, {.sampleRate = 44100, .channels = 2});
 
     REQUIRE(bytes.size() == 44 + 10 * 2);
     CHECK(tagAt(bytes, 0) == "RIFF");
@@ -59,7 +60,8 @@ TEST_CASE("encodeWavPcm16 writes a canonical 44-byte header", "[audio][wav]") {
 
 TEST_CASE("encodeWavPcm16 scales and clips samples", "[audio][wav]") {
     const std::vector<float> samples{0.0f, 1.0f, -1.0f, 1.5f, -1.5f};
-    const auto bytes = elara::audio::encodeWavPcm16(samples, {.sampleRate = 48000, .channels = 1});
+    const auto bytes =
+        ghostnote::audio::encodeWavPcm16(samples, {.sampleRate = 48000, .channels = 1});
 
     const auto sampleAt = [&](std::size_t index) {
         return static_cast<std::int16_t>(u16At(bytes, 44 + index * 2));
@@ -77,10 +79,10 @@ TEST_CASE("WavFileWriter writes block by block what encodeWavPcm16 writes at onc
     for (int i = 0; i < 2000; ++i) {
         samples.push_back(static_cast<float>(i % 200) / 100.0f - 1.0f);
     }
-    const elara::audio::WavFormat format{.sampleRate = 48000, .channels = 2};
-    const auto path = std::filesystem::temp_directory_path() / "elara-wav-writer-test.wav";
+    const ghostnote::audio::WavFormat format{.sampleRate = 48000, .channels = 2};
+    const auto path = std::filesystem::temp_directory_path() / "ghostnote-wav-writer-test.wav";
     {
-        auto writer = elara::audio::WavFileWriter::create(path, format, samples.size() / 2);
+        auto writer = ghostnote::audio::WavFileWriter::create(path, format, samples.size() / 2);
         REQUIRE(writer.has_value());
         const std::span<const float> all(samples);
         REQUIRE(writer->write(all.first(6)).has_value());
@@ -93,7 +95,7 @@ TEST_CASE("WavFileWriter writes block by block what encodeWavPcm16 writes at onc
                                 std::istreambuf_iterator<char>());
     file.close();
     std::filesystem::remove(path);
-    const auto expected = elara::audio::encodeWavPcm16(samples, format);
+    const auto expected = ghostnote::audio::encodeWavPcm16(samples, format);
     REQUIRE(raw.size() == expected.size());
     for (std::size_t i = 0; i < raw.size(); ++i) {
         REQUIRE(static_cast<std::byte>(raw[i]) == expected[i]);
@@ -101,10 +103,10 @@ TEST_CASE("WavFileWriter writes block by block what encodeWavPcm16 writes at onc
 }
 
 TEST_CASE("WavFileWriter reports a file shorter or longer than its header says", "[audio][wav]") {
-    const elara::audio::WavFormat format{.sampleRate = 48000, .channels = 1};
-    const auto path = std::filesystem::temp_directory_path() / "elara-wav-writer-short.wav";
+    const ghostnote::audio::WavFormat format{.sampleRate = 48000, .channels = 1};
+    const auto path = std::filesystem::temp_directory_path() / "ghostnote-wav-writer-short.wav";
     {
-        auto writer = elara::audio::WavFileWriter::create(path, format, 10);
+        auto writer = ghostnote::audio::WavFileWriter::create(path, format, 10);
         REQUIRE(writer.has_value());
         const std::vector<float> few(4, 0.0f);
         REQUIRE(writer->write(few).has_value());
@@ -113,5 +115,5 @@ TEST_CASE("WavFileWriter reports a file shorter or longer than its header says",
         CHECK_FALSE(writer->write(many).has_value());
     }
     std::filesystem::remove(path);
-    CHECK_FALSE(elara::audio::WavFileWriter::create(path / "missing" / "x.wav", format, 1));
+    CHECK_FALSE(ghostnote::audio::WavFileWriter::create(path / "missing" / "x.wav", format, 1));
 }

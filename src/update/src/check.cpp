@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/update/check.hpp>
+#include <ghostnote/update/check.hpp>
 
 #include <yyjson.h>
 
@@ -10,7 +10,7 @@
 #include <memory>
 #include <utility>
 
-namespace elara::update {
+namespace ghostnote::update {
 
 namespace {
 
@@ -304,4 +304,4 @@ void Check::answerMain(std::string_view body, std::string_view link) {
     };
 }
 
-} // namespace elara::update
+} // namespace ghostnote::update

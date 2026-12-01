@@ -6,7 +6,7 @@
 ## Context
 
 A staccatissimo is a small wedge over or under a notehead: play the note
-shorter and sharper than a staccato. Elara read MusicXML's `<staccatissimo/>`
+shorter and sharper than a staccato. Ghostnote read MusicXML's `<staccatissimo/>`
 as a plain staccato (ADR-0088), so the wedge came back as a dot and the note
 sounded as long as a staccato one.
 

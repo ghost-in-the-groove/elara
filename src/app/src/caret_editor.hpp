@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-#include <elara/core/effects.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/pitch.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/pitch.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "score_document.hpp"
 #include <QObject>
@@ -20,7 +20,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// What is at the caret of a document, read and edited (ADR-0128): the notes
 /// of its beat, their effects, and the chord, text and lyrics over it.
@@ -34,8 +34,8 @@ namespace elara::app {
 class CaretEditor : public QObject {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(
-        elara::app::ScoreDocument* document READ document WRITE setDocument NOTIFY documentChanged)
+    Q_PROPERTY(ghostnote::app::ScoreDocument* document READ document WRITE setDocument NOTIFY
+                   documentChanged)
     Q_PROPERTY(QString caretStatus READ caretStatus NOTIFY caretChanged)
     Q_PROPERTY(bool caretFretted READ caretFretted NOTIFY caretChanged)
     Q_PROPERTY(int caretEffects READ caretEffects NOTIFY caretChanged)
@@ -223,7 +223,7 @@ public:
     [[nodiscard]] int caretPickStroke() const;
     [[nodiscard]] int caretTremolo() const;
     /// The kinds of the caret's note effects (ADR-0058), numbered as their
-    /// enums in elara_core (0 none): core::SlideIn, core::SlideOut,
+    /// enums in ghostnote_core (0 none): core::SlideIn, core::SlideOut,
     /// core::Vibrato, core::Accent and core::HarmonicKind.
     Q_INVOKABLE void setSlideIn(int kind);
     Q_INVOKABLE void setSlideOut(int kind);
@@ -338,4 +338,4 @@ private:
     QPointer<ScoreDocument> document_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

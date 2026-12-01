@@ -7,7 +7,7 @@
 
 Wind and vocal parts mark where to breathe with a comma over the staff after
 a note; a caesura (two slanted strokes through the top line) marks a short
-break in the music. Elara dropped both:
+break in the music. Ghostnote dropped both:
 
 - MusicXML writes `<breath-mark/>` and `<caesura/>` in the `<articulations>`
   of the note they follow. The importer warned "articulations other than

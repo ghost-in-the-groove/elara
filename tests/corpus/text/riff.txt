@@ -3,7 +3,7 @@ Title: Corpus Riff
 Artist: Ghost in the Groove
 Tabbed by: Ghost in the Groove
 
-A riff written for Elara's tests, released under CC0 1.0.
+A riff written for Ghostnote's tests, released under CC0 1.0.
 Standard tuning, 100 bpm.
 
 ------------------------------------------------------------

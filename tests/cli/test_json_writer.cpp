@@ -7,9 +7,9 @@
 #include <limits>
 #include <string>
 
-using elara::cli::jsonEscape;
-using elara::cli::jsonNumber;
-using elara::cli::JsonWriter;
+using ghostnote::cli::jsonEscape;
+using ghostnote::cli::jsonNumber;
+using ghostnote::cli::JsonWriter;
 
 TEST_CASE("JSON: text is escaped", "[cli][json]") {
     CHECK(jsonEscape("plain") == "plain");

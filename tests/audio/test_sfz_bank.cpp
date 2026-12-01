@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// SFZ instruments played by Elara's sampler (ADR-0066).
-#include <elara/audio/sfz.hpp>
-#include <elara/audio/sfz_bank.hpp>
-#include <elara/audio/sound_bank.hpp>
-#include <elara/audio/wav_writer.hpp>
-#include <elara/core/instrument.hpp>
+// SFZ instruments played by Ghostnote's sampler (ADR-0066).
+#include <ghostnote/audio/sfz.hpp>
+#include <ghostnote/audio/sfz_bank.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include "pitch_detection.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -24,15 +24,15 @@
 #include <vector>
 
 using Catch::Matchers::WithinRel;
-using elara::audio::parseSfz;
-using elara::audio::SfzBank;
-using elara::audio::SfzProgram;
-using elara::audio::Touch;
-using elara::audio::TrackSound;
-using elara::audio::test::keyFrequency;
-using elara::audio::test::pitchOf;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
+using ghostnote::audio::parseSfz;
+using ghostnote::audio::SfzBank;
+using ghostnote::audio::SfzProgram;
+using ghostnote::audio::Touch;
+using ghostnote::audio::TrackSound;
+using ghostnote::audio::test::keyFrequency;
+using ghostnote::audio::test::pitchOf;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
 
 namespace {
 
@@ -89,7 +89,7 @@ void writeSine(const std::filesystem::path& path, double frequency, double secon
         samples[i] = static_cast<float>(
             0.5 * std::sin(2.0 * std::numbers::pi * frequency * static_cast<double>(i) / rate));
     }
-    REQUIRE(elara::audio::writeWavPcm16(path, samples, {.sampleRate = rate, .channels = 1}));
+    REQUIRE(ghostnote::audio::writeWavPcm16(path, samples, {.sampleRate = rate, .channels = 1}));
 }
 
 void writeText(const std::filesystem::path& path, std::string_view text) {
@@ -326,12 +326,12 @@ TEST_CASE("SFZ sampler: notes beyond its voices take the oldest", "[audio][sfz]"
 TEST_CASE("SFZ sampler: percussion tracks play on the other bank", "[audio][sfz]") {
     const auto bank = bankOf("<region> sample=*sine\n");
     CHECK(bank->soundName(kGuitar) == "test");
-    CHECK(bank->soundName(kDrums) == elara::audio::builtinBank()->soundName(kDrums));
+    CHECK(bank->soundName(kDrums) == ghostnote::audio::builtinBank()->soundName(kDrums));
 }
 
 TEST_CASE("SFZ sampler: WAV samples play at their key's pitch, whatever their rate",
           "[audio][sfz]") {
-    const TempFolder folder("elara-sfz-wav-test");
+    const TempFolder folder("ghostnote-sfz-wav-test");
     std::filesystem::create_directories(folder.path / "samples");
     writeSine(folder.path / "samples" / "a3.wav", 220.0, 0.3, 44100);
     writeText(folder.path / "guitar.sfz",
@@ -365,7 +365,7 @@ TEST_CASE("SFZ sampler: WAV samples play at their key's pitch, whatever their ra
 }
 
 TEST_CASE("SFZ sampler: a stereo sample plays its channels averaged, held as one", "[audio][sfz]") {
-    const TempFolder folder("elara-sfz-stereo-test");
+    const TempFolder folder("ghostnote-sfz-stereo-test");
     constexpr std::uint32_t rate = 44100;
     writeSine(folder.path / "mono.wav", 220.0, 0.3, rate);
     // The same sine on the left, silence on the right.
@@ -374,8 +374,8 @@ TEST_CASE("SFZ sampler: a stereo sample plays its channels averaged, held as one
         stereo[i * 2] = static_cast<float>(
             0.5 * std::sin(2.0 * std::numbers::pi * 220.0 * static_cast<double>(i) / rate));
     }
-    REQUIRE(elara::audio::writeWavPcm16(folder.path / "stereo.wav", stereo,
-                                        {.sampleRate = rate, .channels = 2}));
+    REQUIRE(ghostnote::audio::writeWavPcm16(folder.path / "stereo.wav", stereo,
+                                            {.sampleRate = rate, .channels = 2}));
     writeText(folder.path / "guitar.sfz", "<region> sample=mono.wav pitch_keycenter=57 key=57\n"
                                           "<region> sample=stereo.wav pitch_keycenter=59 key=59\n");
     const auto bank = SfzBank::open(folder.path / "guitar.sfz");
@@ -392,7 +392,7 @@ TEST_CASE("SFZ sampler: a stereo sample plays its channels averaged, held as one
 }
 
 TEST_CASE("SFZ sampler: an instrument with no sample read is an error", "[audio][sfz]") {
-    const TempFolder folder("elara-sfz-missing-test");
+    const TempFolder folder("ghostnote-sfz-missing-test");
     writeText(folder.path / "empty.sfz", "<region> sample=nothing.wav\n");
     const auto bank = SfzBank::open(folder.path / "empty.sfz");
     REQUIRE_FALSE(bank.has_value());
@@ -428,10 +428,10 @@ TEST_CASE("SFZ sampler: controllers at their set values move a region", "[audio]
 
 TEST_CASE("SFZ sampler: an instrument for guitars or basses leaves the other tracks",
           "[audio][sfz]") {
-    using elara::audio::SfzTracks;
+    using ghostnote::audio::SfzTracks;
     const Instrument bass{.name = "Bass", .kind = InstrumentKind::Fretted, .midiProgram = 33};
     const Instrument piano{.name = "Piano", .kind = InstrumentKind::Keyboard, .midiProgram = 0};
-    const auto builtin = elara::audio::builtinBank();
+    const auto builtin = ghostnote::audio::builtinBank();
     const auto pitched = bankOf("<region> sample=*sine\n");
     CHECK(pitched->tracks() == SfzTracks::Pitched);
     CHECK(pitched->soundName(piano) == "test");
@@ -450,9 +450,9 @@ TEST_CASE("SFZ sampler: an instrument for guitars or basses leaves the other tra
     CHECK(both->soundName(piano) == builtin->soundName(piano));
     CHECK(both->soundName(kDrums) == builtin->soundName(kDrums));
 
-    CHECK(elara::audio::sfzTracksName(SfzTracks::Basses) == "basses");
-    CHECK(elara::audio::sfzTracksFromName("guitars") == SfzTracks::Guitars);
-    CHECK_FALSE(elara::audio::sfzTracksFromName("drums").has_value());
+    CHECK(ghostnote::audio::sfzTracksName(SfzTracks::Basses) == "basses");
+    CHECK(ghostnote::audio::sfzTracksFromName("guitars") == SfzTracks::Guitars);
+    CHECK_FALSE(ghostnote::audio::sfzTracksFromName("drums").has_value());
 }
 
 namespace {
@@ -486,7 +486,7 @@ TEST_CASE("SFZ sampler: a palm mute plays the library's palm-mute keyswitch, for
     const auto reference = bankOf("<region> sample=*sine\n")->sound(kGuitar, kRate);
     const double open = tailOf(*reference, 52, Touch::Normal);
     const auto sound = bank->sound(kGuitar, kRate);
-    // The library's samples play the palm mute: Elara does not damp it too.
+    // The library's samples play the palm mute: Ghostnote does not damp it too.
     CHECK(tailOf(*sound, 52, Touch::PalmMute) > 0.5 * open);
     // The track stays on its keyswitch: the next plain note sustains.
     CHECK(tailOf(*sound, 52, Touch::Normal) == 0.0);
@@ -621,8 +621,8 @@ TEST_CASE("SFZ sampler: a picked note on a fretted track is never legato", "[aud
 
 TEST_CASE("SFZ sampler: overdriven and distortion guitars play through a drive",
           "[audio][sfz][drive]") {
-    using elara::audio::DriveKind;
-    using elara::audio::SfzTracks;
+    using ghostnote::audio::DriveKind;
+    using ghostnote::audio::SfzTracks;
     const Instrument overdriven{.name = "Lead", .kind = InstrumentKind::Fretted, .midiProgram = 29};
     const Instrument distortion{
         .name = "Rhythm", .kind = InstrumentKind::Fretted, .midiProgram = 30};
@@ -671,7 +671,7 @@ TEST_CASE("SFZ sampler: overdriven and distortion guitars play through a drive",
     CHECK(play(**crunch, distortion, 4800) == clean);
 
     // A track the library leaves keeps the other bank's sound.
-    const auto basses = bank->with(elara::audio::builtinBank(), SfzTracks::Basses);
+    const auto basses = bank->with(ghostnote::audio::builtinBank(), SfzTracks::Basses);
     CHECK_FALSE(basses->drives(distortion).has_value());
-    CHECK(basses->soundName(distortion) == elara::audio::builtinBank()->soundName(distortion));
+    CHECK(basses->soundName(distortion) == ghostnote::audio::builtinBank()->soundName(distortion));
 }

@@ -26,7 +26,7 @@
 #include <cerrno>
 #endif
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 namespace {
 
@@ -312,4 +312,4 @@ std::string displayPath(const std::filesystem::path& path) {
     return {reinterpret_cast<const char*>(text.data()), text.size()};
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

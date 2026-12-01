@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -297,4 +297,4 @@ void DocumentSet::updateUnsaved() {
     }
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

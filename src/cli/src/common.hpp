@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Shared plumbing for elara-cli subcommands.
+// Shared plumbing for ghostnote-cli subcommands.
 #pragma once
 
-#include <elara/core/song.hpp>
-#include <elara/core/tuning.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include "json_writer.hpp"
 
@@ -17,7 +17,7 @@ namespace CLI {
 class App;
 }
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 inline constexpr int kExitOk = 0;
 inline constexpr int kExitError = 1;
@@ -31,16 +31,16 @@ struct Context {
 };
 
 /// The directory holding the running executable (empty if the system will not
-/// say). Files shipped with Elara, such as fonts/, sit next to it.
+/// say). Files shipped with Ghostnote, such as fonts/, sit next to it.
 [[nodiscard]] std::filesystem::path executableDirectory();
 
 /// A path as UTF-8 text, whatever the system's code page.
 [[nodiscard]] std::string utf8(const std::filesystem::path& path);
 
-/// The SMuFL metadata of the music font shipped next to elara-cli.
+/// The SMuFL metadata of the music font shipped next to ghostnote-cli.
 [[nodiscard]] std::filesystem::path defaultFontMetadata();
 
-/// A song from a .elara file or any file `import` reads; the error says why not.
+/// A song from a .ghost file or any file `import` reads; the error says why not.
 [[nodiscard]] std::expected<core::Song, std::string> openSong(const std::filesystem::path& path);
 
 /// A --tuning value: a preset name ("guitar", "bass-5") or open strings
@@ -64,4 +64,4 @@ void addTheoryCommands(CLI::App& app, Context& context);
 void addPedalCommands(CLI::App& app, Context& context);
 void addUpdateCommands(CLI::App& app, Context& context);
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

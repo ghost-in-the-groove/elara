@@ -71,7 +71,7 @@ end, as an export does.
 - `TimeSignature::isCompound()` and `pulseLength()` are now the one place that
   decides how a meter is counted; validation's rests and notation's beams use
   them.
-- `elara-cli sequence`, `render-audio` and `play` take `--speed PERCENT` and
+- `ghostnote-cli sequence`, `render-audio` and `play` take `--speed PERCENT` and
   `--metronome`; `sequence --count-in-at SECONDS` prints a count-in, and
   `play` takes `--count-in` and `--loop FROM TO`. The player's count-in and
   loop are checked by unit tests that render it block by block.

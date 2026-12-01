@@ -9,7 +9,7 @@
 
 #include <memory>
 
-using elara::app::whenDone;
+using ghostnote::app::whenDone;
 
 namespace {
 

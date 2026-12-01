@@ -2,7 +2,7 @@
 // A foot pedal in the window (ADR-0199): each action learned from one press
 // of the pedal, then asked for once per press; no MIDI input is opened until
 // one is chosen.
-#include <elara/audio/pedal.hpp>
+#include <ghostnote/audio/pedal.hpp>
 
 #include "pedal_controller.hpp"
 #include <QObject>
@@ -15,7 +15,7 @@
 
 namespace {
 
-using elara::audio::MidiMessage;
+using ghostnote::audio::MidiMessage;
 
 // Each message of `messages` received from the pedal.
 void press(PedalController& pedal, std::initializer_list<const char*> messages) {

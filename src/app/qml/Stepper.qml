@@ -3,7 +3,7 @@
 // more at the right, the value between them.
 import QtQuick
 import QtQuick.Templates as T
-import Elara.App
+import Ghostnote.App
 
 T.SpinBox {
     id: root

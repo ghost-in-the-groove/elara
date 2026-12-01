@@ -15,8 +15,8 @@ The audio thread must not build any of this: it may not allocate or lock
 
 ## Decision
 
-**Where.** `elara_audio` holds the sequencer, as `docs/architecture.md`
-planned: it is plain C++ over `elara_core`, testable without a sound card.
+**Where.** `ghostnote_audio` holds the sequencer, as `docs/architecture.md`
+planned: it is plain C++ over `ghostnote_core`, testable without a sound card.
 `audio::Sequence` is built from a `core::Song` in one call and never changes
 afterwards.
 
@@ -54,7 +54,7 @@ audio thread only reads it, walking `events()` from `eventAt()`. How the
 handover works (an atomic pointer swap) is decided with the synthesizer
 integration.
 
-**Headless.** `elara-cli sequence FILE [--notes] [--events]` prints the play
+**Headless.** `ghostnote-cli sequence FILE [--notes] [--events]` prints the play
 order with times, and the notes and events as played, in text or `--json`
 (ADR-0003).
 
@@ -63,8 +63,8 @@ order with times, and the notes and events as played, in text or `--json`
 - Tests check playback order and timing without listening: unit tests for the
   sequence and CLI cases on corpus files with repeats and endings.
 - The MIDI export still writes the measures as written (ADR-0016); writing them
-  as played needs the unrolling in `elara_io`, which may not use
-  `elara_audio`, so the play order would move to the core first.
+  as played needs the unrolling in `ghostnote_io`, which may not use
+  `ghostnote_audio`, so the play order would move to the core first.
 - Building a sequence for the 500-measure benchmark song takes milliseconds
   (`docs/performance.md`), so it is rebuilt whole after an edit rather than
   patched.

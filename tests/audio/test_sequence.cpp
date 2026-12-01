@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The sequencer: a song as it is played, in seconds (ADR-0017).
-#include <elara/audio/sequence.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -17,40 +17,40 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::EventKind;
-using elara::audio::NoteEvent;
-using elara::audio::PlayedMeasure;
-using elara::audio::PlayedNote;
-using elara::audio::Sequence;
-using elara::audio::Touch;
-using elara::core::Accent;
-using elara::core::Beat;
-using elara::core::BendCurve;
-using elara::core::Duration;
-using elara::core::Dynamic;
-using elara::core::Fermata;
-using elara::core::Fraction;
-using elara::core::HarmonicKind;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Ornament;
-using elara::core::Pedal;
-using elara::core::Pitch;
-using elara::core::SlideIn;
-using elara::core::SlideOut;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Tempo;
-using elara::core::TempoChange;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::TrackMix;
-using elara::core::Trill;
-using elara::core::TripletFeel;
-using elara::core::Tuning;
-using elara::core::Vibrato;
+using ghostnote::audio::EventKind;
+using ghostnote::audio::NoteEvent;
+using ghostnote::audio::PlayedMeasure;
+using ghostnote::audio::PlayedNote;
+using ghostnote::audio::Sequence;
+using ghostnote::audio::Touch;
+using ghostnote::core::Accent;
+using ghostnote::core::Beat;
+using ghostnote::core::BendCurve;
+using ghostnote::core::Duration;
+using ghostnote::core::Dynamic;
+using ghostnote::core::Fermata;
+using ghostnote::core::Fraction;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Ornament;
+using ghostnote::core::Pedal;
+using ghostnote::core::Pitch;
+using ghostnote::core::SlideIn;
+using ghostnote::core::SlideOut;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Tempo;
+using ghostnote::core::TempoChange;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::TrackMix;
+using ghostnote::core::Trill;
+using ghostnote::core::TripletFeel;
+using ghostnote::core::Tuning;
+using ghostnote::core::Vibrato;
 
 namespace {
 
@@ -83,7 +83,7 @@ std::vector<Beat>& voice(Song& song, std::size_t measure, std::size_t v = 0) {
 Song guitarSong(std::size_t measures) {
     Song song;
     song.addTrack(Track("Guitar", Instrument{.name = "Guitar", .kind = InstrumentKind::Fretted},
-                        {Staff(elara::core::Clef::Treble8vb, Tuning::preset("guitar"))}));
+                        {Staff(ghostnote::core::Clef::Treble8vb, Tuning::preset("guitar"))}));
     song.appendMeasures(measures);
     return song;
 }
@@ -286,7 +286,7 @@ TEST_CASE("Sequence: every played note knows where it is written", "[audio][sequ
     // A measure repeat plays the notes written in the measure it repeats.
     Song simile = pianoSong(2);
     voice(simile, 0) = {beat(NoteValue::Whole, {note(60)})};
-    simile.track(0).staff(0).measure(1).repeat = elara::core::MeasureRepeat::One;
+    simile.track(0).staff(0).measure(1).repeat = ghostnote::core::MeasureRepeat::One;
     const Sequence repeated(simile);
     REQUIRE(writtenOrder(repeated) == std::vector<std::size_t>{0, 1});
     CHECK(places(repeated) == std::vector<std::string>{"0 0.0.0", "1 0.0.0"});
@@ -298,9 +298,9 @@ TEST_CASE("Sequence: every played note knows where it is written", "[audio][sequ
     trilled.effects.trill = Trill{.semitones = 1, .speed = NoteValue::Eighth};
     Beat graced = beat(NoteValue::Quarter, {note(60)});
     graced.graces = {
-        elara::core::Grace{.duration = Duration(NoteValue::Sixteenth), .notes = {note(67)}},
-        elara::core::Grace{.duration = Duration(NoteValue::Sixteenth),
-                           .notes = {note(65), note(69)}}};
+        ghostnote::core::Grace{.duration = Duration(NoteValue::Sixteenth), .notes = {note(67)}},
+        ghostnote::core::Grace{.duration = Duration(NoteValue::Sixteenth),
+                               .notes = {note(65), note(69)}}};
     voice(ornamented, 0) = {beat(NoteValue::Half, {trilled}), beat(NoteValue::Quarter, {note(72)}),
                             graced};
     const Sequence trill(ornamented);
@@ -314,7 +314,7 @@ TEST_CASE("Sequence: every played note knows where it is written", "[audio][sequ
     Song guitar = guitarSong(1);
     voice(guitar, 0) = {beat(
         NoteValue::Whole, {fretted(guitar, 4, 2), fretted(guitar, 6, 0), fretted(guitar, 5, 2)})};
-    voice(guitar, 0)[0].effects.strum = elara::core::Strum::Down;
+    voice(guitar, 0)[0].effects.strum = ghostnote::core::Strum::Down;
     CHECK(places(Sequence(guitar)) ==
           std::vector<std::string>{"0 0.0.1 string 6", "0 0.0.2 string 5", "0 0.0.0 string 4"});
 }
@@ -649,9 +649,9 @@ TEST_CASE("Sequence: a breath mark or a caesura takes a little off the end of it
     voice(song, 0) = {beat(NoteValue::Quarter, {note(60)}), beat(NoteValue::Eighth, {note(62)}),
                       beat(NoteValue::Eighth, {note(64)}), beat(NoteValue::Half, {note(65)})};
     auto& beats = voice(song, 0);
-    beats[0].effects.breath = elara::core::Breath::Comma;
-    beats[1].effects.breath = elara::core::Breath::Caesura;
-    beats[3].effects.breath = elara::core::Breath::Caesura;
+    beats[0].effects.breath = ghostnote::core::Breath::Comma;
+    beats[1].effects.breath = ghostnote::core::Breath::Caesura;
+    beats[3].effects.breath = ghostnote::core::Breath::Caesura;
     const Sequence sequence(song);
     REQUIRE(sequence.notes().size() == 4);
     const auto length = [&](std::size_t i) {
@@ -1050,8 +1050,8 @@ std::vector<Click> clicksOf(const Sequence& sequence) {
     return result;
 }
 
-constexpr int kHigh = elara::audio::kMetronomeAccentKey;
-constexpr int kLow = elara::audio::kMetronomeKey;
+constexpr int kHigh = ghostnote::audio::kMetronomeAccentKey;
+constexpr int kLow = ghostnote::audio::kMetronomeKey;
 
 } // namespace
 
@@ -1070,9 +1070,9 @@ TEST_CASE("Sequence: a slower or faster speed scales every tempo", "[audio][sequ
     CHECK(Sequence(song).speed() == 1.0);
 
     SECTION("from a quarter of the tempo to twice it") {
-        CHECK(Sequence(song, {.speed = 0.1}).speed() == elara::audio::kMinSpeed);
+        CHECK(Sequence(song, {.speed = 0.1}).speed() == ghostnote::audio::kMinSpeed);
         CHECK_THAT(Sequence(song, {.speed = 0.1}).duration(), WithinAbs(16.0, kEpsilon));
-        CHECK(Sequence(song, {.speed = 5.0}).speed() == elara::audio::kMaxSpeed);
+        CHECK(Sequence(song, {.speed = 5.0}).speed() == ghostnote::audio::kMaxSpeed);
         CHECK(Sequence(song, {.speed = std::nan("")}).speed() == 1.0);
     }
     SECTION("effects timed in seconds keep their pace") {
@@ -1162,7 +1162,7 @@ TEST_CASE("Sequence: a count-in is a measure of beats at the tempo where playbac
         TempoChange{.offset = Fraction(1, 2), .tempo = Tempo(60.0)});
     const Sequence sequence(song);
     const auto countIn = [](const Sequence& played, double seconds) {
-        const elara::audio::CountIn result = played.countInAt(seconds);
+        const ghostnote::audio::CountIn result = played.countInAt(seconds);
         return std::pair(result.clicks, result.interval);
     };
     using Expected = std::pair<int, double>;
@@ -1186,33 +1186,33 @@ TEST_CASE("Sequence: playback keeps its place in the music when the timing chang
     const Sequence half(song, {.speed = 0.5});
 
     SECTION("another speed: the same point of the same measure") {
-        CHECK_THAT(elara::audio::carriedPosition(full, 3.0, half), WithinAbs(6.0, kEpsilon));
-        CHECK_THAT(elara::audio::carriedPosition(half, 6.0, full), WithinAbs(3.0, kEpsilon));
-        CHECK_THAT(elara::audio::carriedPosition(full, 0.0, half), WithinAbs(0.0, kEpsilon));
-        CHECK_THAT(elara::audio::carriedPosition(full, 4.0, half), WithinAbs(8.0, kEpsilon));
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 3.0, half), WithinAbs(6.0, kEpsilon));
+        CHECK_THAT(ghostnote::audio::carriedPosition(half, 6.0, full), WithinAbs(3.0, kEpsilon));
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 0.0, half), WithinAbs(0.0, kEpsilon));
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 4.0, half), WithinAbs(8.0, kEpsilon));
     }
     SECTION("the same timing: exactly the same time") {
         Song edited = song;
         voice(edited, 1) = {beat(NoteValue::Whole, {note(64)})};
-        CHECK(elara::audio::carriedPosition(full, 2.7, Sequence(edited)) == 2.7);
+        CHECK(ghostnote::audio::carriedPosition(full, 2.7, Sequence(edited)) == 2.7);
     }
     SECTION("a tempo edit: the same point of the same measure") {
         Song faster = song;
         faster.measureHeader(1).tempoChanges.push_back(TempoChange{.tempo = Tempo(240.0)});
         const Sequence edited(faster);
-        CHECK_THAT(elara::audio::carriedPosition(full, 3.0, edited), WithinAbs(2.5, kEpsilon));
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 3.0, edited), WithinAbs(2.5, kEpsilon));
     }
     SECTION("at or past the end: the end") {
-        CHECK_THAT(elara::audio::carriedPosition(full, 6.0, half), WithinAbs(12.0, kEpsilon));
-        CHECK_THAT(elara::audio::carriedPosition(full, 99.0, half), WithinAbs(12.0, kEpsilon));
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 6.0, half), WithinAbs(12.0, kEpsilon));
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 99.0, half), WithinAbs(12.0, kEpsilon));
     }
     SECTION("other measures: the same time, inside the new song") {
         Song longer = song;
         longer.appendMeasures(1);
-        CHECK_THAT(elara::audio::carriedPosition(full, 3.0, Sequence(longer)),
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 3.0, Sequence(longer)),
                    WithinAbs(3.0, kEpsilon));
         Song shorter = pianoSong(1);
-        CHECK_THAT(elara::audio::carriedPosition(full, 5.0, Sequence(shorter)),
+        CHECK_THAT(ghostnote::audio::carriedPosition(full, 5.0, Sequence(shorter)),
                    WithinAbs(2.0, kEpsilon));
     }
 }
@@ -1238,8 +1238,8 @@ TEST_CASE("Sequence: a strum strikes a chord string by string", "[audio][sequenc
     };
     voice(song, 0) = {beat(NoteValue::Quarter, chord()), beat(NoteValue::Quarter, chord()),
                       beat(NoteValue::Half, chord())};
-    voice(song, 0)[0].effects.strum = elara::core::Strum::Down;
-    voice(song, 0)[1].effects.strum = elara::core::Strum::Up;
+    voice(song, 0)[0].effects.strum = ghostnote::core::Strum::Down;
+    voice(song, 0)[1].effects.strum = ghostnote::core::Strum::Up;
     const Sequence sequence(song);
 
     // Down from the lowest string, up from the highest, 10 ms apart; listed
@@ -1265,7 +1265,7 @@ TEST_CASE("Sequence: a strum strikes a chord string by string", "[audio][sequenc
             six.push_back(fretted(fast, string, 0));
         }
         voice(fast, 0) = {beat(NoteValue::ThirtySecond, six)}; // 1/16 s
-        voice(fast, 0)[0].effects.strum = elara::core::Strum::Down;
+        voice(fast, 0)[0].effects.strum = ghostnote::core::Strum::Down;
         std::vector<double> starts;
         const Sequence strummed(fast);
         for (const PlayedNote& played : strummed.notes()) {
@@ -1341,9 +1341,9 @@ TEST_CASE("Sequence: tremolo picking strikes a note again and again at its speed
 // ADR-0191: a track's mix changes are played every time their measure is.
 TEST_CASE("Sequence: mix changes become points in time, every time their measure plays",
           "[audio][sequence][mix]") {
-    using elara::audio::MixPoint;
-    using elara::audio::mixValueAt;
-    using elara::core::MixParameter;
+    using ghostnote::audio::MixPoint;
+    using ghostnote::audio::mixValueAt;
+    using ghostnote::core::MixParameter;
     Song s;
     s.addTrack(Track("Organ", Instrument{.kind = InstrumentKind::Keyboard}, {Staff{}}));
     s.addTrack(Track("Bass", Instrument{.kind = InstrumentKind::Fretted}, {Staff{}}));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/edit_session.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/transpose.hpp>
+#include <ghostnote/core/edit_session.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/transpose.hpp>
 
 #include <algorithm>
 #include <exception>
@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 void EditSession::start(std::size_t track) noexcept {
     caret_ = Caret{.track = track};
@@ -254,4 +254,4 @@ void EditSession::followBeat(const Song& song) {
     }
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

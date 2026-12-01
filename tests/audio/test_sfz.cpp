@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SFZ instruments as text (ADR-0066).
-#include <elara/audio/sfz.hpp>
+#include <ghostnote/audio/sfz.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -13,13 +13,13 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::parseSfz;
-using elara::audio::SfzCcRange;
-using elara::audio::SfzIncludeReader;
-using elara::audio::sfzKey;
-using elara::audio::SfzLoopMode;
-using elara::audio::SfzProgram;
-using elara::audio::SfzTrigger;
+using ghostnote::audio::parseSfz;
+using ghostnote::audio::SfzCcRange;
+using ghostnote::audio::SfzIncludeReader;
+using ghostnote::audio::sfzKey;
+using ghostnote::audio::SfzLoopMode;
+using ghostnote::audio::SfzProgram;
+using ghostnote::audio::SfzTrigger;
 
 namespace {
 
@@ -210,7 +210,7 @@ TEST_CASE("SFZ: envelope, loop, round robin, triggers, groups and keyswitches", 
     CHECK(program.unknownOpcodes.empty());
 }
 
-TEST_CASE("SFZ: opcodes Elara does not play are listed once, by kind", "[audio][sfz]") {
+TEST_CASE("SFZ: opcodes Ghostnote does not play are listed once, by kind", "[audio][sfz]") {
     const SfzProgram program = parse(R"(
 <control> label_cc70=Muting
 <curve> curve_index=1 v000=0 v127=1
@@ -231,8 +231,8 @@ TEST_CASE("SFZ: regions without a sample are left out", "[audio][sfz]") {
 }
 
 TEST_CASE("SFZ: controllers move amplitude, volume, tune and the envelope", "[audio][sfz]") {
-    using elara::audio::SfzCcModulation;
-    using elara::audio::SfzTarget;
+    using ghostnote::audio::SfzCcModulation;
+    using ghostnote::audio::SfzTarget;
     const SfzProgram program = parse(
         "<region> sample=a.wav amplitude_oncc100=100 amplitude_cc27=50 ampeg_releasecc27=0.5 "
         "ampeg_sustain_oncc70=-100 tune_cc1=100 volume_oncc7=-6 gain_cc7=-3 sw_label=Twang\n");

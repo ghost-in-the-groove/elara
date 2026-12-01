@@ -22,7 +22,7 @@
 #include <memory>
 #include <optional>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 struct StartupOptions {
     QUrl file;                ///< opened by the window as it loads: the first of files
@@ -187,4 +187,4 @@ private:
     std::optional<bool> saved_;            ///< what ScoreDocument::saveFinished() last said
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

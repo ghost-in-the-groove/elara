@@ -4,7 +4,7 @@
 // "danger" takes something away, and a plain one does anything else.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 AbstractButton {
     id: root

@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # The same vcpkg and cache as ci.yml's linux job: the packages are not
-      # instrumented, only Elara's own code is.
+      # instrumented, only Ghostnote's own code is.
       - uses: ./.github/actions/toolchain
         with:
           ccache: "true"
@@ -58,7 +58,7 @@ jobs:
           restore-keys: ccache-sanitize-
 
       - name: Build and test with sanitizers
-        run: python scripts/elara.py test --preset sanitize
+        run: python scripts/ghostnote.py test --preset sanitize
 
       - name: Save ccache
         if: always() && github.event_name == 'push'

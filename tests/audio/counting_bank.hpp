@@ -4,8 +4,8 @@
 // frames they render counted by the General MIDI program of their instrument.
 #pragma once
 
-#include <elara/audio/sound_bank.hpp>
-#include <elara/core/instrument.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <array>
 #include <atomic>
@@ -15,7 +15,7 @@
 #include <string>
 #include <utility>
 
-namespace elara::audio::test {
+namespace ghostnote::audio::test {
 
 class CountingBank final : public SoundBank {
 public:
@@ -82,4 +82,4 @@ private:
     mutable std::array<std::atomic<std::size_t>, 128> frames_{};
 };
 
-} // namespace elara::audio::test
+} // namespace ghostnote::audio::test

@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-using elara::app::TrackList;
+using ghostnote::app::TrackList;
 
 namespace {
 

@@ -1,32 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "score_document.hpp"
 
-#include <elara/audio/sequence.hpp>
-#include <elara/core/clipboard.hpp>
-#include <elara/core/commands.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/fretting.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/lyrics.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/parallel.hpp>
-#include <elara/core/retune.hpp>
-#include <elara/core/transpose.hpp>
-#include <elara/io/compression.hpp>
-#include <elara/io/midi.hpp>
-#include <elara/io/musicxml.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/io/open.hpp>
-#include <elara/notation/caret.hpp>
-#include <elara/notation/cursor.hpp>
-#include <elara/notation/font_outlines.hpp>
-#include <elara/notation/layout_marks.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/pdf.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
-#include <elara/notation/staff_size.hpp>
-#include <elara/notation/symbol.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/core/clipboard.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/retune.hpp>
+#include <ghostnote/core/transpose.hpp>
+#include <ghostnote/io/compression.hpp>
+#include <ghostnote/io/midi.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/io/open.hpp>
+#include <ghostnote/notation/caret.hpp>
+#include <ghostnote/notation/cursor.hpp>
+#include <ghostnote/notation/font_outlines.hpp>
+#include <ghostnote/notation/layout_marks.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/pdf.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
+#include <ghostnote/notation/symbol.hpp>
 
 #include "general_midi.hpp"
 #include "mix_changes.hpp"
@@ -60,7 +60,7 @@
 #include <string_view>
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// What a worker hands back: the laid-out pages of a song, or an error.
 struct ScoreLayout {
@@ -420,129 +420,150 @@ ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, boo
     return result;
 }
 
-constexpr char kContext[] = "elara::app::ScoreDocument";
+constexpr char kContext[] = "ghostnote::app::ScoreDocument";
 
 // The names of the instrument presets and of the edits, translated in the
 // context of this class. Unknown ones are shown as the core writes them.
 constexpr std::array kPresetNames{
     Translation{"electric-guitar",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Electric guitar")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Electric guitar")},
     Translation{"distortion-guitar",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Distortion guitar")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Distortion guitar")},
     Translation{"acoustic-guitar",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Acoustic guitar")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Acoustic guitar")},
     Translation{"classical-guitar",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Classical guitar")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Classical guitar")},
     Translation{"seven-string-guitar",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "7-string guitar")},
-    Translation{"electric-bass", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Electric bass")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "7-string guitar")},
+    Translation{"electric-bass",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Electric bass")},
     Translation{"five-string-bass",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "5-string bass")},
-    Translation{"fretless-bass", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Fretless bass")},
-    Translation{"ukulele", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Ukulele")},
-    Translation{"mandolin", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Mandolin")},
-    Translation{"banjo", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Banjo")},
-    Translation{"drum-kit", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Drums")},
-    Translation{"piano", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Piano")},
-    Translation{"voice", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Voice")},
-    Translation{"violin", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Violin")},
-    Translation{"flute", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Flute")},
-    Translation{"trumpet", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Trumpet in B-flat")},
-    Translation{"alto-sax", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Alto saxophone")},
-    Translation{"tenor-sax", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Tenor saxophone")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "5-string bass")},
+    Translation{"fretless-bass",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Fretless bass")},
+    Translation{"ukulele", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Ukulele")},
+    Translation{"mandolin", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Mandolin")},
+    Translation{"banjo", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Banjo")},
+    Translation{"drum-kit", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Drums")},
+    Translation{"piano", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Piano")},
+    Translation{"voice", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Voice")},
+    Translation{"violin", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Violin")},
+    Translation{"flute", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Flute")},
+    Translation{"trumpet", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Trumpet in B-flat")},
+    Translation{"alto-sax", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Alto saxophone")},
+    Translation{"tenor-sax", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Tenor saxophone")},
 };
 
 constexpr std::array kEditNames{
     Translation{"Insert measures",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Insert measures")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Insert measures")},
     Translation{"Remove measures",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Remove measures")},
-    Translation{"Add track", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Add track")},
-    Translation{"Remove track", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Remove track")},
-    Translation{"Edit measure", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Edit measure")},
-    Translation{"Edit song info", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Edit song info")},
-    Translation{"Change tempo", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change tempo")},
-    Translation{"Change mix", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change mix")},
-    Translation{"Change mix changes",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change the mix during the song")},
-    Translation{"Rename track", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Rename track")},
-    Translation{"Change sound", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change sound")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Remove measures")},
+    Translation{"Add track", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Add track")},
+    Translation{"Remove track", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Remove track")},
+    Translation{"Edit measure", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Edit measure")},
+    Translation{"Edit song info",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Edit song info")},
+    Translation{"Change tempo", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change tempo")},
+    Translation{"Change mix", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change mix")},
+    Translation{"Change mix changes", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument",
+                                                        "Change the mix during the song")},
+    Translation{"Rename track", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Rename track")},
+    Translation{"Change sound", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change sound")},
     Translation{"Change navigation marks",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change navigation marks")},
-    Translation{"Change repeats", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change repeats")},
-    Translation{"Change barline", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change barline")},
-    Translation{"Change section", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change section")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change navigation marks")},
+    Translation{"Change repeats",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change repeats")},
+    Translation{"Change barline",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change barline")},
+    Translation{"Change section",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change section")},
     Translation{"Change triplet feel",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change triplet feel")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change triplet feel")},
     Translation{"Change time signature",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change time signature")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change time signature")},
     Translation{"Change key signature",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change key signature")},
-    Translation{"Enter note", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Enter note")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change key signature")},
+    Translation{"Enter note", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Enter note")},
     Translation{"Change duration",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change duration")},
-    Translation{"Delete", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Delete")},
-    Translation{"Delete beat", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Delete beat")},
-    Translation{"Insert rest", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Insert rest")},
-    Translation{"Change pitch", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change pitch")},
-    Translation{"Change tuning", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change tuning")},
-    Translation{"Paste", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Paste")},
-    Translation{"Transpose", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Transpose")},
-    Translation{"Change effect", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change effect")},
-    Translation{"Change bend", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change bend")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change duration")},
+    Translation{"Delete", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Delete")},
+    Translation{"Delete beat", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Delete beat")},
+    Translation{"Insert rest", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Insert rest")},
+    Translation{"Change pitch", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change pitch")},
+    Translation{"Change tuning",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change tuning")},
+    Translation{"Paste", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Paste")},
+    Translation{"Transpose", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Transpose")},
+    Translation{"Change effect",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change effect")},
+    Translation{"Change bend", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change bend")},
     Translation{"Change beat effects",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change beat effects")},
-    Translation{"Change dynamic", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change dynamic")},
-    Translation{"Change slide", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change slide")},
-    Translation{"Change vibrato", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change vibrato")},
-    Translation{"Change accent", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change accent")},
-    Translation{"Change trill", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change trill")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change beat effects")},
+    Translation{"Change dynamic",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change dynamic")},
+    Translation{"Change slide", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change slide")},
+    Translation{"Change vibrato",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change vibrato")},
+    Translation{"Change accent",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change accent")},
+    Translation{"Change trill", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change trill")},
     Translation{"Change ornament",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change ornament")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change ornament")},
     Translation{"Change fingering",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change fingering")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change fingering")},
     Translation{"Change plucking finger",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change plucking finger")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change plucking finger")},
     Translation{"Change harmonic",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change harmonic")},
-    Translation{"Add grace note", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Add grace note")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change harmonic")},
+    Translation{"Add grace note",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Add grace note")},
     Translation{"Remove grace notes",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Remove grace notes")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Remove grace notes")},
     Translation{"Set chord symbol",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Set chord symbol")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Set chord symbol")},
     Translation{"Remove chord symbol",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Remove chord symbol")},
-    Translation{"Set beat text", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Set beat text")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Remove chord symbol")},
+    Translation{"Set beat text",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Set beat text")},
     Translation{"Remove beat text",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Remove beat text")},
-    Translation{"Set lyrics", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Set lyrics")},
-    Translation{"Remove lyrics", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Remove lyrics")},
-    Translation{"Change clef", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Change clef")},
-    Translation{"Repeat measure", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Repeat measure")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Remove beat text")},
+    Translation{"Set lyrics", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Set lyrics")},
+    Translation{"Remove lyrics",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Remove lyrics")},
+    Translation{"Change clef", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Change clef")},
+    Translation{"Repeat measure",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Repeat measure")},
     Translation{"Repeat two measures",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Repeat two measures")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Repeat two measures")},
     Translation{"Write out measure repeat",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Write out measure repeat")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Write out measure repeat")},
 };
 
 // The names of Tuning::presetNames().
 constexpr std::array kTuningNames{
-    Translation{"guitar", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Guitar, standard")},
-    Translation{"guitar-drop-d", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Guitar, drop D")},
+    Translation{"guitar", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Guitar, standard")},
+    Translation{"guitar-drop-d",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Guitar, drop D")},
     Translation{"guitar-half-step-down",
-                QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Guitar, half a step down")},
-    Translation{"guitar-dadgad", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Guitar, DADGAD")},
-    Translation{"guitar-open-g", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Guitar, open G")},
-    Translation{"guitar-open-d", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Guitar, open D")},
-    Translation{"guitar-7", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Seven-string guitar")},
-    Translation{"guitar-8", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Eight-string guitar")},
-    Translation{"bass", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Bass, standard")},
-    Translation{"bass-drop-d", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Bass, drop D")},
-    Translation{"bass-5", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Five-string bass")},
-    Translation{"bass-6", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Six-string bass")},
-    Translation{"ukulele", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Ukulele")},
-    Translation{"mandolin", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Mandolin")},
-    Translation{"banjo", QT_TRANSLATE_NOOP("elara::app::ScoreDocument", "Banjo")},
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Guitar, half a step down")},
+    Translation{"guitar-dadgad",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Guitar, DADGAD")},
+    Translation{"guitar-open-g",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Guitar, open G")},
+    Translation{"guitar-open-d",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Guitar, open D")},
+    Translation{"guitar-7",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Seven-string guitar")},
+    Translation{"guitar-8",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Eight-string guitar")},
+    Translation{"bass", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Bass, standard")},
+    Translation{"bass-drop-d", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Bass, drop D")},
+    Translation{"bass-5", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Five-string bass")},
+    Translation{"bass-6", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Six-string bass")},
+    Translation{"ukulele", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Ukulele")},
+    Translation{"mandolin", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Mandolin")},
+    Translation{"banjo", QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Banjo")},
 };
 
 // The preset menu groups guitars, basses (whose tuning presets start with
@@ -587,20 +608,20 @@ QString trackDetail(const core::Track& track) {
             }
             names << name;
         }
-        QString detail = QCoreApplication::translate("elara::app::ScoreDocument", "%n strings", "",
-                                                     staff.tuning()->stringCount()) +
+        QString detail = QCoreApplication::translate("ghostnote::app::ScoreDocument", "%n strings",
+                                                     "", staff.tuning()->stringCount()) +
                          QStringLiteral(" · ") + names.join(QLatin1Char(' '));
         if (staff.capo() > 0) {
             detail += QStringLiteral(" · ") +
-                      QCoreApplication::translate("elara::app::ScoreDocument", "capo %1")
+                      QCoreApplication::translate("ghostnote::app::ScoreDocument", "capo %1")
                           .arg(staff.capo());
         }
         return detail;
     }
     if (track.instrument().kind == core::InstrumentKind::Percussion) {
-        return QCoreApplication::translate("elara::app::ScoreDocument", "Percussion");
+        return QCoreApplication::translate("ghostnote::app::ScoreDocument", "Percussion");
     }
-    return QCoreApplication::translate("elara::app::ScoreDocument", "%n staves", "",
+    return QCoreApplication::translate("ghostnote::app::ScoreDocument", "%n staves", "",
                                        static_cast<int>(track.staffCount()));
 }
 
@@ -840,7 +861,7 @@ QStringList ScoreDocument::nameFilters() {
             tr("Guitar Pro (*.gp *.gpx *.gp5 *.gp4 *.gp3)"),
             tr("MusicXML (*.musicxml *.xml *.mxl)"),
             tr("MIDI (*.mid *.midi *.smf *.kar)"),
-            tr("Elara (*.elara)"),
+            tr("Ghostnote (*.ghost)"),
             tr("All files (*)")};
 }
 
@@ -1434,7 +1455,7 @@ QVariantList ScoreDocument::tracks() const {
 }
 
 QVariantList ScoreDocument::generalMidiSounds() {
-    return elara::app::generalMidiSounds();
+    return ghostnote::app::generalMidiSounds();
 }
 
 QVariantList ScoreDocument::instrumentPresets() {
@@ -1538,7 +1559,7 @@ QString ScoreDocument::redoName() const {
 
 bool ScoreDocument::savesInPlace() const {
     return source_.isLocalFile() &&
-           source_.toLocalFile().endsWith(QStringLiteral(".elara"), Qt::CaseInsensitive);
+           source_.toLocalFile().endsWith(QStringLiteral(".ghost"), Qt::CaseInsensitive);
 }
 
 void ScoreDocument::newSong(const QString& presetId) {
@@ -2549,8 +2570,8 @@ void ScoreDocument::failLater(void (ScoreDocument::*finished)(const QUrl&, bool)
 
 void ScoreDocument::save(const QUrl& file) {
     QString local = file.isLocalFile() ? file.toLocalFile() : file.toString();
-    if (!local.endsWith(QStringLiteral(".elara"), Qt::CaseInsensitive)) {
-        local += QStringLiteral(".elara");
+    if (!local.endsWith(QStringLiteral(".ghost"), Qt::CaseInsensitive)) {
+        local += QStringLiteral(".ghost");
     }
     if (!document_ || !song_) {
         failLater(&ScoreDocument::saveFinished, local,
@@ -3619,4 +3640,4 @@ void ScoreDocument::transposeSelection(int semitones) {
     }
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

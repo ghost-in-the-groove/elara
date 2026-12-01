@@ -12,10 +12,10 @@
 
 #include <vector>
 
-using elara::app::CommandSearch;
-using elara::app::PaletteCommand;
-using elara::app::PaletteMatch;
-using elara::app::searchCommands;
+using ghostnote::app::CommandSearch;
+using ghostnote::app::PaletteCommand;
+using ghostnote::app::PaletteMatch;
+using ghostnote::app::searchCommands;
 
 namespace {
 

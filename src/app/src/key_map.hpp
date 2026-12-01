@@ -10,7 +10,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// Which keys run which command of the window. Each command is named by an id
 /// that stays from one start and one language to the next ("file.open",
@@ -112,4 +112,4 @@ private:
     QString settingsFile_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

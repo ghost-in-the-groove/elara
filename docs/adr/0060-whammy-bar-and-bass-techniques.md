@@ -26,7 +26,7 @@ mirroring the bend presets for negative cents. A curve that goes both ways is
 technique go through `setBeatEffects()` ("Change beat effects"), each changing
 only its own field.
 
-**CLI.** `elara-cli edit` gains `whammy <dive|dip|pre-dive|return|none>
+**CLI.** `ghostnote-cli edit` gains `whammy <dive|dip|pre-dive|return|none>
 [cents]`, a step (-200 cents) down by default and up for positive cents, and
 `bass <tap|slap|pop|none>`.
 

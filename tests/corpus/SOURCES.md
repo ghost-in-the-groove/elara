@@ -1,7 +1,7 @@
 # Corpus sources
 
 Every file in this directory, who made it, its licence and what it exercises
-(rules: `README.md`). All files so far were made by Elara contributors from
+(rules: `README.md`). All files so far were made by Ghostnote contributors from
 the public format specifications, by hand or by a script kept next to them,
 and are released under CC0 1.0.
 

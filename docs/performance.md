@@ -1,14 +1,14 @@
 # Performance
 
-Elara keeps a small set of micro-benchmarks for its hot paths and reruns them
+Ghostnote keeps a small set of micro-benchmarks for its hot paths and reruns them
 whenever a change touches one. Numbers are recorded here so regressions are
 visible in review.
 
 ## Running
 
 ```
-python scripts/elara.py bench                 # all benchmarks, release preset
-python scripts/elara.py bench -- "[core]"     # only one module (Catch2 filter)
+python scripts/ghostnote.py bench                 # all benchmarks, release preset
+python scripts/ghostnote.py bench -- "[core]"     # only one module (Catch2 filter)
 ```
 
 Benchmarks live in `tests/bench/`, build in the optimised `release` preset and are
@@ -22,7 +22,7 @@ never part of `check` or CI: shared CI runners are too noisy to compare timings.
   standard deviation: a change smaller than it is noise.
 - The same machine drifts between sessions by more than that. When a row looks
   off, build the commit that recorded it in a second worktree and run the old
-  and new `elara_benchmarks` alternately; only that difference is the code's.
+  and new `ghostnote_benchmarks` alternately; only that difference is the code's.
 - The audio thread has a hard budget (one buffer); everything else is judged by
   what a user would notice: opening a large song, editing, scrolling, rendering.
 
@@ -51,8 +51,8 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 | 2026-11-24 | copy the 20-track song; insert a measure at its start; build it | 63 µs, 17 µs, 14.4 ms (11.6 ms, 260 µs, 13.1 ms before, same machine and run) | measures shared between copies until one changes (ADR-0051): a copy counts 10,000 references instead of copying 160k notes, and the staves shift 16-byte handles. The app takes this copy on the interface thread after every edit. Building pays an allocation per measure the first time it changes |
 | 2026-11-23 | write `song.json` of the 20-track song (7.9 MB of JSON) | 42.8 ms | yyjson document, then compact text (ADR-0006) |
 | 2026-11-23 | read that `song.json` back into a song | 35.3 ms | parsing is a small part; most is building the model and parsing pitches and durations |
-| 2026-11-23 | save the 20-track song as a `.elara` file (JSON + deflate) | 70.4 ms | 41 KB: the benchmark song repeats one pattern, real songs compress far less |
-| 2026-11-23 | open that `.elara` file | 51.3 ms | inflate + read; fast enough for open/save. If it ever shows, write tracks in parallel or emit JSON directly |
+| 2026-11-23 | save the 20-track song as a `.ghost` file (JSON + deflate) | 70.4 ms | 41 KB: the benchmark song repeats one pattern, real songs compress far less |
+| 2026-11-23 | open that `.ghost` file | 51.3 ms | inflate + read; fast enough for open/save. If it ever shows, write tracks in parallel or emit JSON directly |
 | 2026-11-23 | import the 20-track song from MusicXML (33 MB, string and fret on every note) | 265 ms | first version; pugixml alone parses the text in about 100 ms |
 | 2026-11-23 | same | 238 ms | each `<note>`'s children found in one pass instead of a dozen `child()` scans; per-measure buffers reused; beats and chords reserved once |
 | 2026-11-23 | same | 118 ms | parts after the first read on all cores (ADR-0007); what is left is mostly the XML parse. The result equals the song built in memory and does not depend on the number of threads |
@@ -115,37 +115,37 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 | 2026-11-25 | one second of 32 voices of the SFZ sampler at 48 kHz; each voice bending a whole step | 16.6 ms; 17.0 ms | first measurement: four-point Hermite interpolation of every frame, each of its four frames checked against the sample's end and its loop; three times the built-in plucked string |
 | 2026-11-25 | same | 10.3 ms; 11.2 to 11.8 ms (16.3 to 17.1 ms; 16.9 to 17.4 ms before, same machine, the two builds run alternately) | inside the sample and its loop the four frames are read in a row; only the frames at the edges take the checks. The output is the same, frame for frame |
 | 2026-11-25 | decode a minute of 16-bit stereo FLAC (libFLAC's default level); the same minute as WAV | 37.6 ms; 17.0 ms | about 1600 times real time (ADR-0067): a library's FLAC samples take about twice as long to read as WAV ones |
-| 2026-11-25 | read the outlines of the glyphs Elara draws from `Bravura.otf` | 0.65 ms | first version (ADR-0074): the CFF charstrings of the glyphs run once; the app does it on its first PDF export |
+| 2026-11-25 | read the outlines of the glyphs Ghostnote draws from `Bravura.otf` | 0.65 ms | first version (ADR-0074): the CFF charstrings of the glyphs run once; the app does it on its first PDF export |
 | 2026-11-25 | write the 21 A4 pages of one 500-measure track (notation and tablature) as PDF; compressed | 60 ms; 89 ms | first version (ADR-0074): every number formatted with `std::format`. 2.1 MB, 0.3 MB compressed |
 | 2026-11-25 | same | 1.7 ms; 4.1 ms (one thread: 8.8 ms; 45 ms) | numbers written with `std::to_chars` straight into the page's content, and each page written and compressed on a core of its own; the document is the same byte for byte. On one thread, zlib at its default level is most of the time left |
 | 2026-11-25 | seconds at the end of the large song | 0.28 ms (1.58 ms before, same machine) | since fermatas (ADR-0085) every beat of every voice was walked to find them, its duration summed on the way: each voice is now looked over for a held beat first, and summing stops at the last one. The sequencer and the MIDI export ask for the same holds measure by measure |
 | 2026-11-25 | lay out notation and tablature of one track on A4 pages, on one thread; all 20 staves, on one thread | 10.7 to 11.0 ms; 152 ms (13.2 ms; 178 ms before; the build before lyrics, run alternately with this one: 10.4 to 10.7 ms; 143 to 150 ms) | each staff writer looked through every beat of its staff for lyrics (ADR-0084) when it was made, and the page layout makes writers for every line: measures without lyrics are now skipped one by one, and the syllables held into a line are found when it is drawn |
-| 2026-11-26 | export a song of 20 tracks, 1500 measures and 240k notes with `elara-cli export`, release build: as MusicXML; as compressed MXL (peak working set) | 158 MB; 121 MB before. Now 114 MB; 113 MB | the parts written on several threads are joined into the document one by one, each let go once copied, and an MXL packs them where they lie without joining them first; the archive is written straight into the result instead of a buffer of its own copied out. The MXL's peak is mostly reading the `.elara` file. The files are the same byte for byte, but the MXL's entries now carry their sizes in their headers instead of after their data. Times unchanged (0.2 s; 0.3 s) |
-| 2026-11-26 | load the same song from its `.elara` file and save it again (`elara-cli edit --in --out`, release build): peak working set | 135 MB before; 125 MB | `song.json` is zipped from yyjson's own buffer instead of a copy of it (10 MB for this song). The file holds the same entries |
-| 2026-11-26 | import a 22.9 MB MusicXML file (20 tracks, 3000 measures) with `elara-cli import`: peak working set; time | 189 MB, 4.4 s before; 167 MB, 4.4 s | the text read from the file, or unpacked from an `.mxl` or Guitar Pro container, is parsed in place (`load_buffer_inplace`), so the XML document holds no copy of it. The song and warnings are the same. Measured with the debug build |
+| 2026-11-26 | export a song of 20 tracks, 1500 measures and 240k notes with `ghostnote-cli export`, release build: as MusicXML; as compressed MXL (peak working set) | 158 MB; 121 MB before. Now 114 MB; 113 MB | the parts written on several threads are joined into the document one by one, each let go once copied, and an MXL packs them where they lie without joining them first; the archive is written straight into the result instead of a buffer of its own copied out. The MXL's peak is mostly reading the `.ghost` file. The files are the same byte for byte, but the MXL's entries now carry their sizes in their headers instead of after their data. Times unchanged (0.2 s; 0.3 s) |
+| 2026-11-26 | load the same song from its `.ghost` file and save it again (`ghostnote-cli edit --in --out`, release build): peak working set | 135 MB before; 125 MB | `song.json` is zipped from yyjson's own buffer instead of a copy of it (10 MB for this song). The file holds the same entries |
+| 2026-11-26 | import a 22.9 MB MusicXML file (20 tracks, 3000 measures) with `ghostnote-cli import`: peak working set; time | 189 MB, 4.4 s before; 167 MB, 4.4 s | the text read from the file, or unpacked from an `.mxl` or Guitar Pro container, is parsed in place (`load_buffer_inplace`), so the XML document holds no copy of it. The song and warnings are the same. Measured with the debug build |
 | 2026-11-26 | one second of a paused player of the large song (20 tracks, built-in synthesizer) once nothing rings, in 512-frame blocks | 412 µs before; 44 µs | paused with no voice sounding, the block is silent and no track's sound runs; what is left is asking each sound whether it rings. A SoundFont's synthesizer, which works through its mixing buffers even with no voice, should save more per track; not measured |
 | 2026-11-26 | with a copy of the large song alive, as the app keeps one for its layout and sequence: remove 100 measures from every track and undo; transpose every track a semitone and undo; edit one measure and undo (the copy taken each run: 66.5 µs of it) | 1.72 ms before; 57.8 ms; 72.0 µs. Now 0.114 ms; 27.6 ms; 66.5 µs | the commands keep the measures they take as the song shared them (`Staff::sharedMeasure()`, `swapMeasure()`) instead of asking for a measure to change, which copied every measure the copy of the song still held. Whether an edit changes the sound is told by comparing only the beats that differ, without copying the two measures |
 | 2026-11-26 | the same without a copy alive: remove 100 measures and undo; edit one measure and undo | 236 µs before; 2.1 µs. Now 48 µs; 0.90 µs | the same: no measure is moved out, copied or compared as a whole |
-| 2026-11-26 | open an SFZ instrument of 64 stereo samples (16-bit WAV, 10 s each at 44.1 kHz: 108 MB of files, 113 MB of samples once mono) with `elara-cli sfz`: peak working set; time | 338 MB, 570 ms before; 177 MB, 310 ms | each task that reads a sample file averages its channels in place as soon as it is decoded, so the stereo of a file is let go before the task reads the next one. Before, every file stayed decoded in stereo until the last was read, and a mono copy was made beside each: three times the samples kept. What is left is the samples kept and the files being read on 24 cores. The samples are the same, sample for sample. Measured with the debug build |
-| 2026-11-26 | transpose every track of a song of 20 tracks, 1500 measures and 240k notes 20 times in a row (`elara-cli edit --in`, release build): peak working set; undo steps kept; time | 1151 MB, 20, 2.3 s before; 404 MB, 5, 1.6 s | the history lets its oldest steps go once they hold more than 256 MiB (ADR-0121); each of these steps keeps every measure it replaced, 49 to 58 MB. The newest step is always kept |
+| 2026-11-26 | open an SFZ instrument of 64 stereo samples (16-bit WAV, 10 s each at 44.1 kHz: 108 MB of files, 113 MB of samples once mono) with `ghostnote-cli sfz`: peak working set; time | 338 MB, 570 ms before; 177 MB, 310 ms | each task that reads a sample file averages its channels in place as soon as it is decoded, so the stereo of a file is let go before the task reads the next one. Before, every file stayed decoded in stereo until the last was read, and a mono copy was made beside each: three times the samples kept. What is left is the samples kept and the files being read on 24 cores. The samples are the same, sample for sample. Measured with the debug build |
+| 2026-11-26 | transpose every track of a song of 20 tracks, 1500 measures and 240k notes 20 times in a row (`ghostnote-cli edit --in`, release build): peak working set; undo steps kept; time | 1151 MB, 20, 2.3 s before; 404 MB, 5, 1.6 s | the history lets its oldest steps go once they hold more than 256 MiB (ADR-0121); each of these steps keeps every measure it replaced, 49 to 58 MB. The newest step is always kept |
 | 2026-11-26 | sequence the large song; the same with every four measures repeated; load its sequence into a player whose sounds are kept | 29.4 ms; 44.3 ms; 3.26 ms before. Now 22.3 ms; 28.9 ms; 2.27 ms | the sequence keeps its events by track, as each track makes them, and the player and the offline renderer read each track's own: the five rounds that merged 20 lists into one, and the pass that split it by track again, are gone. `events()` merges them only for the CLI and the tests |
-| 2026-11-26 | the release build with link-time optimisation (MSVC `/GL`, `/LTCG`, through `ELARA_IPO`): the 72 benchmarks; the size of `elara-cli` | median unchanged (x1.00); importing the large song from MusicXML or GPIF 16 % slower, writing PDF pages 17 to 34 % slower, building a song 40 % faster, sequencing and rendering unchanged; 9.4 MB before, 7.1 MB | not turned on: a quarter smaller but no faster on this toolchain, and slower where it matters most. `cmake --preset release -DELARA_IPO=ON` turns it on to measure GCC and Clang, not measured yet |
+| 2026-11-26 | the release build with link-time optimisation (MSVC `/GL`, `/LTCG`, through `GHOSTNOTE_IPO`): the 72 benchmarks; the size of `ghostnote-cli` | median unchanged (x1.00); importing the large song from MusicXML or GPIF 16 % slower, writing PDF pages 17 to 34 % slower, building a song 40 % faster, sequencing and rendering unchanged; 9.4 MB before, 7.1 MB | not turned on: a quarter smaller but no faster on this toolchain, and slower where it matters most. `cmake --preset release -DGHOSTNOTE_IPO=ON` turns it on to measure GCC and Clang, not measured yet |
 | 2026-11-26 | the model's size on Windows x64 (MSVC), from `bench -- "[memory]"`: its value types; the large song (20 tracks, 500 measures, 80k beats, 160k notes) | Note 48 B, NoteEffects 40 B, BendCurve 24 B, Harmonic 4 B, Beat 144 B, BeatEffects 40 B, Voice 24 B, Measure 104 B; 20.6 MB of tracks, 129 bytes per note | measured with `approximateBytes()` (vectors by capacity, ADR-0121). Small next to what else is held for the same song (its sequence's events, an SFZ library's samples of 100 MB and more, an undo history of up to 256 MiB): no change to how the model is stored (ADR-0129) |
 | 2026-11-26 | the scans for the tempo in force: `Song::tempoAt()` from the start at each of the large song's 500 measures, a tempo change in every one; one track on A4 pages without tempo changes and with one in every measure, every other one gradual | 103 µs for the 500 lookups (0.2 µs each); 2.52 ms and 2.55 ms | no index of tempo or dynamic context: layout carries the tempo along a system and looks it up once per system, the ramp ends and the dynamic before a system stop at the nearest change or struck note, and nothing asks `tempoAt()` for every measure. A score of thousands of measures with a change in each is where to measure again |
 | 2026-11-26 | the geometry pages hold, vectors by capacity: notation and tablature of one track of the large song on A4, and all 20 staves; laying them out again after a one-note edit | 21 pages, 2.9 MB; 126 pages, 34.7 MB; 0.48 ms (1 of 125 systems laid out) and 3.78 ms (2 of 126) | the page cache keeps its systems besides the pages it returns, so the geometry is held twice, and an edit copies every system into new pages. Sharing it needs pages made of references to systems, which changes how the app paints them: not done while one track's pages hold a few MB and relaying them out takes half a millisecond; a full score of this size is where it would pay |
 | 2026-11-27 | find the layout issues of all 20 staves of the large song on A4 pages (126 pages, none found) | 31.2 ms, 0.25 ms a page (57 ms with one sweep per system) | first version (ADR-0150): the boxes of the roles that must not touch, swept from the left in bands two staff spaces high, so that a box of a 20-staff system meets the few at its height instead of every staff's. On one thread; the app will look only at the pages an edit changed |
 | 2026-11-27 | the app's layout issues after an edit: find those of all 20 staves of the large song on A4 pages (126 pages); tell which of those pages a layout left as they were, each compared to the end with the same page laid out again | 20.7 ms, 0.16 ms a page; 1.95 ms, 15 us a page | the layout worker keeps the issues of the pages it laid out last and checks again only the pages that differ (ADR-0150): an edit that changes one page costs about 2.1 ms on the worker instead of 20.7 ms, and nothing on the interface thread but a pointer compared per page |
 | 2026-11-27 | lay out the notation of one 500-measure track on A4 pages, on one thread: as it is; with a second voice a whole step under the first on every beat | 8.1 to 8.8 ms (unchanged); 16.05 ms and 17.15 ms against 15.79 ms and 16.82 ms without the rule, in two runs of each build in turn | two voices on one staff kept apart (ADR-0151): only columns with chords of several voices are looked at, their few chords against each other, nothing allocated. 2 % on the worst case, where every column moves a chord; nothing on one voice |
-| 2026-11-27 | the large song without breaks: copy it; insert a measure at its start; write and read its `song.json`; save and open its `.elara` file | 66 µs; 24 µs; 46.3 ms; 42.7 ms; 75.0 ms; 59.0 ms (77 µs; 19 µs; 46.8 ms; 45.4 ms; 76.3 ms; 55.6 ms on `main`: fastest of three runs of each build, run in turn) | measure layouts (ADR-0152): a scope without breaks is one null pointer, so a song without them copies, saves and opens as before and writes the same bytes; the differences are run-to-run noise |
-| 2026-11-27 | the same with a system break before every measure, in the song's measure layouts and in each of the 20 tracks' | 73 µs; 25 µs; save 83.2 ms; open 57.9 ms; `song.json` 8.2 MB (7.9 without), `.elara` 70 KB (41 KB) | the most breaks a song holds: each scope is one 1 KB vector of two-byte entries, shared by copies; inserting a measure copies the 21 vectors once |
+| 2026-11-27 | the large song without breaks: copy it; insert a measure at its start; write and read its `song.json`; save and open its `.ghost` file | 66 µs; 24 µs; 46.3 ms; 42.7 ms; 75.0 ms; 59.0 ms (77 µs; 19 µs; 46.8 ms; 45.4 ms; 76.3 ms; 55.6 ms on `main`: fastest of three runs of each build, run in turn) | measure layouts (ADR-0152): a scope without breaks is one null pointer, so a song without them copies, saves and opens as before and writes the same bytes; the differences are run-to-run noise |
+| 2026-11-27 | the same with a system break before every measure, in the song's measure layouts and in each of the 20 tracks' | 73 µs; 25 µs; save 83.2 ms; open 57.9 ms; `song.json` 8.2 MB (7.9 without), `.ghost` 70 KB (41 KB) | the most breaks a song holds: each scope is one 1 KB vector of two-byte entries, shared by copies; inserting a measure copies the 21 vectors once |
 | 2026-11-29 | a step of a grip's drag on one track of the large song on A4 pages: copy the song, give one column of measure 250 a quarter staff space more room, lay the copy out with the cache that laid out the step before; laying out again after a change of room alone | 0.67 ms; 0.52 ms (1 of 125 systems laid out) | the app shows each step of a drag without editing the song (ADR-0152): the copy shares every measure but the one the room replaces, so copying it and running the command cost about 0.15 ms, and the layout lane runs only the newest step; letting go makes a song equal to the last step's by value, whose layout reuses every system |
 | 2026-11-29 | the short and long voices of the large song's 20 tracks, as the app finds them after a layout: all of them; again after an edit that takes a beat from one measure, given what was found before | 1.23 ms; 54 µs | the app keeps what it found in every measure the new song shares with the one it checked (ADR-0051), so an edit sums only the measures it replaced; the 54 µs are the walk over 10,000 measure addresses, `validate()` takes 3.4 ms for the whole song |
 | 2026-11-29 | the gaps of short voices the app marks over a page it shows: the first A4 page of all 20 staves of the large song with every voice a beat short (10,000 short voices, 60 on the page) | 27 µs | the worst case: the issues of measures the page does not show are passed over by their index, and each gap on the page costs one free-slot caret band |
 | 2026-11-29 | one second of a chord of six SFZ voices at 48 kHz, clean and through the distortion a distortion guitar's track plays through | 1.87 ms; 3.07 ms | first version (ADR-0203): the clipper and the cabinet run at twice the rate, two `tanh` a frame. 1.2 ms a second for a driven track, 0.12 % of one core; clean tracks are not touched |
 | 2026-11-29 | lay out the notation of one 500-measure track of the large song on A4 pages, on one thread: as it is; with a sound change at the start of every measure | 7.7 ms; 10.2 ms | first version (ADR-0208): each measure of the track's first staff looks for its sound changes with one binary search, which finds none in a song without them; 500 names above the staff cost about 5 µs each. An edit of a sound change lays out again only its measure and the next |
 | 2026-12-01 | what a sequence of the large song holds, from `bench -- "[memory]"` (notes and measures by capacity, events by count): as it is; with every four measures repeated | `PlayedNote` 64 B before and after, `NoteEvent` 32 B; 160k played notes 10.2 MB, 320k events 10.2 MB, 20.5 MB in all; 320k notes and 640k events, 41.0 MB | each played note knows where it is written (ADR-0211): measure, beat, grace, note and string fit in what four 64-bit indices and the 6 bytes after `struck` left, as 32-bit indices, so the link costs a note no memory. Sizes from the `dev` build, which optimisation does not change. Its time, a `repeatSource()` per written note and four more fields per played one, is still to be measured with `bench -- "[audio]"` |
-| 2026-12-01 | import a 2.8 MB text tab with `elara-cli import` (5,000 six-string staves of four measures, 20,000 measures, each with a PM line, chord names and a line of prose): processor time; peak working set | 4.0 s; 115 MiB (opening the same song from `.elara`, with the same report: 1.8 s; 152 MiB) | first version (ADR-0209), one pass over the lines, which stay views into the text; what each column holds is counted once per staff. Time and memory grow in step with the file: 5,000, 10,000, 20,000 and 40,000 measures take 1.2, 2.4, 5.4 and 11.7 s and 40, 65, 115 and 214 MiB (a busier run). Measured with the debug build, the others' builds running |
-| 2026-12-01 | export the large song of Heavy use (20 guitar tracks, 1000 s) with `elara-cli render-audio --out`, built-in synthesizer, release build: one minute of it (`--measures 1 30`) as 16-bit WAV; the same as 32-bit floats; as 20 stems; the whole song (wall, processor; peak working set / private) | 0.52 s, 1.72 s; 0.50 s, 1.73 s; 3.23 s, 3.58 s; 5.53 s, 30.1 s. 68.7 / 63.6 MiB; 68.3 / 63.2; 68.7 / 64.0; 68.5 / 63.8 | first version (ADR-0210): the file is written a second at a time as it renders, so a minute and the whole song peak at the same memory (the debug build: 110 MiB for one minute and for five). A minute renders 115 times faster than real time. The whole song committed 75 MiB on 2026-11-27, when every event dispatched was logged; it is logged now only with `--events`. The stems render one after another, each its track alone on one thread, and each renderer sequences every track: rendering them side by side, or all from one renderer, is where to look when stems are slow. Median of three, with other builds running on the machine |
+| 2026-12-01 | import a 2.8 MB text tab with `ghostnote-cli import` (5,000 six-string staves of four measures, 20,000 measures, each with a PM line, chord names and a line of prose): processor time; peak working set | 4.0 s; 115 MiB (opening the same song from `.ghost`, with the same report: 1.8 s; 152 MiB) | first version (ADR-0209), one pass over the lines, which stay views into the text; what each column holds is counted once per staff. Time and memory grow in step with the file: 5,000, 10,000, 20,000 and 40,000 measures take 1.2, 2.4, 5.4 and 11.7 s and 40, 65, 115 and 214 MiB (a busier run). Measured with the debug build, the others' builds running |
+| 2026-12-01 | export the large song of Heavy use (20 guitar tracks, 1000 s) with `ghostnote-cli render-audio --out`, built-in synthesizer, release build: one minute of it (`--measures 1 30`) as 16-bit WAV; the same as 32-bit floats; as 20 stems; the whole song (wall, processor; peak working set / private) | 0.52 s, 1.72 s; 0.50 s, 1.73 s; 3.23 s, 3.58 s; 5.53 s, 30.1 s. 68.7 / 63.6 MiB; 68.3 / 63.2; 68.7 / 64.0; 68.5 / 63.8 | first version (ADR-0210): the file is written a second at a time as it renders, so a minute and the whole song peak at the same memory (the debug build: 110 MiB for one minute and for five). A minute renders 115 times faster than real time. The whole song committed 75 MiB on 2026-11-27, when every event dispatched was logged; it is logged now only with `--events`. The stems render one after another, each its track alone on one thread, and each renderer sequences every track: rendering them side by side, or all from one renderer, is where to look when stems are slow. Median of three, with other builds running on the machine |
 | 2026-12-01 | one second of the large song playing in the player, 512-frame blocks, built-in synthesizer: all 20 tracks heard; 19 of them muted | 10.58 ms; 10.45 ms before. Now 10.66 ms; 0.58 ms | a track that mute or solo keeps quiet runs no sound once it is mixed at silence (ADR-0222, AUDIO-1): its events are only followed, so that the notes it holds are struck again when it is heard again. Soloing one track of twenty costs about what that track does alone (18x less than before). The offline renderer leaves such a track out too; 76 WAV files of corpus songs with tracks muted and soloed, whole, one measure and as stems, are the same bytes before and after. Before and after run alternately, three rounds, lowest mean of each |
 | 2026-12-01 | the same through MuseScore General | 73.7 ms; 73.9 ms before. Now 73.8 ms; 3.70 ms | 20x less with one track heard. FluidSynth ends the voices a reset silenced only as it renders, so a muted track's sound runs one more block, unmixed, before it stops; without it a paused player would never go idle |
 | 2026-12-01 | one second of a sound with no voice sounding, 512-frame blocks: built-in synthesizer; SoundFont (MuseScore General); SFZ sampler; the sampler through the distortion | 7.6 µs; 135 µs; 4.1 µs; 0.78 ms | AUDIO-2 measured: at most 0.08 % of a core for a track resting through the distortion, 0.014 % through a SoundFont (twenty resting SoundFont tracks: 0.27 %, against 7.4 % to play them). Not skipped: the gain is that small, and a skip would let FluidSynth's output depend on how its renders are split (its 64-frame blocks) unless it caught up before the next note, while the drive would have to know its tail had passed. A track with sound changes runs one such sound per program, also left as is |
@@ -153,9 +153,9 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 The painting benchmarks (`-- "[app]"`) live with the app tests, which need Qt;
 `bench` builds and runs them after the others when the app is built.
 
-`python scripts/elara.py bench -- "[memory]"` prints the size of the model types
+`python scripts/ghostnote.py bench -- "[memory]"` prints the size of the model types
 and what a sequence of the large song holds;
-`-- "[io]"` prints the size of the large song as JSON, as a `.elara` file, as
+`-- "[io]"` prints the size of the large song as JSON, as a `.ghost` file, as
 MusicXML, as `.mxl`, as MIDI and as GPIF.
 
 ### Periodic runs
@@ -497,14 +497,14 @@ open on its welcome pane, on an open song, or playing it, and the script
 samples its processor and memory use meanwhile.
 
 ```
-python scripts/elara.py usage                 # pack the app, then measure it
-python scripts/elara.py usage --no-package    # measure the last package again
+python scripts/ghostnote.py usage                 # pack the app, then measure it
+python scripts/ghostnote.py usage --no-package    # measure the last package again
 python scripts/usage.py --bin build/release/bin --no-app --only export
 ```
 
 The large song has 20 guitar tracks of 500 measures (121k notes, 24.6 MiB of
-MusicXML, 0.32 MiB as `.elara`); the huge one 1500 measures (360k notes,
-73.3 MiB of MusicXML, 0.95 MiB as `.elara`). Each scenario runs three times and
+MusicXML, 0.32 MiB as `.ghost`); the huge one 1500 measures (360k notes,
+73.3 MiB of MusicXML, 0.95 MiB as `.ghost`). Each scenario runs three times and
 reports the median.
 
 **2026-11-27, Windows package.** Before: the package of `main` that morning.
@@ -516,8 +516,8 @@ set / peak private MiB.
 
 | Scenario | Before | After |
 |---|---|---|
-| CLI: import the huge MusicXML, save `.elara` | 0.82, 1.41; 579 / 572 | 0.72, 1.27; 412 / 407 |
-| CLI: open the huge `.elara`, save it again | 0.82, 0.81; 209 / 342 | 0.65, 0.66; 206 / 341 |
+| CLI: import the huge MusicXML, save `.ghost` | 0.82, 1.41; 579 / 572 | 0.72, 1.27; 412 / 407 |
+| CLI: open the huge `.ghost`, save it again | 0.82, 0.81; 209 / 342 | 0.65, 0.66; 206 / 341 |
 | CLI: transpose the huge song 20 times | 2.63, 2.64; 395 / 398 | 2.01, 1.98; 391 / 397 |
 | CLI: export the huge song as MusicXML (274 MiB) | 0.66, 1.92; 353 / 609 | 0.56, 1.69; 337 / 334 |
 | CLI: export it as `.mxl` | 1.56, 2.48; 227 / 374 | 1.56, 3.59; 224 / 373 |
@@ -541,34 +541,34 @@ pages around the view (about 12 % of a core for 5 s on the large song).
 | playing it through MuseScore General | 19.4 % | 562 MiB |
 | playing it, guitars through the included SFZ | 14.9 % | 261 MiB |
 
-Programs: `elara.exe` 16.7 to 8.4 MiB, `elara-cli.exe` 9.1 to 3.1 MiB. Install
+Programs: `ghostnote.exe` 16.7 to 8.4 MiB, `ghostnote-cli.exe` 9.1 to 3.1 MiB. Install
 folder: 162.2 MiB in 172 files to 112.4 MiB in 120; zip 83.0 to 68.4 MiB, of which
 the SoundFont is 38.1 MiB.
 
 **2026-11-28, Windows package.** Before: the package measured as "After"
 above. After: the tracks' synthesizers share one loaded SoundFont
-(ADR-0146), and a `.elara` file's `song.json` is read where it was inflated
+(ADR-0146), and a `.ghost` file's `song.json` is read where it was inflated
 and written as the song is walked (ADR-0147). Both packages measured one
 after the other on the reference machine; peak working set / peak private MiB.
 The times did not change beyond what they vary from run to run.
 
 | Scenario | Before | After |
 |---|---|---|
-| CLI: open the huge `.elara`, save it again | 206 / 341 | 157 / 180 |
+| CLI: open the huge `.ghost`, save it again | 206 / 341 | 157 / 180 |
 | CLI: export it as MIDI | 191 / 219 | 157 / 180 |
 | CLI: sequence it | 191 / 219 | 186 / 183 |
 | CLI: one track of the large song as PDF pages | 69 / 75 | 58 / 62 |
 | CLI: render the large song through MuseScore General | 394 / 402 | 209 / 217 |
 | App: playing it through MuseScore General, held 10 s | 560 / 618, 20.5 % of a core | 379 / 433, 16.7 % of a core |
 
-Rendering through MuseScore General with `elara-cli` now takes about 2.6 MiB
+Rendering through MuseScore General with `ghostnote-cli` now takes about 2.6 MiB
 for each track past the first, against 12.3 MiB before. Programs and install
-folder: within 0.3 MiB of the package before (`elara.exe` 8.7 MiB, install
+folder: within 0.3 MiB of the package before (`ghostnote.exe` 8.7 MiB, install
 folder 112.7 MiB in 120 files).
 
 What the numbers point at next:
 
-- Rendering through MuseScore General is the costliest thing Elara does:
+- Rendering through MuseScore General is the costliest thing Ghostnote does:
   477 s of processor time for the large song's 1000 s of audio, about 2.4 %
   of a core for each track, where the built-in synthesizer takes 30 s for
   the same song. The time goes to FluidSynth's voices; building its DSP in
@@ -581,7 +581,7 @@ What the numbers point at next:
   welcome pane; part of it is the laid-out pages' geometry, held twice (the
   2026-11-26 row in Results).
 
-**2026-12-01, resource study.** A time-boxed study of how Elara uses the
+**2026-12-01, resource study.** A time-boxed study of how Ghostnote uses the
 processor, the memory and the disk is in `docs/resource-study/` (start at its
 `README.md`). Its measurement ran only the command line, on the debug build
 and on smaller songs, so it adds no row here; it names what to measure next,
@@ -590,7 +590,7 @@ and the roadmap's "Checks before 1.0" carries that as tasks.
 **2026-12-01, Windows package, the whole run.** This run is the baseline for
 the checks before 1.0. What was measured:
 - Program: the release package of `main` at 7b0c0fc1.
-- Command: `python scripts/elara.py usage --no-package -- --json usage.json`,
+- Command: `python scripts/ghostnote.py usage --no-package -- --json usage.json`,
   that is `scripts/usage.py` whole at its defaults.
 - Machine: the reference machine, quiet (one thread of 24 was busy with
   another program).
@@ -603,9 +603,9 @@ working set / peak private MiB.
 
 | Scenario | Time | Memory |
 |---|---|---|
-| CLI: import the huge MusicXML, save `.elara` | 0.79, 1.30 | 413 / 407 |
+| CLI: import the huge MusicXML, save `.ghost` | 0.79, 1.30 | 413 / 407 |
 | CLI: import the huge MIDI | 0.34, 1.55 | 181 / 183 |
-| CLI: open the huge `.elara`, save it again | 0.61, 0.66 | 158 / 180 |
+| CLI: open the huge `.ghost`, save it again | 0.61, 0.66 | 158 / 180 |
 | CLI: transpose the huge song 20 times | 2.16, 2.19 | 400 / 406 |
 | CLI: export the huge song as MusicXML (274 MiB) | 0.57, 3.25 | 337 / 334 |
 | CLI: export it as `.mxl` | 1.53, 3.58 | 224 / 373 |
@@ -629,7 +629,7 @@ working set / peak private MiB.
 | playing it through the included SoundFont | 21.2 % | 397 / 421 MiB |
 | playing it, guitars through the included SFZ | 5.9 % | 276 / 290 MiB |
 
-Programs: `elara.exe` 9.8 MiB, `elara-cli.exe` 3.5 MiB. Install folder:
+Programs: `ghostnote.exe` 9.8 MiB, `ghostnote-cli.exe` 3.5 MiB. Install folder:
 114.5 MiB in 121 files. Zip: 66.1 MiB.
 
 The study measured 831 MiB for the twenty transpositions, on 400 measures.
@@ -691,13 +691,13 @@ layout itself, and switching back to a view already laid out (ADR-0175) about
 
 ## Amp captures
 
-What a Neural Amp Modeler capture costs, measured before Elara plays one
+What a Neural Amp Modeler capture costs, measured before Ghostnote plays one
 (roadmap, Milestone 9; the reports it quotes are in `docs/effects-study.md`,
-section 10). `tools/nam-bench` is a standalone program, outside Elara's build,
+section 10). `tools/nam-bench` is a standalone program, outside Ghostnote's build,
 that plays `.nam` files through NeuralAmpModelerCore (MIT, commit `d3189ed`
-of 2026-11-10, after v0.6.0) as Elara would: float samples, the A2 fast path
+of 2026-11-10, after v0.6.0) as Ghostnote would: float samples, the A2 fast path
 NeuralAmpModelerCore enables by default, fast tanh as its plugin does, MSVC
-`/O2` without `/arch:AVX2` like Elara's build. Its README says how to build
+`/O2` without `/arch:AVX2` like Ghostnote's build. Its README says how to build
 and run it.
 
 **Models.** Processor and memory cost depend on the architecture, not on what
@@ -783,7 +783,7 @@ What it shows:
   `process()` reads one atomic index. The other slimmable kind,
   `SlimmableWavenet`, swaps in its new network inside `process()` through a
   `std::atomic<std::shared_ptr>` (a lock in MSVC's library) and frees the old
-  one there; Elara should not play it until that changes.
+  one there; Ghostnote should not play it until that changes.
 
 **Recommendation** (ADR-0212). Include captures as the trainer now writes
 them, A2-Lite and A2-Full in one file, and play the Lite by default: about 2 %
@@ -804,7 +804,7 @@ five captures add 0.6 MiB to a 68 MiB package.
 | [NeuralAmpModelerCore `example_models`](https://github.com/sdatkinson/NeuralAmpModelerCore/tree/main/example_models) | Steven Atkinson | MIT, with the code | `A2.nam` 141 KiB deflated | test files, amp unnamed: only with the author's word on what they are |
 | [pelennor2170/NAM_models](https://github.com/pelennor2170/NAM_models) | members of the NAM Facebook group, each named in the file name | GPL-3.0, as the collector states | a 36 MiB repository, mostly A1 Standards | GPL-3.0 can go with AGPL-3.0, but each author should confirm it |
 | [TONE3000](https://www.tone3000.com) | thousands of creators | none: its [sharing policy](https://www.tone3000.com/policy) names no licence for captures | | only with a creator's written CC-BY or CC0 grant |
-| Captures made for Elara | the project | CC0 | about 128 KiB each | the trainer (MIT) on amps the project can reamp |
+| Captures made for Ghostnote | the project | CC0 | about 128 KiB each | the trainer (MIT) on amps the project can reamp |
 
-The likely path is a few captures made for Elara, or asked of TONE3000
+The likely path is a few captures made for Ghostnote, or asked of TONE3000
 creators under CC-BY, each with its author and licence shown.

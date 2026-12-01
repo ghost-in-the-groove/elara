@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Standard MIDI File chunks and events (ADR-0009): the byte level shared by the MIDI
-// reader and writer. Internal to elara_io.
+// reader and writer. Internal to ghostnote_io.
 #pragma once
 
-#include <elara/io/result.hpp>
+#include <ghostnote/io/result.hpp>
 
 #include "warnings.hpp"
 
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 inline constexpr std::uint8_t kMetaEvent = 0xFF;
 inline constexpr std::uint8_t kSysEx = 0xF0;
@@ -89,4 +89,4 @@ struct MidiFile {
 [[nodiscard]] std::expected<MidiFile, FormatError> readSmf(std::span<const std::uint8_t> bytes,
                                                            Warnings& warnings);
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

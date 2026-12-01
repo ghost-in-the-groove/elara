@@ -3,16 +3,16 @@
  "out": null,
  "warnings": [],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Techniques",
    "subtitle": "Guitar Pro 5",
    "artist": "Ghost in the Groove",
    "music": "Ghost in the Groove",
    "copyright": "CC0 1.0",
-   "transcriber": "Elara contributors",
+   "transcriber": "Ghostnote contributors",
    "notes": "Play with a pick\nSelf-made test file"
   },
   "tempo": {

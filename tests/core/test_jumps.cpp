@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Segno, coda, fine and the jumps to them in the play order (ADR-0049).
-#include <elara/core/song.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,9 +8,9 @@
 #include <cstdint>
 #include <vector>
 
-using elara::core::JumpThen;
-using elara::core::JumpTo;
-using elara::core::Song;
+using ghostnote::core::JumpThen;
+using ghostnote::core::JumpTo;
+using ghostnote::core::Song;
 
 namespace {
 

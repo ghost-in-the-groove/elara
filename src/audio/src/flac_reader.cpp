@@ -4,7 +4,7 @@
 // header, one subframe per channel (a constant, verbatim samples, or a fixed
 // or linear predictor with a Rice-coded residual), zero bits up to a byte
 // boundary and a CRC-16.
-#include <elara/audio/flac_reader.hpp>
+#include <ghostnote/audio/flac_reader.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -614,4 +614,4 @@ std::expected<WavAudio, std::string> readAudioFile(const std::filesystem::path& 
     return decodeAudioFile(*bytes);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/validation.hpp>
-#include <elara/io/musicxml.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <miniz.h>
@@ -20,16 +20,16 @@
 #include <utility>
 #include <vector>
 
-namespace core = elara::core;
-using elara::io::importMusicXml;
-using elara::io::importMusicXmlBytes;
-using elara::io::importMusicXmlFile;
-using elara::io::ImportResult;
+namespace core = ghostnote::core;
+using ghostnote::io::importMusicXml;
+using ghostnote::io::importMusicXmlBytes;
+using ghostnote::io::importMusicXmlFile;
+using ghostnote::io::ImportResult;
 
 namespace {
 
 std::filesystem::path corpusDir() {
-    return std::filesystem::path(ELARA_CORPUS_DIR) / "musicxml";
+    return std::filesystem::path(GHOSTNOTE_CORPUS_DIR) / "musicxml";
 }
 
 ImportResult load(const char* name) {
@@ -1081,7 +1081,7 @@ TEST_CASE("MusicXML: every corpus file imports to a valid song that the native f
         CAPTURE(entry.path().filename().string());
         const core::Song song = load(entry.path().filename().string().c_str()).song;
         CHECK(core::validate(song).empty());
-        const auto reread = elara::io::songFromJson(elara::io::songToJson(song));
+        const auto reread = ghostnote::io::songFromJson(ghostnote::io::songToJson(song));
         REQUIRE(reread.has_value());
         CHECK(*reread == song);
     }
@@ -1649,7 +1649,8 @@ TEST_CASE("MusicXML: damaged documents never crash and import to loadable songs"
         const auto result = importMusicXml(xml);
         if (result) {
             // Whatever was read must be a model the native format accepts.
-            REQUIRE(elara::io::songFromJson(elara::io::songToJson(result->song)).has_value());
+            REQUIRE(
+                ghostnote::io::songFromJson(ghostnote::io::songToJson(result->song)).has_value());
         }
     };
     for (const auto& entry : std::filesystem::directory_iterator(corpusDir())) {

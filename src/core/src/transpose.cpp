@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/chord_name.hpp>
-#include <elara/core/effects.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/transpose.hpp>
-#include <elara/core/tuning.hpp>
+#include <ghostnote/core/chord_name.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/transpose.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include "fret_placement.hpp"
 
@@ -16,7 +16,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -253,4 +253,4 @@ std::unique_ptr<Command> makeTranspose(const Song& song, const Transposition& wh
     return std::make_unique<CommandGroup>("Transpose", std::move(commands));
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

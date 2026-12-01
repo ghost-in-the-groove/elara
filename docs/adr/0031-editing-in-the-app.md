@@ -6,7 +6,7 @@
 ## Context
 
 Until now the app only showed songs. The core has had undoable edits since
-milestone 1 (`core::Document` and its commands, ADR-0005), and `elara-cli
+milestone 1 (`core::Document` and its commands, ADR-0005), and `ghostnote-cli
 edit` applies them in scripts. The app needs to edit a song too: start one,
 name it, set its tempo, signatures and length, add and remove tracks for any
 instrument (guitars, basses, drums, keys), undo, redo and save. Pages are laid
@@ -32,13 +32,13 @@ note entry cheaper.
 signature of a measure changes the run of measures that had the same
 signature, up to the next change, as editors do. `core::changeTimeSignature()`
 and `core::changeKeySignature()` build that as one undo step, shared by the
-app and `elara-cli edit` (`time` and `key`). The song panel changes them from
+app and `ghostnote-cli edit` (`time` and `key`). The song panel changes them from
 the first measure; changes inside the song wait for the selection of
 measures.
 
-**Saving writes the native format.** Save writes the `.elara` file the song
+**Saving writes the native format.** Save writes the `.ghost` file the song
 came from; a song opened from another format, or a new one, asks for a
-`.elara` file. Opening another song, starting a new one or closing the window
+`.ghost` file. Opening another song, starting a new one or closing the window
 with unsaved changes asks whether to save them.
 
 **What the smoke test checks.** `--smoke-test` edits the song (a new one when
@@ -71,4 +71,4 @@ and checks that the song ends as it began, laying out and painting each step.
 - Names of edits come from the core in English and are translated in the app
   by a table; an edit missing from it is shown in English.
 - Track names given by the app are the instrument's name in the interface
-  language. Songs made with `elara-cli new` keep the English names.
+  language. Songs made with `ghostnote-cli new` keep the English names.

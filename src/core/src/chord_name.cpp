@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/chord_name.hpp>
+#include <ghostnote/core/chord_name.hpp>
 
 #include <cstddef>
 #include <cstdlib>
 #include <utility>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -55,4 +55,4 @@ std::optional<ChordNameParts> splitChordName(std::string_view name) {
     return parts;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

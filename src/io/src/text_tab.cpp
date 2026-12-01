@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Text tablature import (ADR-0209): staves found among prose, read column by
 // column in one pass over the lines.
-#include <elara/core/chord_name.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tempo.hpp>
-#include <elara/io/text_tab.hpp>
+#include <ghostnote/core/chord_name.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tempo.hpp>
+#include <ghostnote/io/text_tab.hpp>
 
 #include "archive.hpp"
 #include "warnings.hpp"
@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
@@ -1491,4 +1491,4 @@ std::expected<ImportResult, FormatError> importTextTabFile(const std::filesystem
     });
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

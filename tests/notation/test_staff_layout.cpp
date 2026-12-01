@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -20,35 +20,35 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Grace;
-using elara::core::Harmonic;
-using elara::core::HarmonicKind;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::Tuplet;
-using elara::notation::BeamItem;
-using elara::notation::CurveItem;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::layoutStaff;
-using elara::notation::LineItem;
-using elara::notation::PolygonItem;
-using elara::notation::Role;
-using elara::notation::StaffLayoutOptions;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Grace;
+using ghostnote::core::Harmonic;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::Tuplet;
+using ghostnote::notation::BeamItem;
+using ghostnote::notation::CurveItem;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutStaff;
+using ghostnote::notation::LineItem;
+using ghostnote::notation::PolygonItem;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffLayoutOptions;
 
 namespace {
 
@@ -56,8 +56,8 @@ constexpr double kEpsilon = 1e-9;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -71,7 +71,7 @@ Pitch pitch(std::string_view text) {
 }
 
 Beat chord(std::initializer_list<std::string_view> pitches, NoteValue value = NoteValue::Quarter,
-           int dots = 0, elara::core::Tuplet tuplet = {}) {
+           int dots = 0, ghostnote::core::Tuplet tuplet = {}) {
     Beat beat{.duration = Duration(value, dots, tuplet)};
     for (const std::string_view text : pitches) {
         beat.notes.push_back(Note{.pitch = pitch(text)});
@@ -288,7 +288,7 @@ TEST_CASE("Staff layout: stems point away from the middle line", "[notation][lay
         const auto heads = glyphs(list, Role::Notehead);
         const auto stems = lines(list, Role::Stem);
         REQUIRE(stems.size() == 1);
-        const auto attach = *head.anchor(elara::notation::Anchor::StemUpSE);
+        const auto attach = *head.anchor(ghostnote::notation::Anchor::StemUpSE);
         CHECK_THAT(stems[0].from.x,
                    WithinAbs(heads[0].origin.x + attach.x - stemWidth / 2, kEpsilon));
         CHECK(stems[0].from.x == stems[0].to.x);
@@ -302,7 +302,7 @@ TEST_CASE("Staff layout: stems point away from the middle line", "[notation][lay
             const auto heads = glyphs(list, Role::Notehead);
             const auto stems = lines(list, Role::Stem);
             REQUIRE(stems.size() == 1);
-            const auto attach = *head.anchor(elara::notation::Anchor::StemDownNW);
+            const auto attach = *head.anchor(ghostnote::notation::Anchor::StemDownNW);
             CHECK_THAT(stems[0].from.x,
                        WithinAbs(heads[0].origin.x + attach.x + stemWidth / 2, kEpsilon));
             CHECK_THAT(std::min(stems[0].from.y, stems[0].to.y),
@@ -474,7 +474,7 @@ TEST_CASE("Staff layout: eighths and shorter are beamed by beat", "[notation][la
         const auto stems = lines(list, Role::Stem);
         const double tip = std::min(stems[0].from.y, stems[0].to.y);
         const auto anchor =
-            *bravura().metrics(Glyph::Flag8thUp).anchor(elara::notation::Anchor::StemUpNW);
+            *bravura().metrics(Glyph::Flag8thUp).anchor(ghostnote::notation::Anchor::StemUpNW);
         CHECK_THAT(flags[0].origin.y - anchor.y, WithinAbs(tip, kEpsilon));
     }
     SECTION("rests break beams") {
@@ -989,9 +989,9 @@ TEST_CASE("Staff layout: a keyboard's strummed chord is rolled with an arpeggio 
           "[notation][layout]") {
     const Part piano{.kind = InstrumentKind::Keyboard};
     Beat upwards = chord({"C4", "E4", "G4"}); // played like a downstroke, low notes first
-    upwards.effects.strum = elara::core::Strum::Down;
+    upwards.effects.strum = ghostnote::core::Strum::Down;
     Beat downwards = chord({"C4", "Eb4", "G4"});
-    downwards.effects.strum = elara::core::Strum::Up;
+    downwards.effects.strum = ghostnote::core::Strum::Up;
     const DisplayList list =
         layout(melody({upwards, downwards, chord({"C4", "E4", "G4"}, NoteValue::Half)}, piano));
 
@@ -1052,7 +1052,7 @@ TEST_CASE("Staff layout: a keyboard's strummed chord is rolled with an arpeggio 
         }
     }
     REQUIRE(arrows.size() == 1);
-    const auto tip = std::ranges::max(arrows[0].points, {}, &elara::notation::Point::y);
+    const auto tip = std::ranges::max(arrows[0].points, {}, &ghostnote::notation::Point::y);
     CHECK_THAT(tip.x, WithinAbs(secondX, 1e-9));
     CHECK_THAT(tip.y, WithinAbs(spanOf(3).second + 0.5, 1e-9));
     CHECK(lineOf(secondX).second < tip.y);
@@ -1067,7 +1067,7 @@ TEST_CASE("Staff layout: a keyboard's strummed chord is rolled with an arpeggio 
 
     SECTION("a single note's line is two spaces long, centred on it") {
         Beat alone = note("F4"); // the other hand's notes on the other staff
-        alone.effects.strum = elara::core::Strum::Down;
+        alone.effects.strum = ghostnote::core::Strum::Down;
         const DisplayList single = layout(melody({alone}, piano));
         double highest = std::numeric_limits<double>::max();
         double lowest = std::numeric_limits<double>::lowest();

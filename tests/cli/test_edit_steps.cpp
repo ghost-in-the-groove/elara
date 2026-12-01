@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The steps of `elara-cli edit` run against a song: what each does to it, and
+// The steps of `ghostnote-cli edit` run against a song: what each does to it, and
 // whether a step it cannot take is malformed (a StepSyntaxError, exit 2) or
 // rejected by the song (any other exception, exit 1).
-#include <elara/core/document.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "edit_steps.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -20,18 +20,18 @@
 #include <vector>
 
 using Catch::Matchers::Message;
-using elara::cli::runStep;
-using elara::cli::stepForms;
-using elara::cli::StepState;
-using elara::cli::StepSyntaxError;
-using elara::core::BeatEffects;
-using elara::core::Document;
-using elara::core::Hairpin;
-using elara::core::JumpThen;
-using elara::core::JumpTo;
-using elara::core::Song;
-using elara::core::Strum;
-using elara::core::Tempo;
+using ghostnote::cli::runStep;
+using ghostnote::cli::stepForms;
+using ghostnote::cli::StepState;
+using ghostnote::cli::StepSyntaxError;
+using ghostnote::core::BeatEffects;
+using ghostnote::core::Document;
+using ghostnote::core::Hairpin;
+using ghostnote::core::JumpThen;
+using ghostnote::core::JumpTo;
+using ghostnote::core::Song;
+using ghostnote::core::Strum;
+using ghostnote::core::Tempo;
 
 namespace {
 
@@ -382,7 +382,7 @@ TEST_CASE("Edit steps: what was copied stays for every paste after it", "[cli][e
 TEST_CASE("Edit steps: the song's tempo keeps the beat it counts in", "[cli][edit]") {
     // ADR-0042: in 6/8 counted in dotted quarters, "tempo" and "tempo-from 0"
     // set the dotted quarters a minute, as the app's measure popup does.
-    const elara::core::Duration dottedQuarter(elara::core::NoteValue::Quarter, 1);
+    const ghostnote::core::Duration dottedQuarter(ghostnote::core::NoteValue::Quarter, 1);
     Song song;
     song.appendMeasures(2);
     song.setStartTempo(Tempo(60, dottedQuarter));
@@ -398,8 +398,8 @@ TEST_CASE("Edit steps: the song's tempo keeps the beat it counts in", "[cli][edi
 }
 
 TEST_CASE("Edit steps: the input duration follows the beat the caret moves to", "[cli][edit]") {
-    using elara::core::Duration;
-    using elara::core::NoteValue;
+    using ghostnote::core::Duration;
+    using ghostnote::core::NoteValue;
     Run run = runSteps({"add-track electric-guitar", "append-measures 2", "duration 8", "fret 3",
                         "right", "duration 2", "fret 5"});
     CHECK(run.state.session.input() == Duration(NoteValue::Half));
@@ -424,7 +424,7 @@ TEST_CASE("Edit steps: the input duration follows the beat the caret moves to", 
 }
 
 TEST_CASE("Edit steps: the caret is inside the song after every step", "[cli][edit]") {
-    using elara::core::Caret;
+    using ghostnote::core::Caret;
     Run run = runSteps({"add-track electric-guitar", "append-measures 3", "caret 0 2 0", "fret 3",
                         "remove-measures 1 2"});
     CHECK(run.state.session.caret() == Caret{});

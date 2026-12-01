@@ -1,4 +1,4 @@
-# elara_io: file formats. The native .elara format (ADR-0006), MusicXML import and
+# ghostnote_io: file formats. The native .ghost format (ADR-0006), MusicXML import and
 # export (ADR-0007, ADR-0008), MIDI import and export (ADR-0009), Guitar Pro
 # import (ADR-0010) and text tablature import (ADR-0209). No Qt, no JUCE (see
 # README.md).
@@ -7,7 +7,7 @@ find_package(pugixml CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 find_package(yyjson CONFIG REQUIRED)
 
-add_library(elara_io STATIC
+add_library(ghostnote_io STATIC
   src/archive.cpp
   src/compression.cpp
   src/musicxml.cpp
@@ -21,10 +21,10 @@ add_library(elara_io STATIC
   src/native_format.cpp
   src/open.cpp
   src/text_tab.cpp)
-add_library(elara::io ALIAS elara_io)
+add_library(ghostnote::io ALIAS ghostnote_io)
 
-target_include_directories(elara_io PUBLIC include)
-target_link_libraries(elara_io
-  PUBLIC elara::core
+target_include_directories(ghostnote_io PUBLIC include)
+target_link_libraries(ghostnote_io
+  PUBLIC ghostnote::core
   PRIVATE miniz::miniz pugixml::pugixml yyjson::yyjson Threads::Threads)
-elara_target_warnings(elara_io)
+ghostnote_target_warnings(ghostnote_io)

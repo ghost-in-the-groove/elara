@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Editing subcommands: edit (a script of undoable edits applied to a new song or
-// a .elara file) and fretting (the strings and frets it would choose, ADR-0196).
-#include <elara/core/document.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/fretting.hpp>
-#include <elara/core/parallel.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/io/native_format.hpp>
+// a .ghost file) and fretting (the strings and frets it would choose, ADR-0196).
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/fretting.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "common.hpp"
 #include "edit_steps.hpp"
@@ -25,7 +25,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -199,7 +199,7 @@ int runEdit(bool json, const EditOptions& options) {
         if (!loaded) {
             return fail(std::format("{}: {}", options.in, loaded.error().message));
         }
-        // On stderr, which leaves --json's output alone: what a newer Elara
+        // On stderr, which leaves --json's output alone: what a newer Ghostnote
         // added is lost when the song is saved here (ADR-0139).
         for (const std::string& warning : loaded->warnings) {
             std::cerr << std::format("warning: {}: {}\n", options.in, warning);
@@ -315,12 +315,12 @@ void addEditCommands(CLI::App& app, Context& context) {
     auto options = std::make_shared<EditOptions>();
     auto* editCommand = app.add_subcommand(
         "edit", "Apply undoable edits to a song and print the result and its history");
-    editCommand->add_option("--in", options->in, "Start from this .elara file (default: new song)");
-    editCommand->add_option("--out", options->out, "Save the result to this .elara file");
+    editCommand->add_option("--in", options->in, "Start from this .ghost file (default: new song)");
+    editCommand->add_option("--out", options->out, "Save the result to this .ghost file");
     // One file each time it is given, so that the steps after it stay steps.
     editCommand
         ->add_option("--from", options->from,
-                     "Another .elara file open beside it, which \"copy ... from <n>\" "
+                     "Another .ghost file open beside it, which \"copy ... from <n>\" "
                      "copies from: the first is song 1 (repeat for more)")
         ->allow_extra_args(false);
     editCommand->add_option("steps", options->steps, stepsHelp());
@@ -343,4 +343,4 @@ void addEditCommands(CLI::App& app, Context& context) {
         [&context, fretting] { context.exitCode = runFretting(context.json, *fretting); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

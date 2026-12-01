@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Offline rendering (ADR-0018), through a sound bank (ADR-0043).
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/parallel.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "playback.hpp"
 #include "program_set.hpp"
@@ -13,7 +13,7 @@
 #include <memory>
 #include <span>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -282,4 +282,4 @@ std::vector<float> OfflineRenderer::renderRest() {
     return out;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

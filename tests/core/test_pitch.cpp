@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/pitch.hpp>
+#include <ghostnote/core/pitch.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <stdexcept>
 
-using elara::core::Pitch;
-using elara::core::Step;
+using ghostnote::core::Pitch;
+using ghostnote::core::Step;
 
 TEST_CASE("Pitch maps its spelling to a MIDI number (C4 = 60)", "[core][pitch]") {
     CHECK(Pitch(Step::C, 0, 4).midiNumber() == 60);
@@ -44,7 +44,7 @@ TEST_CASE("Pitch rejects unsupported alterations and notes outside MIDI", "[core
 }
 
 TEST_CASE("Pitch spells a MIDI number with sharps or flats", "[core][pitch]") {
-    using elara::core::SpellingPreference;
+    using ghostnote::core::SpellingPreference;
     CHECK(Pitch::fromMidi(60) == Pitch(Step::C, 0, 4));
     CHECK(Pitch::fromMidi(61) == Pitch(Step::C, 1, 4)); // sharps by default
     CHECK(Pitch::fromMidi(61, SpellingPreference::Flats) == Pitch(Step::D, -1, 4));
@@ -96,7 +96,7 @@ TEST_CASE("Pitch parses text and rejects malformed input", "[core][pitch]") {
 }
 
 TEST_CASE("Every MIDI pitch survives a text round trip", "[core][pitch]") {
-    using elara::core::SpellingPreference;
+    using ghostnote::core::SpellingPreference;
     for (int midi = 0; midi <= 127; ++midi) {
         for (const auto preference : {SpellingPreference::Sharps, SpellingPreference::Flats}) {
             const Pitch pitch = Pitch::fromMidi(midi, preference);

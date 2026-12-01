@@ -5,7 +5,7 @@
 
 ## Context
 
-Elara lays out every page by rules (ADR-0012 to ADR-0014) and lays it out again
+Ghostnote lays out every page by rules (ADR-0012 to ADR-0014) and lays it out again
 after every edit, only where the edit reached (ADR-0052). A writer edits a
 measure far before the end, or inserts music, and the score stays laid out.
 Two things are still missing:
@@ -49,7 +49,7 @@ adjustment on.
 - **Nothing vertical per system.** Distances between staves and systems come
   from the ink and from the song's settings, never from an adjustment of one
   system, which would not survive a reflow.
-- **Foreign coordinates are not imported**: imports are laid out by Elara.
+- **Foreign coordinates are not imported**: imports are laid out by Ghostnote.
 - **What is not used costs nothing.** `MeasureLayout` is two bytes (a `Break`
   and a spacing in percent). `Track` and `Song` each hold a
   `SharedOptional<std::vector<MeasureLayout>>`, a null pointer until the first
@@ -69,14 +69,14 @@ adjustment on.
   their layouts with them, in every scope, and undo brings them back; measures
   pasted over keep their layouts (they belong to the place, not to the music
   pasted); a track removed takes its own.
-- **Files**: `.elara` writes `"layout"` on the song and on each track, a sparse
+- **Files**: `.ghost` writes `"layout"` on the song and on each track, a sparse
   array of the measures that differ (`{"measure": 12, "break": "system"}`),
   and nothing when a scope is empty, so a song without adjustments is written
   byte for byte as before. `formatVersion` stays 1: an older reader ignores
   it, and ADR-0139 warns before it is lost. MusicXML and MIDI export write
   none of it, and their warnings say so: "system and page breaks dropped" and
   "measure spacing dropped", for the song and for each track.
-- `elara-cli edit` has the step `break <measure> <system|page|keep|auto>
+- `ghostnote-cli edit` has the step `break <measure> <system|page|keep|auto>
   [track <n>]`; `dump --json` shows each scope's breaks.
 - **The spacing of a measure**: `MeasureLayout::spacing`, a percent of the
   measure's ideal spaces from 50 to 200 (100 by default), in the same two
@@ -86,8 +86,8 @@ adjustment on.
   widths it gives: a looser measure moves a break when it no longer fits.
   `changeMeasureSpacing(song, scope, {measure, percent}...)` sets one measure
   or a selection as one undo step, "Change measure spacing", that does not
-  change the sound; it shares its checks with `changeBreaks()`. `.elara`
-  writes `"spacing":125` in the scope's `"layout"` entries; `elara-cli edit`
+  change the sound; it shares its checks with `changeBreaks()`. `.ghost`
+  writes `"spacing":125` in the scope's `"layout"` entries; `ghostnote-cli edit`
   has the step `measure-spacing <measure> <percent|none> [track <n>]`.
 - **Clearing a range**: `resetLayout(song, scope, first, last, parts)` clears
   room, spacing, breaks or all of them (`LayoutParts`) in measures
@@ -98,7 +98,7 @@ adjustment on.
   (ADR-0051), and a scope left with nothing holds no measure layouts.
   `layoutAdjustmentCount()` counts the same without changing anything, a byte
   per beat read, so the app can say how many before it clears them.
-  `elara-cli edit` has the step `reset-layout <first> <last>
+  `ghostnote-cli edit` has the step `reset-layout <first> <last>
   <room|spacing|breaks|all> [track <n>]`, and its output says what the last
   one cleared (`"cleared"`).
 - **Marks**: `notation::layoutMarks(page, song, staves)` says where a laid-out
@@ -109,7 +109,7 @@ adjustment on.
   painted, printed or exported, and finding them lays nothing out: the app
   asks for those of the pages it has made while its Show layout adjustments
   switch is on, and draws them over the pages; turning it on or off paints no
-  page again. `elara-cli render --marks` reports them.
+  page again. `ghostnote-cli render --marks` reports them.
 - **Grips**: while the marks are shown, the caret's measure has a grip above
   each of its columns, for its room, and one above its closing barline, for
   its spacing, found from the caret page's boxes like the marks. A drag
@@ -145,8 +145,8 @@ adjustment on.
   the column's room: `setColumnRoom(song, caret, tracks, quarters)` puts it on
   the caret's beat, or on the free slot on the first beat starting there in the
   caret's staff, else in the staves of the tracks shown, and clears the room of
-  the column's other beats in the same step, so that a column has one room. `.elara` writes `"room":1.5` on a beat
-  in staff spaces, a multiple of 0.25, and nothing at 0; `elara-cli edit` has
+  the column's other beats in the same step, so that a column has one room. `.ghost` writes `"room":1.5` on a beat
+  in staff spaces, a multiple of 0.25, and nothing at 0; `ghostnote-cli edit` has
   the step `room <spaces|none>`.
 - **Room follows the beat.** No edit rebuilds a beat from parts, so a beat
   keeps its room through every entry edit, header change, transposition,
@@ -197,7 +197,7 @@ adjustment on.
 - A song with breaks on every measure of every track holds 1 KB per track per
   500 measures, and inserting a measure copies each scope's vector once.
 - No offsets of single marks for now (decided once the grips were done).
-  Guitar Pro's page design mode, the closest model to Elara's, drags beat
+  Guitar Pro's page design mode, the closest model to Ghostnote's, drags beat
   positions and measure widths, which room and spacing cover; MuseScore,
   Dorico and Finale move single marks too. The automatic layout leaves no
   overlap over the corpus and songs made at random (ADR-0150), and an offset
