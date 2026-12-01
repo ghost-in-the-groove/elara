@@ -32,11 +32,26 @@ struct PlayedMeasure {
 /// with its articulations applied (ADR-0022): its key is the pitch it sounds
 /// (a harmonic's partial), its velocity includes accents and ghosting, its end
 /// staccato and let ring, and its touch says how the string is struck.
+///
+/// It knows where it is written (ADR-0211): note `note` of beat `beat` of its
+/// voice in written measure `measure`, or of the beat's grace `grace - 1` when
+/// `grace` is not 0, on `string` of a fretted staff (0 without a fret
+/// position). Every note played from one written note points at it: each
+/// attack of a tremolo, a trill or an ornament, and each pass of a repeat. A
+/// tied chain plays as one note, which points at the chain's first note.
+/// Indices take 32 bits, a note's and a grace's 16 as in core::SoundingNote,
+/// so that a played note is 64 bytes, as it was before it knew its place.
 struct PlayedNote {
-    std::size_t track = 0;
-    std::size_t staff = 0;
-    std::size_t voice = 0;
-    std::size_t pass = 0; ///< index in measures() of the played measure of its attack
+    std::uint32_t track = 0;
+    std::uint32_t staff = 0;
+    std::uint32_t voice = 0;
+    std::uint32_t pass = 0; ///< index in measures() of the played measure of its attack
+    /// The written measure: measures()[pass].measure, or for a measure repeat
+    /// (ADR-0102) the measure whose notes it plays.
+    std::uint32_t measure = 0;
+    std::uint32_t beat = 0;
+    std::uint16_t grace = 0;
+    std::uint16_t note = 0;
     double start = 0.0;
     double end = 0.0;
     int key = 60; ///< sounding MIDI key; percussion: the General MIDI percussion key
@@ -45,6 +60,7 @@ struct PlayedNote {
     /// False when it continues the previous note on its string without a new
     /// attack: a hammer-on, a pull-off or the end of a legato slide (ADR-0023).
     bool struck = true;
+    std::int8_t string = 0;
     friend bool operator==(const PlayedNote&, const PlayedNote&) = default;
 };
 
@@ -190,8 +206,9 @@ public:
     [[nodiscard]] std::optional<std::pair<double, double>> passage(std::size_t first,
                                                                    std::size_t last) const noexcept;
 
-    /// Equal when they play the same: a song whose mix or title changed plays
-    /// as before, so playback can carry on (ADR-0039).
+    /// Equal when they play the same notes, written in the same places
+    /// (ADR-0211): a song whose mix or title changed plays as before, so
+    /// playback can carry on (ADR-0039).
     friend bool operator==(const Sequence&, const Sequence&) = default;
 
 private:
