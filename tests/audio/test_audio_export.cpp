@@ -367,8 +367,8 @@ TEST_CASE("WavFileWriter: dither adds up to one step of triangular noise", "[aud
         REQUIRE(audio.has_value());
         return std::move(audio->samples);
     };
-    for (const auto [encoding, step] : {std::pair{WavEncoding::Pcm16, 1.0 / 32768.0},
-                                        std::pair{WavEncoding::Pcm24, 1.0 / 8388608.0}}) {
+    for (const auto& [encoding, step] : {std::pair{WavEncoding::Pcm16, 1.0 / 32768.0},
+                                         std::pair{WavEncoding::Pcm24, 1.0 / 8388608.0}}) {
         const std::vector<float> plain = written(encoding, Dither::Off);
         const std::vector<float> dithered = written(encoding, Dither::Triangular);
         CHECK(dithered == written(encoding, Dither::Triangular));
