@@ -2,6 +2,7 @@
 #include <elara/audio/wav_writer.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <fstream>
 #include <string>
@@ -12,8 +13,11 @@ namespace elara::audio {
 
 namespace {
 
-constexpr std::uint16_t kBitsPerSample = 16;
 constexpr std::uint32_t kHeaderBytes = 44;
+constexpr std::uint16_t kFormatPcm = 1;
+constexpr std::uint16_t kFormatFloat = 3;
+// The dither's seed: a file rendered twice comes out the same.
+constexpr std::uint64_t kNoiseSeed = 0x9E37'79B9'7F4A'7C15ULL;
 
 void appendTag(std::vector<std::byte>& out, std::string_view tag) {
     for (const char c : tag) {
@@ -26,49 +30,124 @@ void appendU16(std::vector<std::byte>& out, std::uint16_t value) {
     out.push_back(static_cast<std::byte>((value >> 8u) & 0xFFu));
 }
 
+void appendU24(std::vector<std::byte>& out, std::uint32_t value) {
+    for (unsigned shift = 0; shift < 24; shift += 8) {
+        out.push_back(static_cast<std::byte>((value >> shift) & 0xFFu));
+    }
+}
+
 void appendU32(std::vector<std::byte>& out, std::uint32_t value) {
     for (unsigned shift = 0; shift < 32; shift += 8) {
         out.push_back(static_cast<std::byte>((value >> shift) & 0xFFu));
     }
 }
 
-std::int16_t toPcm16(float sample) noexcept {
+std::uint32_t bytesPerSample(WavEncoding encoding) noexcept {
+    return bitsPerSample(encoding) / 8u;
+}
+
+// A sample rounded to 16 bits after `noise` steps are added: in single
+// precision, as before there was a choice of bits, so files without dither
+// keep their bytes.
+std::int16_t toPcm16(float sample, float noise = 0.0f) noexcept {
     const auto clipped = std::clamp(sample, -1.0f, 1.0f);
-    return static_cast<std::int16_t>(std::lround(clipped * 32767.0f));
+    const long rounded = std::lround((clipped * 32767.0f) + noise);
+    return static_cast<std::int16_t>(std::clamp(rounded, -32768L, 32767L));
+}
+
+// The same to 24 bits, in double precision: a float holds only 24 bits.
+std::int32_t toPcm24(float sample, double noise = 0.0) noexcept {
+    constexpr double kScale = 8388607.0;
+    const double clipped = std::clamp(static_cast<double>(sample), -1.0, 1.0);
+    const long rounded = std::lround((clipped * kScale) + noise);
+    return static_cast<std::int32_t>(std::clamp(rounded, -8388608L, 8388607L));
+}
+
+// Uniform in [0, 1), from xorshift64* (Vigna).
+double uniform(std::uint64_t& state) noexcept {
+    state ^= state >> 12u;
+    state ^= state << 25u;
+    state ^= state >> 27u;
+    const std::uint64_t value = state * 0x2545'F491'4F6C'DD1DULL;
+    return static_cast<double>(value >> 11u) * 0x1.0p-53;
+}
+
+// Triangular noise in (-1, 1) steps: the difference of two uniform values.
+double triangular(std::uint64_t& state) noexcept {
+    const double a = uniform(state);
+    return a - uniform(state);
 }
 
 void appendHeader(std::vector<std::byte>& out, WavFormat format, std::uint32_t dataBytes) {
-    const auto blockAlign = static_cast<std::uint16_t>(format.channels * (kBitsPerSample / 8));
+    const std::uint16_t bits = bitsPerSample(format.encoding);
+    const auto blockAlign = static_cast<std::uint16_t>(format.channels * (bits / 8));
     appendTag(out, "RIFF");
     appendU32(out, kHeaderBytes - 8 + dataBytes);
     appendTag(out, "WAVE");
     appendTag(out, "fmt ");
     appendU32(out, 16); // fmt chunk size
-    appendU16(out, 1);  // PCM
+    appendU16(out, format.encoding == WavEncoding::Float32 ? kFormatFloat : kFormatPcm);
     appendU16(out, format.channels);
     appendU32(out, format.sampleRate);
     appendU32(out, format.sampleRate * blockAlign); // byte rate
     appendU16(out, blockAlign);
-    appendU16(out, kBitsPerSample);
+    appendU16(out, bits);
     appendTag(out, "data");
     appendU32(out, dataBytes);
 }
 
-void appendSamples(std::vector<std::byte>& out, std::span<const float> interleaved) {
-    for (const auto sample : interleaved) {
-        appendU16(out, static_cast<std::uint16_t>(toPcm16(sample)));
+// Appends `interleaved` as `encoding`, with triangular noise drawn from
+// `noise` when it is not null.
+void appendSamples(std::vector<std::byte>& out, std::span<const float> interleaved,
+                   WavEncoding encoding, std::uint64_t* noise) {
+    switch (encoding) {
+    case WavEncoding::Pcm16:
+        for (const auto sample : interleaved) {
+            const float added = noise != nullptr ? static_cast<float>(triangular(*noise)) : 0.0f;
+            appendU16(out, static_cast<std::uint16_t>(toPcm16(sample, added)));
+        }
+        break;
+    case WavEncoding::Pcm24:
+        for (const auto sample : interleaved) {
+            const double added = noise != nullptr ? triangular(*noise) : 0.0;
+            appendU24(out, static_cast<std::uint32_t>(toPcm24(sample, added)));
+        }
+        break;
+    case WavEncoding::Float32:
+        for (const auto sample : interleaved) {
+            appendU32(out, std::bit_cast<std::uint32_t>(sample));
+        }
+        break;
     }
 }
 
 } // namespace
 
-std::vector<std::byte> encodeWavPcm16(std::span<const float> interleaved, WavFormat format) {
-    const auto dataBytes = static_cast<std::uint32_t>(interleaved.size() * (kBitsPerSample / 8));
+std::uint16_t bitsPerSample(WavEncoding encoding) noexcept {
+    switch (encoding) {
+    case WavEncoding::Pcm16:
+        return 16;
+    case WavEncoding::Pcm24:
+        return 24;
+    case WavEncoding::Float32:
+        return 32;
+    }
+    return 16;
+}
+
+std::vector<std::byte> encodeWav(std::span<const float> interleaved, WavFormat format) {
+    const auto dataBytes =
+        static_cast<std::uint32_t>(interleaved.size() * bytesPerSample(format.encoding));
     std::vector<std::byte> out;
     out.reserve(kHeaderBytes + dataBytes);
     appendHeader(out, format, dataBytes);
-    appendSamples(out, interleaved);
+    appendSamples(out, interleaved, format.encoding, nullptr);
     return out;
+}
+
+std::vector<std::byte> encodeWavPcm16(std::span<const float> interleaved, WavFormat format) {
+    format.encoding = WavEncoding::Pcm16;
+    return encodeWav(interleaved, format);
 }
 
 std::expected<void, std::string> writeWavPcm16(const std::filesystem::path& path,
@@ -87,11 +166,14 @@ std::expected<void, std::string> writeWavPcm16(const std::filesystem::path& path
     return {};
 }
 
-std::expected<WavFileWriter, std::string>
-WavFileWriter::create(const std::filesystem::path& path, WavFormat format, std::uint64_t frames) {
+std::expected<WavFileWriter, std::string> WavFileWriter::create(const std::filesystem::path& path,
+                                                                WavFormat format,
+                                                                std::uint64_t frames,
+                                                                Dither dither) {
     const std::uint64_t samples = frames * format.channels;
+    const std::uint64_t dataBytes = samples * bytesPerSample(format.encoding);
     constexpr std::uint64_t kMaxDataBytes = 0xFFFFFFFFULL - kHeaderBytes;
-    if (samples * (kBitsPerSample / 8) > kMaxDataBytes) {
+    if (dataBytes > kMaxDataBytes) {
         return std::unexpected("too long for a WAV file: " + std::to_string(frames) + " frames");
     }
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
@@ -99,24 +181,27 @@ WavFileWriter::create(const std::filesystem::path& path, WavFormat format, std::
         return std::unexpected("cannot open " + path.string() + " for writing");
     }
     std::vector<std::byte> header;
-    appendHeader(header, format, static_cast<std::uint32_t>(samples * (kBitsPerSample / 8)));
+    appendHeader(header, format, static_cast<std::uint32_t>(dataBytes));
     file.write(reinterpret_cast<const char*>(header.data()),
                static_cast<std::streamsize>(header.size()));
     if (!file) {
         return std::unexpected("failed to write " + path.string());
     }
-    return WavFileWriter(std::move(file), path, samples);
+    return WavFileWriter(std::move(file), path, samples, format.encoding, dither);
 }
 
-WavFileWriter::WavFileWriter(std::ofstream file, std::filesystem::path path, std::uint64_t samples)
-    : file_(std::move(file)), path_(std::move(path)), samplesLeft_(samples) {}
+WavFileWriter::WavFileWriter(std::ofstream file, std::filesystem::path path, std::uint64_t samples,
+                             WavEncoding encoding, Dither dither)
+    : file_(std::move(file)), path_(std::move(path)), samplesLeft_(samples), encoding_(encoding),
+      dither_(dither), noise_(kNoiseSeed) {}
 
 std::expected<void, std::string> WavFileWriter::write(std::span<const float> interleaved) {
     if (interleaved.size() > samplesLeft_) {
         return std::unexpected("more samples than the header of " + path_.string() + " announces");
     }
     bytes_.clear();
-    appendSamples(bytes_, interleaved);
+    appendSamples(bytes_, interleaved, encoding_,
+                  dither_ == Dither::Triangular ? &noise_ : nullptr);
     file_.write(reinterpret_cast<const char*>(bytes_.data()),
                 static_cast<std::streamsize>(bytes_.size()));
     if (!file_) {

@@ -58,6 +58,10 @@ writes songs.
   Sound from here sets one at the caret.
 - A metronome with count-in, an A-B loop, speeds from 25 to 200 %, and a tuner
   that listens to the microphone.
+- `elara-cli render-audio` exports a song as audio: WAV of 16 or 24 bits,
+  dithered, or of 32-bit floats; the whole song, some measures or a saved
+  loop; the mix or one file per track (stems). It writes the file as it
+  renders, so a long song takes no more memory than a short one.
 
 ### Editing
 
