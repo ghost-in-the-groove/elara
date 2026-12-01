@@ -1,0 +1,283 @@
+# End-to-end cases of elara-cli: songs read, written, converted and dumped.
+# One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+# Tuning changes (ADR-0201): A2 at the fifth fret of the low string in both
+# measures; from the second the string drops to D, where A2 moves to the
+# seventh fret and a new open string plays D2. Saved, read back, and taken
+# away again.
+[[case]]
+name = 'edit_tuning_change'
+run = '--json edit --out {out}/cli-tuning-change.elara "add-track electric-guitar" "append-measures 2" "note 0 0 6 5 1" "note 0 1 6 5 2" "tuning 0 guitar-drop-d from 1" "note 0 1 6 0 2"'
+json_has = [
+  '{"tuning":"E2 A2 D3 G3 B3 E4","capo":0,"tuningChanges":[{"measure":1,"tuning":"D2 A2 D3 G3 B3 E4"}]}',
+  '{"issues":[]}',
+  '{"undo":{"count":6}}',
+]
+makes = 'cli-tuning-change.elara'
+
+[[case]]
+name = 'dump_tuning_change'
+run = '--json dump {out}/cli-tuning-change.elara'
+json_has = [
+  '{"tunings":[{"measure":1,"tuning":"D2 A2 D3 G3 B3 E4"}]}',
+  '{"notes":[{"pitch":"A2","string":6,"fret":5}]}',
+  '{"notes":[{"pitch":"A2","string":6,"fret":7}]}',
+  '{"notes":[{"pitch":"D2","string":6,"fret":0}]}',
+]
+
+[[case]]
+name = 'dump_tuning_change_text'
+run = 'dump {out}/cli-tuning-change.elara'
+stdout = 'tuning E2 A2 D3 G3 B3 E4, D2 A2 D3 G3 B3 E4 from measure 1'
+
+# Song files: create, edit, dump (ADR-0006). The cases share files through fixtures.
+[[case]]
+name = 'new_creates_song'
+run = '--json new {out}/cli-song.elara --force --title Etude --track electric-guitar --track electric-bass --measures 8 --time 6/8 --key "D major" --tempo 90'
+json_has = '{"title":"Etude","tracks":2,"measures":8}'
+makes = 'cli-song.elara'
+
+[[case]]
+name = 'dump_reads_song'
+run = '--json dump {out}/cli-song.elara'
+stdout = '"info":{"title":"Etude"},"tempo":{"bpm":90},"measures":\[{"timeSignature":"6/8","keySignature":"D major"}.*"durationSeconds":16,"issues":\[\]}'
+
+[[case]]
+name = 'new_refuses_to_overwrite'
+run = 'new {out}/cli-song.elara'
+exit = 1
+
+[[case]]
+name = 'dump_reads_edited_song'
+run = '--json dump {out}/cli-edited.elara'
+json_has = '{"measures":[[[{"duration":"4.","notes":[{"pitch":"G2","string":6,"fret":3}]},{"duration":"4."}]]]}'
+
+[[case]]
+name = 'dump_rejects_missing_file'
+run = 'dump {out}/no-such-song.elara'
+exit = 1
+
+[[case]]
+name = 'dump_rejects_other_files'
+run = 'dump {src}/CMakeLists.txt'
+exit = 1
+
+# Import (ADR-0007) from the self-made corpus.
+[[case]]
+name = 'import_musicxml'
+run = '--json import {corpus}/musicxml/melody.musicxml'
+json_has = [
+  '{"format":"musicxml","out":null,"warnings":[],"song":{}}',
+  '{"title":"Corpus Melody"}',
+  '{"issues":[]}',
+]
+
+# Chord symbols under held notes split them into tied notes (ADR-0096): the
+# whole E under C and Am becomes two tied halves.
+[[case]]
+name = 'import_splits_held_notes_under_chords'
+run = '--json import {corpus}/musicxml/lead-sheet.musicxml'
+stdout = '{"duration":"2","chord":{"name":"C"},"notes":\[{"pitch":"E5"}\]},{"duration":"2","chord":{"name":"Am"},"notes":\[{"pitch":"E5","effects":{"tiedFromPrevious":true}}'
+
+[[case]]
+name = 'import_musicxml_reports_warnings'
+run = '--json import {corpus}/musicxml/transposing.musicxml'
+stdout = '"warnings":\[[^]]*"pickup measure filled with leading rests \(measure 1\)"'
+
+[[case]]
+name = 'import_musicxml_saves_native'
+run = 'import {corpus}/musicxml/guitar-tab.musicxml --out {out}/cli-imported.elara --force'
+makes = 'cli-imported.elara'
+
+[[case]]
+name = 'dump_reads_imported_song'
+run = '--json dump {out}/cli-imported.elara'
+json_has = '{"clef":"treble-8vb","tuning":"D2 A2 D3 G3 B3 E4","capo":2}'
+
+[[case]]
+name = 'import_rejects_unknown_types'
+run = 'import {src}/CMakeLists.txt'
+exit = 1
+
+[[case]]
+name = 'import_rejects_missing_file'
+run = 'import {out}/no-such-score.musicxml'
+exit = 1
+
+# Export (ADR-0007): the imported guitar song goes back to MusicXML and in again.
+[[case]]
+name = 'export_musicxml'
+run = '--json export {out}/cli-imported.elara {out}/cli-exported.musicxml --force'
+stdout = '"format":"musicxml","compressed":false,"bytes":[1-9][0-9]*,"warnings":\[\]}'
+makes = 'cli-exported.musicxml'
+
+[[case]]
+name = 'import_reads_exported_musicxml'
+run = '--json import {out}/cli-exported.musicxml'
+json_has = [
+  '{"warnings":[]}',
+  '{"clef":"treble-8vb","tuning":"D2 A2 D3 G3 B3 E4","capo":2}',
+]
+
+[[case]]
+name = 'export_mxl'
+run = '--json export {out}/cli-imported.elara {out}/cli-exported.mxl --force'
+json_has = '{"compressed":true}'
+
+[[case]]
+name = 'export_refuses_to_replace'
+run = 'export {out}/cli-imported.elara {out}/cli-exported.musicxml'
+exit = 1
+
+[[case]]
+name = 'export_rejects_unknown_types'
+run = 'export {out}/cli-imported.elara {out}/song.txt'
+exit = 2
+
+# MIDI (ADR-0009): the imported guitar song goes out as MIDI and in again.
+[[case]]
+name = 'export_midi'
+run = '--json export {out}/cli-imported.elara {out}/cli-exported.mid --force'
+json_has = '{"format":"midi","compressed":false}'
+makes = 'cli-exported.mid'
+
+[[case]]
+name = 'import_reads_exported_midi'
+run = '--json import {out}/cli-exported.mid'
+json_has = [
+  '{"format":"midi"}',
+  '{"issues":[]}',
+]
+
+[[case]]
+name = 'import_rejects_damaged_midi'
+run = 'import {out}/damaged.mid'
+exit = 1
+
+# Karaoke files (ADR-0084): read for their words, title and artist.
+[[case]]
+name = 'import_karaoke'
+run = '--json import {corpus}/midi/karaoke.kar'
+json_has = [
+  '{"title":"Corpus Song","artist":"Ghost in the Groove"}',
+  '{"lyrics":["Hel-"]}',
+]
+
+[[case]]
+name = 'export_rejects_karaoke'
+run = 'export {out}/cli-imported.elara {out}/out.kar'
+exit = 2
+
+# Guitar Pro (ADR-0010): read only.
+[[case]]
+name = 'import_guitar_pro'
+run = '--json import {corpus}/gp/guitar-techniques.gp'
+json_has = [
+  '{"format":"guitarpro"}',
+  '{"title":"Corpus Guitar Techniques"}',
+  '{"capo":2}',
+]
+
+[[case]]
+name = 'export_rejects_guitar_pro'
+run = 'export {out}/cli-imported.elara {out}/out.gp'
+exit = 2
+
+# Text tablature (ADR-0209): staves found among prose, every guess a warning.
+[[case]]
+name = 'import_text_tab'
+run = '--json import {corpus}/text/riff.txt'
+stdout = '"format":"text","out":null,"warnings":\[[^]]*"no time signature written: 4/4 assumed".*"title":"Corpus Riff"'
+
+[[case]]
+name = 'import_text_tab_text'
+run = 'import {corpus}/text/rhythm-line.txt'
+stdout = 'imported [^\n]*rhythm-line\.txt \(text tablature\).*warning: Electric Guitar: rhythm guessed from the spacing \(measure 3\)'
+
+[[case]]
+name = 'import_text_tab_without_staff'
+run = 'import {out}/no-staff.txt'
+exit = 1
+stderr = 'no-staff\.txt: no tablature found'
+
+[[case]]
+name = 'export_rejects_text_tab'
+run = 'export {out}/cli-imported.elara {out}/out.txt'
+exit = 2
+
+# Paths are UTF-8 on every platform (on Windows through the elara-cli manifest).
+[[case]]
+name = 'import_unicode_path'
+run = '--json import "{out}/canción-曲.musicxml"'
+stdout = '"file":"[^"]*canción-曲\.musicxml","format":"musicxml"'
+
+# To MusicXML and back: the signs come back, with no warnings.
+[[case]]
+name = 'import_simile_saves_native'
+run = 'import {corpus}/gp/simile.gp --out {out}/cli-simile.elara --force'
+makes = 'cli-simile.elara'
+
+[[case]]
+name = 'export_simile_musicxml'
+run = '--json export {out}/cli-simile.elara {out}/cli-simile.musicxml --force'
+json_has = '{"warnings":[]}'
+makes = 'cli-simile.musicxml'
+
+[[case]]
+name = 'import_simile_musicxml'
+run = '--json import {out}/cli-simile.musicxml'
+json_has = [
+  '{"warnings":[]}',
+  '{"repeats":[{"measure":1,"repeat":"one"},{"measure":4,"repeat":"two-first"},{"measure":5,"repeat":"two-second"}]}',
+]
+
+# ... and kept on the way to MusicXML: saved, exported, read back.
+[[case]]
+name = 'import_double_coda'
+run = 'import {corpus}/gp/double-coda.gp --out {out}/cli-double-coda.elara --force'
+makes = 'cli-double-coda.elara'
+
+[[case]]
+name = 'export_double_coda'
+run = 'export {out}/cli-double-coda.elara {out}/cli-double-coda.musicxml --force'
+makes = 'cli-double-coda.musicxml'
+
+[[case]]
+name = 'sequence_exported_double_coda'
+run = 'sequence {out}/cli-double-coda.musicxml'
+stdout = 'played measures: 1 2 3 4 5 3 4 7\n'
+
+[[case]]
+name = 'sequence_events'
+run = '--json sequence {corpus}/musicxml/melody.musicxml --notes --events'
+stdout = '"duration":8\.4,.*"notes":\[{"track":0,"staff":0,"voice":0,"pass":0,"measure":0,"beat":0,"note":0,"start":0,"end":0\.6,"key":60,"velocity":80},.*"events":\[{"time":0,"kind":"on","track":0,"key":60,"velocity":80},{"time":0\.6,"kind":"off","track":0,"key":60,"velocity":0},{"time":0\.6,"kind":"on","track":0,"key":62,'
+
+# A song saved by a newer Elara (ADR-0139): dump says what saving here loses,
+# edit says it on stderr, and the song it saves holds only what this Elara
+# reads, under its own name.
+[[case]]
+name = 'newer_file'
+script = 'newer_elara.py {out}/cli-credits.elara {out}/cli-newer.elara'
+makes = 'cli-newer.elara'
+
+[[case]]
+name = 'dump_newer_file'
+run = '--json dump {out}/cli-newer.elara'
+stdout = '"warnings":\["saved by Elara 99\.0\.0, newer than this one \([^)]+\): what it added is not shown, and saving here leaves it out"\],"song":{"format":"elara","formatVersion":1,"generator":"Elara [^"]+","info":{"title":"Etude"'
+
+[[case]]
+name = 'dump_own_file'
+run = '--json dump {out}/cli-credits.elara'
+json_has = '{"warnings":[],"song":{}}'
+
+[[case]]
+name = 'edit_newer_file'
+run = 'edit --in {out}/cli-newer.elara --out {out}/cli-newer-saved.elara "title Later"'
+stderr = 'warning: [^\n]*cli-newer\.elara: saved by Elara 99\.0\.0, newer than this one'
+makes = 'cli-newer-saved.elara'
+
+[[case]]
+name = 'dump_newer_file_saved'
+run = '--json dump {out}/cli-newer-saved.elara'
+stdout = '"warnings":\[\],"song":{"format":"elara","formatVersion":1,"generator":"Elara [^"]+","info":{"title":"Later","subtitle":"for two guitars"'
+absent = 'comingLater|99\.0\.0'
