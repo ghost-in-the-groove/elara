@@ -19,6 +19,13 @@ a long stretch. So:
 4. Familiar where people have habits from other notation programs; calmer
    where those are cluttered.
 5. Nothing costs frames, memory or battery for decoration.
+6. Simple first, deep on demand. Every feature opens on a face a player can use
+   without reading anything, with defaults taken from the song, and keeps its
+   full control one visible, named door away: a preset opens into everything
+   it is made of and saves back. Both are views of the same data, never two
+   states; there is no global beginner switch and no third level; a folded
+   part that changes the result shows a mark. The study behind it is
+   `docs/depth-study.md`.
 
 ## The window
 

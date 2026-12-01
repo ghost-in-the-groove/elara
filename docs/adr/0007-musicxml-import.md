@@ -8,7 +8,7 @@
 MusicXML is the open exchange format of notation software (MuseScore, Finale,
 Sibelius, Dorico, Guitar Pro all export it). Its specification is public (W3C
 Music Notation Community Group), so an importer can be written from the
-specification alone (CONTRIBUTING.md, golden rule 6). It is the first importer
+specification alone. It is the first importer
 and fixes how importers report what they cannot represent.
 
 MusicXML describes *notation*: written pitches, per-part attributes, voices
