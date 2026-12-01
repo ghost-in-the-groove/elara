@@ -578,6 +578,12 @@ What the numbers point at next:
   welcome pane; part of it is the laid-out pages' geometry, held twice (the
   2026-11-26 row in Results).
 
+**2026-12-01, resource study.** A time-boxed study of how Elara uses the
+processor, the memory and the disk is in `docs/resource-study/` (start at its
+`README.md`). Its measurement ran only the command line, on the debug build
+and on smaller songs, so it adds no row here; it names what to measure next,
+and the roadmap's "Checks before 1.0" carries that as tasks.
+
 ## Switching tracks
 
 How long the app takes, after another track or "All tracks" is chosen, to show
