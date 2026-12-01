@@ -67,7 +67,7 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
    require).
 6. **Licences.** Never copy code or assets from Guitar Pro, MuseScore or other
    projects unless the licence is compatible *and* recorded in
-   `THIRD_PARTY_NOTICES.md`. File formats are implemented from public documentation.
+   `THIRD_PARTY_NOTICES.md`.
    Test corpus files must be self-made or CC0 (`tests/corpus/README.md`).
 7. **Record decisions.** A choice that constrains future work (dependency, format,
    threading model) gets an ADR in `docs/adr/`.

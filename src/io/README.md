@@ -55,8 +55,7 @@ MusicXML export writes where it changes; the native format keeps a header's
 `"tripletFeel"`, and MIDI export plays it, swinging notes, syllables, the
 pedal and mix changes alike through `core::playedOffset()`.
 
-Importers are implemented from public documentation only (CONTRIBUTING.md,
-golden rule 6) and tested against the self-made corpus in `tests/corpus/`
+Importers are tested against the self-made corpus in `tests/corpus/`
 (`SOURCES.md` lists every file).
 `src/archive.hpp` holds the zip and file helpers (including atomic writes,
 which put the data on the disk before the rename, and `writeZip()`, which
