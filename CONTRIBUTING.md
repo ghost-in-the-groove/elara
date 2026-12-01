@@ -56,7 +56,8 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
    or does I/O. Talk to it with atomics or lock-free queues.
 4. **Everything verifiable headlessly** (ADR-0003). CI has no speakers or screen,
    so every feature gets: an `elara-cli` subcommand with `--json` output, and tests
-   (Catch2 unit tests and/or CTest cases driving the CLI). UI changes must keep
+   (Catch2 unit tests and/or cases driving the CLI, written as data in
+   `tests/cli/cases/`, ADR-0213). UI changes must keep
    `app.smoke` passing (QML loads with zero warnings). The smoke test checks
    only what needs the window; the document's behaviour is tested through its
    own interface in `tests/app` (ADR-0181).
@@ -64,7 +65,7 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
    Test names are prefixed by module (`core.`, `io.`, `audio.`, `cli.`, `app.`).
    Tests run in parallel, one per core: a test writes only files of its own
    (a name no other test uses, or a `FIXTURES_SETUP` the tests that read it
-   require).
+   require; an `elara-cli` case lists the files it `makes` for others).
 6. **Licences.** Never copy code or assets from Guitar Pro, MuseScore or other
    projects unless the licence is compatible *and* recorded in
    `THIRD_PARTY_NOTICES.md`.

@@ -1,0 +1,480 @@
+# End-to-end cases of elara-cli: audio: test tones, offline rendering, SoundFonts, SFZ instruments, the tuner and the trainer.
+# One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+[[case]]
+name = 'render_tone'
+run = '--json render-tone --out {out}/tone.wav --seconds 0.5 --sample-rate 48000'
+json_has = '{"frames":24000,"sampleRate":48000,"channels":1,"peak":0.2}'
+makes = 'tone.wav'
+
+# 44-byte header + 24000 mono 16-bit frames.
+[[case]]
+name = 'render_tone_file'
+read = '{out}/tone.wav'
+size = 48044
+
+[[case]]
+name = 'rejects_bad_arguments'
+run = 'render-tone --out {out}/rejected-tone.wav --frequency 5'
+exit = 2
+
+# The tuner hears the test tone: 440 Hz is A4, and 31.8 cents sharp of an A4 at 432 Hz.
+[[case]]
+name = 'tune_tone'
+run = '--json tune {out}/tone.wav'
+stdout = '"sampleRate":48000,"windows":13,"pitched":13,"a4":440,"frequency":(439\.99[0-9]*|440(\.00[0-9]*)?),"note":"A4","cents":-?0(\.0[0-9]*)?,"clarity":(0\.99[0-9]*|1)}'
+
+# A FLAC recording, encoded by libFLAC (audio.flac_against_libflac), tunes the same.
+[[case]]
+name = 'tune_flac'
+run = '--json tune {build}/tests/flac/a440.flac'
+stdout = '"sampleRate":44100,.*"note":"A4","cents":-?0(\.[0-9]*)?,'
+needs = 'flac_files'
+
+[[case]]
+name = 'tune_reference'
+run = 'tune {out}/tone.wav --a4 432'
+stdout = '^A4 \+31\.8 cents \(440\.00 Hz, clarity [0-9.]+, 13 of 13 windows\)'
+
+[[case]]
+name = 'tune_render_low_a'
+run = 'render-tone --out {out}/low_a.wav --frequency 110 --seconds 0.5'
+makes = 'low_a.wav'
+
+[[case]]
+name = 'tune_string'
+run = '--json tune {out}/low_a.wav --tuning guitar'
+stdout = '"note":"A2","cents":-?0(\.0[0-9]*)?,"clarity":[0-9.]+,"tuning":"[^"]+","string":5,"stringPitch":"A2","stringCents":-?0(\.0[0-9]*)?}'
+
+[[case]]
+name = 'tune_string_text'
+run = 'tune {out}/low_a.wav --tuning "D2 A2 D3 G3 B3 E4"'
+stdout = 'string 5 \(A2\) \+0\.0 cents'
+
+[[case]]
+name = 'tune_rejects_missing_file'
+run = 'tune {out}/missing.wav'
+exit = 1
+
+[[case]]
+name = 'tune_rejects_other_files'
+run = 'tune /gp/band.gp'
+exit = 2
+
+# Listening needs an input device, which CI does not have; bad arguments fail
+# before the device is opened.
+[[case]]
+name = 'listen_rejects_bad_duration'
+run = 'listen --seconds 0'
+exit = 2
+
+[[case]]
+name = 'listen_rejects_unknown_tuning'
+run = 'listen --tuning banjo-9'
+exit = 2
+stderr = 'unknown tuning: banjo-9'
+
+[[case]]
+name = 'tune_rejects_unknown_tuning'
+run = 'tune {out}/tone.wav --tuning banjo-9'
+exit = 2
+
+# The built-in synthesizer, offline (ADR-0018). melody.musicxml lasts 8.4 s;
+# with the default 2 s tail that is 10.4 s, 499200 frames at 48 kHz.
+[[case]]
+name = 'render_audio_events'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --out {out}/melody.wav --events'
+stdout = '"sampleRate":48000,"channels":2,"frames":499200,"seconds":10\.4,"peak":0\.[0-9]*[1-9][0-9]*,"rms":0\.[0-9]+,"tracks":\[{"track":0,"name":"Flute","timbre":"wind","sound":"wind"}\],"eventCount":20,"events":\[{"frame":0,"kind":"on","track":0,"key":60,"velocity":80},{"frame":28800,"kind":"off","track":0,"key":60,"velocity":0},{"frame":28800,"kind":"on","track":0,"key":62,'
+makes = 'melody.wav'
+
+# 44-byte header + 499200 stereo 16-bit frames.
+[[case]]
+name = 'render_audio_file'
+read = '{out}/melody.wav'
+size = 1996844
+
+[[case]]
+name = 'render_audio_band'
+run = 'render-audio {corpus}/gp/band.gp --sample-rate 44100 --tail 1'
+stdout = 'rendered 6\.333 s \(279300 frames @ 44100 Hz, stereo\), peak 0\.[0-9]+, rms 0\.[0-9]+, 96 events\n  track 1 Bass: bass\n  track 2 Piano: piano\n  track 3 Drums: drums\n  track 4 Clarinet: wind\n'
+
+# WAV of 24 bits and of 32-bit floats (ADR-0210): melody.musicxml's 8.4 s
+# without a tail are 403200 stereo frames, 3 or 4 bytes a sample.
+[[case]]
+name = 'render_audio_24_bits'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format wav24 --out {out}/melody24.wav'
+stdout = '"format":"wav24","bits":24,"dither":true,"range":null,"files":\[{"path":"[^"]*melody24\.wav","track":null,"name":"","frames":403200,.*"frames":403200,"seconds":8\.4,'
+makes = 'melody24.wav'
+
+[[case]]
+name = 'render_audio_24_bits_file'
+read = '{out}/melody24.wav'
+size = 2419244
+
+[[case]]
+name = 'render_audio_float'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format wav32f --out {out}/melody32f.wav'
+json_has = '{"format":"wav32f","bits":32,"dither":false}'
+makes = 'melody32f.wav'
+
+[[case]]
+name = 'render_audio_float_file'
+read = '{out}/melody32f.wav'
+size = 3225644
+
+[[case]]
+name = 'render_audio_no_dither'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --no-dither'
+json_has = '{"format":"wav16","bits":16,"dither":false}'
+
+# Stems: one file per track heard, beside --out and named after it and the
+# track: band.gp's four, 5.333 s each.
+[[case]]
+name = 'render_audio_stems'
+run = '--json render-audio {corpus}/gp/band.gp --tail 0 --stems --out {out}/band.wav'
+stdout = '"files":\[{"path":"[^"]*band-1-Bass\.wav","track":0,"name":"Bass","frames":256000,"peak":0\.[0-9]+,"rms":0\.[0-9]+},{"path":"[^"]*band-2-Piano\.wav","track":1,.*"path":"[^"]*band-3-Drums\.wav","track":2,.*"path":"[^"]*band-4-Clarinet\.wav","track":3,"name":"Clarinet",[^}]*}\],"soundFont":null,'
+
+[[case]]
+name = 'render_audio_stems_need_out'
+run = 'render-audio {corpus}/gp/band.gp --stems'
+exit = 2
+stderr = 'error: --stems needs --out'
+
+[[case]]
+name = 'render_audio_rejects_missing_file'
+run = 'render-audio {corpus}/missing.gp'
+exit = 1
+
+# SoundFonts (ADR-0043), with a test font of six presets that all play one sine
+# wave: band.gp's bass, piano and drums find their General MIDI presets; its
+# clarinet (program 71) has no reed in the font and plays its first program.
+[[case]]
+name = 'soundfont'
+run = '--json soundfont {out}/test-soundfont.sf2'
+stdout = '"presetCount":6,"presets":\[{"bank":0,"program":0,"name":"Test Piano"},{"bank":0,"program":25,"name":"Test Guitar"},.*{"bank":128,"program":0,"name":"Test Kit"}\]}'
+needs = 'cli_soundfont'
+
+[[case]]
+name = 'soundfont_text'
+run = 'soundfont {out}/test-soundfont.sf2'
+stdout = ': 6 presets\n    0:  0  Test Piano\n    0: 25  Test Guitar\n'
+needs = 'cli_soundfont'
+
+[[case]]
+name = 'soundfont_rejects_other_files'
+run = 'soundfont {corpus}/gp/band.gp'
+exit = 1
+
+[[case]]
+name = 'render_audio_soundfont'
+run = '--json render-audio {corpus}/gp/band.gp --tail 0 --soundfont {out}/test-soundfont.sf2'
+stdout = '"soundFont":"[^"]*test-soundfont\.sf2","sfz":\[\],"sampleRate":48000,.*"peak":0\.[0-9]*[1-9][0-9]*,.*"tracks":\[{"track":0,"name":"Bass","timbre":"bass","sound":"Test Bass"},{"track":1,"name":"Piano","timbre":"piano","sound":"Test Piano"},{"track":2,"name":"Drums","timbre":"drums","sound":"Test Kit"},{"track":3,"name":"Clarinet","timbre":"wind","sound":"Test Piano"}\]'
+needs = 'cli_soundfont'
+
+[[case]]
+name = 'render_audio_rejects_missing_soundfont'
+run = 'render-audio {corpus}/gp/band.gp --soundfont missing.sf2'
+exit = 1
+
+# SFZ instruments (ADR-0066), with a test guitar of two plucked samples, a map
+# it includes, a release region and an opcode Elara does not play. It plays
+# band.gp's bass, piano and clarinet; the drums stay on the built-in
+# synthesizer, or on the SoundFont when there is one.
+[[case]]
+name = 'sfz'
+run = '--json sfz {out}/test-sfz/test-guitar.sfz'
+stdout = '"name":"test-guitar","regions":3,"samples":2,"sampleBytes":176400,"lowestKey":0,"highestKey":127,"missingSamples":\[\],"unknownOpcodes":\["lfoN_pitch_onccN"\],"skippedHeaders":\[\],"techniques":{"palm-mute":{"cc":70,"label":"Muting"},"dead":null,"harmonic":null,"legato":null},"loadSeconds":[0-9.e-]+}'
+needs = 'cli_sfz'
+
+[[case]]
+name = 'sfz_text'
+run = 'sfz {out}/test-sfz/test-guitar.sfz'
+stdout = '^test-guitar: 3 regions over keys 0 to 127, 2 samples \(0\.2 MB\) read in [0-9.]+ s\n  opcodes not played: lfoN_pitch_onccN\n  palm-mute: controller 70 "Muting"\n$'
+needs = 'cli_sfz'
+
+# The same pluck as a FLAC sample: as many samples in memory as the WAV.
+[[case]]
+name = 'sfz_flac'
+run = '--json sfz {out}/test-sfz/test-flac.sfz'
+json_has = [
+  '{"name":"test-flac","regions":1,"samples":1,"sampleBytes":88200}',
+  '{"missingSamples":[]}',
+]
+needs = 'cli_sfz'
+
+[[case]]
+name = 'render_audio_sfz_flac'
+run = '--json render-audio {corpus}/gp/band.gp --sfz {out}/test-sfz/test-flac.sfz'
+stdout = '"peak":0\.[0-9]*[1-9][0-9]*,.*"sound":"test-flac"'
+needs = 'cli_sfz'
+
+# Hammer-ons and pull-offs play the library's legato samples (ADR-0070): the
+# test library names a keyswitch for them, an octave up. A D3 picked for an
+# eighth and an E3 hammered on for a dotted half sound mostly an E4.
+[[case]]
+name = 'sfz_legato'
+run = '--json sfz {out}/test-sfz/test-legato.sfz'
+json_has = '{"legato":{"keyswitch":25,"label":"Hammer-ons and pull-offs"}}'
+needs = 'cli_sfz'
+
+[[case]]
+name = 'sfz_legato_song'
+run = 'edit --out {out}/sfz-legato.elara "add-track electric-guitar" "append-measures 1" "note 0 0 4 0 8" "note 0 0 4 2 2." "rest 0 0 8" "caret 0 0 1 4" "effect legato"'
+makes = 'sfz-legato.elara'
+
+[[case]]
+name = 'sfz_legato_events'
+run = '--json sequence {out}/sfz-legato.elara --events'
+stdout = '{"time":0,"kind":"on","track":0,"key":50,"velocity":80},{"time":0\.25,"kind":"legato","track":0,"key":50,"cents":200,"velocity":80},{"time":1\.75,"kind":"off"'
+
+[[case]]
+name = 'sfz_legato_render'
+run = 'render-audio {out}/sfz-legato.elara --sfz {out}/test-sfz/test-legato.sfz --out {out}/sfz-legato.wav'
+makes = 'sfz-legato.wav'
+needs = 'cli_sfz'
+
+[[case]]
+name = 'sfz_legato_pitch'
+run = '--json tune {out}/sfz-legato.wav'
+stdout = '"note":"E4","cents":-?[0-9](\.[0-9]+)?,'
+
+[[case]]
+name = 'sfz_rejects_other_files'
+run = 'sfz {corpus}/gp/band.gp'
+exit = 1
+
+[[case]]
+name = 'render_audio_sfz'
+run = '--json render-audio {corpus}/gp/band.gp --sfz {out}/test-sfz/test-guitar.sfz'
+stdout = '"soundFont":null,"sfz":\[{"file":"[^"]*test-guitar\.sfz","tracks":"pitched"}\],"sampleRate":48000,.*"peak":0\.[0-9]*[1-9][0-9]*,.*"tracks":\[{"track":0,"name":"Bass","timbre":"bass","sound":"test-guitar"},{"track":1,"name":"Piano","timbre":"piano","sound":"test-guitar"},{"track":2,"name":"Drums","timbre":"drums","sound":"drums"},{"track":3,"name":"Clarinet","timbre":"wind","sound":"test-guitar"}\]'
+needs = 'cli_sfz'
+
+[[case]]
+name = 'render_audio_sfz_and_soundfont'
+run = '--json render-audio {corpus}/gp/band.gp --sfz {out}/test-sfz/test-guitar.sfz --soundfont {out}/test-soundfont.sf2'
+json_has = '{"track":2,"name":"Drums","timbre":"drums","sound":"Test Kit"}'
+needs = [
+  'cli_sfz',
+  'cli_soundfont',
+]
+
+# A song of one D3 played on the test guitar sounds a D3: the sample of A2,
+# read at 22050 Hz, is moved up five semitones and played at 48000 Hz.
+[[case]]
+name = 'sfz_song'
+run = 'edit --out {out}/sfz-d3.elara "add-track electric-guitar" "append-measures 1" "note 0 0 4 0 1"'
+makes = 'sfz-d3.elara'
+
+[[case]]
+name = 'sfz_render_song'
+run = 'render-audio {out}/sfz-d3.elara --sfz {out}/test-sfz/test-guitar.sfz --out {out}/sfz-d3.wav'
+makes = 'sfz-d3.wav'
+needs = 'cli_sfz'
+
+[[case]]
+name = 'sfz_song_pitch'
+run = '--json tune {out}/sfz-d3.wav'
+stdout = '"note":"D3","cents":-?0(\.[0-9]+)?,'
+
+# Two takes of each note, one picked at random per note (lorand, hirand): the
+# D3 plays one of them, as loud as the library of one sample (both would
+# reach about 0.53).
+[[case]]
+name = 'sfz_takes'
+run = '--json sfz {out}/test-sfz/test-takes.sfz'
+json_has = [
+  '{"name":"test-takes","regions":2}',
+  '{"unknownOpcodes":[]}',
+]
+needs = 'cli_sfz'
+
+[[case]]
+name = 'render_audio_sfz_takes'
+run = '--json render-audio {out}/sfz-d3.elara --sfz {out}/test-sfz/test-takes.sfz'
+stdout = '"peak":0\.2[0-9]*,'
+needs = 'cli_sfz'
+
+[[case]]
+name = 'render_audio_sfz_basses'
+run = '--json render-audio {corpus}/gp/band.gp --sfz basses={out}/test-sfz/test-guitar.sfz'
+stdout = '"sfz":\[{"file":"[^"]*test-guitar\.sfz","tracks":"basses"}\],.*"tracks":\[{"track":0,"name":"Bass","timbre":"bass","sound":"test-guitar"},{"track":1,"name":"Piano","timbre":"piano","sound":"piano"},{"track":2,"name":"Drums","timbre":"drums","sound":"drums"},{"track":3,"name":"Clarinet","timbre":"wind","sound":"wind"}\]'
+needs = 'cli_sfz'
+
+# A later instrument takes the tracks it is for from an earlier one.
+[[case]]
+name = 'render_audio_sfz_layers'
+run = '--json render-audio {corpus}/gp/band.gp --soundfont {out}/test-soundfont.sf2 --sfz pitched={out}/test-sfz/test-guitar.sfz --sfz basses={out}/test-sfz/test-guitar.sfz'
+stdout = '"tracks":"pitched"},{"file":"[^"]*test-guitar\.sfz","tracks":"basses"}\],.*"sound":"test-guitar"},.*"name":"Drums","timbre":"drums","sound":"Test Kit"'
+needs = [
+  'cli_sfz',
+  'cli_soundfont',
+]
+
+[[case]]
+name = 'render_audio_rejects_unknown_sfz_tracks'
+run = 'render-audio {corpus}/gp/band.gp --sfz drums={out}/test-sfz/test-guitar.sfz'
+exit = 2
+needs = 'cli_sfz'
+
+[[case]]
+name = 'render_audio_rejects_missing_sfz'
+run = 'render-audio {corpus}/gp/band.gp --sfz missing.sfz'
+exit = 1
+
+# Playing needs an output device, which CI does not have; a missing file fails
+# before the device is opened.
+[[case]]
+name = 'play_rejects_missing_file'
+run = 'play {corpus}/missing.gp'
+exit = 1
+
+# An output device chosen by type and name, or by name alone (ADR-0122), must
+# be there: a device no system has fails, naming it, before anything plays.
+[[case]]
+name = 'play_rejects_unknown_device'
+run = 'play {corpus}/gp/band.gp --device "Nowhere / No such device"'
+exit = 1
+stderr = 'error: no output device "Nowhere / No such device"'
+
+[[case]]
+name = 'tone_rejects_unknown_device'
+run = 'tone --seconds 0.1 --device "No such device"'
+exit = 1
+stderr = 'error: no output device "No such device"'
+
+# The speed trainer (ADR-0195), rendered with no device: each pass at its
+# speed, its loop the same place in the music (half of the first measure of
+# melody.musicxml, 2.4 s at 100 %), played for as long as that loop lasts. The
+# song of a pass at another speed is handed over while the pass before plays.
+[[case]]
+name = 'trainer'
+run = '--json trainer {corpus}/musicxml/melody.musicxml --loop 0 2.4 --speeds 50 100 --step 25'
+stdout = '"trainer":{"from":50,"to":100,"step":25,"every":1,"length":2},.*"passes":\[{"pass":1,"speed":50,"from":0,"to":2\.4,"handedOver":false,"played":2\.4,"peak":0\.[0-9]+},{"pass":2,"speed":75,"from":0,"to":1\.[56][0-9]*,"handedOver":true,"played":1\.[56][0-9]*,"peak":0\.[0-9]+},{"pass":3,"speed":100,"from":0,"to":1\.[12][0-9]*,"handedOver":true,"played":1\.[12][0-9]*,"peak":0\.[0-9]+}\]}'
+
+# Slowing down, two passes at each speed: the second measure, 2.4 s at 100 %.
+[[case]]
+name = 'trainer_text'
+run = 'trainer {corpus}/musicxml/melody.musicxml --loop 2.4 4.8 --speeds 100 80 --step 10 --every 2'
+stdout = 'trainer 100 % to 80 %, 10 % every 2 pass\(es\), 5 passes in 13\.133 s\npass   1  100 %  loop 2\.400 to 4\.800 s, played 2\.400 s\npass   2  100 %  loop 2\.400 to 4\.800 s, played 2\.400 s\npass   3   90 %  loop 2\.667 to 5\.333 s, played 2\.667 s, handed over\npass   4   90 %  loop 2\.667 to 5\.333 s, played 2\.667 s\npass   5   80 %  loop 3\.000 to 6\.000 s, played 3\.000 s, handed over\n'
+
+# One speed, as many passes as asked for, with the metronome.
+[[case]]
+name = 'trainer_passes'
+run = '--json trainer {corpus}/gp/band.gp --loop 0 1.5 --speeds 60 60 --passes 2 --metronome'
+stdout = '"length":0},"metronome":true,.*"seconds":3,.*{"pass":2,"speed":60,"from":0,"to":1\.5,"handedOver":false,"played":1\.5,'
+
+# Named loops (ADR-0197): saved with the song, one of a name it has
+# replacing it; the trainer and play loop one by name from the first time its
+# first measure plays. |: 0 :| 1 2 at 120 bpm, two seconds a measure: "Lick"
+# (measures 0 to 1) holds the repeat, 0 to 6 s; "Last" is 6 to 8 s.
+[[case]]
+name = 'edit_saves_loops'
+run = '--json edit --out {out}/cli-named-loops.elara "add-track piano" "append-measures 3" "repeat 0 start end 2" "loop 1 2 Lick" "loop 2 2 Last" "loop 0 1 Lick"'
+stdout = '"loops":\[{"name":"Lick","first":0,"last":1},{"name":"Last","first":2,"last":2}\],.*"undo":{"count":[0-9]+,"next":"Save loop"}'
+makes = 'cli-named-loops.elara'
+
+[[case]]
+name = 'dump_loops'
+run = 'dump {out}/cli-named-loops.elara'
+stdout = 'loop Lick: measures 0 to 1.*loop Last: measures 2 to 2'
+
+[[case]]
+name = 'trainer_named_loop'
+run = '--json trainer {out}/cli-named-loops.elara --loop-named Lick --speeds 100 100 --passes 1'
+stdout = '"passes":\[{"pass":1,"speed":100,"from":0,"to":6,'
+
+[[case]]
+name = 'trainer_named_loop_slower'
+run = '--json trainer {out}/cli-named-loops.elara --loop-named Last --speeds 50 50 --passes 1'
+stdout = '"passes":\[{"pass":1,"speed":50,"from":12,"to":16,'
+
+[[case]]
+name = 'trainer_rejects_missing_loop_name'
+run = 'trainer {out}/cli-named-loops.elara --loop-named Coda'
+exit = 1
+stderr = 'error: the song has no loop named "Coda"'
+
+# Export as audio (ADR-0210): a range of the song, rendered as playback plays
+# it from its start, paused at its end; "Last" is 6 to 8 s, 96000 frames with
+# no tail. Written measures 1 to 2 hold the repeat, 0 to 6 s.
+[[case]]
+name = 'render_audio_named_loop'
+run = '--json render-audio {out}/cli-named-loops.elara --loop-named Last --tail 0'
+json_has = [
+  '{"range":{"from":6,"to":8},"files":[]}',
+  '{"frames":96000,"seconds":2}',
+]
+
+[[case]]
+name = 'render_audio_measures'
+run = '--json render-audio {out}/cli-named-loops.elara --measures 1 2 --tail 1'
+json_has = [
+  '{"range":{"from":0,"to":6}}',
+  '{"frames":336000,"seconds":7}',
+]
+
+[[case]]
+name = 'render_audio_rejects_missing_loop_name'
+run = 'render-audio {out}/cli-named-loops.elara --loop-named Coda'
+exit = 1
+stderr = 'error: the song has no loop named "Coda"'
+
+[[case]]
+name = 'render_audio_rejects_measures'
+run = 'render-audio {out}/cli-named-loops.elara --measures 3 2'
+exit = 1
+stderr = 'error: --measures needs 1 <= FIRST <= LAST <= 3'
+
+[[case]]
+name = 'render_audio_rejects_measures_and_loop'
+run = 'render-audio {out}/cli-named-loops.elara --measures 1 2 --loop-named Last'
+exit = 2
+stderr = 'excludes'
+
+[[case]]
+name = 'trainer_needs_a_loop'
+run = 'trainer {corpus}/musicxml/melody.musicxml'
+exit = 2
+stderr = 'error: trainer needs --loop or --loop-named'
+
+[[case]]
+name = 'play_rejects_loop_and_name'
+run = 'play {corpus}/musicxml/melody.musicxml --loop 0 1 --loop-named A'
+exit = 2
+stderr = 'excludes'
+
+[[case]]
+name = 'edit_unloop'
+run = 'edit "add-track piano" "append-measures 2" "loop 0 1 Riff" "unloop Riff"'
+stdout = 'undo: Remove loop'
+absent = 'loop Riff'
+
+[[case]]
+name = 'edit_unloop_rejects_missing'
+run = 'edit "add-track piano" "append-measures 2" "unloop Riff"'
+exit = 1
+stderr = 'unloop: no loop named Riff'
+
+[[case]]
+name = 'edit_loop_rejects_measures'
+run = 'edit "add-track piano" "append-measures 2" "loop 1 2 Riff"'
+exit = 1
+stderr = 'loop: no measures 1 to 2'
+
+[[case]]
+name = 'trainer_rejects_reversed_loop'
+run = 'trainer {corpus}/musicxml/melody.musicxml --loop 2 1'
+exit = 2
+stderr = 'error: --loop needs its start before its end'
+
+[[case]]
+name = 'trainer_rejects_loop_past_the_end'
+run = 'trainer {corpus}/musicxml/melody.musicxml --loop 20 30'
+exit = 2
+stderr = 'error: --loop must hold a tenth of a second of the song at least'
+
+[[case]]
+name = 'trainer_rejects_slow_speed'
+run = 'trainer {corpus}/musicxml/melody.musicxml --loop 1 2 --speeds 10 100'
+exit = 2
+stderr = '--speeds: Value 10 not in range'

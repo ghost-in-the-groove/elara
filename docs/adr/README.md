@@ -181,6 +181,7 @@ one that replaces them.
 | [0210](0210-export-as-audio-streamed-to-the-file.md) | Export as audio, streamed to the file | Accepted |
 | [0211](0211-each-played-note-knows-where-it-is-written.md) | Each played note knows where it is written | Accepted |
 | [0212](0212-amp-captures-light-by-default-full-on-request.md) | Amp captures: light by default, full on request | Accepted |
+| [0213](0213-elara-cli-cases-as-data.md) | The elara-cli cases are data | Accepted |
 
 ## Template
 

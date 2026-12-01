@@ -1,0 +1,120 @@
+# End-to-end cases of elara-cli: music theory: pitches, keys, meters, frets, positions and rests.
+# One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+[[case]]
+name = 'pitch_from_text'
+run = '--json pitch "F#3"'
+json_has = '{"pitch":"F#3","step":"F","alter":1,"octave":3,"midi":54}'
+
+[[case]]
+name = 'pitch_from_midi_with_flats'
+run = '--json pitch 61 --flats'
+json_has = '{"pitch":"Db4","step":"D","alter":-1,"octave":4,"midi":61}'
+
+[[case]]
+name = 'pitch_frequency'
+run = '--json pitch A4 --a4 432'
+json_has = '{"midi":69,"frequency":432}'
+
+[[case]]
+name = 'pitch_rejects_bad_text'
+run = 'pitch H4'
+exit = 2
+
+[[case]]
+name = 'pitch_rejects_midi_out_of_range'
+run = 'pitch 128'
+exit = 2
+
+# Tuning and fretboard mapping.
+[[case]]
+name = 'fret_standard_guitar'
+run = '--json fret --tuning guitar --string 6 --fret 3'
+json_has = '{"string":6,"fret":3,"capo":0,"midi":43,"pitch":"G2"}'
+
+[[case]]
+name = 'fret_with_capo_and_custom_tuning'
+run = '--json fret --tuning "D2 A2 D3 G3 B3 E4" --capo 2 --string 6 --fret 0'
+json_has = '{"capo":2,"midi":40,"pitch":"E2"}'
+
+[[case]]
+name = 'positions_for_pitch'
+run = '--json positions C4 --tuning guitar --max-fret 12'
+json_has = '{"positions":[{"string":2,"fret":1},{"string":3,"fret":5},{"string":4,"fret":10}]}'
+
+[[case]]
+name = 'tunings_lists_presets'
+run = '--json tunings'
+json_has = '{"name":"bass-5","strings":"B0 E1 A1 D2 G2"}'
+
+[[case]]
+name = 'fret_rejects_unknown_tuning'
+run = 'fret --tuning theremin --string 1 --fret 0'
+exit = 2
+
+[[case]]
+name = 'fret_rejects_missing_string'
+run = 'fret --tuning bass --string 5 --fret 0'
+exit = 2
+
+# Key signatures, spelling in context and meters.
+[[case]]
+name = 'key_with_sharps'
+run = '--json key "D major"'
+json_has = '{"key":"D major","fifths":2,"mode":"major","tonic":"D","accidentals":["F#","C#"]}'
+
+[[case]]
+name = 'key_with_flats'
+run = '--json key "bb minor"'
+json_has = '{"key":"Bb minor","fifths":-5,"mode":"minor","tonic":"Bb","accidentals":["Bb","Eb","Ab","Db","Gb"]}'
+
+[[case]]
+name = 'key_rejects_eight_sharps'
+run = 'key "G# major"'
+exit = 2
+
+[[case]]
+name = 'spell_leading_tone_in_minor'
+run = '--json spell 61 --key "D minor"'
+json_has = '{"midi":61,"key":"D minor","pitch":"C#4"}'
+
+[[case]]
+name = 'spell_in_flat_key'
+run = '--json spell 61 --key "F major"'
+json_has = '{"pitch":"Db4"}'
+
+[[case]]
+name = 'meter_compound_time'
+run = '--json meter 6/8 --bpm 60 --beat-unit dotted-quarter'
+json_has = '{"time":"6/8","measureLength":"3/4","beatLength":"1/8","tempo":{"bpm":60,"beatUnit":"dotted-quarter"},"secondsPerMeasure":2}'
+
+[[case]]
+name = 'meter_rejects_bad_meter'
+run = 'meter 5/3'
+exit = 2
+
+# Rests that complete a measure.
+[[case]]
+name = 'rests_compound_meter'
+run = '--json rests 6/8 8'
+json_has = '{"time":"6/8","written":["8"],"fill":"incomplete","rests":["8","8","4."]}'
+
+[[case]]
+name = 'rests_after_triplet'
+run = '--json rests 4/4 "8*3:2"'
+json_has = '{"rests":["8*3:2","8*3:2","4","2"]}'
+
+[[case]]
+name = 'rests_complete_measure'
+run = '--json rests 3/4 2.'
+json_has = '{"fill":"complete","rests":[]}'
+
+[[case]]
+name = 'rests_rejects_overfull'
+run = 'rests 4/4 1 4'
+exit = 1
+
+[[case]]
+name = 'rests_rejects_bad_duration'
+run = 'rests 4/4 3'
+exit = 2

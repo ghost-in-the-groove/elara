@@ -1,0 +1,424 @@
+# End-to-end cases of elara-cli: notation laid out and drawn as SVG, PDF and JSON, and the notation font.
+# One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+# Notes put where they are written, as a click puts them (ADR-0200): a note
+# name with an octave keeps it, and one added to a chord takes its place among
+# the notes. A click's note on the staff, and none away from the music.
+[[case]]
+name = 'edit_puts_written_notes'
+run = '--json edit --out {out}/cli-written-notes.elara "add-track flute" "append-measures 1" "caret 0 0 0" "pitch E6" right "pitch F4" "pitch A4 add"'
+json_has = '{"undo":{"count":5,"next":"Enter note"}}'
+makes = 'cli-written-notes.elara'
+
+[[case]]
+name = 'dump_written_notes'
+run = '--json dump {out}/cli-written-notes.elara'
+json_has = '{"measures":[[[{"duration":"4","notes":[{"pitch":"E6"}]},{"duration":"4","notes":[{"pitch":"A4"},{"pitch":"F4"}]}]]]}'
+
+[[case]]
+name = 'render_note_at'
+run = '--json render {out}/cli-written-notes.elara --note-at 0 12 -1'
+stdout = '"noteAt":{"page":0,"x":12,"y":-1,"written":"A5","track":0,"staff":0,"measure":0,"beat":1,"head":\['
+
+[[case]]
+name = 'render_note_at_text'
+run = 'render {out}/cli-written-notes.elara --note-at 0 12 2'
+stdout = 'note at page 1, x 12, y 2: B4 on measure 1, beat 2, track 1, staff 1'
+
+[[case]]
+name = 'render_note_at_nothing'
+run = '--json render {out}/cli-written-notes.elara --note-at 0 7.664 40'
+stdout = '"noteAt":{"page":0,"x":7.664,"y":40,"written":null}'
+
+# Drawn above the first staff: a mark (a note and its number) at the start and
+# one at each change, in measures 1 and 2.
+[[case]]
+name = 'render_tempo'
+run = '--json render {out}/cli-tempo.elara'
+json_has = '{"tempo":6}'
+
+# Notation font (ADR-0011): the SMuFL metadata in fonts/ next to elara-cli.
+[[case]]
+name = 'font'
+run = '--json font'
+json_has = [
+  '{"name":"Bravura","version":"1.482"}',
+  '{"described":150,"missing":[],"defaults":{"staffLineThickness":0.13,"stemThickness":0.12}}',
+]
+
+[[case]]
+name = 'font_glyph'
+run = '--json font --glyph noteheadBlack'
+json_has = '{"glyph":"noteheadBlack","codepoint":"U+E0A4","bbox":{"sw":[0,-0.5],"ne":[1.18,0.5]},"advanceWidth":1.18,"anchors":{"stemUpSE":[1.18,0.168],"stemDownNW":[0,-0.168]}}'
+
+[[case]]
+name = 'font_rejects_unknown_glyph'
+run = 'font --glyph noSuchGlyph'
+exit = 2
+
+[[case]]
+name = 'font_rejects_missing_metadata'
+run = 'font --metadata {out}/no-such-metadata.json'
+exit = 1
+
+# Notation layout (ADR-0012): one staff as a display list, or as SVG.
+[[case]]
+name = 'render'
+run = '--json render {corpus}/musicxml/melody.musicxml'
+json_has = [
+  '{"track":0,"staff":0,"first":0,"count":4,"svg":null}',
+  '{"counts":{"staffLine":5,"ledgerLine":1,"barline":5,"clef":1,"keySignature":1,"timeSignature":4,"notehead":10,"accidental":2}}',
+]
+
+# Where the notes of each measure start, as an editor finds its beats.
+[[case]]
+name = 'render_columns'
+run = '--json render {corpus}/musicxml/melody.musicxml --count 1'
+stdout = '"columns":\[\{"measure":0,"start":"0","x":[0-9.]+\},\{"measure":0,"start":"1/4",'
+
+[[case]]
+name = 'render_drums'
+run = '--json render {corpus}/musicxml/drums.musicxml'
+json_has = [
+  '{"notehead":5,"accidental":0}',
+  '{"glyph":"unpitchedPercussionClef1","role":"clef"}',
+]
+
+# A piano's two staves are a grand staff: one brace joins them (ADR-0073).
+[[case]]
+name = 'render_grand_staff'
+run = '--json render {corpus}/musicxml/piano-voices.musicxml --tracks 0'
+json_has = [
+  '{"section":0,"brace":1,"arpeggio":0,"hairpin":0,"chord":1,"beatText":1,"lyric":1,"fermata":0,"octaveLine":0,"ornament":0,"pedal":0,"fingering":0,"parenthesis":0,"tuning":0,"sound":0}',
+  '{"glyph":"brace","role":"brace"}',
+]
+
+# A strummed piano chord is rolled: an arpeggio line left of it on each staff
+# of the grand staff, not an arrow above (ADR-0076).
+[[case]]
+name = 'render_arpeggio'
+run = '--json render {corpus}/gp/piano.gp5 --tracks 0 --count 1'
+stdout = '"technique":0,.*"brace":1,"arpeggio":[1-9][0-9]*,"hairpin":0,"chord":0,"beatText":0,"lyric":0,"fermata":0,"octaveLine":0,"ornament":0,"pedal":0,"fingering":0,"parenthesis":0,"tuning":0,"sound":0}.*"role":"arpeggio"'
+
+# Hairpins are wedges under the staff (ADR-0078): the crescendo of bar 1 and the
+# diminuendo of bar 3 of the guitar techniques, two lines each.
+[[case]]
+name = 'render_hairpins'
+run = '--json render {corpus}/gp/guitar-techniques.gp --view both'
+json_has = [
+  '{"arpeggio":0,"hairpin":4,"chord":55,"beatText":0,"lyric":0,"fermata":0,"octaveLine":0,"ornament":0,"pedal":0,"fingering":0,"parenthesis":0,"tuning":0,"sound":0}',
+  '{"role":"hairpin","measure":0}',
+  '{"role":"hairpin","measure":2}',
+]
+
+[[case]]
+name = 'render_svg'
+run = 'render {corpus}/musicxml/melody.musicxml --first 2 --count 1 --svg {out}/melody-measure-3.svg'
+stdout = 'measures 2 to 2 of 4.*saved .*melody-measure-3\.svg'
+makes = 'melody-measure-3.svg'
+
+[[case]]
+name = 'render_svg_content'
+read = '{out}/melody-measure-3.svg'
+stdout = '@font-face\{font-family:"Bravura";src:url\("[^"]*fonts/Bravura\.otf".*<text class="keySignature"'
+
+[[case]]
+name = 'render_rejects_missing_track'
+run = 'render {corpus}/musicxml/melody.musicxml --track 3'
+exit = 2
+
+# Tablature of a fretted staff, alone or under its standard notation.
+[[case]]
+name = 'render_tab'
+run = '--json render {corpus}/gp/guitar-techniques.gp --view tab'
+stdout = '"view":"tab",.*"notehead":0,"accidental":0,"dot":1,"stem":11,"flag":1,"beam":1,"rest":1,"fretNumber":12,"tie":0,"slur":1,"technique":4,"bend":3,"slide":1,"vibrato":6,.*"staves":\[{"track":0,"staff":0,"view":"tablature","x":0,"y":0,"width":[1-9][0-9.]*,"height":7\.5,"lines":6}\].*"texts":\[{"text":"0","role":"fretNumber",.*{"text":"<12>",.*{"text":"P\.M\.",.*{"text":"full","role":"bend"'
+
+[[case]]
+name = 'render_both'
+run = '--json render {corpus}/gp/guitar-techniques.gp --view both'
+stdout = '"notehead":12,.*"rest":1,"fretNumber":12,"tie":1,.*"articulation":2,"measureNumber":0,"credit":0,"trackName":0,"repeat":9,"volta":7,"tuplet":1,"tempo":4,"dynamic":3,"navigation":0,"section":0,"brace":0,"arpeggio":0,"hairpin":4,"chord":55,"beatText":0,"lyric":0,"fermata":0,"octaveLine":0,"ornament":0,"pedal":0,"fingering":0,"parenthesis":0,"tuning":0,"sound":0},"systems":\[{"firstMeasure":0,"measureCount":3,"x":0,"y":0,.*"staves":\[{"track":0,"staff":0,"view":"standard","x":0,"y":0,"width":[1-9][0-9.]*,"height":4,"lines":5},{"track":0,"staff":0,"view":"tablature","x":0,"y":[1-9][0-9.]*,"width":[1-9][0-9.]*,"height":7\.5,"lines":6}\]'
+
+[[case]]
+name = 'render_tab_svg'
+run = 'render {corpus}/gp/guitar-techniques.gp --view both --svg {out}/guitar-techniques-tab.svg'
+stdout = '\(both\), measures 0 to 2 of 3'
+makes = 'guitar-techniques-tab.svg'
+
+[[case]]
+name = 'render_tab_svg_content'
+read = '{out}/guitar-techniques-tab.svg'
+stdout = '<rect class="knockout"[^>]*fill="white".*<text class="t fretNumber"[^>]*text-anchor="middle"[^>]*>0</text>.*<path class="tie".*<polygon class="bend"'
+
+[[case]]
+name = 'render_rejects_tab_without_tuning'
+run = 'render {corpus}/musicxml/melody.musicxml --view tab'
+exit = 2
+
+# Systems on pages (ADR-0014): page size from the paper and the staff space,
+# whole tracks, one SVG per page.
+[[case]]
+name = 'render_page'
+run = '--json render {corpus}/gp/guitar-techniques.gp --view both --layout page --paper letter --staff-space 2'
+stdout = '"view":"both","layout":"page","pages":\[{"width":107\.95,"top":0,"bottom":139\.7,.*"credit":[1-9].*"systems":\[{"firstMeasure":0,"measureCount":3,"x":7\.5,'
+
+[[case]]
+name = 'render_scroll'
+run = '--json render {corpus}/gp/guitar-techniques.gp --layout scroll --width 40 --no-credits'
+stdout = '"layout":"scroll","pages":\[{"width":40,"top":0,.*"measureNumber":[1-9][0-9]*,"credit":0,.*"systems":\[{"firstMeasure":0,.*{"firstMeasure":[1-9]'
+
+# The endless page cut into strips between systems (ADR-0057): the first system,
+# tall with its hairpin, fills the first strip, and the second strip holds the
+# other two whole; one SVG per strip.
+[[case]]
+name = 'render_strips'
+run = '--json render {corpus}/gp/guitar-techniques.gp --layout strips --width 40 --strip-height 68 --no-credits'
+stdout = '"layout":"strips","pages":\[{"width":40,"top":0,"bottom":[0-9.]+,"counts":{[^}]*},"systems":\[{"firstMeasure":0,[^{]*}\],"staves".*},{"width":40,"top":0,"bottom":[0-9.]+,"counts":{[^}]*},"systems":\[{"firstMeasure":1,[^{]*{"firstMeasure":2,[^{]*}\],"staves"'
+
+[[case]]
+name = 'render_strips_svg'
+run = 'render {corpus}/gp/guitar-techniques.gp --layout strips --width 40 --strip-height 68 --no-credits --svg {out}/strips.svg'
+stdout = 'measures 0 to 2 of 3: 3 systems on 2 strips.*saved .*strips-1\.svg.*saved .*strips-2\.svg'
+
+[[case]]
+name = 'render_rejects_flat_strips'
+run = 'render {corpus}/gp/guitar-techniques.gp --layout strips --strip-height 0'
+exit = 2
+
+[[case]]
+name = 'render_tracks_pages'
+run = 'render {corpus}/gp/band.gp --tracks all --layout page --staff-space 6 --svg {out}/band-pages.svg'
+stdout = '5 staves \(standard\), measures 0 to 1 of 2: 2 systems on 2 pages.*trackName 4.*saved .*band-pages-1\.svg.*saved .*band-pages-2\.svg'
+makes = 'band-pages-1.svg'
+
+[[case]]
+name = 'render_tracks_pages_content'
+read = '{out}/band-pages-1.svg'
+stdout = 'viewBox="0 0 35 49\.5".*<text class="t credit"[^>]*>Corpus Band</text>.*<text class="t trackName"'
+
+# The staff space follows the staves shown (ADR-0171): six guitars in notation
+# over tablature get the least share of it, the same six in notation alone or
+# one of them keep it all, and only --fit-staves reports it.
+[[case]]
+name = 'make_six_guitars'
+run = 'edit --out {out}/cli-six-guitars.elara "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "append-measures 16"'
+makes = 'cli-six-guitars.elara'
+
+[[case]]
+name = 'render_fit_staves'
+run = '--json render {out}/cli-six-guitars.elara --tracks all --view both --layout page --fit-staves'
+json_has = '{"layout":"page","staffSpace":1.05}'
+
+[[case]]
+name = 'render_fit_staves_standard'
+run = '--json render {out}/cli-six-guitars.elara --tracks all --layout page --fit-staves'
+json_has = '{"layout":"page","staffSpace":1.75}'
+
+[[case]]
+name = 'render_fit_staves_one_track'
+run = 'render {out}/cli-six-guitars.elara --tracks 0 --view both --layout page --fit-staves'
+stdout = '2 staves \(both\).*[\r\n]+  staff space 1\.75 mm'
+
+[[case]]
+name = 'render_without_fit_staves'
+run = '--json render {out}/cli-six-guitars.elara --tracks all --view both --layout page'
+stdout = '"layout":"page","pages":'
+absent = 'staffSpace'
+
+[[case]]
+name = 'render_rejects_tracks_with_track'
+run = 'render {corpus}/gp/band.gp --tracks 0 --track 1'
+exit = 2
+
+[[case]]
+name = 'render_rejects_bad_tracks'
+run = 'render {corpus}/gp/band.gp --tracks 9'
+exit = 2
+
+# PDF (ADR-0074): every page in one document, the glyphs drawn from the font's
+# outlines. The text before the first compressed stream is plain.
+[[case]]
+name = 'render_pdf'
+run = '--json render {corpus}/gp/band.gp --tracks all --layout page --staff-space 6 --pdf {out}/band-pages.pdf'
+stdout = '"svg":null,"pdf":\{"file":"[^"]*band-pages\.pdf","pages":2,"bytes":[1-9][0-9]+\},'
+makes = 'band-pages.pdf'
+
+[[case]]
+name = 'render_pdf_content'
+read = '{out}/band-pages.pdf'
+stdout = '^%PDF-1\.7.*/Type /Pages /Kids \[[0-9]+ 0 R [0-9]+ 0 R\] /Count 2 >>.*/Title <FEFF0043006F0072007000750073002000420061006E0064>'
+
+[[case]]
+name = 'render_pdf_line'
+run = 'render {corpus}/gp/melody.gp3 --pdf {out}/melody.pdf'
+stdout = 'saved .*melody\.pdf \(1 page, [1-9][0-9]+ bytes\)'
+
+[[case]]
+name = 'render_pdf_rejects_unwritable'
+run = 'render {corpus}/gp/melody.gp3 --pdf {out}/no-such-folder/melody.pdf'
+exit = 1
+
+# Metadata without its OpenType font next to it: SVG still works, PDF cannot.
+[[case]]
+name = 'render_pdf_needs_the_font'
+run = 'render {corpus}/gp/melody.gp3 --metadata {out}/metadata-only/Bravura.json --pdf {out}/metadata-only.pdf'
+exit = 1
+
+# Drawn above the staff: the segno and coda signs, "To Coda" and "D.S. al Coda".
+[[case]]
+name = 'render_navigation'
+run = '--json render {corpus}/gp/dal-segno.gp5'
+json_has = '{"navigation":4,"section":0,"brace":0,"arpeggio":0,"hairpin":0,"chord":0,"beatText":0,"lyric":0,"fermata":0,"octaveLine":0,"ornament":0,"pedal":0,"fingering":0,"parenthesis":0,"tuning":0,"sound":0}'
+
+# Sections drawn boxed above everything (ADR-0063): two names, four sides each.
+[[case]]
+name = 'render_sections'
+run = '--json render {corpus}/gp/double-coda.gp'
+json_has = '{"section":10,"brace":0,"arpeggio":0,"hairpin":0,"chord":0,"beatText":0,"lyric":0,"fermata":0,"octaveLine":0,"ornament":0,"pedal":0,"fingering":0,"parenthesis":0,"tuning":0,"sound":0}'
+
+# The playback cursor: guitar-techniques.gp plays measures 1 2 1 2 1 3, about
+# 2.5 s each, so 6 s is in the third measure played, the first one written.
+[[case]]
+name = 'render_cursor_in_a_repeat'
+run = '--json render {corpus}/gp/guitar-techniques.gp --tracks all --layout page --cursor-at 6'
+stdout = '"cursor":{"seconds":6,"played":2,"measure":0,"page":0,"x":[0-9.]+,"y":[0-9.]+,"height":4},"pages":\['
+
+# The second measure played, the first time through measure 2, goes back to
+# measure 1 (ADR-0198); 6 s, in the measure 2 follows, says nothing more.
+[[case]]
+name = 'render_cursor_jumps_back'
+run = '--json render {corpus}/gp/guitar-techniques.gp --tracks all --layout page --cursor-at 3.75'
+stdout = '"cursor":{"seconds":3.75,"played":1,"measure":1,[^}]*"height":4,"jumpsTo":0},"pages":\['
+
+[[case]]
+name = 'render_cursor_jumps_back_text'
+run = 'render {corpus}/gp/guitar-techniques.gp --cursor-at 3.75'
+stdout = 'cursor at 3.75 s: measure 2, page 1, x [0-9.]+, y [0-9.]+, then measure 1'
+
+[[case]]
+name = 'render_cursor_after_the_end'
+run = 'render {corpus}/gp/guitar-techniques.gp --cursor-at 99'
+stdout = 'cursor at 99 s: after the end'
+
+# A click where the cursor stood at 6 s (the second time through measure 1)
+# starts playback on the same column the first time through: at 1 s.
+[[case]]
+name = 'render_time_at_a_note'
+run = '--json render {corpus}/gp/guitar-techniques.gp --tracks all --layout page --time-at 0 29.9 45.7'
+stdout = '"timeAt":{"page":0,"x":29.9,"y":45.7,"measure":0,"seconds":1},"pages":\['
+
+# The symbol drawn at a point of a page, of those that are edited where they
+# are drawn (ADR-0130): the 3/4 that starts the third measure, with its
+# measure, the box round its two numbers and its staff; a key signature by its
+# name; and nothing in the page's corner.
+[[case]]
+name = 'render_symbol_at_a_time_signature'
+run = '--json render {corpus}/gp/guitar-techniques.gp --tracks all --layout page --symbol-at 0 54.6 45.5'
+stdout = '"symbolAt":{"page":0,"x":54.6,"y":45.5,"role":"timeSignature","measure":2,"box":\[[0-9.,]+\],"staff":{"track":0,"staff":0}},"pages":\['
+
+[[case]]
+name = 'render_symbol_at_a_key_signature'
+run = 'render {corpus}/gp/guitar-techniques.gp --tracks all --layout page --symbol-at 0 13.2 44'
+stdout = 'symbol at page 1, x 13.2, y 44: keySignature of measure 1'
+
+[[case]]
+name = 'render_symbol_at_nothing'
+run = 'render {corpus}/gp/guitar-techniques.gp --tracks all --layout page --symbol-at 0 1 1'
+stdout = 'symbol at page 1, x 1, y 1: none there'
+
+# What the layout could not keep (ADR-0150): nothing on a corpus file, and
+# measures wider than a page of huge staff spaces.
+[[case]]
+name = 'render_issues_none'
+run = '--json render {corpus}/gp/guitar-techniques.gp --tracks all --view both --layout page --issues'
+stdout = '"issues":\[\],"pages":\['
+
+[[case]]
+name = 'render_issues_measure_too_wide'
+run = '--json render {corpus}/musicxml/melody.musicxml --layout page --staff-space 10 --issues'
+stdout = '"issues":\[{"kind":"measureTooWide","page":0,"measure":0,"roles":\[\],"box":\[[0-9.,]+\]}\],"pages"'
+
+# With --fit-staves the same measure gets smaller staff spaces, on a page as
+# wide in millimetres, and fits it (ADR-0176): nothing is left to report.
+[[case]]
+name = 'render_fit_staves_wide_measure'
+run = '--json render {corpus}/musicxml/melody.musicxml --layout page --staff-space 10 --fit-staves --issues'
+stdout = '"layout":"page","staffSpace":9\.23,"issues":\[\],"pages"'
+
+[[case]]
+name = 'render_issues_text'
+run = 'render {corpus}/musicxml/melody.musicxml --layout page --staff-space 10 --issues'
+stdout = 'issue: measure 1 on page 1 is [0-9.]+ staff spaces too wide'
+
+[[case]]
+name = 'render_issues_none_text'
+run = 'render {corpus}/musicxml/melody.musicxml --issues'
+stdout = 'issues: none'
+
+[[case]]
+name = 'render_time_at_nothing'
+run = 'render {corpus}/gp/guitar-techniques.gp --time-at 0 1 1'
+stdout = 'time at page 1, x 1, y 1: no measure there'
+
+# The marks an editor shows where the layout is adjusted (ADR-0152): room
+# before measure 0's first beat, the track's spacing of measure 1 and its
+# system break at measure 3, which the track shown alone reads.
+[[case]]
+name = 'edit_layout_marks'
+run = 'edit --out {out}/cli-marks.elara "add-track electric-guitar" "append-measures 6" "caret 0 0 0 5" "fret 2" "room 1" "measure-spacing 1 150 track 0" "break 3 system track 0"'
+makes = 'cli-marks.elara'
+
+[[case]]
+name = 'render_marks'
+run = '--json render {out}/cli-marks.elara --track 0 --layout page --marks'
+stdout = '"marks":\[{"kind":"room","page":0,"measure":0,"x":[0-9.]+,"y":[0-9.]+,"value":4},{"kind":"spacing","page":0,"measure":1,[^}]*,"value":150},{"kind":"systemBreak","page":0,"measure":3,[^}]*,"value":0}\]'
+
+[[case]]
+name = 'render_marks_text'
+run = 'render {out}/cli-marks.elara --track 0 --layout page --marks'
+stdout = 'mark: room at measure 1 on page 1, x [0-9.]+, y [0-9.]+ \(4\)[\r\n]+mark: spacing at measure 2 on page 1, x [0-9.]+, y [0-9.]+ \(150\)[\r\n]+mark: systemBreak at measure 4 on page 1'
+
+[[case]]
+name = 'render_no_marks'
+run = 'render {corpus}/musicxml/melody.musicxml --layout page --marks'
+stdout = 'marks: none'
+
+# Where the short voices of the tracks shown leave a gap (ADR-0021): measure 1
+# of the first track lacks three quarters, measure 0 of the second a half.
+[[case]]
+name = 'edit_gaps'
+run = 'edit --out {out}/cli-gaps.elara "add-track electric-guitar" "add-track electric-guitar" "append-measures 3" "note 0 1 6 3 4" "note 1 0 6 3 2"'
+makes = 'cli-gaps.elara'
+
+[[case]]
+name = 'render_gaps'
+run = '--json render {out}/cli-gaps.elara --track 0 --layout page --gaps'
+stdout = '"gaps":\[{"page":0,"track":0,"staff":0,"measure":1,"voice":0,"x":[0-9.]+,"y":[0-9.]+,"width":[0-9.]+,"height":[0-9.]+}\]'
+
+[[case]]
+name = 'render_gaps_text'
+run = 'render {out}/cli-gaps.elara --tracks all --layout page --gaps'
+stdout = 'gap: measure 2, track 1, staff 1, voice 1 on page 1, x [0-9.]+, y [0-9.]+, width [0-9.]+, height [0-9.]+[\r\n]+gap: measure 1, track 2, staff 1, voice 1 on page 1'
+
+[[case]]
+name = 'render_no_gaps'
+run = 'render {corpus}/musicxml/melody.musicxml --layout page --gaps'
+stdout = 'gaps: none'
+
+# The page layout keeps them: the second track alone reads its own, a page
+# break at measure 5 and measure 4 kept with the one before.
+[[case]]
+name = 'render_breaks'
+run = '--json render {out}/cli-breaks.elara --track 1 --layout page'
+stdout = '"systems":\[{"firstMeasure":0,"measureCount":5,.*"systems":\[{"firstMeasure":5,"measureCount":2,'
+
+# Measures per system win over stored breaks, and the kept measure that starts
+# a system is reported.
+[[case]]
+name = 'render_issues_keep_broken'
+run = '--json render {out}/cli-breaks.elara --track 1 --layout page --measures-per-system 2 --issues'
+stdout = '"issues":\[{"kind":"keepBroken","page":0,"measure":4,"roles":\[\],'
+
+[[case]]
+name = 'render_issues_keep_broken_text'
+run = 'render {out}/cli-breaks.elara --track 1 --layout page --measures-per-system 2 --issues'
+stdout = 'issue: measure 5 on page 1 starts a system, though kept with the one before'

@@ -635,6 +635,14 @@ limits.
       or the context menu removes it, a gradual change is drawn as a ramp; each
       edit one undo step, heard at once; the song panel keeps its faders, and
       its small lanes open these
+  - [ ] First, a track's mix changes asked of core by parameter, place and play
+        order, and settled by one module that the importers and the app share;
+        the three differences between importers that look accidental decided
+        in an ADR (`docs/architecture-review.md`, candidates 3 and 4)
+  - [ ] With it, the edits that have no checked function of core get one (a
+        track's name, sound and mix; inserting and removing measures and
+        tracks), and an `elara-cli edit` step that changes nothing leaves no
+        undo step, as the app does (candidate 6)
 - [ ] The notes, to read: the caret's track as bars on pitch rows, as they
       play
   - [x] Each played note knows where it is written (measure, beat, note,
@@ -841,6 +849,11 @@ limits.
             back as they are, so they are told apart by address (LAYOUT-1,
             LAYOUT-4); the continuous view's relayout recorded, then stacked
             straight into strips if it shows (LAYOUT-3)
+        - [ ] Before the strips change, one entry to lay out a view on pages
+              or strips, shared by the app, the PDF export and `elara-cli`, so
+              LAYOUT-3 changes one place (`docs/architecture-review.md`,
+              candidate 5); checked on the way: `edit lock-breaks` fitting the
+              staff space as the view does
       - [ ] Importing MusicXML frees each part's tree once the part is read,
             the 412 MiB recorded for the huge song taken again (IO-4); `.mxl`
             export reserves what compact text needs (IO-2)
@@ -858,17 +871,23 @@ limits.
     - [ ] The architecture review's candidates each explored, then done or
           closed with the decision recorded (`docs/architecture-review.md`); a
           candidate's figures checked again before it is taken up
-      - [ ] The `elara-cli` cases as data read by one runner, their output
+      - [x] The `elara-cli` cases as data read by one runner, their output
             compared field by field with a reviewed file, so that a new case
             touches no CMakeLists (candidate 1, the one judged strong)
-      - [ ] The caret's measure read and edited through a module of its own
-            beside the document, handing QML named values (candidate 2)
-      - [ ] Mix changes asked of core by parameter, place and play order
-            (candidate 3) and settled by one module for every importer
-            (candidate 4), decided together
-      - [ ] One entry to lay out a view on pages or strips (candidate 5), one
-            checked interface for every edit (candidate 6), and each step of
-            `elara-cli edit` declared in one place (candidate 7)
+      - [ ] The song's tempo set through `changeTempo` at measure 0, in the app
+            and in `elara-cli edit`, so that a tempo change starting the song
+            no longer masks it (found while exploring candidate 6)
+      - [ ] The steps of `elara-cli edit` held by characterization tests
+            through `runStep` and `stepForms` before they move (candidate 7)
+      - [ ] The PDF export checked to lay out the same pages as the view
+            (candidate 5, ADR-0171)
+      - [x] Candidates 2 to 7 explored on 2026-12-01, each left to the task
+            that changes its code: 3 and 4, folded into one, and 6 with volume
+            and pan in the lower panel (the piano roll); 5 with LAYOUT-3; 7
+            with the chat's tool list; 2 until a measure header attribute is
+            added or QML is to receive named values, its smaller step (the
+            tuning and the mix at the caret moved to `CaretEditor`) when that
+            code is next touched
     - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Elara holds after
           import (`elara-cli import --json`), over the self-made corpus and a
@@ -1262,6 +1281,9 @@ servers of tools, at the two protocols and at what keeps the tokens down
   - [ ] The tool list built from the steps' declarations, so a new step of
         `elara-cli edit` reaches the chat with no code of its own; a wrong
         step answered with the parser's message, naming the right form
+    - [ ] First, each step of `elara-cli edit` declared in one place, its form,
+          what it reads and what it runs, where the app may use it
+          (`docs/architecture-review.md`, candidate 7)
   - [ ] `elara-cli mcp`: over standard input and output, a relay to the
         running app through a local socket with a token, for the agents that
         only take a server they start (every ACP agent does); with `--in
