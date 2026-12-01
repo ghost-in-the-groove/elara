@@ -1,6 +1,7 @@
 # Architecture review: candidates for deepening
 
-- **State:** candidate 1 is done (ADR-0213). The others were explored on
+- **State:** candidates 1 and 7 are done (ADR-0213, ADR-0218). The others
+  were explored on
   2026-12-01: each section ends with what the exploration found and when it
   proposes to take the candidate up, and each is a step of the roadmap task
   that changes its code (see "What is left to do"). The three small items the
@@ -55,9 +56,10 @@ together.
 - Each other candidate when what its section names comes, written in
   `docs/roadmap.md` as the first step of that task: 3 and 4, folded into one,
   and 6 with volume and pan in the lower panel (the first task that touches
-  mix changes); 5 with LAYOUT-3; 7 with the chat's tool list built from the
-  steps. 2 has no task: it waits until a measure header attribute is added or
-  QML is to receive named values.
+  mix changes); 5 with LAYOUT-3. 2 has no task: it waits until a measure
+  header attribute is added or QML is to receive named values. 7 is done:
+  moved to the foundations of the roadmap's order of work, since the piano
+  roll's gestures and the effects' steps build on it as well as the chat.
 - Before taking one up: check its figures again and walk its decisions
   (constraints, the shape of the module, what stays behind the seam, which
   tests survive) before proposing interfaces.
@@ -794,3 +796,33 @@ most, not the usual: of the 12 commits since #292 that added a verb, 7 touched
 dispatchers (`runEntryStep`, `markStep`, `runParsedStep`), and `StepState` has
 7 fields. To do now: characterization tests through `runStep` and `stepForms`
 (the order of the forms, the three reports and how long each lasts).
+
+**Done (2026-12-01, ADR-0218).** Taken up before the chat, among the
+foundations of the roadmap's order of work, because the piano roll's gestures
+and the mixing effects' steps build on it too. The figures checked again at
+`main`, commit 7b0c0fc: `edit_steps.cpp` 1416 lines and `edit_steps.hpp` 72;
+96 forms of 91 verbs; 101 comparisons of the verb (85 verbs) in the three
+dispatchers, the other 6 verbs the moves of `kMoves`; `StepState` with 7
+fields, 3 of them reports; `edit_commands.cpp` 346 lines;
+`tests/cli/test_edit_steps.cpp` 462 lines and 14 `TEST_CASE`s, after the
+characterization tests; 188 cases in `tests/cli/cases/` run `edit`.
+Decided:
+
+- Every step is one row of the table `kSteps` (`edit_steps.cpp`): its verb,
+  its forms and the function that reads its words and runs it. The help, the
+  refusal of unknown verbs and the dispatch read the table; the three chains,
+  `knownVerb` and the list of forms are gone, and a static check refuses a
+  verb declared twice or a form of another verb.
+- What a step reads is the shape of its function: the song, what the run
+  carries, the caret, the session it changes, or the undo history; the
+  dispatch gives each kind what it reads.
+- It stays in `elara_cli_steps`, on core and notation only: core may not use
+  notation, which `lock-breaks` needs, and the library is already the one the
+  chat study names. The app links it, and no other part of `src/cli`, when it
+  first runs steps; that task adds the guard's rule.
+- Left as they were: the outside interface (`runStep`, `stepForms`), the
+  three reports as fields of `StepState` written by `edit_commands.cpp` (a
+  generic report would cost a variant and its writers for three steps), and
+  the README written by hand.
+- A new step now touches 2 places in the code, its function and its row, then
+  the README and its cases; one that reports, 5.
