@@ -2,6 +2,9 @@
 
 Date: 2026-11-24. Code read: branch `main` (4c32790), as of the restyle of the interface.
 
+A later study, `docs/resource-study/README.md` (2026-12-01), lists what has
+been solved since and what is left.
+
 ## 1. Conclusion
 
 The algorithms on the hot paths are already well worked and measured

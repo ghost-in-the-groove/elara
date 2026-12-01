@@ -773,6 +773,73 @@ limits.
           edit, save and export, on large and huge songs with the piano roll,
           effects and rigs in use; recorded in `docs/performance.md` and kept
           within each milestone's limits (`elara.py usage`)
+      - [ ] What the resource study of 2026-12-01 could not measure
+            (`docs/resource-study/measurements.md`): the release build run
+            whole through `scripts/usage.py` at its defaults on a quiet
+            machine, the app's scenarios with it (start, each view, idle,
+            playing); twenty whole-song transpositions first, which peaked at
+            831 MiB in the debug build against 391 MiB recorded
+      - [ ] What the measurement cannot see yet
+            (`docs/resource-study/design-and-measurement-gaps.md`): a keystroke
+            from the key to the frame that shows it, as a median and a 95th
+            percentile, on one track and on all, idle and playing (DESIGN-5);
+            memory, threads and handles over 20 cycles of open, edit, switch
+            views, undo and close, flat after the second cycle, on the
+            generated songs and on the Guitar Pro corpus (DESIGN-4); wake-ups
+            and frames a second while idle, after playback and minimised
+            (DESIGN-6)
+      - [ ] Start-up split at four points, from the process to the first
+            frame, cold and warm, and measured as a person starts it, with the
+            sound of the last session restored
+            (`docs/resource-study/startup-and-footprint.md`, START-5, START-2)
+    - [ ] The resource study's findings each done, or closed with the
+          measurement and the reason recorded (`docs/resource-study/README.md`:
+          45 findings in eight areas, none of high impact); each change
+          measured before and after as its file says, no setting added
+      - [ ] The window answers while a song is exported: MusicXML and MIDI
+            written on the export queue as PDF is, under 1 ms left on the
+            interface thread (UI-1, IO-1)
+      - [ ] The track list built once for an edit, not once more for every row
+            of the song panel, and the tuning presets parsed once (UI-2)
+      - [ ] A muted or soloed-out track costs nothing while it stays silent: a
+            note held when it comes back still heard, the offline render the
+            same byte for byte (AUDIO-1); a track with no voice sounding
+            measured, and skipped if it shows (AUDIO-2)
+      - [ ] The views kept laid out bounded by bytes, the budget taken from the
+            measured working set of the six "All tracks" views of the large
+            song (LAYOUT-2, DESIGN-1)
+      - [ ] A view's geometry held once: the pages an edit left alone handed
+            back as they are, so they are told apart by address (LAYOUT-1,
+            LAYOUT-4); the continuous view's relayout recorded, then stacked
+            straight into strips if it shows (LAYOUT-3)
+      - [ ] Importing MusicXML frees each part's tree once the part is read,
+            the 412 MiB recorded for the huge song taken again (IO-4); `.mxl`
+            export reserves what compact text needs (IO-2)
+      - [ ] The SoundFont's cost known before any setting changes: the voices
+            sounding on each track recorded over the large song; a change kept
+            only if nothing is heard to differ (AUDIO-4)
+      - [ ] What the welcome pane does not show made on first use, a step at a
+            time, each kept only if the start-up split shows it (START-1)
+      - [ ] Page textures bounded by the window, a page painted and loaded in
+            bands, only if the measurement at 200 % on a high-density screen
+            asks for it (PAINT-1, PAINT-2, UI-6, DESIGN-2)
+      - [ ] The findings of low impact, each with its measurement first: UI-3
+            to UI-5, PAINT-3 to PAINT-6, LAYOUT-5, LAYOUT-6, CORE-1 to CORE-5,
+            AUDIO-3, AUDIO-5, IO-3, IO-5, IO-6, START-3, START-4, DESIGN-3
+    - [ ] The architecture review's candidates each explored, then done or
+          closed with the decision recorded (`docs/architecture-review.md`); a
+          candidate's figures checked again before it is taken up
+      - [ ] The `elara-cli` cases as data read by one runner, their output
+            compared field by field with a reviewed file, so that a new case
+            touches no CMakeLists (candidate 1, the one judged strong)
+      - [ ] The caret's measure read and edited through a module of its own
+            beside the document, handing QML named values (candidate 2)
+      - [ ] Mix changes asked of core by parameter, place and play order
+            (candidate 3) and settled by one module for every importer
+            (candidate 4), decided together
+      - [ ] One entry to lay out a view on pages or strips (candidate 5), one
+            checked interface for every edit (candidate 6), and each step of
+            `elara-cli edit` declared in one place (candidate 7)
     - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Elara holds after
           import (`elara-cli import --json`), over the self-made corpus and a
