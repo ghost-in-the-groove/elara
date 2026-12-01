@@ -11,8 +11,13 @@
 
 #include <cstddef>
 #include <exception>
+#include <format>
 #include <initializer_list>
+#include <map>
+#include <set>
+#include <string>
 #include <string_view>
+#include <vector>
 
 using Catch::Matchers::Message;
 using elara::cli::runStep;
@@ -150,6 +155,228 @@ TEST_CASE("Edit steps: the help lists every step there is, and only those", "[cl
             CHECK_FALSE(std::string_view(error.what()).starts_with("unknown step"));
         }
     }
+}
+
+// ---- What the steps do now, kept while they move (candidate 7) ---------------
+// docs/architecture-review.md, candidate 7: the steps are to be declared in one
+// place. These tests hold what that move must keep: the help's forms and their
+// order, what each verb does with no words after it, and how long what a step
+// reports lasts.
+
+TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[cli][edit]") {
+    const std::vector<std::string_view> expected{
+        "add-track <preset> [at]",
+        "remove-track <i>",
+        "rename-track <i> [name]",
+        "program <track> <0..127>",
+        "insert-measures <at> [n]",
+        "append-measures <n>",
+        "remove-measures <at> [n]",
+        "time <m> <N/D>",
+        "key <m> <key>",
+        "mix <track> <volume 0..1> <pan -1..1> [mute] [solo]",
+        "mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]",
+        "tempo <bpm>",
+        "tempo-from <m> <bpm|none>",
+        "tempo-gradual <m> <on|off>",
+        "feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
+        "scottish-sixteenth>",
+        "sign <m> <segno|segno-segno|coda|double-coda|fine|to-coda|to-double-coda>...",
+        "sign <m> none",
+        "jump <m> <da-capo|dal-segno|dal-segno-segno|none> [al-fine|al-coda|al-double-coda]",
+        "repeat <m> [start] [end <times>]",
+        "repeat <m> none",
+        "ending <m> <time>...",
+        "ending <m> none",
+        "barline <m> <double|single>",
+        "section <m> [name]",
+        "loop <first> <last> <name>",
+        "unloop <name>",
+        "break <m> <system|page|keep|auto> [track <t>]",
+        "lock-breaks [<first> <last>] [track <t>]",
+        "unlock-breaks [<first> <last>] [track <t>]",
+        "measure-spacing <m> <percent 50..200|none> [track <t>]",
+        "reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]",
+        "layout-settings <key> <value>",
+        "title <text>",
+        "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
+        "tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]",
+        "note <track> <m> <string> <fret> <duration>",
+        "rest <track> <m> <duration>",
+        "fill <track> <m>",
+        "fill-rests <track> <first> [last]",
+        "copy <m> <n> [track <t> [<count>]] [from <song>]",
+        "paste <m> [track <t>] [insert]",
+        "transpose <semitones> [measures <m> <n>] [tracks <t>...]",
+        "fretting [measures <m> <n>] [tracks <t>...]",
+        "caret <track> <m> <beat> [string]",
+        "voice <1-4>",
+        "right",
+        "left",
+        "up",
+        "down",
+        "next-measure",
+        "previous-measure",
+        "typing <insert|overwrite>",
+        "fret <n>",
+        "pitch <C..B>[octave] [add]",
+        "shift <semitones>",
+        "string <up|down>",
+        "duration <d>",
+        "delete",
+        "delete-beat",
+        "insert-rest",
+        "drum [key]",
+        "effect <name>",
+        "bend <form> [cents]",
+        "strum <down|up|none>",
+        "pick <down|up|none>",
+        "tremolo <8|16|32|none>",
+        "whammy <dive|dip|pre-dive|return|none> [cents]",
+        "bass <tap|slap|pop|none>",
+        "grace <semitones> [duration] [on]",
+        "grace none",
+        "dynamic <ppp..fff>",
+        "hairpin <crescendo|diminuendo|none>",
+        "fermata <short|normal|long|none>",
+        "slur <on|none>",
+        "ottava <8va|8vb|15ma|15mb|none>",
+        "pedal <down|change|none>",
+        "breath <comma|caesura|none>",
+        "chord <name|none>",
+        "text <words|none>",
+        "room <spaces|none>",
+        "lyrics <verse> <measure> <text>",
+        "lyrics <verse> none",
+        "clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>",
+        "simile <1|2|none>",
+        "slide-in <from-below|from-above|none>",
+        "slide-out <shift|legato|downwards|upwards|none>",
+        "vibrato <slight|wide|none>",
+        "accent <accent|marcato|none>",
+        "trill <on|semitones|none> [16|32|64]",
+        "ornament <mordent|upper-mordent|turn|inverted-turn|none>",
+        "fingering <1-5|t|none>...",
+        "pluck <p|i|m|a|c|none>",
+        "harmonic <natural|artificial|pinch|tapped|semi|none>",
+        "undo",
+        "redo",
+        "save",
+    };
+    CHECK(std::vector<std::string_view>(stepForms().begin(), stepForms().end()) == expected);
+}
+
+TEST_CASE("Edit steps: each verb with no words after it fails or runs as it always has",
+          "[cli][edit]") {
+    // On a guitar track of two measures, the caret on its first beat: most
+    // verbs miss their first word, a few miss a later one, the moves and some
+    // edits run, and three are rejected. The same with every compiler: copy
+    // read its first two words as the arguments of one call, whose order C++
+    // leaves open, and named the second with MSVC and GCC, the first with Clang.
+    const std::map<std::string_view, std::string_view> missingLater{
+        {"mix", "mix: missing argument 2"},
+        {"rest", "rest: missing argument 3"},
+        {"fill", "fill: missing argument 2"},
+    };
+    const std::set<std::string_view> run{
+        "unlock-breaks", "fretting",         "right",  "left",        "up",          "down",
+        "next-measure",  "previous-measure", "delete", "delete-beat", "insert-rest", "undo",
+        "save"};
+    const std::map<std::string_view, std::string_view> rejected{
+        {"drum", "refused: needs-drums"},
+        {"redo", "Document: nothing to redo"},
+    };
+    std::set<std::string_view> verbs;
+    for (const std::string_view form : stepForms()) {
+        verbs.insert(form.substr(0, form.find(' ')));
+    }
+    CHECK(verbs.size() == 91);
+    for (const std::string_view verb : verbs) {
+        CAPTURE(verb);
+        Run song = runSteps({"add-track electric-guitar", "append-measures 2", "caret 0 0 0"});
+        std::string message;
+        Failure failure = Failure::None;
+        try {
+            runStep(song.doc, verb, song.state);
+        } catch (const StepSyntaxError& error) {
+            failure = Failure::Syntax;
+            message = error.what();
+        } catch (const std::exception& error) {
+            failure = Failure::Rejected;
+            message = error.what();
+        }
+        if (run.contains(verb)) {
+            CHECK(failure == Failure::None);
+        } else if (verb == "lock-breaks") {
+            // It lays the song out with the music font the edit subcommand
+            // gives the run, and a run without one cannot.
+            CHECK(failure == Failure::Rejected);
+        } else if (const auto found = rejected.find(verb); found != rejected.end()) {
+            CHECK(failure == Failure::Rejected);
+            CHECK(message == found->second);
+        } else {
+            const auto later = missingLater.find(verb);
+            CHECK(failure == Failure::Syntax);
+            CHECK(message == (later != missingLater.end()
+                                  ? std::string(later->second)
+                                  : std::format("{}: missing argument 1", verb)));
+        }
+    }
+}
+
+TEST_CASE("Edit steps: what a step reports lasts until a step of its kind runs again",
+          "[cli][edit]") {
+    // The edit subcommand prints what the last reset-layout cleared, what the
+    // last fill-rests filled and what the last fretting moved, however many
+    // steps came after it.
+    Run run = runSteps({"add-track electric-guitar", "append-measures 2", "caret 0 0 0", "fret 3"});
+    CHECK_FALSE(run.state.cleared);
+    CHECK_FALSE(run.state.restsFilled);
+    CHECK_FALSE(run.state.fretted);
+
+    runStep(run.doc, "measure-spacing 0 150", run.state);
+    runStep(run.doc, "reset-layout 0 1 all", run.state);
+    REQUIRE(run.state.cleared);
+    CHECK(run.state.cleared->spacing == 1);
+    CHECK(run.state.cleared->room == 0);
+    CHECK(run.state.cleared->breaks == 0);
+    runStep(run.doc, "fill-rests 0 0", run.state);
+    REQUIRE(run.state.restsFilled);
+    CHECK(run.state.restsFilled->filled == 1);
+    CHECK(run.state.restsFilled->left == 0);
+    // Reported even when it moves nothing, and so is a reset that clears nothing.
+    runStep(run.doc, "fretting", run.state);
+    REQUIRE(run.state.fretted);
+    CHECK(run.state.fretted->moved == 0);
+
+    // Other steps, an undo among them, leave each report as it was.
+    runStep(run.doc, "fret 5", run.state);
+    runStep(run.doc, "undo", run.state);
+    REQUIRE(run.state.cleared);
+    CHECK(run.state.cleared->spacing == 1);
+    REQUIRE(run.state.restsFilled);
+    CHECK(run.state.restsFilled->filled == 1);
+    CHECK(run.state.fretted);
+
+    // A step of the same kind replaces it, even when it changes nothing.
+    const std::size_t undoCount = run.doc.undoCount();
+    runStep(run.doc, "reset-layout 0 1 all", run.state);
+    runStep(run.doc, "fill-rests 0 1", run.state);
+    CHECK(run.doc.undoCount() == undoCount);
+    REQUIRE(run.state.cleared);
+    CHECK(run.state.cleared->spacing == 0);
+    REQUIRE(run.state.restsFilled);
+    CHECK(run.state.restsFilled->filled == 0);
+}
+
+TEST_CASE("Edit steps: what was copied stays for every paste after it", "[cli][edit]") {
+    // The copy step keeps its measures in the run's clipboard: steps after it,
+    // an undo among them, leave it, and each paste uses it again.
+    Run run = runSteps({"add-track electric-guitar", "append-measures 3", "caret 0 0 0", "fret 3",
+                        "copy 0 1", "caret 0 1 0", "fret 7", "undo", "paste 1", "paste 2"});
+    const Song& song = run.doc.song();
+    CHECK(song.track(0).staff(0).measure(1) == song.track(0).staff(0).measure(0));
+    CHECK(song.track(0).staff(0).measure(2) == song.track(0).staff(0).measure(0));
 }
 
 TEST_CASE("Edit steps: the song's tempo keeps the beat it counts in", "[cli][edit]") {
