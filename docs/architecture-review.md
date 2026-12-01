@@ -3,7 +3,8 @@
 - **State:** candidate 1 is done (ADR-0213). The others were explored on
   2026-12-01: each section ends with what the exploration found and when it
   proposes to take the candidate up, and each is a step of the roadmap task
-  that changes its code (see "What is left to do"). The tasks are in
+  that changes its code (see "What is left to do"). The three small items the
+  exploration found are done. The tasks are in
   `docs/roadmap.md`, Milestone 7, under "Checks before 1.0".
 - **Date of the review:** 2026-12-01
 - **Scope:** the hot spots of the last 150 commits (the files changed most
@@ -43,13 +44,14 @@ together.
 
 ## What is left to do
 
-- Small, and worth doing whatever is chosen:
-  - done: the song's tempo set through `changeTempo` at measure 0 in the app
-    and the CLI, with a test of the masked tempo (candidate 6);
-  - done: characterization tests of the edit steps through `runStep` and
+- Small, worth doing whatever is chosen, and done on 2026-12-01:
+  - the song's tempo set through `changeTempo` at measure 0 in the app and
+    the CLI, with a test of the masked tempo (candidate 6);
+  - characterization tests of the edit steps through `runStep` and
     `stepForms` (candidate 7), in `tests/cli/test_edit_steps.cpp`;
-  - a test that the PDF export lays out the same pages as the view
-    (candidate 5).
+  - a test that the PDF export writes the very pages the view shows, byte for
+    byte, at the fitted staff space and after a partial relayout (candidate 5,
+    `app.exporting: a PDF holds the very pages the score shows`).
 - Each other candidate when what its section names comes, written in
   `docs/roadmap.md` as the first step of that task: 3 and 4, folded into one,
   and 6 with volume and pan in the lower panel (the first task that touches
