@@ -31,7 +31,7 @@ large step.
   than the byte budget, `kDefaultUndoBytes` (256 MiB) unless given. The newest
   step is always kept, however large, so the last edit can always be undone.
   Undo and redo drop nothing: they move a step between the two lists.
-- `elara-cli edit --json` prints `historyBytes`.
+- `ghostnote-cli edit --json` prints `historyBytes`.
 
 ## Consequences
 

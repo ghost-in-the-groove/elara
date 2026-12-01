@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "elara/core/parallel.hpp"
+#include "ghostnote/core/parallel.hpp"
 
 #include <utility>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 WorkerPool::WorkerPool(unsigned threads) {
     threads_.reserve(std::max(1U, threads));
@@ -64,4 +64,4 @@ void WorkerPool::work() {
     }
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

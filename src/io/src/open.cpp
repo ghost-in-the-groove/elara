@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/io/guitar_pro.hpp>
-#include <elara/io/midi.hpp>
-#include <elara/io/musicxml.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/io/open.hpp>
-#include <elara/io/text_tab.hpp>
+#include <ghostnote/io/guitar_pro.hpp>
+#include <ghostnote/io/midi.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/io/open.hpp>
+#include <ghostnote/io/text_tab.hpp>
 
 #include <algorithm>
 #include <array>
@@ -13,12 +13,12 @@
 #include <span>
 #include <string>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
 constexpr std::array<std::string_view, 14> kExtensions{
-    ".elara", ".musicxml", ".xml", ".mxl", ".mid", ".midi", ".smf",
+    ".ghost", ".musicxml", ".xml", ".mxl", ".mid", ".midi", ".smf",
     ".kar",   ".gp",       ".gpx", ".gp5", ".gp4", ".gp3",  ".txt",
 };
 
@@ -33,7 +33,7 @@ std::expected<ImportResult, FormatError> openFile(const std::filesystem::path& p
     std::string extension(raw.begin(), raw.end());
     std::ranges::transform(extension, extension.begin(),
                            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (extension == ".elara") {
+    if (extension == kNativeExtension) {
         return openNative(path);
     }
     if (among(extension, {".musicxml", ".xml", ".mxl"})) {
@@ -55,4 +55,4 @@ std::span<const std::string_view> openExtensions() noexcept {
     return kExtensions;
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

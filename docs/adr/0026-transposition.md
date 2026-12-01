@@ -58,7 +58,7 @@ whole transposition is refused.
   its MIDI number, or a natural harmonic that became artificial stays that way.
 - Strings are chosen one beat at a time. Notes in other voices at the same time
   are not taken into account.
-- `elara-cli edit` takes `transpose <semitones> [measures <m> <n>] [tracks
+- `ghostnote-cli edit` takes `transpose <semitones> [measures <m> <n>] [tracks
   <t>...]`.
 - Instruments with a written offset move by the same interval in sound and in
   writing, so no case is needed for transposing instruments.

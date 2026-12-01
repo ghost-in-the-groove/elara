@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "held_bytes.hpp"
 
@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -903,4 +903,4 @@ const std::string& creditOf(const SongInfo& info, Credit credit) {
     return creditIn(info, credit);
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

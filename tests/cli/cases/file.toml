@@ -1,4 +1,4 @@
-# End-to-end cases of elara-cli: songs read, written, converted and dumped.
+# End-to-end cases of ghostnote-cli: songs read, written, converted and dumped.
 # One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
 
 # Tuning changes (ADR-0201): A2 at the fifth fret of the low string in both
@@ -7,17 +7,17 @@
 # away again.
 [[case]]
 name = 'edit_tuning_change'
-run = '--json edit --out {out}/cli-tuning-change.elara "add-track electric-guitar" "append-measures 2" "note 0 0 6 5 1" "note 0 1 6 5 2" "tuning 0 guitar-drop-d from 1" "note 0 1 6 0 2"'
+run = '--json edit --out {out}/cli-tuning-change.ghost "add-track electric-guitar" "append-measures 2" "note 0 0 6 5 1" "note 0 1 6 5 2" "tuning 0 guitar-drop-d from 1" "note 0 1 6 0 2"'
 json_has = [
   '{"tuning":"E2 A2 D3 G3 B3 E4","capo":0,"tuningChanges":[{"measure":1,"tuning":"D2 A2 D3 G3 B3 E4"}]}',
   '{"issues":[]}',
   '{"undo":{"count":6}}',
 ]
-makes = 'cli-tuning-change.elara'
+makes = 'cli-tuning-change.ghost'
 
 [[case]]
 name = 'dump_tuning_change'
-run = '--json dump {out}/cli-tuning-change.elara'
+run = '--json dump {out}/cli-tuning-change.ghost'
 json_has = [
   '{"tunings":[{"measure":1,"tuning":"D2 A2 D3 G3 B3 E4"}]}',
   '{"notes":[{"pitch":"A2","string":6,"fret":5}]}',
@@ -27,34 +27,34 @@ json_has = [
 
 [[case]]
 name = 'dump_tuning_change_text'
-run = 'dump {out}/cli-tuning-change.elara'
+run = 'dump {out}/cli-tuning-change.ghost'
 stdout = 'tuning E2 A2 D3 G3 B3 E4, D2 A2 D3 G3 B3 E4 from measure 1'
 
 # Song files: create, edit, dump (ADR-0006). The cases share files through fixtures.
 [[case]]
 name = 'new_creates_song'
-run = '--json new {out}/cli-song.elara --force --title Etude --track electric-guitar --track electric-bass --measures 8 --time 6/8 --key "D major" --tempo 90'
+run = '--json new {out}/cli-song.ghost --force --title Etude --track electric-guitar --track electric-bass --measures 8 --time 6/8 --key "D major" --tempo 90'
 json_has = '{"title":"Etude","tracks":2,"measures":8}'
-makes = 'cli-song.elara'
+makes = 'cli-song.ghost'
 
 [[case]]
 name = 'dump_reads_song'
-run = '--json dump {out}/cli-song.elara'
+run = '--json dump {out}/cli-song.ghost'
 stdout = '"info":{"title":"Etude"},"tempo":{"bpm":90},"measures":\[{"timeSignature":"6/8","keySignature":"D major"}.*"durationSeconds":16,"issues":\[\]}'
 
 [[case]]
 name = 'new_refuses_to_overwrite'
-run = 'new {out}/cli-song.elara'
+run = 'new {out}/cli-song.ghost'
 exit = 1
 
 [[case]]
 name = 'dump_reads_edited_song'
-run = '--json dump {out}/cli-edited.elara'
+run = '--json dump {out}/cli-edited.ghost'
 json_has = '{"measures":[[[{"duration":"4.","notes":[{"pitch":"G2","string":6,"fret":3}]},{"duration":"4."}]]]}'
 
 [[case]]
 name = 'dump_rejects_missing_file'
-run = 'dump {out}/no-such-song.elara'
+run = 'dump {out}/no-such-song.ghost'
 exit = 1
 
 [[case]]
@@ -86,12 +86,12 @@ stdout = '"warnings":\[[^]]*"pickup measure filled with leading rests \(measure 
 
 [[case]]
 name = 'import_musicxml_saves_native'
-run = 'import {corpus}/musicxml/guitar-tab.musicxml --out {out}/cli-imported.elara --force'
-makes = 'cli-imported.elara'
+run = 'import {corpus}/musicxml/guitar-tab.musicxml --out {out}/cli-imported.ghost --force'
+makes = 'cli-imported.ghost'
 
 [[case]]
 name = 'dump_reads_imported_song'
-run = '--json dump {out}/cli-imported.elara'
+run = '--json dump {out}/cli-imported.ghost'
 json_has = '{"clef":"treble-8vb","tuning":"D2 A2 D3 G3 B3 E4","capo":2}'
 
 [[case]]
@@ -107,7 +107,7 @@ exit = 1
 # Export (ADR-0007): the imported guitar song goes back to MusicXML and in again.
 [[case]]
 name = 'export_musicxml'
-run = '--json export {out}/cli-imported.elara {out}/cli-exported.musicxml --force'
+run = '--json export {out}/cli-imported.ghost {out}/cli-exported.musicxml --force'
 stdout = '"format":"musicxml","compressed":false,"bytes":[1-9][0-9]*,"warnings":\[\]}'
 makes = 'cli-exported.musicxml'
 
@@ -121,23 +121,23 @@ json_has = [
 
 [[case]]
 name = 'export_mxl'
-run = '--json export {out}/cli-imported.elara {out}/cli-exported.mxl --force'
+run = '--json export {out}/cli-imported.ghost {out}/cli-exported.mxl --force'
 json_has = '{"compressed":true}'
 
 [[case]]
 name = 'export_refuses_to_replace'
-run = 'export {out}/cli-imported.elara {out}/cli-exported.musicxml'
+run = 'export {out}/cli-imported.ghost {out}/cli-exported.musicxml'
 exit = 1
 
 [[case]]
 name = 'export_rejects_unknown_types'
-run = 'export {out}/cli-imported.elara {out}/song.txt'
+run = 'export {out}/cli-imported.ghost {out}/song.txt'
 exit = 2
 
 # MIDI (ADR-0009): the imported guitar song goes out as MIDI and in again.
 [[case]]
 name = 'export_midi'
-run = '--json export {out}/cli-imported.elara {out}/cli-exported.mid --force'
+run = '--json export {out}/cli-imported.ghost {out}/cli-exported.mid --force'
 json_has = '{"format":"midi","compressed":false}'
 makes = 'cli-exported.mid'
 
@@ -165,7 +165,7 @@ json_has = [
 
 [[case]]
 name = 'export_rejects_karaoke'
-run = 'export {out}/cli-imported.elara {out}/out.kar'
+run = 'export {out}/cli-imported.ghost {out}/out.kar'
 exit = 2
 
 # Guitar Pro (ADR-0010): read only.
@@ -180,7 +180,7 @@ json_has = [
 
 [[case]]
 name = 'export_rejects_guitar_pro'
-run = 'export {out}/cli-imported.elara {out}/out.gp'
+run = 'export {out}/cli-imported.ghost {out}/out.gp'
 exit = 2
 
 # Text tablature (ADR-0209): staves found among prose, every guess a warning.
@@ -202,10 +202,10 @@ stderr = 'no-staff\.txt: no tablature found'
 
 [[case]]
 name = 'export_rejects_text_tab'
-run = 'export {out}/cli-imported.elara {out}/out.txt'
+run = 'export {out}/cli-imported.ghost {out}/out.txt'
 exit = 2
 
-# Paths are UTF-8 on every platform (on Windows through the elara-cli manifest).
+# Paths are UTF-8 on every platform (on Windows through the ghostnote-cli manifest).
 [[case]]
 name = 'import_unicode_path'
 run = '--json import "{out}/canción-曲.musicxml"'
@@ -214,12 +214,12 @@ stdout = '"file":"[^"]*canción-曲\.musicxml","format":"musicxml"'
 # To MusicXML and back: the signs come back, with no warnings.
 [[case]]
 name = 'import_simile_saves_native'
-run = 'import {corpus}/gp/simile.gp --out {out}/cli-simile.elara --force'
-makes = 'cli-simile.elara'
+run = 'import {corpus}/gp/simile.gp --out {out}/cli-simile.ghost --force'
+makes = 'cli-simile.ghost'
 
 [[case]]
 name = 'export_simile_musicxml'
-run = '--json export {out}/cli-simile.elara {out}/cli-simile.musicxml --force'
+run = '--json export {out}/cli-simile.ghost {out}/cli-simile.musicxml --force'
 json_has = '{"warnings":[]}'
 makes = 'cli-simile.musicxml'
 
@@ -234,12 +234,12 @@ json_has = [
 # ... and kept on the way to MusicXML: saved, exported, read back.
 [[case]]
 name = 'import_double_coda'
-run = 'import {corpus}/gp/double-coda.gp --out {out}/cli-double-coda.elara --force'
-makes = 'cli-double-coda.elara'
+run = 'import {corpus}/gp/double-coda.gp --out {out}/cli-double-coda.ghost --force'
+makes = 'cli-double-coda.ghost'
 
 [[case]]
 name = 'export_double_coda'
-run = 'export {out}/cli-double-coda.elara {out}/cli-double-coda.musicxml --force'
+run = 'export {out}/cli-double-coda.ghost {out}/cli-double-coda.musicxml --force'
 makes = 'cli-double-coda.musicxml'
 
 [[case]]
@@ -252,32 +252,32 @@ name = 'sequence_events'
 run = '--json sequence {corpus}/musicxml/melody.musicxml --notes --events'
 stdout = '"duration":8\.4,.*"notes":\[{"track":0,"staff":0,"voice":0,"pass":0,"measure":0,"beat":0,"note":0,"start":0,"end":0\.6,"key":60,"velocity":80},.*"events":\[{"time":0,"kind":"on","track":0,"key":60,"velocity":80},{"time":0\.6,"kind":"off","track":0,"key":60,"velocity":0},{"time":0\.6,"kind":"on","track":0,"key":62,'
 
-# A song saved by a newer Elara (ADR-0139): dump says what saving here loses,
-# edit says it on stderr, and the song it saves holds only what this Elara
+# A song saved by a newer Ghostnote (ADR-0139): dump says what saving here loses,
+# edit says it on stderr, and the song it saves holds only what this Ghostnote
 # reads, under its own name.
 [[case]]
 name = 'newer_file'
-script = 'newer_elara.py {out}/cli-credits.elara {out}/cli-newer.elara'
-makes = 'cli-newer.elara'
+script = 'newer_ghostnote.py {out}/cli-credits.ghost {out}/cli-newer.ghost'
+makes = 'cli-newer.ghost'
 
 [[case]]
 name = 'dump_newer_file'
-run = '--json dump {out}/cli-newer.elara'
-stdout = '"warnings":\["saved by Elara 99\.0\.0, newer than this one \([^)]+\): what it added is not shown, and saving here leaves it out"\],"song":{"format":"elara","formatVersion":1,"generator":"Elara [^"]+","info":{"title":"Etude"'
+run = '--json dump {out}/cli-newer.ghost'
+stdout = '"warnings":\["saved by Ghostnote 99\.0\.0, newer than this one \([^)]+\): what it added is not shown, and saving here leaves it out"\],"song":{"format":"ghostnote","formatVersion":1,"generator":"Ghostnote [^"]+","info":{"title":"Etude"'
 
 [[case]]
 name = 'dump_own_file'
-run = '--json dump {out}/cli-credits.elara'
+run = '--json dump {out}/cli-credits.ghost'
 json_has = '{"warnings":[],"song":{}}'
 
 [[case]]
 name = 'edit_newer_file'
-run = 'edit --in {out}/cli-newer.elara --out {out}/cli-newer-saved.elara "title Later"'
-stderr = 'warning: [^\n]*cli-newer\.elara: saved by Elara 99\.0\.0, newer than this one'
-makes = 'cli-newer-saved.elara'
+run = 'edit --in {out}/cli-newer.ghost --out {out}/cli-newer-saved.ghost "title Later"'
+stderr = 'warning: [^\n]*cli-newer\.ghost: saved by Ghostnote 99\.0\.0, newer than this one'
+makes = 'cli-newer-saved.ghost'
 
 [[case]]
 name = 'dump_newer_file_saved'
-run = '--json dump {out}/cli-newer-saved.elara'
-stdout = '"warnings":\[\],"song":{"format":"elara","formatVersion":1,"generator":"Elara [^"]+","info":{"title":"Later","subtitle":"for two guitars"'
+run = '--json dump {out}/cli-newer-saved.ghost'
+stdout = '"warnings":\[\],"song":{"format":"ghostnote","formatVersion":1,"generator":"Ghostnote [^"]+","info":{"title":"Later","subtitle":"for two guitars"'
 absent = 'comingLater|99\.0\.0'

@@ -1,9 +1,9 @@
-# Contributing to Elara
+# Contributing to Ghostnote
 
-How to build, test and change Elara. Keep this file short and true; details live
+How to build, test and change Ghostnote. Keep this file short and true; details live
 in `docs/`.
 
-## What Elara is
+## What Ghostnote is
 
 A free, open-source (AGPL-3.0) desktop app combining a guitar tablature editor,
 a score editor and, later, a DAW. C++23, Qt 6.12 (QML) for the UI, JUCE 9 for
@@ -15,19 +15,19 @@ Always go through the task runner (use `py` instead of `python` on Windows):
 
 | Command | What it does |
 |---|---|
-| `python scripts/elara.py doctor` | Check the toolchain; run first if anything fails to configure |
-| `python scripts/elara.py check` | **The gate.** Format check, architecture guard, the scripts' tests and version, build, the benchmarks built (not run), all tests |
-| `python scripts/elara.py build` | Configure (first time) and build the `dev` preset |
-| `python scripts/elara.py test -R audio` | Build, then run tests whose name matches a regex |
-| `python scripts/elara.py test --preset sanitize` | Build and run every test but the app's with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang; CI's `sanitize` job, ADR-0105) |
-| `python scripts/elara.py bench` | Build and run the benchmarks in the optimised `release` preset (results: `docs/performance.md`) |
-| `python scripts/elara.py usage` | Pack the app, then measure it and the CLI under heavy use on large songs: time, processor, peak memory, disk traffic, sizes (`scripts/usage.py`; results: `docs/performance.md`) |
-| `python scripts/elara.py package` | Build the app and the CLI in the `release` preset, install, smoke-test and pack them, with the MSI installer or AppImage where their tools are found, and MuseScore General and a guitar SFZ instrument downloaded once and included (`--no-soundfont`, `--no-guitar-sfz` to leave them out; `build/package/`, ADR-0048, ADR-0065, ADR-0069, ADR-0072) |
-| `python scripts/elara.py format` | Apply clang-format 23 |
-| `python scripts/elara.py cli -- --json version` | Run the headless CLI |
-| `python scripts/elara.py app` | Launch the desktop app |
-| `python scripts/elara.py translations` | Refresh the UI translation files after changing UI strings |
-| `python scripts/elara.py release version` | Print the version the sources carry; `release prepare X.Y.Z` sets a new one and dates the changelog's Unreleased section, never tagging or pushing (`docs/releasing.md`, ADR-0138) |
+| `python scripts/ghostnote.py doctor` | Check the toolchain; run first if anything fails to configure |
+| `python scripts/ghostnote.py check` | **The gate.** Format check, architecture guard, the scripts' tests and version, build, the benchmarks built (not run), all tests |
+| `python scripts/ghostnote.py build` | Configure (first time) and build the `dev` preset |
+| `python scripts/ghostnote.py test -R audio` | Build, then run tests whose name matches a regex |
+| `python scripts/ghostnote.py test --preset sanitize` | Build and run every test but the app's with AddressSanitizer and UndefinedBehaviorSanitizer (GCC or Clang; CI's `sanitize` job, ADR-0105) |
+| `python scripts/ghostnote.py bench` | Build and run the benchmarks in the optimised `release` preset (results: `docs/performance.md`) |
+| `python scripts/ghostnote.py usage` | Pack the app, then measure it and the CLI under heavy use on large songs: time, processor, peak memory, disk traffic, sizes (`scripts/usage.py`; results: `docs/performance.md`) |
+| `python scripts/ghostnote.py package` | Build the app and the CLI in the `release` preset, install, smoke-test and pack them, with the MSI installer or AppImage where their tools are found, and MuseScore General and a guitar SFZ instrument downloaded once and included (`--no-soundfont`, `--no-guitar-sfz` to leave them out; `build/package/`, ADR-0048, ADR-0065, ADR-0069, ADR-0072) |
+| `python scripts/ghostnote.py format` | Apply clang-format 23 |
+| `python scripts/ghostnote.py cli -- --json version` | Run the headless CLI |
+| `python scripts/ghostnote.py app` | Launch the desktop app |
+| `python scripts/ghostnote.py translations` | Refresh the UI translation files after changing UI strings |
+| `python scripts/ghostnote.py release version` | Print the version the sources carry; `release prepare X.Y.Z` sets a new one and dates the changelog's Unreleased section, never tagging or pushing (`docs/releasing.md`, ADR-0138) |
 
 The runner loads MSVC on Windows by itself; do not hand-roll `cmake`/`vcvars` calls.
 Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
@@ -36,18 +36,18 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
 ## Golden rules
 
 1. **One musical model.** Tablature, notation, piano roll and timeline are views of
-   `elara_core`. Never store musical data in UI or audio code.
+   `ghostnote_core`. Never store musical data in UI or audio code.
 2. **Module boundaries** (enforced by `scripts/verify_architecture.py` and CMake):
 
    | Module | May use | Never |
    |---|---|---|
    | `src/core` | std | Qt, JUCE, other modules |
-   | `src/audio` (`elara_audio`) | std, core | Qt, JUCE |
+   | `src/audio` (`ghostnote_audio`) | std, core | Qt, JUCE |
    | `src/audio/backend_juce` | std, core, audio, JUCE | Qt; JUCE in its public header |
    | `src/audio/backend_fluid` | std, core, audio, FluidSynth | Qt, JUCE; FluidSynth in its public header |
-   | `src/io` (`elara_io`) | std, core, miniz, pugixml, yyjson | Qt, JUCE |
-   | `src/notation` (`elara_notation`) | std, core, yyjson | Qt, JUCE, other modules |
-   | `src/update` (`elara_update`) | std, core, yyjson | Qt, JUCE, other modules |
+   | `src/io` (`ghostnote_io`) | std, core, miniz, pugixml, yyjson | Qt, JUCE |
+   | `src/notation` (`ghostnote_notation`) | std, core, yyjson | Qt, JUCE, other modules |
+   | `src/update` (`ghostnote_update`) | std, core, yyjson | Qt, JUCE, other modules |
    | `src/cli` | all modules but app | Qt, JUCE |
    | `src/app` | Qt, all modules | JUCE |
 
@@ -55,7 +55,7 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
 3. **Real-time audio.** Code on the audio thread never allocates, locks, logs, throws
    or does I/O. Talk to it with atomics or lock-free queues.
 4. **Everything verifiable headlessly** (ADR-0003). CI has no speakers or screen,
-   so every feature gets: an `elara-cli` subcommand with `--json` output, and tests
+   so every feature gets: a `ghostnote-cli` subcommand with `--json` output, and tests
    (Catch2 unit tests and/or cases driving the CLI, written as data in
    `tests/cli/cases/`, ADR-0213). UI changes must keep
    `app.smoke` passing (QML loads with zero warnings). The smoke test checks
@@ -65,7 +65,7 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
    Test names are prefixed by module (`core.`, `io.`, `audio.`, `cli.`, `app.`).
    Tests run in parallel, one per core: a test writes only files of its own
    (a name no other test uses, or a `FIXTURES_SETUP` the tests that read it
-   require; an `elara-cli` case lists the files it `makes` for others).
+   require; a `ghostnote-cli` case lists the files it `makes` for others).
 6. **Licences.** Never copy code or assets from Guitar Pro, MuseScore or other
    projects unless the licence is compatible *and* recorded in
    `THIRD_PARTY_NOTICES.md`.
@@ -77,7 +77,7 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
 
 - Code, comments, docs and commit messages in English. UI strings are English
   source strings wrapped in `tr()`/`qsTr()`, translated into Spanish in
-  `src/app/i18n/` (refresh with `elara.py translations`; ADR-0030).
+  `src/app/i18n/` (refresh with `ghostnote.py translations`; ADR-0030).
 - Musical vocabulary: use the names in `docs/glossary.md` (e.g. `Measure`, not `Bar`).
 - The interface follows `docs/interface.md`: colours and sizes come from
   `Theme.qml`, icons from `Icons.qml`, and every command has a name in a menu.
@@ -85,9 +85,9 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
   designated initializers. Avoid `std::print` (not yet on the macOS toolchain).
 - Naming: types `CamelCase`, functions/variables `camelBack`, private members
   `trailing_`, constants `kName`, namespaces and files `snake_case`.
-  Everything lives in `namespace elara::<module>`.
+  Everything lives in `namespace ghostnote::<module>`.
 - Every source file starts with `// SPDX-License-Identifier: AGPL-3.0-or-later`.
-- Public headers: `src/<module>/include/elara/<module>/*.hpp`; sources in `src/<module>/src/`.
+- Public headers: `src/<module>/include/ghostnote/<module>/*.hpp`; sources in `src/<module>/src/`.
 - Do not commit `build/`, downloaded SDKs or generated files.
 
 ## Pull requests
@@ -98,5 +98,5 @@ Build output: `build/dev/` (executables in `build/dev/bin/`). Toolchain setup:
 
 ## Definition of done
 
-`python scripts/elara.py check` passes, new behaviour has tests, docs touched by the
+`python scripts/ghostnote.py check` passes, new behaviour has tests, docs touched by the
 change are updated (module README, `docs/architecture.md`, roadmap checkbox).

@@ -14,7 +14,7 @@ FluidSynth (LGPL-2.1) is the reference SoundFont synthesizer and a library.
 
 ## Decision
 
-**A seam in `elara_audio`.** A `SoundBank` makes a `TrackSound` for a track's
+**A seam in `ghostnote_audio`.** A `SoundBank` makes a `TrackSound` for a track's
 instrument; the `TrackSound` has the calls of `Synth` (strike, release, glide,
 release all, reset, render, active voices) and the same real-time rule. The
 built-in synthesizer is one bank (`builtinBank()`); the offline renderer
@@ -22,7 +22,7 @@ built-in synthesizer is one bank (`builtinBank()`); the offline renderer
 track through the bank they are given. The metronome and the count-in keep
 the built-in clicks, so practice sounds the same whatever the bank.
 
-**A backend for SoundFonts.** `elara_audio_fluid` (`src/audio/backend_fluid`)
+**A backend for SoundFonts.** `ghostnote_audio_fluid` (`src/audio/backend_fluid`)
 is the only target that sees FluidSynth, behind a plain C++ header.
 `SoundFont::open()` checks the file and reads its presets.
 `presetFor(instrument)` picks the instrument's General MIDI program in bank 0
@@ -53,7 +53,7 @@ release with every driver off and libsndfile (without its MPEG codecs) for
 SF3. FluidSynth's log goes to a fixed buffer that open errors quote, never to
 the console.
 
-**Headless.** `elara-cli soundfont FILE --json` lists the presets;
+**Headless.** `ghostnote-cli soundfont FILE --json` lists the presets;
 `render-audio` and `play` take `--soundfont FILE`, and `render-audio` prints
 each track's sound. Tests write a tiny SoundFont of their own: one looped sine
 wave that each preset plays from a different root key, so the pitch shows
@@ -68,7 +68,7 @@ which preset sounded.
   (kind and program) stays the same: an edit reloads no samples.
 - FluidSynth applies a note at the start of its next 64-frame block: up to
   1.3 ms late at 48 kHz, the same in every render.
-- FluidSynth and libsndfile are LGPL; Elara's source lets anyone relink them
+- FluidSynth and libsndfile are LGPL; Ghostnote's source lets anyone relink them
   (THIRD_PARTY_NOTICES.md).
 - The app opens the SoundFont chosen in its menu (or given with
   `--soundfont`) on a worker, plays the tracks through it from then on,

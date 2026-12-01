@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Font subcommand: what the notation engine reads from the SMuFL music font
 // (ADR-0011).
-#include <elara/notation/smufl.hpp>
+#include <ghostnote/notation/smufl.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -133,7 +133,7 @@ int printFont(bool json, const EngravingFont& font, const std::filesystem::path&
         return kExitOk;
     }
     std::cout << std::format("{} {} ({})\n", font.name(), font.version(), utf8(path));
-    std::cout << std::format("{} of the {} glyphs Elara draws are described\n", described,
+    std::cout << std::format("{} of the {} glyphs Ghostnote draws are described\n", described,
                              notation::kGlyphCount);
     for (const Glyph glyph : missing) {
         std::cout << "  missing: " << notation::glyphName(glyph) << '\n';
@@ -171,9 +171,9 @@ void addFontCommands(CLI::App& app, Context& context) {
         "font", "Show what the notation engine reads from the music font: its engraving "
                 "defaults and the glyphs it describes, or one glyph's metrics");
     font->add_option("--metadata", options->metadata,
-                     "SMuFL metadata file (default: fonts/Bravura.json next to elara-cli)");
+                     "SMuFL metadata file (default: fonts/Bravura.json next to ghostnote-cli)");
     font->add_option("--glyph", options->glyph, "Show one glyph by its SMuFL name");
     font->callback([&context, options] { context.exitCode = runFont(context.json, *options); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

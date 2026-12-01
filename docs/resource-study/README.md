@@ -1,6 +1,6 @@
 # Resource study of 2026-12-01
 
-How Elara uses the processor, the memory and the disk, and what in its design
+How Ghostnote uses the processor, the memory and the disk, and what in its design
 causes that use. Time-boxed to 15 minutes: one measurement of the real
 programs and a static reading of `main` at c4a5b88, area by area, each
 finding read a second time against the code with the aim of refuting it.
@@ -41,7 +41,7 @@ before 1.0".
 | export as MusicXML | 2.48 | 3.09 | 204.9 | 73.4 |
 | import the MusicXML (19.6 MiB) | 6.31 | 36.47 | 194.5 | 0.3 |
 | export as MXL | 3.89 | 4.39 | 142.6 | 1.0 |
-| open the `.elara`, save it again | 1.78 | 1.81 | 129.3 | 0.3 |
+| open the `.ghost`, save it again | 1.78 | 1.81 | 129.3 | 0.3 |
 | import the MIDI | 7.81 | 58.02 | 125.9 | 0.0 |
 | render 200 measures to audio, built-in synthesizer | 45.45 | 205.77 | 58.2 | 0.0 |
 
@@ -55,11 +55,11 @@ before 1.0".
   so this is the first figure to take again in a release build. See CORE-3
   and CORE-5.
 - **Disk**: every file was read once and written once (bytes written equal
-  the file's size for MusicXML, MXL, MIDI and `.elara`). Nothing here asks
+  the file's size for MusicXML, MXL, MIDI and `.ghost`). Nothing here asks
   for work on how files reach the disk; what is left is in the app (IO-5,
   IO-6).
 - **Processor**: imports, MIDI export, sequencing and rendering use 3.5 to
-  7.4 cores; opening and saving a `.elara` file and the MusicXML and MXL
+  7.4 cores; opening and saving a `.ghost` file and the MusicXML and MXL
   exports ran on about one core in this build.
 
 ## Findings

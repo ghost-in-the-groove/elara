@@ -78,13 +78,13 @@ the display list.
 
 **Editing.** The app's entry bar has a short, a normal and a long fermata
 next to the hairpins, lit while the caret's beat holds one; the caret's
-status names it. `elara-cli edit` has `fermata <short|normal|long|none>`.
+status names it. `ghostnote-cli edit` has `fermata <short|normal|long|none>`.
 Both are one undo step ("Change beat effects").
 
 ## Consequences
 
 - Fermatas come through MusicXML both ways and the native format, show in
-  `elara-cli import --json` and `dump`, and hold their beats in playback,
+  `ghostnote-cli import --json` and `dump`, and hold their beats in playback,
   offline rendering, MIDI export and the song's duration.
 - A hold slows every track of the song; a fermata meant for one part only
   (rare outside cadenzas) holds the others too.

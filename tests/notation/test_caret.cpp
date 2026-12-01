@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/notation/caret.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/notation/caret.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -24,43 +24,43 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Caret;
-using elara::core::Clef;
-using elara::core::DrumPiece;
-using elara::core::drumPieces;
-using elara::core::Duration;
-using elara::core::findInstrumentPreset;
-using elara::core::Fraction;
-using elara::core::FretPosition;
-using elara::core::Instrument;
-using elara::core::Issue;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::core::voiceLengthIssues;
-using elara::notation::caretAt;
-using elara::notation::caretBox;
-using elara::notation::caretColumn;
-using elara::notation::ColumnBox;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::GapMark;
-using elara::notation::gapMarks;
-using elara::notation::layoutPages;
-using elara::notation::layoutSystem;
-using elara::notation::notePlaceAt;
-using elara::notation::PageLayoutOptions;
-using elara::notation::Point;
-using elara::notation::Rect;
-using elara::notation::Role;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
-using elara::notation::TextItem;
+using ghostnote::core::Beat;
+using ghostnote::core::Caret;
+using ghostnote::core::Clef;
+using ghostnote::core::DrumPiece;
+using ghostnote::core::drumPieces;
+using ghostnote::core::Duration;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::Fraction;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Instrument;
+using ghostnote::core::Issue;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::core::voiceLengthIssues;
+using ghostnote::notation::caretAt;
+using ghostnote::notation::caretBox;
+using ghostnote::notation::caretColumn;
+using ghostnote::notation::ColumnBox;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::GapMark;
+using ghostnote::notation::gapMarks;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::notePlaceAt;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::Point;
+using ghostnote::notation::Rect;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
+using ghostnote::notation::TextItem;
 
 namespace {
 
@@ -69,8 +69,8 @@ constexpr double kLineSpace = 1.5;
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -217,8 +217,8 @@ TEST_CASE("Columns move with their system onto a page", "[notation][caret]") {
     const DisplayList& page = pages.front();
     REQUIRE(page.systems.size() > 1);
     for (const ColumnBox& column : page.columns) {
-        const auto box =
-            std::ranges::find(page.measures, column.measure, &elara::notation::MeasureBox::index);
+        const auto box = std::ranges::find(page.measures, column.measure,
+                                           &ghostnote::notation::MeasureBox::index);
         REQUIRE(box != page.measures.end());
         CHECK(column.x >= box->x);
         CHECK(column.x < box->x + box->width);
@@ -284,7 +284,7 @@ TEST_CASE("The free slot keeps a note's room after the last beat", "[notation][c
 
 TEST_CASE("On standard notation the caret spans the staff", "[notation][caret]") {
     const Song song = guitar({{play(1, 0), play(2, 1)}});
-    const DisplayList list = elara::notation::layoutStaff(song, 0, 0, bravura());
+    const DisplayList list = ghostnote::notation::layoutStaff(song, 0, 0, bravura());
     const auto box = caretBox(list, song, Caret{.beat = 1, .string = 3}, bravura());
     REQUIRE(box.has_value());
     CHECK(box->y < 0.0);
@@ -327,7 +327,7 @@ TEST_CASE("The caret's band says its beat across every view of its staff", "[not
     CHECK(over->y + over->height > both.staves[1].y + both.staves[1].height);
 
     // On notation alone the box already spans the staff: the band is the box.
-    const DisplayList standard = elara::notation::layoutStaff(song, 0, 0, bravura());
+    const DisplayList standard = ghostnote::notation::layoutStaff(song, 0, 0, bravura());
     CHECK(caretColumn(standard, song, caret, bravura()) ==
           caretBox(standard, song, caret, bravura()));
 
@@ -438,7 +438,7 @@ TEST_CASE("A click reads the staff in the clef in force", "[notation][caret]") {
     song.appendMeasures(2);
     song.addTrack(Track::fromPreset(*findInstrumentPreset("flute")));
     song.track(0).staff(0).measure(1).clef = Clef::Bass;
-    const DisplayList list = elara::notation::layoutStaff(song, 0, 0, bravura());
+    const DisplayList list = ghostnote::notation::layoutStaff(song, 0, 0, bravura());
     REQUIRE(list.staves.size() == 1);
     const auto& staff = list.staves[0];
     const auto first = caretBox(list, song, Caret{.measure = 0}, bravura());
@@ -457,7 +457,7 @@ TEST_CASE("A click reads the staff in the clef in force", "[notation][caret]") {
 
     // A drum staff has lanes, not notes.
     const Song drums = drumKit({{hits({36}), rest()}});
-    const DisplayList kit = elara::notation::layoutStaff(drums, 0, 0, bravura());
+    const DisplayList kit = ghostnote::notation::layoutStaff(drums, 0, 0, bravura());
     REQUIRE(kit.staves.size() == 1);
     const auto hit = caretBox(kit, drums, Caret{.string = lane(36)}, bravura());
     REQUIRE(hit.has_value());
@@ -484,7 +484,7 @@ TEST_CASE("A click on a page finds the system under it", "[notation][caret]") {
 
 TEST_CASE("On a drum staff the caret sits on its lane", "[notation][caret]") {
     const Song song = drumKit({{hits({36, 42}), rest()}});
-    const DisplayList list = elara::notation::layoutStaff(song, 0, 0, bravura());
+    const DisplayList list = ghostnote::notation::layoutStaff(song, 0, 0, bravura());
     REQUIRE(list.staves.size() == 1);
     const double top = list.staves[0].y;
     // The default drum map (docs/instruments.md), in staff spaces below the top
@@ -511,7 +511,7 @@ TEST_CASE("On a drum staff the caret sits on its lane", "[notation][caret]") {
 
 TEST_CASE("A click on a drum staff picks the nearest lane", "[notation][caret]") {
     const Song song = drumKit({{hits({36}), hits({38}), rest(NoteValue::Half)}});
-    const DisplayList list = elara::notation::layoutStaff(song, 0, 0, bravura());
+    const DisplayList list = ghostnote::notation::layoutStaff(song, 0, 0, bravura());
     REQUIRE(list.staves.size() == 1);
     const double top = list.staves[0].y;
 

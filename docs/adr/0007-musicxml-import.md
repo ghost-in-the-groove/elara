@@ -13,7 +13,7 @@ and fixes how importers report what they cannot represent.
 
 MusicXML describes *notation*: written pitches, per-part attributes, voices
 numbered across staves, `backup`/`forward` cursors, guitar tablature as a
-second staff. Elara's model (ADR-0004) stores sounding pitches, song-wide
+second staff. Ghostnote's model (ADR-0004) stores sounding pitches, song-wide
 measure headers, at most four voices per staff, and tablature as a view of a
 fretted staff.
 
@@ -33,7 +33,7 @@ dependencies. Compressed `.mxl` files are zip archives read with miniz
   part: its `staff-tuning` and `capo` give the staff's `Tuning`, its notes are
   the same notes. A part with only a tablature staff becomes one fretted staff.
 - Measure headers (time and key signature, tempo from `sound/@tempo`) come from
-  the first part, since they are song-wide in Elara. Words such as "rit." or
+  the first part, since they are song-wide in Ghostnote. Words such as "rit." or
   "accel." with a tempo after them make the change there gradual (ADR-0082).
 - Pitches are converted to sounding pitch with the part's `transpose`
   (`chromatic` + 12 x `octave-change`) and spelled with its `diatonic` steps;
@@ -93,5 +93,5 @@ under 1 MiB use one thread; `MusicXmlOptions::threads` overrides it.
   we handle, and new real-world quirks get a corpus file each.
 - MusicXML export (ADR-0008) is the reverse mapping, and round-trip tests
   keep both directions in step.
-- `elara-cli import <file> --json` prints the song, the warnings and the
-  validation issues, and `--out` saves it as `.elara`.
+- `ghostnote-cli import <file> --json` prints the song, the warnings and the
+  validation issues, and `--out` saves it as `.ghost`.

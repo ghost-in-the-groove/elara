@@ -5,7 +5,7 @@
 
 ## Context
 
-Notes go into Elara from the keyboard: frets on a string (ADR-0032), note
+Notes go into Ghostnote from the keyboard: frets on a string (ADR-0032), note
 names in the octave nearest the note before (ADR-0034), the arrows for a
 semitone. A click on the score only places the caret: on tablature on the
 string under it, on standard notation on the beat, whatever the height of

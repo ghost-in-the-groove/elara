@@ -27,18 +27,18 @@
 
 | # | Candidate | Strength | Dependencies |
 |---|---|---|---|
-| 1 | A deep module for the `elara-cli` cases, out of CMake | Strong | local-substitutable |
+| 1 | A deep module for the `ghostnote-cli` cases, out of CMake | Strong | local-substitutable |
 | 2 | The caret's measure, a module of its own beside `ScoreDocument` | Worth exploring | in-process |
 | 3 | A track's mix changes: from a raw vector to a deep module in core | Worth exploring | in-process |
 | 4 | One module to settle imported mix changes | Worth exploring | in-process |
 | 5 | One entry to lay out a view of the song on pages or strips | Worth exploring | in-process |
 | 6 | One editing interface: the swap commands become implementation | Worth exploring | in-process |
-| 7 | Each step of `elara-cli edit` declared in one place | Worth exploring | in-process |
+| 7 | Each step of `ghostnote-cli edit` declared in one place | Worth exploring | in-process |
 
 ## Main recommendation
 
-Start with candidate 1, the only one judged **Strong**: the `elara-cli` cases
-written by hand in `tests/cli/CMakeLists.txt`. It keeps `elara-cli` as the
+Start with candidate 1, the only one judged **Strong**: the `ghostnote-cli` cases
+written by hand in `tests/cli/CMakeLists.txt`. It keeps `ghostnote-cli` as the
 seam (ADR-0003). Then, in production code, candidate 2. Candidates 3 and 4
 both deal with mix changes (core and the importers) and are best decided
 together.
@@ -64,7 +64,7 @@ together.
   (constraints, the shape of the module, what stays behind the seam, which
   tests survive) before proposing interfaces.
 
-## 1. A deep module for the `elara-cli` cases, out of CMake
+## 1. A deep module for the `ghostnote-cli` cases, out of CMake
 
 **Strength:** Strong · **Dependencies:** local-substitutable
 
@@ -78,7 +78,7 @@ together.
 - `src/cli/src/edit_steps.cpp`
 - `docs/adr/0003-headless-verification.md`
 
-**Problem.** The end-to-end cases of `elara-cli` do cross the same seam as
+**Problem.** The end-to-end cases of `ghostnote-cli` do cross the same seam as
 its real callers (the executable), but the module "test case" is shallow:
 each of the 483 is written by hand in `tests/cli/CMakeLists.txt` as an
 `add_test` and a `set_tests_properties`, with an escaped regular expression
@@ -91,11 +91,11 @@ and its tests: that is why nearly every commit touches the file.
 Catch2 executable and the `app.smoke` cases are listed by hand. The failure
 this hides: a regular expression with `.*` between fields checks that
 fragments are present and in order, not the JSON; and the 187 cases of
-`elara-cli edit` repeat in CMake what only 10 `TEST_CASE`s test in process
+`ghostnote-cli edit` repeat in CMake what only 10 `TEST_CASE`s test in process
 against `edit_steps` (1412 lines).
 
 **Solution.** Gather in a single runner of cases (a deep module registered
-once with CTest) finding the cases, running `elara-cli`, chaining the files
+once with CTest) finding the cases, running `ghostnote-cli`, chaining the files
 one case leaves to another, telling the exit codes apart and comparing the
 output with a reviewed file field by field. A case becomes data only
 (arguments and expected output) beside the corpus, and adding one no longer
@@ -114,13 +114,13 @@ snapshot mechanism ADR-0003 already decides on and only 3 cases use today.
   with a regular expression is 130 characters
 - `tests/cli/CMakeLists.txt`: 80 `FIXTURES_SETUP` (80 different names), 147
   `FIXTURES_REQUIRED`, 69 uses of `--out` to pass files between cases
-- 470 cases run `elara-cli`, over 30 subcommands; 187 are `edit`, 73
+- 470 cases run `ghostnote-cli`, over 30 subcommands; 187 are `edit`, 73
   `render`, 52 `dump`, 29 `sequence`
 - Snapshots against a reviewed file (ADR-0003, point 2): `check_snapshot.py`
   used once and `check_render_snapshot.py` twice, against 417 regular
   expressions
 - Helpers shared in `tests/cli`: 245 lines in all (`check_snapshot.py` 72,
-  `check_render_snapshot.py` 141, `check_file_size.cmake` 9, `newer_elara.py`
+  `check_render_snapshot.py` 141, `check_file_size.cmake` 9, `newer_ghostnote.py`
   23)
 - `tests/cli/test_edit_steps.cpp`: 235 lines and 10 `TEST_CASE`s in process
   against `src/cli/src/edit_steps.cpp` (1412 lines); `test_json_writer.cpp`
@@ -139,7 +139,7 @@ snapshot mechanism ADR-0003 already decides on and only 3 cases use today.
   `edit_steps.cpp` 1412, `render_commands.cpp` 1002
 
 **ADRs.** ADR-0003 (headless verification) is not contradicted: the
-candidate keeps `elara-cli` as the seam and applies its point 2 (snapshot
+candidate keeps `ghostnote-cli` as the seam and applies its point 2 (snapshot
 tests against reviewed files) to the cases that are regular expressions in
 CMake today. ADR-0181 (the smoke test checks the window) and ADR-0192 (the
 update check) stand as they are; the `app.smoke_*` cases are not touched by
@@ -149,8 +149,8 @@ this proposal.
 commits touch and every new feature makes it fatter, although it does not
 deepen any production code and may come after a candidate that does.
 
-**Done (2026-12-01, ADR-0213).** The 495 cases that ran `elara-cli`, read a
-file another case wrote or ran `newer_elara.py` are `[[case]]` tables in
+**Done (2026-12-01, ADR-0213).** The 495 cases that ran `ghostnote-cli`, read a
+file another case wrote or ran `newer_ghostnote.py` are `[[case]]` tables in
 `tests/cli/cases/*.toml`, read by `tests/cli/cli_cases.py`, which writes one
 CTest test per case. `tests/cli/CMakeLists.txt` went from 2817 lines to about
 100 and keeps only what is not a case: the programs that write the test
@@ -283,7 +283,7 @@ values; `SymbolCard.qml` would then use the same module, by measure number.
 
 **Files**
 
-- `src/core/include/elara/core/song.hpp`
+- `src/core/include/ghostnote/core/song.hpp`
 - `src/core/src/song.cpp`
 - `src/core/src/commands.cpp`
 - `src/app/src/mix_changes.cpp`
@@ -349,7 +349,7 @@ No new seam or adapter is proposed: it is a deepening in process.
 - In contrast, the tuning change answers in core with `Staff::tuningAt`
   (`src/core/src/song.cpp:182`) and the tempo with `Song::tempoAt`
   (`src/core/src/song.cpp:859`)
-- Today's interface in `src/core/include/elara/core/song.hpp` (654 lines):
+- Today's interface in `src/core/include/ghostnote/core/song.hpp` (654 lines):
   `struct MixChange` (147), `mixChangeBefore` (159), `Track::mixChanges()`
   (193), `Song::setMixChanges` (526); no question by parameter, by measure or
   of the value in force
@@ -426,7 +426,7 @@ today's differences are meant.
 - Sizes: `musicxml.cpp` 3384 lines, `musicxml_export.cpp` 2521,
   `guitar_pro.cpp` 1904, `native_format.cpp` 1861, `midi_import.cpp` 1753,
   `guitar_pro_binary.cpp` 1727, `midi_export.cpp` 913; `src/io/src` adds up
-  to 15978 lines and `src/io/include/elara/io` to only 286 in 7 headers
+  to 15978 lines and `src/io/include/ghostnote/io` to only 286 in 7 headers
 - The rule "the last one at a place wins" is written 4 times:
   `guitar_pro.cpp:1550-1558`, `guitar_pro.cpp:1630-1633`,
   `midi_import.cpp:1465-1471`, `musicxml.cpp:1795-1805`; the loops of
@@ -466,7 +466,7 @@ today's differences are meant.
 **ADRs.** It contradicts none. ADR-0191 (line 64, "at one place, the last
 one") and ADR-0208 (lines 52 and 65, "one that keeps the program in force is
 none") state the rules format by format; the candidate would give them one
-implementation. ADR-0006 to ADR-0010 (one reader per format in `elara_io`)
+implementation. ADR-0006 to ADR-0010 (one reader per format in `ghostnote_io`)
 and ADR-0194 (gradual transitions of Guitar Pro 3 to 5) stand as they are.
 ADR-0191 and ADR-0208 were read only at the lines cited, not whole: check
 there whether the different filtering of volume and pan in Guitar Pro is
@@ -496,8 +496,8 @@ instrument's". Only Guitar Pro snapshots hold mix changes.
 
 **Files**
 
-- `src/notation/include/elara/notation/staff_size.hpp`
-- `src/notation/include/elara/notation/page_layout.hpp`
+- `src/notation/include/ghostnote/notation/staff_size.hpp`
+- `src/notation/include/ghostnote/notation/page_layout.hpp`
 - `src/notation/src/staff_size.cpp`
 - `src/notation/src/page_layout.cpp`
 - `src/app/src/score_document.cpp`
@@ -606,9 +606,9 @@ lays out the same pages as the view.
 
 **Files**
 
-- `src/core/include/elara/core/commands.hpp`
+- `src/core/include/ghostnote/core/commands.hpp`
 - `src/core/src/commands.cpp`
-- `src/core/include/elara/core/song.hpp`
+- `src/core/include/ghostnote/core/song.hpp`
 - `src/core/src/song.cpp`
 - `src/cli/src/edit_steps.cpp`
 - `src/app/src/score_document.cpp`
@@ -704,7 +704,7 @@ of 0), where the app compares first. `SetMeasureHeader` without its checks is
 not reached from the app or the CLI. 103 of the 108 direct constructions are
 in `tests/core`.
 
-## 7. Each step of `elara-cli edit` declared in one place
+## 7. Each step of `ghostnote-cli edit` declared in one place
 
 **Strength:** Worth exploring · **Dependencies:** in-process
 
@@ -816,7 +816,7 @@ Decided:
 - What a step reads is the shape of its function: the song, what the run
   carries, the caret, the session it changes, or the undo history; the
   dispatch gives each kind what it reads.
-- It stays in `elara_cli_steps`, on core and notation only: core may not use
+- It stays in `ghostnote_cli_steps`, on core and notation only: core may not use
   notation, which `lock-breaks` needs, and the library is already the one the
   chat study names. The app links it, and no other part of `src/cli`, when it
   first runs steps; that task adds the guard's rule.

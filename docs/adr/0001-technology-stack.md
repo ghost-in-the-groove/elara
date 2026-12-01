@@ -5,7 +5,7 @@
 
 ## Context
 
-Elara needs native performance, low-latency audio, a modern animated UI and
+Ghostnote needs native performance, low-latency audio, a modern animated UI and
 three desktop platforms, under a licence compatible with open source.
 
 ## Decision

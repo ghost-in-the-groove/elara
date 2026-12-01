@@ -3,14 +3,14 @@
 // header (ADR-0049).
 #pragma once
 
-#include <elara/core/song.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 /// Guitar Pro's directions, in the order Guitar Pro 5 files list the measure
 /// of each: five signs, twelve jumps, then "Da Coda" and "Da Double Coda",
@@ -107,4 +107,4 @@ inline bool applyDirection(core::MeasureHeader& header, GpDirection direction) {
     return !replaced;
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The voices of the tracks shown that do not fill their measure, found again
 // only where an edit replaced a measure.
-#include <elara/core/commands.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,21 +12,21 @@
 #include <cstddef>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::changeTimeSignature;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::Issue;
-using elara::core::IssueKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::validate;
-using elara::core::voiceLengthIssues;
+using ghostnote::core::Beat;
+using ghostnote::core::changeTimeSignature;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::Issue;
+using ghostnote::core::IssueKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::validate;
+using ghostnote::core::voiceLengthIssues;
 
 namespace {
 

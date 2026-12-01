@@ -19,7 +19,7 @@ checked a whole page of any song for the faults a reader notices first:
 
 ## Decision
 
-- `elara/notation/layout_issues.hpp` reads finished pages and returns their
+- `ghostnote/notation/layout_issues.hpp` reads finished pages and returns their
   `LayoutIssue`s: an `Overlap` of two roles that must never touch, or a
   `MeasureTooWide`. Each has its page, its measure and a box: where the ink
   overlaps, or the part of the system past the margin. It does not change
@@ -52,7 +52,7 @@ checked a whole page of any song for the faults a reader notices first:
   a page laid out the same keeping the list found before; the status bar
   counts them, a click lists them, and choosing one takes the caret to its
   measure, on the staff nearest the ink.
-- `elara-cli render ... --issues` reports them, as `"issues":[...]` in JSON
+- `ghostnote-cli render ... --issues` reports them, as `"issues":[...]` in JSON
   (`kind`, `page`, `measure`, `roles`, `box`) and one line each in text. With
   the one-line layout there is no page, so only overlaps are reported.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/version.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/version.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -13,13 +13,13 @@
 #include <utility>
 #include <vector>
 
-namespace core = elara::core;
-using elara::io::decodeNative;
-using elara::io::encodeNative;
-using elara::io::loadNative;
-using elara::io::saveNative;
-using elara::io::songFromJson;
-using elara::io::songToJson;
+namespace core = ghostnote::core;
+using ghostnote::io::decodeNative;
+using ghostnote::io::encodeNative;
+using ghostnote::io::loadNative;
+using ghostnote::io::saveNative;
+using ghostnote::io::songFromJson;
+using ghostnote::io::songToJson;
 
 namespace {
 
@@ -42,7 +42,7 @@ core::Song richSong() {
                            .words = "",
                            .music = "Ghost",
                            .copyright = "CC0",
-                           .transcriber = "Elara",
+                           .transcriber = "Ghostnote",
                            .notes = "line one\nline two"};
     song.setStartTempo(Tempo(72.5, Duration(NoteValue::Quarter, 1)));
 
@@ -89,7 +89,7 @@ core::Song richSong() {
     song.measureHeader(1).jumpThen = JumpThen::DoubleCoda;
     song.measureHeader(2).section = "Chorus";
     song.measureHeader(4).doubleBar = true;
-    song.measureHeader(0).tripletFeel = elara::core::TripletFeel::DottedSixteenth;
+    song.measureHeader(0).tripletFeel = ghostnote::core::TripletFeel::DottedSixteenth;
 
     // Guitar, measure 0: every note effect, a chord, a tuplet and a second voice.
     Staff& lead = song.track(0).staff(0);
@@ -114,9 +114,9 @@ core::Song richSong() {
     Note hammer = lead.frettedNote(6, 2);
     hammer.effects.legatoFromPrevious = true;
     hammer.effects.trill = Trill{.semitones = 2, .speed = NoteValue::Sixteenth}; // ADR-0090
-    muted.effects.ornament = elara::core::Ornament::InvertedTurn;                // ADR-0091
-    hammer.effects.fingering = elara::core::Finger::Index;                       // ADR-0093
-    hammer.effects.pluck = elara::core::Finger::Ring;
+    muted.effects.ornament = ghostnote::core::Ornament::InvertedTurn;            // ADR-0091
+    hammer.effects.fingering = ghostnote::core::Finger::Index;                   // ADR-0093
+    hammer.effects.pluck = ghostnote::core::Finger::Ring;
     Note tied = lead.frettedNote(6, 2);
     tied.effects.tiedFromPrevious = true;
     Note semi = lead.frettedNote(4, 3);
@@ -176,13 +176,13 @@ core::Song richSong() {
     // The sustain pedal under the left hand (ADR-0092).
     song.track(2).staff(1).measure(2).voices[0].beats[0].effects.pedal = Pedal::Change;
     song.track(2).staff(1).measure(2).voices[0].beats[0].effects.breath =
-        elara::core::Breath::Caesura; // ADR-0095
+        ghostnote::core::Breath::Caesura; // ADR-0095
     // Clef changes, one on an empty measure at the end (ADR-0087).
     song.track(2).staff(1).measure(1).clef = Clef::Treble;
     song.track(2).staff(1).measure(4).clef = Clef::Tenor;
     // Measure repeats (ADR-0102): the bass repeats its last measure, the
     // piano's right hand the two before.
-    using elara::core::MeasureRepeat;
+    using ghostnote::core::MeasureRepeat;
     bass.measure(4).repeat = MeasureRepeat::One;
     // The bass drops its low string to A for the last measure (ADR-0201).
     bass.measure(4).tuning = SharedOptional<Tuning>(*Tuning::parse("A0 E1 A1 D2 G2"));
@@ -215,7 +215,7 @@ TEST_CASE("An empty song survives a JSON round trip", "[io][native]") {
     const auto loaded = songFromJson(json);
     REQUIRE(loaded.has_value());
     CHECK(*loaded == core::Song{});
-    CHECK(json.find(R"("format":"elara","formatVersion":1)") != std::string::npos);
+    CHECK(json.find(R"("format":"ghostnote","formatVersion":1)") != std::string::npos);
 }
 
 TEST_CASE("Every part of the model survives a JSON round trip", "[io][native]") {
@@ -375,17 +375,18 @@ TEST_CASE("Reading song.json reports what is wrong and where", "[io][native]") {
         return result.error().message;
     };
     CHECK_FALSE(error("{not json").empty());
-    CHECK(error(R"({"format":"elara","formatVersion":2})").find("newer") != std::string::npos);
-    CHECK(error(R"({"format":"midi","formatVersion":1})").find("not an Elara song") !=
+    CHECK(error(R"({"format":"ghostnote","formatVersion":2})").find("newer") != std::string::npos);
+    CHECK(error(R"({"format":"midi","formatVersion":1})").find("not a Ghostnote song") !=
           std::string::npos);
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{"timeSignature":"5/3"}]})")
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{"timeSignature":"5/3"}]})")
               .starts_with("measures[0].timeSignature:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{},{"repeatTimes":1}]})")
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{},{"repeatTimes":1}]})")
               .starts_with("measures[1].repeatTimes:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{"alternateEndings":[9]}]})")
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{"alternateEndings":[9]}]})")
               .starts_with("measures[0].alternateEndings[0]:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{"alternateEndings":[2,1]}]})")
-              .starts_with("measures[0].alternateEndings[1]:"));
+    CHECK(
+        error(R"({"format":"ghostnote","formatVersion":1,"measures":[{"alternateEndings":[2,1]}]})")
+            .starts_with("measures[0].alternateEndings[1]:"));
 
     // A pitch that does not exist, deep in a staff.
     std::string json = songToJson(richSong());
@@ -395,43 +396,43 @@ TEST_CASE("Reading song.json reports what is wrong and where", "[io][native]") {
     CHECK(error(json).starts_with("tracks[2].staves[0].measures[2][0][0].notes[0].pitch:"));
 
     // A volume past full.
-    CHECK(error(R"({"format":"elara","formatVersion":1,"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"mix":{"volume":1.5},"staves":[{"clef":"treble"}]}]})")
               .starts_with("tracks[0].mix.volume:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"mix":{"pan":"left"},"staves":[{"clef":"treble"}]}]})")
               .starts_with("tracks[0].mix.pan:"));
 
-    // A clef change past the song's end, or to no clef Elara knows.
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
+    // A clef change past the song's end, or to no clef Ghostnote knows.
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","clefs":[{"measure":1,"clef":"bass"}]}]}]})")
               .starts_with("tracks[0].staves[0].clefs[0].measure:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","clefs":[{"measure":0,"clef":"soprano"}]}]}]})")
               .starts_with("tracks[0].staves[0].clefs[0].clef:"));
 
     // A tuning change on a staff without strings, at the first measure, or
     // to another number of strings (ADR-0201).
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","tunings":[{"measure":1,"tuning":"D2 A2 D3 G3 B3 E4"}]}]}]})")
               .starts_with("tracks[0].staves[0].tunings:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
         "instrument":{"kind":"fretted"},"staves":[{"clef":"treble","tuning":"E2 A2 D3 G3 B3 E4","tunings":[{"measure":0,"tuning":"D2 A2 D3 G3 B3 E4"}]}]}]})")
               .starts_with("tracks[0].staves[0].tunings[0].measure:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{},{}],"tracks":[{"name":"x",
         "instrument":{"kind":"fretted"},"staves":[{"clef":"treble","tuning":"E2 A2 D3 G3 B3 E4","tunings":[{"measure":1,"tuning":"D2 A2 D3 G3"}]}]}]})")
               .starts_with("tracks[0].staves[0].tunings[0].tuning:"));
 
-    // A measure repeat past the song's end, or of no kind Elara knows.
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
+    // A measure repeat past the song's end, or of no kind Ghostnote knows.
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","repeats":[{"measure":1,"repeat":"one"}]}]}]})")
               .starts_with("tracks[0].staves[0].repeats[0].measure:"));
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","repeats":[{"measure":0,"repeat":"three"}]}]}]})")
               .starts_with("tracks[0].staves[0].repeats[0].repeat:"));
 
     // More measures in a staff than in the song.
-    CHECK(error(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
+    CHECK(error(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],"tracks":[{"name":"x",
         "instrument":{"kind":"pitched"},"staves":[{"clef":"treble","measures":[[],[]]}]}]})")
               .starts_with("tracks[0].staves[0].measures:"));
 }
@@ -475,7 +476,7 @@ TEST_CASE("A song without measure layouts is written and read as before", "[io][
 
     // An empty "layout", or one of default entries only, holds none.
     const auto empty = songFromJson(
-        R"({"format":"elara","formatVersion":1,"measures":[{},{}],"layout":[{"measure":1}]})");
+        R"({"format":"ghostnote","formatVersion":1,"measures":[{},{}],"layout":[{"measure":1}]})");
     REQUIRE(empty.has_value());
     CHECK_FALSE(empty->measureLayouts(core::LayoutScope::song()));
 }
@@ -483,7 +484,7 @@ TEST_CASE("A song without measure layouts is written and read as before", "[io][
 TEST_CASE("Measure layouts are checked as they are read", "[io][native]") {
     const auto error = [](std::string_view layout) {
         const auto result = songFromJson(std::format(
-            R"({{"format":"elara","formatVersion":1,"measures":[{{}},{{}}],"layout":{}}})",
+            R"({{"format":"ghostnote","formatVersion":1,"measures":[{{}},{{}}],"layout":{}}})",
             layout));
         REQUIRE_FALSE(result.has_value());
         return result.error().message;
@@ -495,7 +496,7 @@ TEST_CASE("Measure layouts are checked as they are read", "[io][native]") {
     CHECK(error(R"([3])").starts_with("layout[0]:"));
     CHECK(error(R"({"measure":1})").starts_with("layout:"));
 
-    const auto track = songFromJson(R"({"format":"elara","formatVersion":1,"measures":[{}],
+    const auto track = songFromJson(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],
         "tracks":[{"name":"x","instrument":{"kind":"pitched"},"layout":[{"measure":1}],
         "staves":[{"clef":"treble"}]}]})");
     REQUIRE_FALSE(track.has_value());
@@ -517,15 +518,15 @@ TEST_CASE("Layout settings are written as the ones that differ", "[io][native]")
     core::Song song = richSong();
     song.setLayoutSettings({});
     CHECK(songToJson(song).find("layoutSettings") == std::string::npos);
-    const auto plain = songFromJson(R"({"format":"elara","formatVersion":1})");
+    const auto plain = songFromJson(R"({"format":"ghostnote","formatVersion":1})");
     REQUIRE(plain.has_value());
     CHECK(plain->layoutSettings() == core::LayoutSettings{});
 }
 
 TEST_CASE("Layout settings are checked as they are read", "[io][native]") {
     const auto error = [](std::string_view settings) {
-        const auto result = songFromJson(
-            std::format(R"({{"format":"elara","formatVersion":1,"layoutSettings":{}}})", settings));
+        const auto result = songFromJson(std::format(
+            R"({{"format":"ghostnote","formatVersion":1,"layoutSettings":{}}})", settings));
         REQUIRE_FALSE(result.has_value());
         return result.error().message;
     };
@@ -547,7 +548,7 @@ TEST_CASE("Room is written in staff spaces and checked as it is read", "[io][nat
 
     const auto error = [](std::string_view room) {
         const auto result = songFromJson(std::format(
-            R"({{"format":"elara","formatVersion":1,"measures":[{{}}],"tracks":[{{"name":"x",
+            R"({{"format":"ghostnote","formatVersion":1,"measures":[{{}}],"tracks":[{{"name":"x",
             "instrument":{{"kind":"pitched"}},"staves":[{{"clef":"treble",
             "measures":[[[{{"duration":"1","room":{}}}]]]}}]}}]}})",
             room));
@@ -563,45 +564,46 @@ TEST_CASE("Room is written in staff spaces and checked as it is read", "[io][nat
 
 TEST_CASE("Unknown keys are ignored for forward compatibility", "[io][native]") {
     const auto loaded = songFromJson(
-        R"({"format":"elara","formatVersion":1,"futureFeature":{"x":1},"info":{"title":"T","mood":"calm"}})");
+        R"({"format":"ghostnote","formatVersion":1,"futureFeature":{"x":1},"info":{"title":"T","mood":"calm"}})");
     REQUIRE(loaded.has_value());
     CHECK(loaded->info().title == "T");
 }
 
-TEST_CASE("A song saved by a newer Elara opens with a warning", "[io][native]") {
+TEST_CASE("A song saved by a newer Ghostnote opens with a warning", "[io][native]") {
     const auto read = [](std::string_view generator) {
-        return elara::io::readSongJson(std::format(
-            R"({{"format":"elara","formatVersion":1,"generator":"{}","info":{{"title":"T"}}}})",
+        return ghostnote::io::readSongJson(std::format(
+            R"({{"format":"ghostnote","formatVersion":1,"generator":"{}","info":{{"title":"T"}}}})",
             generator));
     };
-    const auto newer = read("Elara 99.0.0");
+    const auto newer = read("Ghostnote 99.0.0");
     REQUIRE(newer.has_value());
     CHECK(newer->song.info().title == "T");
     REQUIRE(newer->warnings.size() == 1);
     CHECK(newer->warnings[0] ==
-          std::format("saved by Elara 99.0.0, newer than this one ({}): what it added is not "
+          std::format("saved by Ghostnote 99.0.0, newer than this one ({}): what it added is not "
                       "shown, and saving here leaves it out",
                       core::version()));
-    const auto later = read("Elara 99.0.0-beta.2");
+    const auto later = read("Ghostnote 99.0.0-beta.2");
     REQUIRE(later.has_value());
     CHECK(later->warnings.size() == 1);
 
     // This version, an older one and a generator without a version say nothing.
-    const std::string self = std::format("Elara {}", core::version());
+    const std::string self = std::format("Ghostnote {}", core::version());
     for (const std::string_view generator :
-         {std::string_view(self), std::string_view("Elara 0.0.0"), std::string_view("Elara"),
-          std::string_view("Elara 99.1"), std::string_view("Elara x.y.z"),
-          std::string_view("Another 99.0.0"), std::string_view("")}) {
+         {std::string_view(self), std::string_view("Ghostnote 0.0.0"),
+          std::string_view("Ghostnote"), std::string_view("Ghostnote 99.1"),
+          std::string_view("Ghostnote x.y.z"), std::string_view("Another 99.0.0"),
+          std::string_view("")}) {
         INFO(generator);
         const auto quiet = read(generator);
         REQUIRE(quiet.has_value());
         CHECK(quiet->warnings.empty());
     }
-    const auto written = elara::io::readSongJson(songToJson(richSong()));
+    const auto written = ghostnote::io::readSongJson(songToJson(richSong()));
     REQUIRE(written.has_value());
     CHECK(written->song == richSong());
     CHECK(written->warnings.empty());
-    CHECK(elara::io::readNative(encodeNative(richSong()))->warnings.empty());
+    CHECK(ghostnote::io::readNative(encodeNative(richSong()))->warnings.empty());
 }
 
 TEST_CASE("A native file is a zip with a mimetype and song.json", "[io][native]") {
@@ -613,8 +615,8 @@ TEST_CASE("A native file is a zip with a mimetype and song.json", "[io][native]"
     // The first entry is the uncompressed mimetype, readable at a fixed offset.
     const std::string head(bytes.begin() + 30, bytes.begin() + 38);
     CHECK(head == "mimetype");
-    const std::string mime(bytes.begin() + 38, bytes.begin() + 38 + 30);
-    CHECK(mime == "application/vnd.elara.song+zip");
+    const std::string mime(bytes.begin() + 38, bytes.begin() + 38 + 34);
+    CHECK(mime == "application/vnd.ghostnote.song+zip");
 
     const auto loaded = decodeNative(bytes);
     REQUIRE(loaded.has_value());
@@ -636,16 +638,16 @@ TEST_CASE("Text with escapes reads back the same from a native file", "[io][nati
     REQUIRE(decoded.has_value());
     CHECK(*decoded == song);
 
-    const auto path = tempFile("elara-test-native-escapes.elara");
+    const auto path = tempFile("ghostnote-test-native-escapes.ghost");
     saveNative(song, path);
-    const auto opened = elara::io::openNative(path);
+    const auto opened = ghostnote::io::openNative(path);
     std::filesystem::remove(path);
     REQUIRE(opened.has_value());
     CHECK(opened->song == song);
 }
 
 TEST_CASE("Native files are saved atomically and loaded back", "[io][native]") {
-    const auto path = tempFile("elara-test-native.elara");
+    const auto path = tempFile("ghostnote-test-native.ghost");
     std::filesystem::remove(path);
 
     saveNative(richSong(), path);
@@ -679,8 +681,8 @@ TEST_CASE("Native files are saved atomically and loaded back", "[io][native]") {
     CHECK_FALSE(std::filesystem::exists(temporary));
     std::filesystem::remove(path);
 
-    CHECK_FALSE(loadNative(tempFile("elara-test-missing.elara")).has_value());
-    CHECK_THROWS_AS(saveNative(other, tempFile("elara-no-such-dir") / "x" / "song.elara"),
+    CHECK_FALSE(loadNative(tempFile("ghostnote-test-missing.ghost")).has_value());
+    CHECK_THROWS_AS(saveNative(other, tempFile("ghostnote-no-such-dir") / "x" / "song.ghost"),
                     std::runtime_error);
 }
 
@@ -700,7 +702,7 @@ TEST_CASE("Named loops are written with their names and measures", "[io][native]
 
     const auto error = [](std::string_view loops) {
         const std::string text =
-            std::string(R"({"format":"elara","formatVersion":1,"measures":[{},{}],"loops":)") +
+            std::string(R"({"format":"ghostnote","formatVersion":1,"measures":[{},{}],"loops":)") +
             std::string(loops) + "}";
         const auto result = songFromJson(text);
         REQUIRE_FALSE(result.has_value());
@@ -730,7 +732,7 @@ TEST_CASE("Mix changes are written by measure, offset and the key of what they s
 
     const auto error = [](std::string_view changes) {
         const std::string text =
-            std::string(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[)") +
+            std::string(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],"tracks":[)") +
             R"({"name":"P","instrument":{"kind":"pitched"},"mixChanges":)" + std::string(changes) +
             R"(,"staves":[{"clef":"treble"}]}]})";
         const auto result = songFromJson(text);
@@ -776,7 +778,7 @@ TEST_CASE("Program changes are written apart from the volume and pan changes", "
 
     const auto error = [](std::string_view kind, std::string_view changes) {
         const std::string text =
-            std::string(R"({"format":"elara","formatVersion":1,"measures":[{}],"tracks":[)") +
+            std::string(R"({"format":"ghostnote","formatVersion":1,"measures":[{}],"tracks":[)") +
             R"({"name":"P","instrument":{"kind":")" + std::string(kind) +
             R"("},"programChanges":)" + std::string(changes) +
             R"(,"staves":[{"clef":"treble"}]}]})";

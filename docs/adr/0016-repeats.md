@@ -66,7 +66,7 @@ goes on from the system before.
 
 **Editing.** A measure header change (`SetMeasureHeader`) that touches only
 `repeatStart`, `repeatTimes` and `alternateEndings` is one undo step named
-"Change repeats". `elara-cli edit` sets them with `repeat <m> [start]
+"Change repeats". `ghostnote-cli edit` sets them with `repeat <m> [start]
 [end <times>]` (2 to 255 plays) and `ending <m> <time>...` (times 1 to 8), each
 replacing what the measure had (`none` clears it); the measures of `edit`
 list them as `"repeatStart":true`, `"repeatTimes":3` and `"endings":[1,2]`.
@@ -76,7 +76,7 @@ the start and end barlines, a spin box for the plays (an end repeat starts at
 
 **In files.**
 
-- `.elara`: `repeatStart`, `repeatTimes` and `alternateEndings` as a list of
+- `.ghost`: `repeatStart`, `repeatTimes` and `alternateEndings` as a list of
   times (`[1,2]`), omitted when unset (ADR-0006).
 - Guitar Pro 6-8: `<Repeat start end count>` on the master bar (`count` is the
   number of plays) and `<AlternateEndings>` with the times, separated by
@@ -104,6 +104,6 @@ the start and end barlines, a spin box for the plays (an end repeat starts at
 - The Guitar Pro 3 and 4 counting is taken from how those versions describe
   repeats; the corpus checks it, and a real file that shows otherwise becomes
   a corpus case and a fix.
-- `elara-cli import --json` and `dump --json` show the repeats in the song;
+- `ghostnote-cli import --json` and `dump --json` show the repeats in the song;
   the play order is checked by tests and will be printed by the sequencer's
   command.

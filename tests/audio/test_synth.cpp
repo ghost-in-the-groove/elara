@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The built-in synthesizer (ADR-0018).
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/synth.hpp>
-#include <elara/audio/tone_generator.hpp>
-#include <elara/core/instrument.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/synth.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include "pitch_detection.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -14,16 +14,16 @@
 #include <span>
 #include <vector>
 
-using elara::audio::peakLevel;
-using elara::audio::Synth;
-using elara::audio::Timbre;
-using elara::audio::timbreFor;
-using elara::audio::timbreName;
-using elara::audio::Touch;
-using elara::audio::touchName;
-using elara::audio::test::keyFrequency;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
+using ghostnote::audio::peakLevel;
+using ghostnote::audio::Synth;
+using ghostnote::audio::Timbre;
+using ghostnote::audio::timbreFor;
+using ghostnote::audio::timbreName;
+using ghostnote::audio::Touch;
+using ghostnote::audio::touchName;
+using ghostnote::audio::test::keyFrequency;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
 
 namespace {
 
@@ -40,7 +40,7 @@ std::vector<float> render(Synth& synth, double seconds) {
 }
 
 double pitchOf(std::span<const float> x) {
-    return elara::audio::test::pitchOf(x, kRate);
+    return ghostnote::audio::test::pitchOf(x, kRate);
 }
 
 double rms(std::span<const float> x) {
@@ -215,8 +215,9 @@ TEST_CASE("Synth: the metronome's wood blocks click at two pitches, the accent h
         return render(drums, 0.06);
     };
     const double high =
-        elara::audio::test::pitchOf(click(elara::audio::kMetronomeAccentKey), kRate);
-    const double low = elara::audio::test::pitchOf(click(elara::audio::kMetronomeKey), kRate);
+        ghostnote::audio::test::pitchOf(click(ghostnote::audio::kMetronomeAccentKey), kRate);
+    const double low =
+        ghostnote::audio::test::pitchOf(click(ghostnote::audio::kMetronomeKey), kRate);
     CHECK(low > 600.0);
     CHECK(high > 1.4 * low); // a fifth apart
     CHECK(high < 1.6 * low);

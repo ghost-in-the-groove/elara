@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SMuFL glyph table and font metadata (ADR-0011). The names and code points
 // are those of the SMuFL specification; the metrics come from the font.
-#include <elara/notation/smufl.hpp>
+#include <ghostnote/notation/smufl.hpp>
 
 #include <yyjson.h>
 
@@ -10,7 +10,7 @@
 #include <memory>
 #include <utility>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -306,7 +306,7 @@ std::expected<EngravingFont, FontError> EngravingFont::fromMetadata(std::string_
         any = true;
     }
     if (!any) {
-        return std::unexpected(error("it describes none of the glyphs Elara draws"));
+        return std::unexpected(error("it describes none of the glyphs Ghostnote draws"));
     }
     return font;
 }
@@ -339,4 +339,4 @@ std::vector<Glyph> EngravingFont::missingGlyphs() const {
     return missing;
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

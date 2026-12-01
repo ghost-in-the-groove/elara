@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Real-time playback with the built-in synthesizer (ADR-0019).
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/tone_generator.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "counting_bank.hpp"
 #include "pitch_detection.hpp"
@@ -23,21 +23,21 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::OfflineRenderer;
-using elara::audio::peakLevel;
-using elara::audio::Player;
-using elara::audio::Sequence;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::TrackMix;
+using ghostnote::audio::OfflineRenderer;
+using ghostnote::audio::peakLevel;
+using ghostnote::audio::Player;
+using ghostnote::audio::Sequence;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::TrackMix;
 
 namespace {
 
@@ -607,7 +607,7 @@ TEST_CASE("Player: a song prepared on another thread plays as one loaded", "[aud
     // What preparing needs is taken on the control thread; the work runs on
     // another one, as the app's worker does (ADR-0112).
     const auto prepare = published.preparer();
-    std::optional<elara::audio::PreparedSong> prepared;
+    std::optional<ghostnote::audio::PreparedSong> prepared;
     std::thread worker([&] { prepared.emplace(prepare(played, sequence)); });
     worker.join();
     REQUIRE(prepared.has_value());
@@ -630,7 +630,7 @@ TEST_CASE("Player: a song prepared for another sample rate is not published", "[
 // ADR-0191: the player follows a track's mix changes from its fader, and a
 // fader moved while it plays still sets the level before the first change.
 TEST_CASE("Player: a track's mix changes move its level as it plays", "[audio][player][mix]") {
-    using elara::core::MixParameter;
+    using ghostnote::core::MixParameter;
     Song s = song(3, 60);
     s.setMixChanges(0, {{.measure = 1, .parameter = MixParameter::Volume, .value = 0.0}});
     s.setMixChanges(1, {{.measure = 1, .parameter = MixParameter::Volume, .value = 0.0}});
@@ -746,7 +746,7 @@ TEST_CASE("Player: a song handed over for the loop's next pass plays from where 
 // runs, playing or paused.
 TEST_CASE("Player: a muted or soloed-out track's sound does not run while it stays silent",
           "[audio][player][mix]") {
-    const auto bank = std::make_shared<elara::audio::test::CountingBank>();
+    const auto bank = std::make_shared<ghostnote::audio::test::CountingBank>();
     const Song s = song(2, 60); // the organ and the guitar, both playing
     Song muted = s;
     muted.track(0).setMix(TrackMix{.mute = true});
@@ -793,7 +793,7 @@ TEST_CASE("Player: a note held when its track sounds again is heard", "[audio][p
     SECTION("after a solo on another track") {
         quiet.track(1).setMix(TrackMix{.solo = true});
     }
-    const auto bank = std::make_shared<elara::audio::test::CountingBank>();
+    const auto bank = std::make_shared<ghostnote::audio::test::CountingBank>();
     Player player(kRate);
     player.setSoundBank(bank);
     player.load(s, Sequence(s));
@@ -883,7 +883,8 @@ TEST_CASE("Player: a track sounding again strikes only the notes it holds, as it
     SECTION("a bent note, at the pitch it was bent to") {
         Song s = heldNote(57);
         s.track(0).staff(0).measure(0).voices[0].beats[0].notes[0].effects.bend =
-            elara::core::BendCurve({{.position = 0, .cents = 0}, {.position = 5, .cents = 200}});
+            ghostnote::core::BendCurve(
+                {{.position = 0, .cents = 0}, {.position = 5, .cents = 200}});
         Song muted = s;
         muted.track(0).setMix(TrackMix{.mute = true});
         Player player(kRate);
@@ -894,8 +895,8 @@ TEST_CASE("Player: a track sounding again strikes only the notes it holds, as it
         static_cast<void>(play(player, 0.2));
         player.updateMix(s);
         const std::vector<float> back = play(player, 0.5); // 1.2 to 1.7 s
-        const double pitch = elara::audio::test::pitchOf(between(back, 0.1, 0.4), kRate);
-        const double expected = elara::audio::test::keyFrequency(59);
+        const double pitch = ghostnote::audio::test::pitchOf(between(back, 0.1, 0.4), kRate);
+        const double expected = ghostnote::audio::test::keyFrequency(59);
         CHECK(std::abs(pitch - expected) < 0.01 * expected);
     }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "mix_changes.hpp"
 
-#include <elara/core/names.hpp>
+#include <ghostnote/core/names.hpp>
 
 #include <QPointF>
 #include <QString>
@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -287,4 +287,4 @@ QVariantMap mixLanes(const core::Song& song, std::size_t track) {
     return lanes;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

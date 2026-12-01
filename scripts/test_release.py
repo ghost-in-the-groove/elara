@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tests of scripts/release.py, run by `elara.py check` (ADR-0138)."""
+"""Tests of scripts/release.py, run by `ghostnote.py check` (ADR-0138)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 CMAKE = """cmake_minimum_required(VERSION 3.28)
 
-project(elara
+project(ghostnote
   VERSION 0.1.0
   DESCRIPTION "Tablature"
   LANGUAGES C CXX)
@@ -25,7 +25,7 @@ find_package(Qt6 6.12 REQUIRED)
 """
 
 VCPKG = """{
-  "name": "elara",
+  "name": "ghostnote",
   "version": "0.1.0",
   "builtin-baseline": "abc",
   "overrides": [{ "name": "fluidsynth", "version": "2.4.0" }]

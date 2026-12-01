@@ -14,7 +14,7 @@ fill and may not allocate, lock or block (ADR-0002).
 
 ## Decision
 
-**`audio::Player`** in `elara_audio` plays a sequence through one built-in
+**`audio::Player`** in `ghostnote_audio` plays a sequence through one built-in
 `Synth` per track, with the same dispatch and mix as the offline renderer: a
 player started at the beginning gives exactly what `OfflineRenderer` gives,
 sample for sample, whatever the device's buffer size.
@@ -44,7 +44,7 @@ progress, so the previous source can be destroyed as soon as it returns.
 **Headless.** Unit tests drive `render()` directly, as an audio callback
 would: equality with the offline renderer, pausing, seeking, the end, a
 song loaded while playing, and control calls from another thread while
-rendering. `elara-cli play FILE [--from S] [--seconds S]` plays on the
+rendering. `ghostnote-cli play FILE [--from S] [--seconds S]` plays on the
 default device; CI has none, so it is tested only up to opening the file.
 
 ## Consequences

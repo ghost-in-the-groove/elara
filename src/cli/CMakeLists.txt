@@ -1,19 +1,19 @@
-# elara-cli: headless entry point for tests, scripts and power users (ADR-0003).
+# ghostnote-cli: headless entry point for tests, scripts and power users (ADR-0003).
 # Every user-visible capability should be reachable from here with --json output.
 
-# The steps of `elara-cli edit`, parsed and run against a document, in a library
+# The steps of `ghostnote-cli edit`, parsed and run against a document, in a library
 # of their own so that tests run them without the executable.
-add_library(elara_cli_steps STATIC src/edit_steps.cpp)
-target_include_directories(elara_cli_steps PUBLIC src)
-target_link_libraries(elara_cli_steps PUBLIC elara::core elara::notation)
-elara_target_warnings(elara_cli_steps)
+add_library(ghostnote_cli_steps STATIC src/edit_steps.cpp)
+target_include_directories(ghostnote_cli_steps PUBLIC src)
+target_link_libraries(ghostnote_cli_steps PUBLIC ghostnote::core ghostnote::notation)
+ghostnote_target_warnings(ghostnote_cli_steps)
 
 # The --json output's writer (escaping, commas, numbers), tested on its own.
-add_library(elara_cli_json STATIC src/json_writer.cpp)
-target_include_directories(elara_cli_json PUBLIC src)
-elara_target_warnings(elara_cli_json)
+add_library(ghostnote_cli_json STATIC src/json_writer.cpp)
+target_include_directories(ghostnote_cli_json PUBLIC src)
+ghostnote_target_warnings(ghostnote_cli_json)
 
-add_executable(elara-cli
+add_executable(ghostnote-cli
   src/main.cpp
   src/common.cpp
   src/audio_commands.cpp
@@ -26,25 +26,25 @@ add_executable(elara-cli
   src/theory_commands.cpp
   src/update_commands.cpp)
 
-target_link_libraries(elara-cli PRIVATE
-  elara_cli_json
-  elara_cli_steps
-  elara::core
-  elara::io
-  elara::notation
-  elara::audio
-  elara::audio_juce
-  elara::audio_fluid
-  elara::update
+target_link_libraries(ghostnote-cli PRIVATE
+  ghostnote_cli_json
+  ghostnote_cli_steps
+  ghostnote::core
+  ghostnote::io
+  ghostnote::notation
+  ghostnote::audio
+  ghostnote::audio_juce
+  ghostnote::audio_fluid
+  ghostnote::update
   CLI11::CLI11)
-elara_target_warnings(elara-cli)
+ghostnote_target_warnings(ghostnote-cli)
 if(WIN32)
   # UTF-8 arguments and paths (see the manifest).
-  target_sources(elara-cli PRIVATE elara-cli.manifest)
+  target_sources(ghostnote-cli PRIVATE ghostnote-cli.manifest)
 endif()
 
-install(TARGETS elara-cli RUNTIME DESTINATION "${ELARA_INSTALL_TOOLS_DIR}")
+install(TARGETS ghostnote-cli RUNTIME DESTINATION "${GHOSTNOTE_INSTALL_TOOLS_DIR}")
 if(WIN32)
   # The DLLs of the libraries it links (vcpkg builds them as DLLs on Windows).
-  install(FILES $<TARGET_RUNTIME_DLLS:elara-cli> DESTINATION "${ELARA_INSTALL_TOOLS_DIR}")
+  install(FILES $<TARGET_RUNTIME_DLLS:ghostnote-cli> DESTINATION "${GHOSTNOTE_INSTALL_TOOLS_DIR}")
 endif()

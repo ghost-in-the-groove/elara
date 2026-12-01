@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "fret_placement.hpp"
 
-#include <elara/core/effects.hpp>
-#include <elara/core/pitch.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/pitch.hpp>
 
 #include <cstdint>
 #include <format>
 #include <stdexcept>
 #include <vector>
 
-namespace elara::core::detail {
+namespace ghostnote::core::detail {
 
 namespace {
 
@@ -122,4 +122,4 @@ void placeOnStrings(Measure& content, const Tuning& tuning, int capo, FollowedBy
     }
 }
 
-} // namespace elara::core::detail
+} // namespace ghostnote::core::detail

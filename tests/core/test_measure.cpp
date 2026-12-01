@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/measure.hpp>
+#include <ghostnote/core/measure.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
 #include <stdexcept>
 
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Fraction;
-using elara::core::Measure;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Step;
-using elara::core::Tuplet;
-using elara::core::Voice;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Fraction;
+using ghostnote::core::Measure;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Step;
+using ghostnote::core::Tuplet;
+using ghostnote::core::Voice;
 
 namespace {
 
@@ -73,9 +73,9 @@ TEST_CASE("A measure has four voices, all empty at first", "[core][measure]") {
 }
 
 TEST_CASE("Beats share chord symbols and compare them by value", "[core][measure]") {
-    using elara::core::ChordDiagram;
-    using elara::core::ChordSymbol;
-    using elara::core::SharedOptional;
+    using ghostnote::core::ChordDiagram;
+    using ghostnote::core::ChordSymbol;
+    using ghostnote::core::SharedOptional;
     constexpr std::int8_t x = ChordDiagram::kMuted;
     const ChordSymbol am{.name = "Am",
                          .diagram = ChordDiagram{.firstFret = 1, .frets = {0, 1, 2, 2, 0, x}}};

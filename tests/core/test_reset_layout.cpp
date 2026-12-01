@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Clearing the layout adjustments of a range, and counting them (ADR-0152).
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,24 +15,24 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Break;
-using elara::core::changeBreaks;
-using elara::core::changeMeasureSpacing;
-using elara::core::Clef;
-using elara::core::Document;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::LayoutAdjustmentCount;
-using elara::core::layoutAdjustmentCount;
-using elara::core::LayoutParts;
-using elara::core::LayoutScope;
-using elara::core::MeasureLayout;
-using elara::core::NoteValue;
-using elara::core::resetLayout;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
+using ghostnote::core::Beat;
+using ghostnote::core::Break;
+using ghostnote::core::changeBreaks;
+using ghostnote::core::changeMeasureSpacing;
+using ghostnote::core::Clef;
+using ghostnote::core::Document;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::LayoutAdjustmentCount;
+using ghostnote::core::layoutAdjustmentCount;
+using ghostnote::core::LayoutParts;
+using ghostnote::core::LayoutScope;
+using ghostnote::core::MeasureLayout;
+using ghostnote::core::NoteValue;
+using ghostnote::core::resetLayout;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
 
 namespace {
 

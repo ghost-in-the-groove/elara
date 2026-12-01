@@ -10,7 +10,7 @@ SoundFont preset FluidSynth plays it with (ADR-0043), the timbre of the
 built-in synthesizer, whether an SFZ library plays it as a guitar or a bass
 (ADR-0066), and whether a drive overdrives it (ADR-0203). Imports keep the
 program a file gives, and a track added in the app takes its preset's. Then it
-stays: nothing in the app or `elara-cli` changes it. A player who opens a song
+stays: nothing in the app or `ghostnote-cli` changes it. A player who opens a song
 whose lead guitar is a clean electric and wants it overdriven, or who wants a
 steel-string guitar where the file had a nylon one, cannot have it. Players of
 other editors change the sound of any track as a matter of course.
@@ -34,7 +34,7 @@ MusicXML and MIDI already carry it.
   while the program is the same (ADR-0120), so the track gets the new one.
 - `core::generalMidiName()` and `generalMidiFamily()` name the 128 programs
   and their 16 families of eight, as the General MIDI Level 1 sound set does.
-- `elara-cli edit` takes `program <track> <0..127>`, and its tracks say their
+- `ghostnote-cli edit` takes `program <track> <0..127>`, and its tracks say their
   `kind`, `program` and `sound` (null on drums).
 - In the app, a track's row in the song panel and Sound > Track sound offer
   the programs in sixteen submenus by family, named in the interface's

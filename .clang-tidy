@@ -1,4 +1,4 @@
-# Run with: python scripts/elara.py tidy [files...]
+# Run with: python scripts/ghostnote.py tidy [files...]
 Checks: >
   -*,
   bugprone-*,

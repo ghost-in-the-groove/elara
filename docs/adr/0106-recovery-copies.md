@@ -18,8 +18,8 @@ offer a copy that is no longer needed.
 - While the song has unsaved changes, the app keeps a copy of it, in the native
   format, in a recovery folder: the app's local data folder, `recovery`. Checks
   use a temporary folder, or the one `--recovery-folder` names.
-- `RecoveryStore` (in `elara_app_view`) owns the folder. Each run writes one
-  copy, `<id>.elara`, beside `<id>.json` (the song's own file and the title the
+- `RecoveryStore` (in `ghostnote_app_view`) owns the folder. Each run writes one
+  copy, `<id>.ghost`, beside `<id>.json` (the song's own file and the title the
   window showed), and holds `<id>.lock` from its first write until it ends. The
   lock is a `QLockFile` that goes stale only once the process that took it is
   gone, or the computer restarted, however long the app runs.
@@ -28,7 +28,7 @@ offer a copy that is no longer needed.
   most the last few seconds of edits. The song is shared, not copied, with a
   worker that encodes and writes it, so an edit never waits for the disk. One
   write runs at a time. It prepares the files beside their places
-  (`<id>.elara.part`, `<id>.json.part`) and renames them there, so removing the
+  (`<id>.ghost.part`, `<id>.json.part`) and renames them there, so removing the
   copy on the interface thread waits for two renames at most, never for the
   disk to hold the data. A write that fails is tried again five seconds later.
 - The copy goes as soon as the song has no unsaved changes: it was saved, its

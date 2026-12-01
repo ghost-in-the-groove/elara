@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MIDI import (ADR-0009): Standard MIDI Files into the notation model.
-#include <elara/io/midi.hpp>
+#include <ghostnote/io/midi.hpp>
 
 #include "archive.hpp"
 #include "general_midi.hpp"
@@ -22,7 +22,7 @@
 #include <tuple>
 #include <utility>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 namespace {
 
@@ -73,7 +73,7 @@ struct MixControl {
     int value = 0;
 };
 
-// The notes of one channel of one MIDI track: one Elara track.
+// The notes of one channel of one MIDI track: one Ghostnote track.
 struct Source {
     int channel = 0;
     std::string trackName{};
@@ -1212,7 +1212,7 @@ std::size_t measureAt(const std::vector<MeasureInfo>& measures, const Fraction& 
 }
 
 // Velocities all within kOnDynamic of a dynamic's were written from dynamics
-// (by Elara or another notation program) and stay one per note. Others were
+// (by Ghostnote or another notation program) and stay one per note. Others were
 // played: each measure takes the dynamic nearest its median velocity, or keeps
 // the dynamic before when that is within kHoldDynamic of the median.
 StaffLoudness staffLoudness(const std::vector<Strike>& strikes,
@@ -1750,4 +1750,4 @@ std::expected<ImportResult, FormatError> importMidiFile(const std::filesystem::p
     return importMidi(*bytes, options);
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

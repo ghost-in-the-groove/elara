@@ -2,8 +2,8 @@
 // Internal: the warnings readers and writers give for what a format cannot hold.
 #pragma once
 
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 /// Dropped or changed features, one line per (part, feature) with where it first
 /// happened and how often.
@@ -136,4 +136,4 @@ inline void reportLayoutDropped(const core::Song& song, Warnings& warnings) {
     }
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

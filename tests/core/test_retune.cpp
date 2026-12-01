@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/document.hpp>
-#include <elara/core/retune.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/retune.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,21 +10,21 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Document;
-using elara::core::Duration;
-using elara::core::findInstrumentPreset;
-using elara::core::FretPosition;
-using elara::core::HarmonicKind;
-using elara::core::KeySignature;
-using elara::core::makeRetune;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Retune;
-using elara::core::Retuning;
-using elara::core::Song;
-using elara::core::Track;
-using elara::core::Tuning;
+using ghostnote::core::Beat;
+using ghostnote::core::Document;
+using ghostnote::core::Duration;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::FretPosition;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::KeySignature;
+using ghostnote::core::makeRetune;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Retune;
+using ghostnote::core::Retuning;
+using ghostnote::core::Song;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
 
 namespace {
 

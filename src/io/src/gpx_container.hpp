@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 /// A Guitar Pro 6 container: "BCFS" (a file system of 4096-byte sectors) or
 /// "BCFZ" (the same, compressed). A compressed one is unpacked once, when it
@@ -29,4 +29,4 @@ private:
     std::vector<std::uint8_t> unpacked_;  ///< a "BCFZ" container, unpacked
 };
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

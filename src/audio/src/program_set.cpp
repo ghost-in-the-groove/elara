@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace elara::audio::detail {
+namespace ghostnote::audio::detail {
 namespace {
 
 constexpr int kKeys = 128;
@@ -142,4 +142,4 @@ std::vector<const void*> sourcesOf(const SoundBank& bank, const core::Instrument
     return sources;
 }
 
-} // namespace elara::audio::detail
+} // namespace ghostnote::audio::detail

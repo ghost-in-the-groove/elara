@@ -2,9 +2,9 @@
 // Internal: MusicXML vocabulary shared by the reader (ADR-0007) and the writer (ADR-0008).
 #pragma once
 
-#include <elara/core/duration.hpp>
-#include <elara/core/effects.hpp>
-#include <elara/core/signature.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/signature.hpp>
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <optional>
 #include <string_view>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 /// MusicXML <type> values the model has, index = core::NoteValue.
 inline constexpr std::array<std::string_view, 9> kTypeNames{
@@ -265,4 +265,4 @@ inline constexpr std::array<Named<core::Dynamic>, 8> kDynamics{{
     return valueNamed(kDynamics, name);
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

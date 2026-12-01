@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/performance.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/performance.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,28 +8,28 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::beatOf;
-using elara::core::Duration;
-using elara::core::Dynamic;
-using elara::core::Fraction;
-using elara::core::FretPosition;
-using elara::core::Grace;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::MeasureRepeat;
-using elara::core::Note;
-using elara::core::noteOf;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::SoundingNote;
-using elara::core::soundingNotes;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::core::Tuplet;
+using ghostnote::core::Beat;
+using ghostnote::core::beatOf;
+using ghostnote::core::Duration;
+using ghostnote::core::Dynamic;
+using ghostnote::core::Fraction;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Grace;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::MeasureRepeat;
+using ghostnote::core::Note;
+using ghostnote::core::noteOf;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::SoundingNote;
+using ghostnote::core::soundingNotes;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::core::Tuplet;
 
 namespace {
 
@@ -95,18 +95,18 @@ TEST_CASE("Sounding notes move with the triplet feel of their measures",
           "[core][performance][feel]") {
     // ADR-0104: a swung pair of eighths, a quarter that stays, and a note tied
     // from the swung measure into a dotted one, ending in its first half.
-    using elara::core::TripletFeel;
+    using ghostnote::core::TripletFeel;
     Song song;
     song.appendMeasures(2);
     song.measureHeader(0).tripletFeel = TripletFeel::Eighth;
     song.measureHeader(1).tripletFeel = TripletFeel::DottedEighth;
-    std::vector<elara::core::SoundingNote> notes{
+    std::vector<ghostnote::core::SoundingNote> notes{
         {.start = Fraction(0), .length = Fraction(1, 8), .measure = 0},
         {.start = Fraction(1, 8), .length = Fraction(1, 8), .measure = 0},
         {.start = Fraction(1, 4), .length = Fraction(1, 4), .measure = 0},
         {.start = Fraction(7, 8), .length = Fraction(1, 4), .measure = 0},
     };
-    elara::core::applyTripletFeel(song, notes);
+    ghostnote::core::applyTripletFeel(song, notes);
     CHECK(notes[0].start == Fraction(0));
     CHECK(notes[0].length == Fraction(1, 6));
     CHECK(notes[1].start == Fraction(1, 6));
@@ -118,7 +118,7 @@ TEST_CASE("Sounding notes move with the triplet feel of their measures",
     CHECK(notes[3].length == Fraction(1) + Fraction(3, 16) - Fraction(11, 12));
 
     // Any place written in a measure plays where its notes would.
-    using elara::core::playedOffset;
+    using ghostnote::core::playedOffset;
     CHECK(playedOffset(song, 0, Fraction(1, 8)) == Fraction(1, 6));
     CHECK(playedOffset(song, 0, Fraction(1, 4)) == Fraction(1, 4));
     CHECK(playedOffset(song, 1, Fraction(1, 8)) == Fraction(3, 16));
@@ -259,7 +259,7 @@ TEST_CASE("Tied notes sound as one note, across measures and only on the same pi
 TEST_CASE("Ties on a fretted staff join notes on the same string", "[core][performance]") {
     Song song;
     song.addTrack(Track("Guitar", Instrument{.kind = InstrumentKind::Fretted},
-                        {Staff(elara::core::Clef::Treble8vb, Tuning::preset("guitar"))}));
+                        {Staff(ghostnote::core::Clef::Treble8vb, Tuning::preset("guitar"))}));
     song.appendMeasures(1);
     const Staff& staff = song.track(0).staff(0);
     Note open = staff.frettedNote(1, 0);    // E4 on string 1
@@ -301,7 +301,7 @@ TEST_CASE("A song without tracks sounds nothing", "[core][performance]") {
 }
 
 TEST_CASE("A hairpin ramps the velocity of the notes under it", "[core][performance]") {
-    using elara::core::Hairpin;
+    using ghostnote::core::Hairpin;
     Song song = pianoSong(3);
     Staff& staff = song.track(0).staff(0);
     // p: C <D E F | G (f): the crescendo leads from p (48) to f (96) over three

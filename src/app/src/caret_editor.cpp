@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "caret_editor.hpp"
 
-#include <elara/core/commands.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/lyrics.hpp>
-#include <elara/core/measure.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/measure.hpp>
 
 #include "score_common.hpp"
 #include <QChar>
@@ -19,12 +19,12 @@
 #include <string_view>
 #include <utility>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
 // The context the editor's names are translated in: its own.
-constexpr char kContext[] = "elara::app::CaretEditor";
+constexpr char kContext[] = "ghostnote::app::CaretEditor";
 
 // The note effects, in core::NoteEffect order, and their keys (ADR-0038):
 // letters A to G type note names, so the effects take others.
@@ -33,39 +33,39 @@ struct EffectKey {
     char16_t key;
 };
 constexpr std::array<EffectKey, CaretEditor::kEffectCount> kEffects{{
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Tie"), u'T'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Hammer-on or pull-off"), u'H'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Slide"), u'S'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Bend"), u'U'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Vibrato"), u'V'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Palm mute"), u'P'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Dead note"), u'X'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Let ring"), u'L'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Natural harmonic"), u'N'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Ghost note"), u'O'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Accent"), u'>'},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Staccato"), u'\''},
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Tenuto"), u'_'},        // ADR-0088
-    {QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Staccatissimo"), u'"'}, // ADR-0094
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Tie"), u'T'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Hammer-on or pull-off"), u'H'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Slide"), u'S'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Bend"), u'U'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Vibrato"), u'V'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Palm mute"), u'P'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Dead note"), u'X'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Let ring"), u'L'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Natural harmonic"), u'N'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Ghost note"), u'O'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Accent"), u'>'},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Staccato"), u'\''},
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Tenuto"), u'_'},        // ADR-0088
+    {QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Staccatissimo"), u'"'}, // ADR-0094
 }};
 static_assert(std::ranges::none_of(kEffects,
                                    [](const EffectKey& effect) { return effect.name == nullptr; }),
               "every core::NoteEffect needs a name and a key here");
 
-// The kit pieces of drum entry, by their names in elara_core.
+// The kit pieces of drum entry, by their names in ghostnote_core.
 constexpr std::array kDrumPieceNames{
-    Translation{"Crash cymbal", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Crash cymbal")},
-    Translation{"Closed hi-hat", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Closed hi-hat")},
-    Translation{"Open hi-hat", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Open hi-hat")},
-    Translation{"Ride cymbal", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Ride cymbal")},
-    Translation{"Ride bell", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Ride bell")},
-    Translation{"High tom", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "High tom")},
-    Translation{"Mid tom", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Mid tom")},
-    Translation{"Snare", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Snare")},
-    Translation{"Side stick", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Side stick")},
-    Translation{"Floor tom", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Floor tom")},
-    Translation{"Bass drum", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Bass drum")},
-    Translation{"Hi-hat pedal", QT_TRANSLATE_NOOP("elara::app::CaretEditor", "Hi-hat pedal")},
+    Translation{"Crash cymbal", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Crash cymbal")},
+    Translation{"Closed hi-hat", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Closed hi-hat")},
+    Translation{"Open hi-hat", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Open hi-hat")},
+    Translation{"Ride cymbal", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Ride cymbal")},
+    Translation{"Ride bell", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Ride bell")},
+    Translation{"High tom", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "High tom")},
+    Translation{"Mid tom", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Mid tom")},
+    Translation{"Snare", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Snare")},
+    Translation{"Side stick", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Side stick")},
+    Translation{"Floor tom", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Floor tom")},
+    Translation{"Bass drum", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Bass drum")},
+    Translation{"Hi-hat pedal", QT_TRANSLATE_NOOP("ghostnote::app::CaretEditor", "Hi-hat pedal")},
 };
 
 // A pitch with music signs and its octave: "C♯4", "B♭3".
@@ -1132,4 +1132,4 @@ void CaretEditor::runEntry(const std::function<core::Entry(const core::Song&)>& 
     }
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

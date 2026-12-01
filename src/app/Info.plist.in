@@ -29,6 +29,6 @@
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Elara listens to your instrument to tune it.</string>
+    <string>Ghostnote listens to your instrument to tune it.</string>
 </dict>
 </plist>

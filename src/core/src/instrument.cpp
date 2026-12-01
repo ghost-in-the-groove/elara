@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/instrument.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <algorithm>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -244,4 +244,4 @@ std::span<const DrumPiece> drumPieces() noexcept {
     return kDrumPieces;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

@@ -3,9 +3,9 @@
 // interface, and what kind of staff a caret is on.
 #pragma once
 
-#include <elara/core/duration.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <QCoreApplication>
 #include <QString>
@@ -15,7 +15,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// Text of the model, which is UTF-8, as the interface's.
 [[nodiscard]] inline QString qstring(std::string_view text) {
@@ -66,4 +66,4 @@ template <std::size_t N>
            track.staff(caret.staff).clef() == core::Clef::Percussion;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

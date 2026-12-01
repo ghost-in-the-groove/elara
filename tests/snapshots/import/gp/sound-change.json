@@ -5,14 +5,14 @@
   "Drums: instrument changes dropped (measure 2)"
  ],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Sound Change",
    "artist": "Ghost in the Groove",
    "copyright": "CC0 1.0",
-   "transcriber": "Elara contributors"
+   "transcriber": "Ghostnote contributors"
   },
   "tempo": {
    "bpm": 120

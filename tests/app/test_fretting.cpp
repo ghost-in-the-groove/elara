@@ -2,8 +2,8 @@
 // Choose strings and frets (ADR-0196): the notes of the tracks shown in the
 // selected measures, or the caret's, go where the hand jumps least, as one
 // undo step, and the window says what moved.
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
@@ -24,13 +24,13 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::FretPosition;
-using elara::core::NoteValue;
-using elara::core::Song;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::FretPosition;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Song;
 
 FretPosition at(int string, int fret) {
     return {.string = static_cast<std::int8_t>(string), .fret = static_cast<std::int8_t>(fret)};
@@ -48,8 +48,8 @@ QString jumping(const QTemporaryDir& dir, Song song) {
                                  .notes = {staff.frettedNote(note.string, note.fret)}});
         }
     }
-    const QString file = dir.filePath(QStringLiteral("jumping.elara"));
-    elara::io::saveNative(song, std::filesystem::path(file.toStdU16String()));
+    const QString file = dir.filePath(QStringLiteral("jumping.ghost"));
+    ghostnote::io::saveNative(song, std::filesystem::path(file.toStdU16String()));
     return file;
 }
 
@@ -122,5 +122,5 @@ TEST_CASE("fretting: a track without strings is refused") {
     score.chooseFrets();
     REQUIRE(failed.size() == 1);
     CHECK(failed.front().toStdString() ==
-          ScoreDocument::refusalText(elara::core::Refusal::NeedsStrings).toStdString());
+          ScoreDocument::refusalText(ghostnote::core::Refusal::NeedsStrings).toStdString());
 }

@@ -7,7 +7,7 @@
 // the latest chosen, so its keys and Enter repeat it.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Popup {
     id: root

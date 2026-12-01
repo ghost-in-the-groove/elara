@@ -6,7 +6,7 @@
 ## Context
 
 The MIDI importer (ADR-0009) gave each note the dynamic nearest its velocity.
-Files written from notation (by Elara or another score editor) use one
+Files written from notation (by Ghostnote or another score editor) use one
 velocity per dynamic, and for them that is exact. Played music and drum
 programming are different: every note has its own velocity, so neighbouring
 notes land on different dynamics. Played back that is close enough, but as
@@ -44,7 +44,7 @@ first part carries the accent or ghost.
 - Playback of played files is less exact: a note within the margins plays at
   its measure's dynamic, up to 20 velocity steps from the file (28 below).
   The notes and their timing are unchanged.
-- Files written from dynamics, including Elara's own, still import note for
+- Files written from dynamics, including Ghostnote's own, still import note for
   note, so the round-trip tests of ADR-0009 hold.
 - Tests: `io.MIDI import keeps velocities written from dynamics note by
   note`, `io.MIDI import reads played velocities as a dynamic per measure,

@@ -1,4 +1,4 @@
-# FluidSynth for Elara (ADR-0043): the synthesizer only. Elara plays audio
+# FluidSynth for Ghostnote (ADR-0043): the synthesizer only. Ghostnote plays audio
 # through its own backend, so every audio and MIDI driver, the shell and the
 # optional system libraries stay off; libsndfile with Ogg/Vorbis reads SF3.
 # Based on the vcpkg port of the same version (MIT); fix-gcem.patch is its.

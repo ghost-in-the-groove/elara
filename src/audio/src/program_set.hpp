@@ -2,16 +2,16 @@
 // The sound of a track whose program changes during the song (ADR-0208).
 #pragma once
 
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sound_bank.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <cstddef>
 #include <memory>
 #include <span>
 #include <vector>
 
-namespace elara::audio::detail {
+namespace ghostnote::audio::detail {
 
 /// The General MIDI programs a track of `instrument` plays when its program
 /// changes at `points` (Sequence::mixPoints(track, MixParameter::Program)):
@@ -34,4 +34,4 @@ namespace elara::audio::detail {
 [[nodiscard]] std::vector<const void*>
 sourcesOf(const SoundBank& bank, const core::Instrument& instrument, std::span<const int> programs);
 
-} // namespace elara::audio::detail
+} // namespace ghostnote::audio::detail

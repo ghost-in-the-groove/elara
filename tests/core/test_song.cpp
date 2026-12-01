@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/names.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -11,27 +11,27 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::findInstrumentPreset;
-using elara::core::FretPosition;
-using elara::core::generalMidiFamily;
-using elara::core::generalMidiName;
-using elara::core::InstrumentKind;
-using elara::core::instrumentPresets;
-using elara::core::MeasureRepeat;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::repeatSource;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Step;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::TrackMix;
-using elara::core::Tuning;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::FretPosition;
+using ghostnote::core::generalMidiFamily;
+using ghostnote::core::generalMidiName;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::instrumentPresets;
+using ghostnote::core::MeasureRepeat;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::repeatSource;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Step;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::TrackMix;
+using ghostnote::core::Tuning;
 
 namespace {
 
@@ -307,7 +307,7 @@ TEST_CASE("A fretted staff turns string and fret into a note", "[core][song]") {
     const Staff capo2(Clef::Treble8vb, Tuning::standardGuitar(), 2);
     CHECK(capo2.capo() == 2);
     CHECK(capo2.frettedNote(6, 0).pitch == Pitch(Step::F, 1, 2));
-    CHECK(capo2.frettedNote(6, 0, elara::core::SpellingPreference::Flats).pitch ==
+    CHECK(capo2.frettedNote(6, 0, ghostnote::core::SpellingPreference::Flats).pitch ==
           Pitch(Step::G, -1, 2));
 
     const Staff drums(Clef::Percussion);
@@ -366,7 +366,7 @@ TEST_CASE("A measure repeat holds the pedal of the measure it repeats", "[core][
     Staff& left = song.track(0).staff(1);
     Beat held{.duration = Duration(NoteValue::Whole),
               .notes = {Note{.pitch = Pitch::fromMidi(48)}}};
-    held.effects.pedal = elara::core::Pedal::Down;
+    held.effects.pedal = ghostnote::core::Pedal::Down;
     left.measure(0).voices[0].beats = {held};
     left.measure(1).repeat = MeasureRepeat::One;
     REQUIRE(song.pedalSpans(0, 0).size() == 1);
@@ -374,9 +374,9 @@ TEST_CASE("A measure repeat holds the pedal of the measure it repeats", "[core][
 }
 
 TEST_CASE("A track's mix changes are kept in order inside the song", "[core][song]") {
-    using elara::core::Fraction;
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::Fraction;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     Song song;
     song.addTrack(presetTrack("electric-guitar"));
     song.appendMeasures(4);
@@ -419,9 +419,9 @@ TEST_CASE("A track's mix changes are kept in order inside the song", "[core][son
 
 TEST_CASE("A program change is a whole General MIDI program, at once, on a pitched track",
           "[core][song]") {
-    using elara::core::Fraction;
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::Fraction;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     Song song;
     song.addTrack(presetTrack("electric-guitar"));
     song.addTrack(presetTrack("drum-kit"));
@@ -454,12 +454,12 @@ TEST_CASE("A program change is a whole General MIDI program, at once, on a pitch
     refused(29, false, 1); // a drum track plays the kit
     CHECK(song.track(0).mixChanges() == before);
     CHECK(song.track(1).mixChanges().empty());
-    CHECK(elara::core::nameOf(MixParameter::Program) == "program");
+    CHECK(ghostnote::core::nameOf(MixParameter::Program) == "program");
 }
 
 TEST_CASE("Mix changes move with their measures", "[core][song]") {
-    using elara::core::MixChange;
-    using elara::core::MixParameter;
+    using ghostnote::core::MixChange;
+    using ghostnote::core::MixParameter;
     Song song;
     song.addTrack(presetTrack("electric-guitar"));
     song.appendMeasures(5);

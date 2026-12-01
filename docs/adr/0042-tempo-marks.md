@@ -31,7 +31,7 @@ head on the text's line.
 
 **Scaled glyphs.** `GlyphItem` gains `scale` (1 for every glyph drawn so far).
 Ink extents, the SVG writer (a `font-size` on the glyph) and the app's
-painter honour it; `elara-cli render --json` writes `"scale"` only when it is
+painter honour it; `ghostnote-cli render --json` writes `"scale"` only when it is
 not 1. Grace and cue notes will use it too.
 
 **Output.** The note, its dot and the text carry a new `Role::Tempo`
@@ -47,7 +47,7 @@ not 1. Grace and cue notes will use it too.
   a change over its column and on the system's line, the same tempo again, a
   change at the very start, dotted and half-note units, a fractional tempo),
   and `cli.render_both` counts the corpus file's mark.
-- **Editing.** `elara-cli edit "tempo-from <m> <bpm>"` sets the tempo that
+- **Editing.** `ghostnote-cli edit "tempo-from <m> <bpm>"` sets the tempo that
   starts measure `m` (`none` removes it); changes later inside the measure, as
   Guitar Pro writes them, stay. The new tempo counts in the beat unit in force
   there, so a dotted quarter in 6/8 stays one. On measure 0 it sets the song's

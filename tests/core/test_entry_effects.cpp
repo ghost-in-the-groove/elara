@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/document.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-using namespace elara::core;
+using namespace ghostnote::core;
 
 namespace {
 

@@ -17,8 +17,8 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::SongToEdit;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::SongToEdit;
 
 // The loops as the window lists them, "name first-last; ...".
 std::string loops(const ScoreDocument& score) {

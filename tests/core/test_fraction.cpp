@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/fraction.hpp>
+#include <ghostnote/core/fraction.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-using elara::core::Fraction;
+using ghostnote::core::Fraction;
 
 TEST_CASE("Fraction is normalised: lowest terms, positive denominator", "[core][fraction]") {
     const Fraction half(2, 4);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include <QDateTime>
 #include <QDir>
@@ -17,19 +17,19 @@
 #include <string>
 #include <vector>
 
-using elara::app::RecoveryStore;
+using ghostnote::app::RecoveryStore;
 
 namespace {
 
-elara::core::Song songTitled(const std::string& title) {
-    elara::core::Song song;
+ghostnote::core::Song songTitled(const std::string& title) {
+    ghostnote::core::Song song;
     song.info().title = title;
     return song;
 }
 
 // The title of the song a copy holds, as the copy reads back.
 std::string titleIn(const RecoveryStore::Copy& copy) {
-    const auto song = elara::io::loadNative(std::filesystem::path(copy.file.toStdU16String()));
+    const auto song = ghostnote::io::loadNative(std::filesystem::path(copy.file.toStdU16String()));
     REQUIRE(song.has_value());
     return song->info().title;
 }
@@ -141,7 +141,7 @@ TEST_CASE("Recovery copies: newest first; a discarded one is gone", "[app][recov
     REQUIRE(left.size() == 1);
     CHECK(left[0].title == QStringLiteral("Older"));
     // A file that is no copy on offer is left alone.
-    CHECK_FALSE(next.discard(dir.filePath(QStringLiteral("riff.elara"))));
+    CHECK_FALSE(next.discard(dir.filePath(QStringLiteral("riff.ghost"))));
 
     CHECK(next.discard(left[0].file));
     CHECK(next.left().empty());
@@ -167,7 +167,7 @@ TEST_CASE("Recovery copies: what a run left besides a copy is cleared away", "[a
     const QString halfWritten = QStringLiteral("0b6e2f4a-3c1d-4e5f-8a9b-0c1d2e3f4a5b");
     const QString emptied = QStringLiteral("9f8e7d6c-5b4a-4321-8fed-cba987654321");
     for (const QString& name : {halfWritten + QStringLiteral(".json"),
-                                halfWritten + QStringLiteral(".elara.part.saving")}) {
+                                halfWritten + QStringLiteral(".ghost.part.saving")}) {
         QFile file(folder.filePath(name));
         REQUIRE(file.open(QIODevice::WriteOnly));
     }

@@ -6,7 +6,7 @@
 ## Context
 
 Guitar Pro 3-5 files hold every track on one staff of up to seven strings,
-whatever its instrument. Elara reads a track whose MIDI program is a keyboard
+whatever its instrument. Ghostnote reads a track whose MIDI program is a keyboard
 (programs 0-7) as a keyboard without tablature and gives it the clef that
 suits the average pitch of its notes (treble or bass). A piano part that uses
 both hands then lands on one clef: written for two hands, its notes run from

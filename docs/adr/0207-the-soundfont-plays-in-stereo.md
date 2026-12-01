@@ -8,7 +8,7 @@
 FluidSynth renders a left and a right channel. A SoundFont places each zone
 of a preset with its `pan` generator: a drum kit spreads its toms, hi-hat and
 cymbals from one side to the other, and some presets, often pianos and
-string ensembles, hold samples recorded in stereo. Elara's tracks render
+string ensembles, hold samples recorded in stereo. Ghostnote's tracks render
 mono (`TrackSound::render()`, ADR-0043): the SoundFont's sound handed
 FluidSynth the same buffer for both channels, so the two were summed and the
 track's pan then placed the sum (ADR-0020). Every drum kit played from the

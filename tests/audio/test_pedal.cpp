@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Foot pedals through MIDI (ADR-0199): what a press is, and which action each
 // press asks for.
-#include <elara/audio/pedal.hpp>
+#include <ghostnote/audio/pedal.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,14 +10,14 @@
 #include <string>
 #include <vector>
 
-using elara::audio::MidiMessage;
-using elara::audio::PedalAction;
-using elara::audio::pedalActionName;
-using elara::audio::pedalActionNamed;
-using elara::audio::PedalMap;
-using elara::audio::PedalTrigger;
-using elara::audio::pressOf;
-using Kind = elara::audio::PedalTrigger::Kind;
+using ghostnote::audio::MidiMessage;
+using ghostnote::audio::PedalAction;
+using ghostnote::audio::pedalActionName;
+using ghostnote::audio::pedalActionNamed;
+using ghostnote::audio::PedalMap;
+using ghostnote::audio::PedalTrigger;
+using ghostnote::audio::pressOf;
+using Kind = ghostnote::audio::PedalTrigger::Kind;
 
 namespace {
 

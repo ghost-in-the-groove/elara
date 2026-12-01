@@ -1,5 +1,5 @@
-# elara_core: the musical model. Pure C++23 - no Qt, no JUCE (see README.md).
-add_library(elara_core STATIC
+# ghostnote_core: the musical model. Pure C++23 - no Qt, no JUCE (see README.md).
+add_library(ghostnote_core STATIC
   src/chord_name.cpp
   src/clipboard.cpp
   src/commands.cpp
@@ -25,8 +25,8 @@ add_library(elara_core STATIC
   src/tuning.cpp
   src/validation.cpp
   src/version.cpp)
-add_library(elara::core ALIAS elara_core)
+add_library(ghostnote::core ALIAS ghostnote_core)
 
-target_include_directories(elara_core PUBLIC include)
-target_compile_definitions(elara_core PRIVATE ELARA_VERSION_STRING="${PROJECT_VERSION}")
-elara_target_warnings(elara_core)
+target_include_directories(ghostnote_core PUBLIC include)
+target_compile_definitions(ghostnote_core PRIVATE GHOSTNOTE_VERSION_STRING="${PROJECT_VERSION}")
+ghostnote_target_warnings(ghostnote_core)

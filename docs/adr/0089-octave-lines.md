@@ -8,7 +8,7 @@
 An octave line ("8va", "8vb", "15ma", "15mb") over or under a run of notes
 says they sound one or two octaves above or below where they are written. It
 keeps very high or very low passages near the staff instead of on stacks of
-ledger lines. Elara dropped them:
+ledger lines. Ghostnote dropped them:
 
 - MusicXML writes `<octave-shift type="down|up|stop" size="8|15"/>` in a
   `<direction>`. Notes keep their true pitches: a treble passage under 8va is

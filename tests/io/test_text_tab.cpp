@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/validation.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/io/text_tab.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/io/text_tab.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,15 +16,15 @@
 #include <string_view>
 #include <vector>
 
-namespace core = elara::core;
-using elara::io::ImportResult;
-using elara::io::importTextTab;
-using elara::io::importTextTabFile;
+namespace core = ghostnote::core;
+using ghostnote::io::ImportResult;
+using ghostnote::io::importTextTab;
+using ghostnote::io::importTextTabFile;
 
 namespace {
 
 std::filesystem::path corpusDir() {
-    return std::filesystem::path(ELARA_CORPUS_DIR) / "text";
+    return std::filesystem::path(GHOSTNOTE_CORPUS_DIR) / "text";
 }
 
 ImportResult parse(std::string_view text) {
@@ -319,7 +319,8 @@ TEST_CASE("Text tab: damaged text never crashes and imports to loadable songs", 
         const auto result = importTextTab(text);
         if (result) {
             // Whatever was read must be a model the native format accepts.
-            REQUIRE(elara::io::songFromJson(elara::io::songToJson(result->song)).has_value());
+            REQUIRE(
+                ghostnote::io::songFromJson(ghostnote::io::songToJson(result->song)).has_value());
         }
     };
     for (const auto& entry : std::filesystem::directory_iterator(corpusDir())) {

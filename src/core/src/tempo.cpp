@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/tempo.hpp>
+#include <ghostnote/core/tempo.hpp>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 Fraction swung(TripletFeel feel, const Fraction& offset, const Fraction& length) {
     Fraction pair;  // the length of a pair of the feel's note value
@@ -50,4 +50,4 @@ Fraction swung(TripletFeel feel, const Fraction& offset, const Fraction& length)
     return start + first * pair + (into - half) * (Fraction(1) - first) * Fraction(2);
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

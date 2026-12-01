@@ -2,7 +2,7 @@
 // A menu on the interface's own surface, as wide as its widest item.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Menu {
     id: root

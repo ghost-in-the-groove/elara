@@ -3,7 +3,7 @@
 // accent while it is on.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 AbstractButton {
     id: root

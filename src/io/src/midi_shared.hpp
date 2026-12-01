@@ -2,11 +2,11 @@
 // Internal: choices the MIDI reader and writer must agree on (ADR-0009).
 #pragma once
 
-#include <elara/core/instrument.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <cmath>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 /// The kind of instrument a track gets back from its General MIDI program:
 /// channel 10 is drums, pianos (programs 0-7) are keyboards, guitars and basses
@@ -34,4 +34,4 @@ namespace elara::io::detail {
     return std::llround(60e6 / quarterBpm);
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

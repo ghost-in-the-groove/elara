@@ -50,8 +50,8 @@ library's legato samples when it has them.**
 - On a fretted track every picked note is a first note: chords included, a
   key going down never plays `trigger=legato` regions, and `trigger=first`
   regions always play. Other tracks keep the keyboard rule.
-- `elara-cli sequence --events` prints `"kind": "legato"` with `cents` and
-  `velocity`; `elara-cli sfz` reports `"legato"` among the techniques.
+- `ghostnote-cli sequence --events` prints `"kind": "legato"` with `cents` and
+  `velocity`; `ghostnote-cli sfz` reports `"legato"` among the techniques.
 
 ## Consequences
 

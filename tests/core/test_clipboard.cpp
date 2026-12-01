@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/clipboard.hpp>
-#include <elara/core/document.hpp>
+#include <ghostnote/core/clipboard.hpp>
+#include <ghostnote/core/document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,26 +10,26 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::copyMeasures;
-using elara::core::Document;
-using elara::core::Duration;
-using elara::core::findInstrumentPreset;
-using elara::core::FretPosition;
-using elara::core::InstrumentKind;
-using elara::core::KeySignature;
-using elara::core::makePaste;
-using elara::core::Measure;
-using elara::core::MeasureClip;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::PasteMode;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::copyMeasures;
+using ghostnote::core::Document;
+using ghostnote::core::Duration;
+using ghostnote::core::findInstrumentPreset;
+using ghostnote::core::FretPosition;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::KeySignature;
+using ghostnote::core::makePaste;
+using ghostnote::core::Measure;
+using ghostnote::core::MeasureClip;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::PasteMode;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
 
 namespace {
 

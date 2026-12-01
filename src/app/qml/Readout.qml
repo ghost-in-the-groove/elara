@@ -3,7 +3,7 @@
 // cell and everything beside it stay where they are.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Item {
     id: root

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Picking a symbol of a laid-out score with the pointer (ADR-0130).
-#include <elara/core/instrument.hpp>
-#include <elara/core/measure.hpp>
-#include <elara/core/shared_value.hpp>
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
-#include <elara/notation/symbol.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/shared_value.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/symbol.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -23,40 +23,40 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::ChordSymbol;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::KeyMode;
-using elara::core::KeySignature;
-using elara::core::NoteValue;
-using elara::core::SharedOptional;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::TimeSignature;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::BoundingBox;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::GlyphItem;
-using elara::notation::layoutSystem;
-using elara::notation::Point;
-using elara::notation::Rect;
-using elara::notation::Role;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
-using elara::notation::Symbol;
-using elara::notation::symbolAt;
-using elara::notation::TextItem;
+using ghostnote::core::Beat;
+using ghostnote::core::ChordSymbol;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::KeyMode;
+using ghostnote::core::KeySignature;
+using ghostnote::core::NoteValue;
+using ghostnote::core::SharedOptional;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::TimeSignature;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::BoundingBox;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::layoutSystem;
+using ghostnote::notation::Point;
+using ghostnote::notation::Rect;
+using ghostnote::notation::Role;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
+using ghostnote::notation::Symbol;
+using ghostnote::notation::symbolAt;
+using ghostnote::notation::TextItem;
 
 namespace {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();

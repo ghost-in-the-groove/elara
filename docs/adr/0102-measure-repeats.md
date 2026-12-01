@@ -9,7 +9,7 @@ A measure repeat sign (simile, "%") tells the player to play the measure
 before again; its two-measure form, drawn over the barline between two
 measures, repeats the two measures before them. Drum parts and riff-based
 guitar parts use them for long stretches, so that the eye catches where the
-music changes. Elara dropped the sign with a warning ("repeat signs (simile)
+music changes. Ghostnote dropped the sign with a warning ("repeat signs (simile)
 dropped") and kept what the file holds in its measure, which is no music at
 all: those measures stayed silent.
 
@@ -58,7 +58,7 @@ with a sign is at least as wide as the sign.
 with a sign and its kind (`"one"`, `"two-first"`, `"two-second"`), since a
 measure with a sign holds no beats and trailing empty measures are not
 written. Guitar Pro 6-8 simile marks become signs, dropping the whole rest of
-the bar; a mark Elara does not know keeps the bar's beats, with a warning
+the bar; a mark Ghostnote does not know keeps the bar's beats, with a warning
 ("simile marks dropped").
 
 **MusicXML** reads a `<measure-repeat type="start">` of one or two measures

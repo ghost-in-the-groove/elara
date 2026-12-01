@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -129,4 +129,4 @@ QByteArray icnsFile(std::span<const QImage> images) {
     return out;
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "audio_controller.hpp"
 
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sfz_bank.hpp>
-#include <elara/audio/sound_font.hpp>
-#include <elara/audio/system_audio.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sfz_bank.hpp>
+#include <ghostnote/audio/sound_font.hpp>
+#include <ghostnote/audio/system_audio.hpp>
 
 #include "included_sound.hpp"
 #include "when_done.hpp"
@@ -23,12 +23,13 @@
 #include <optional>
 
 AudioController::AudioController(QObject* parent)
-    : AudioController([] { return std::make_unique<elara::audio::SystemAudio>(); }, parent) {}
+    : AudioController([] { return std::make_unique<ghostnote::audio::SystemAudio>(); }, parent) {}
 
 AudioController::AudioController(DeviceFactory makeDevice, QObject* parent)
     : QObject(parent), makeDevice_(std::move(makeDevice)),
-      includedSoundFont_(elara::app::includedSoundFont(QCoreApplication::applicationDirPath())),
-      includedGuitarSfz_(elara::app::includedGuitarSfz(QCoreApplication::applicationDirPath())) {
+      includedSoundFont_(ghostnote::app::includedSoundFont(QCoreApplication::applicationDirPath())),
+      includedGuitarSfz_(
+          ghostnote::app::includedGuitarSfz(QCoreApplication::applicationDirPath())) {
     using namespace std::chrono_literals;
     pollTimer_.setInterval(50ms);
     connect(&pollTimer_, &QTimer::timeout, this, &AudioController::pollPlayback);
@@ -45,7 +46,7 @@ AudioController::~AudioController() {
     }
 }
 
-void AudioController::setDocument(elara::app::ScoreDocument* document) {
+void AudioController::setDocument(ghostnote::app::ScoreDocument* document) {
     if (document_ == document) {
         return;
     }
@@ -54,13 +55,13 @@ void AudioController::setDocument(elara::app::ScoreDocument* document) {
     }
     document_ = document;
     if (document_) {
-        connect(document_, &elara::app::ScoreDocument::songReplaced, this,
+        connect(document_, &ghostnote::app::ScoreDocument::songReplaced, this,
                 &AudioController::loadSong);
-        connect(document_, &elara::app::ScoreDocument::songChanged, this,
+        connect(document_, &ghostnote::app::ScoreDocument::songChanged, this,
                 &AudioController::songEdited);
-        connect(document_, &elara::app::ScoreDocument::sequenceChanged, this,
+        connect(document_, &ghostnote::app::ScoreDocument::sequenceChanged, this,
                 &AudioController::songEdited);
-        connect(document_, &elara::app::ScoreDocument::mixPreviewed, this,
+        connect(document_, &ghostnote::app::ScoreDocument::mixPreviewed, this,
                 &AudioController::previewMix);
     }
     loadSong();
@@ -101,7 +102,7 @@ void AudioController::nextDeviceJob() {
         // Made on this thread, which the audio runtime then belongs to.
         audio_ = makeDevice_();
     }
-    elara::audio::OutputDevice* audio = audio_.get(); // outlives the job: see the destructor
+    ghostnote::audio::OutputDevice* audio = audio_.get(); // outlives the job: see the destructor
     if (openWanted_) {
         openWanted_ = false;
         opening_ = true;
@@ -132,7 +133,7 @@ void AudioController::nextDeviceJob() {
         });
     }
     deviceBusy_ = true;
-    elara::app::whenDone(deviceJob_, this, [this](const DeviceJobResult& result) {
+    ghostnote::app::whenDone(deviceJob_, this, [this](const DeviceJobResult& result) {
         deviceBusy_ = false;
         if (opening_) {
             opening_ = false;
@@ -197,7 +198,7 @@ QString AudioController::outputDeviceName() const {
 // General, and the interface goes on meanwhile. The player is silent until
 // the song is published.
 void AudioController::makePlayer() {
-    player_ = std::make_unique<elara::audio::Player>(audio_->sampleRate());
+    player_ = std::make_unique<ghostnote::audio::Player>(audio_->sampleRate());
     player_->setSoundBank(bank_);
     preparing_.drop();
     audio_->setSource(player_.get());
@@ -218,9 +219,9 @@ void AudioController::songEdited() {
         // song, at the same place in the music when only the timing changed,
         // and inside the song.
         const auto& sequence = document_->sequence();
-        const double position = placed_
-                                    ? elara::audio::carriedPosition(*placed_, position_, *sequence)
-                                    : std::clamp(position_, 0.0, document_->duration());
+        const double position =
+            placed_ ? ghostnote::audio::carriedPosition(*placed_, position_, *sequence)
+                    : std::clamp(position_, 0.0, document_->duration());
         if (placed_) {
             carryLoop(*placed_, *sequence);
         }
@@ -258,18 +259,19 @@ void AudioController::loadSequence() {
     preparing_.request(
         [prepare = player_->preparer(), song = document_->sequenceSong(),
          sequence = document_->sequence()] {
-            return std::make_shared<elara::audio::PreparedSong>(prepare(*song, *sequence));
+            return std::make_shared<ghostnote::audio::PreparedSong>(prepare(*song, *sequence));
         },
         [this, sequence = document_->sequence()](
-            const std::shared_ptr<elara::audio::PreparedSong>& prepared) {
+            const std::shared_ptr<ghostnote::audio::PreparedSong>& prepared) {
             if (player_ && document_ && document_->song()) {
                 publishSequence(sequence, std::move(*prepared));
             }
         });
 }
 
-void AudioController::publishSequence(const std::shared_ptr<const elara::audio::Sequence>& sequence,
-                                      elara::audio::PreparedSong prepared) {
+void AudioController::publishSequence(
+    const std::shared_ptr<const ghostnote::audio::Sequence>& sequence,
+    ghostnote::audio::PreparedSong prepared) {
     // The trainer's next pass was made for the song playing: it gives way,
     // unless the player has taken it already.
     dropNextPass();
@@ -278,7 +280,8 @@ void AudioController::publishSequence(const std::shared_ptr<const elara::audio::
     // document's song yet starts where the transport was put meanwhile.
     const double before = loaded_ ? player_->position() : position_;
     const auto& from = loaded_ ? loaded_ : placed_;
-    const double after = from ? elara::audio::carriedPosition(*from, before, *sequence) : before;
+    const double after =
+        from ? ghostnote::audio::carriedPosition(*from, before, *sequence) : before;
     if (!player_->publish(std::move(prepared))) {
         return; // prepared for the player before a device rate change
     }
@@ -437,15 +440,15 @@ void AudioController::followDeviceRate() {
         (next_ && next_->sampleRate() == rate)) {
         return; // nothing to follow, or a player for that rate is on its way
     }
-    next_ = std::make_unique<elara::audio::Player>(rate);
+    next_ = std::make_unique<ghostnote::audio::Player>(rate);
     next_->setSoundBank(bank_);
     switching_.request(
         [prepare = next_->preparer(), song = document_->sequenceSong(), sequence = loaded_] {
-            return std::make_shared<elara::audio::PreparedSong>(prepare(*song, *sequence));
+            return std::make_shared<ghostnote::audio::PreparedSong>(prepare(*song, *sequence));
         },
         [this, sequence = loaded_,
-         bank = bank_](const std::shared_ptr<elara::audio::PreparedSong>& prepared) {
-            std::unique_ptr<elara::audio::Player> next = std::move(next_);
+         bank = bank_](const std::shared_ptr<ghostnote::audio::PreparedSong>& prepared) {
+            std::unique_ptr<ghostnote::audio::Player> next = std::move(next_);
             if (!player_ || !next || !document_ || !document_->song()) {
                 return;
             }
@@ -547,7 +550,7 @@ void AudioController::clearLoop() {
 
 namespace {
 
-int percentOf(const elara::audio::Sequence& sequence) {
+int percentOf(const ghostnote::audio::Sequence& sequence) {
     return static_cast<int>(std::lround(sequence.speed() * 100.0));
 }
 
@@ -555,8 +558,8 @@ int percentOf(const elara::audio::Sequence& sequence) {
 
 // The song of the trainer's next pass, sequenced and prepared on a worker.
 struct AudioController::PreparedPass {
-    std::shared_ptr<const elara::audio::Sequence> sequence;
-    elara::audio::PreparedSong song;
+    std::shared_ptr<const ghostnote::audio::Sequence> sequence;
+    ghostnote::audio::PreparedSong song;
 };
 
 void AudioController::setTrainer(bool on) {
@@ -574,35 +577,35 @@ void AudioController::setTrainer(bool on) {
 }
 
 void AudioController::setTrainerFrom(int percent) {
-    elara::audio::SpeedTrainer trainer = trainer_;
+    ghostnote::audio::SpeedTrainer trainer = trainer_;
     trainer.from = std::clamp(percent, 25, 200);
     changeTrainer(trainer);
 }
 
 void AudioController::setTrainerTo(int percent) {
-    elara::audio::SpeedTrainer trainer = trainer_;
+    ghostnote::audio::SpeedTrainer trainer = trainer_;
     trainer.to = std::clamp(percent, 25, 200);
     changeTrainer(trainer);
 }
 
 void AudioController::setTrainerStep(int percent) {
-    elara::audio::SpeedTrainer trainer = trainer_;
+    ghostnote::audio::SpeedTrainer trainer = trainer_;
     trainer.step = std::clamp(percent, 1, 175);
     changeTrainer(trainer);
 }
 
 void AudioController::setTrainerEvery(int passes) {
-    elara::audio::SpeedTrainer trainer = trainer_;
+    ghostnote::audio::SpeedTrainer trainer = trainer_;
     trainer.every = std::clamp(passes, 1, 100);
     changeTrainer(trainer);
 }
 
 int AudioController::trainerPasses() const {
-    return static_cast<int>(elara::audio::trainerLength(trainer_)) + 1;
+    return static_cast<int>(ghostnote::audio::trainerLength(trainer_)) + 1;
 }
 
 // Another trainer starts over while the loop plays.
-void AudioController::changeTrainer(elara::audio::SpeedTrainer trainer) {
+void AudioController::changeTrainer(ghostnote::audio::SpeedTrainer trainer) {
     if (trainer == trainer_) {
         return;
     }
@@ -619,7 +622,7 @@ void AudioController::startTraining() {
     trainerBase_ = player_ ? player_->loopPasses() : 0;
     setTrainerPass(1);
     if (document_) {
-        document_->setSpeed(elara::audio::trainerSpeed(trainer_, 0));
+        document_->setSpeed(ghostnote::audio::trainerSpeed(trainer_, 0));
     }
 }
 
@@ -630,7 +633,7 @@ void AudioController::followTrainer() {
     if (!training_ || loop_ != Loop::Looping || !player_ || !loaded_ || !document_) {
         return;
     }
-    if (nextPass_ && player_->atLoop() == elara::audio::Player::AtLoop::Taken) {
+    if (nextPass_ && player_->atLoop() == ghostnote::audio::Player::AtLoop::Taken) {
         takeNextPass();
     }
     const std::uint64_t pass = player_->loopPasses() - trainerBase_;
@@ -638,7 +641,7 @@ void AudioController::followTrainer() {
     if (loaded_ != document_->sequence() || !document_->sequenceSong()) {
         return; // another sequence is on its way to the player
     }
-    const int next = elara::audio::trainerSpeed(trainer_, pass + 1);
+    const int next = ghostnote::audio::trainerSpeed(trainer_, pass + 1);
     if (next == percentOf(*loaded_)) {
         dropNextPass(); // the next pass plays on in this song
         return;
@@ -653,13 +656,13 @@ void AudioController::followTrainer() {
 // player with its loop at the same place in the music.
 void AudioController::prepareNextPass(int speed) {
     preparingSpeed_ = speed;
-    const std::shared_ptr<const elara::core::Song> song = document_->sequenceSong();
-    const elara::audio::SequenceOptions options{.speed = speed / 100.0,
-                                                .metronome = loaded_->metronome()};
+    const std::shared_ptr<const ghostnote::core::Song> song = document_->sequenceSong();
+    const ghostnote::audio::SequenceOptions options{.speed = speed / 100.0,
+                                                    .metronome = loaded_->metronome()};
     nextPassLane_.request(
         [prepare = player_->preparer(), song, options] {
-            auto sequence = std::make_shared<const elara::audio::Sequence>(*song, options);
-            elara::audio::PreparedSong prepared = prepare(*song, *sequence);
+            auto sequence = std::make_shared<const ghostnote::audio::Sequence>(*song, options);
+            ghostnote::audio::PreparedSong prepared = prepare(*song, *sequence);
             return std::make_shared<PreparedPass>(
                 PreparedPass{.sequence = std::move(sequence), .song = std::move(prepared)});
         },
@@ -671,8 +674,8 @@ void AudioController::prepareNextPass(int speed) {
                 document_->sequenceSong() != song) {
                 return;
             }
-            const double a = elara::audio::carriedPosition(*from, loopFrom_, *made->sequence);
-            const double b = elara::audio::carriedPosition(*from, loopTo_, *made->sequence);
+            const double a = ghostnote::audio::carriedPosition(*from, loopFrom_, *made->sequence);
+            const double b = ghostnote::audio::carriedPosition(*from, loopTo_, *made->sequence);
             if (player_->publishAtLoop(std::move(made->song), a, b)) {
                 nextPass_ = NextPass{
                     .sequence = made->sequence, .song = song, .speed = speed, .from = a, .to = b};
@@ -707,7 +710,7 @@ void AudioController::dropNextPass() {
     if (!nextPass_) {
         return;
     }
-    if (player_ && player_->dropAtLoop() == elara::audio::Player::AtLoop::Taken) {
+    if (player_ && player_->dropAtLoop() == ghostnote::audio::Player::AtLoop::Taken) {
         takeNextPass();
     } else {
         nextPass_.reset();
@@ -722,14 +725,14 @@ void AudioController::setTrainerPass(int pass) {
 }
 
 // A and B keep their places in the music, as the position does.
-void AudioController::carryLoop(const elara::audio::Sequence& from,
-                                const elara::audio::Sequence& to) {
+void AudioController::carryLoop(const ghostnote::audio::Sequence& from,
+                                const ghostnote::audio::Sequence& to) {
     if (loop_ == Loop::None) {
         return;
     }
-    const double a = elara::audio::carriedPosition(from, loopFrom_, to);
+    const double a = ghostnote::audio::carriedPosition(from, loopFrom_, to);
     const double b =
-        loop_ == Loop::Looping ? elara::audio::carriedPosition(from, loopTo_, to) : 0.0;
+        loop_ == Loop::Looping ? ghostnote::audio::carriedPosition(from, loopTo_, to) : 0.0;
     if (a != loopFrom_ || b != loopTo_) {
         loopFrom_ = a;
         loopTo_ = b;
@@ -794,9 +797,10 @@ void AudioController::setSoundFont(const QString& file) {
     setLoading(1);
     // Reading the presets of a large font takes a moment: away from the
     // interface thread.
-    elara::app::whenDone(
-        QtConcurrent::run(
-            [path] { return elara::audio::SoundFont::open(QFileInfo(path).filesystemFilePath()); }),
+    ghostnote::app::whenDone(
+        QtConcurrent::run([path] {
+            return ghostnote::audio::SoundFont::open(QFileInfo(path).filesystemFilePath());
+        }),
         this, [this, path, request](const auto& opened) {
             setLoading(-1);
             if (request != soundFont_.request) {
@@ -831,9 +835,10 @@ void AudioController::setSfz(const QString& tracks, const QString& file) {
     const int request = ++part->request;
     setLoading(1);
     // The samples of an instrument are read into memory, on every core.
-    elara::app::whenDone(
-        QtConcurrent::run(
-            [path] { return elara::audio::SfzBank::open(QFileInfo(path).filesystemFilePath()); }),
+    ghostnote::app::whenDone(
+        QtConcurrent::run([path] {
+            return ghostnote::audio::SfzBank::open(QFileInfo(path).filesystemFilePath());
+        }),
         this, [this, part, path, request](const auto& opened) {
             setLoading(-1);
             if (request != part->request) {
@@ -868,7 +873,7 @@ void AudioController::useBuiltinSound() {
     useSoundBank(); // once, for the three parts
 }
 
-void AudioController::setSoundBank(std::shared_ptr<const elara::audio::SoundBank> bank) {
+void AudioController::setSoundBank(std::shared_ptr<const ghostnote::audio::SoundBank> bank) {
     ++soundFont_.request; // a SoundFont still opening is no longer wanted
     useSoundPart(soundFont_, std::move(bank), {});
 }
@@ -882,7 +887,7 @@ void AudioController::restoreSound() {
         const QString file = settings.value(key).toString();
         return !file.isEmpty() && QFileInfo::exists(file) ? file : QString();
     };
-    const QString font = elara::app::startingSoundFont(
+    const QString font = ghostnote::app::startingSoundFont(
         settings.contains(kSoundFontKey)
             ? std::optional<QString>(settings.value(kSoundFontKey).toString())
             : std::nullopt,
@@ -902,7 +907,7 @@ void AudioController::restoreSound() {
 }
 
 void AudioController::setOutputDevice(const QString& type, const QString& name) {
-    elara::audio::OutputDeviceChoice device{
+    ghostnote::audio::OutputDeviceChoice device{
         .type = name.isEmpty() ? std::string() : type.toStdString(), .name = name.toStdString()};
     if (device == outputDevice_) {
         return;
@@ -924,14 +929,14 @@ QString AudioController::trackSound(int track) const {
     if (!song || track < 0 || static_cast<std::size_t>(track) >= song->trackCount()) {
         return {};
     }
-    const auto bank = bank_ ? bank_ : elara::audio::builtinBank();
+    const auto bank = bank_ ? bank_ : ghostnote::audio::builtinBank();
     return QString::fromStdString(
         bank->soundName(song->track(static_cast<std::size_t>(track)).instrument()));
 }
 
 // `part` plays through `bank`, from `file`, from now on.
 void AudioController::useSoundPart(SoundPart& part,
-                                   std::shared_ptr<const elara::audio::SoundBank> bank,
+                                   std::shared_ptr<const ghostnote::audio::SoundBank> bank,
                                    const QString& file) {
     setSoundPart(part, std::move(bank), file);
     useSoundBank();
@@ -940,7 +945,7 @@ void AudioController::useSoundPart(SoundPart& part,
 // `part` is `bank`, from `file`, which is remembered when rememberSound is
 // on; useSoundBank() makes the tracks play through it.
 void AudioController::setSoundPart(SoundPart& part,
-                                   std::shared_ptr<const elara::audio::SoundBank> bank,
+                                   std::shared_ptr<const ghostnote::audio::SoundBank> bank,
                                    const QString& file) {
     const bool font = &part == &soundFont_;
     part.bank = std::move(bank);
@@ -966,13 +971,13 @@ void AudioController::setSoundPart(SoundPart& part,
 // sequence, the sounds of the tracks whose part changed. The instruments
 // share their samples with the banks they had.
 void AudioController::useSoundBank() {
-    using elara::audio::SfzTracks;
-    std::shared_ptr<const elara::audio::SoundBank> bank = soundFont_.bank;
+    using ghostnote::audio::SfzTracks;
+    std::shared_ptr<const ghostnote::audio::SoundBank> bank = soundFont_.bank;
     const std::pair<const SoundPart*, SfzTracks> instruments[] = {{&basses_, SfzTracks::Basses},
                                                                   {&guitars_, SfzTracks::Guitars}};
     for (const auto& [part, tracks] : instruments) {
-        if (const auto* sfz = dynamic_cast<const elara::audio::SfzBank*>(part->bank.get())) {
-            bank = sfz->with(bank ? bank : elara::audio::builtinBank(), tracks);
+        if (const auto* sfz = dynamic_cast<const ghostnote::audio::SfzBank*>(part->bank.get())) {
+            bank = sfz->with(bank ? bank : ghostnote::audio::builtinBank(), tracks);
         }
     }
     bank_ = std::move(bank);

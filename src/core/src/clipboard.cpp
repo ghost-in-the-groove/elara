@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/clipboard.hpp>
+#include <ghostnote/core/clipboard.hpp>
 
 #include "fret_placement.hpp"
 
@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -160,4 +160,4 @@ std::unique_ptr<Command> makePaste(const Song& song, const MeasureClip& clip, st
     return std::make_unique<CommandGroup>("Paste", std::move(commands));
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

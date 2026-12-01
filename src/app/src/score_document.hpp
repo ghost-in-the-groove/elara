@@ -3,19 +3,19 @@
 // (ADR-0015).
 #pragma once
 
-#include <elara/audio/sequence.hpp>
-#include <elara/core/clipboard.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/duration.hpp>
-#include <elara/core/edit_session.hpp>
-#include <elara/core/entry.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/io/result.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/layout_issues.hpp>
-#include <elara/notation/page_layout.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/core/clipboard.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/edit_session.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/result.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/layout_issues.hpp>
+#include <ghostnote/notation/page_layout.hpp>
 
 #include "job_lane.hpp"
 #include "recovery_store.hpp"
@@ -42,7 +42,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 struct ScoreLayout;
 class LayoutMemories;
@@ -73,7 +73,7 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString title READ title NOTIFY songChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY songChanged)
-    // Every line of the credits, in the order of elara::core::Credit (ADR-0059).
+    // Every line of the credits, in the order of ghostnote::core::Credit (ADR-0059).
     Q_PROPERTY(QStringList credits READ credits NOTIFY songChanged)
     Q_PROPERTY(QStringList trackNames READ trackNames NOTIFY songChanged)
     Q_PROPERTY(QStringList importWarnings READ importWarnings NOTIFY importWarningsChanged)
@@ -252,7 +252,7 @@ public:
     [[nodiscard]] LaneWork sequenceWork() const;
     [[nodiscard]] QString title() const;
     [[nodiscard]] QString artist() const;
-    /// The song's credits, one line per elara::core::Credit; empty lines when
+    /// The song's credits, one line per ghostnote::core::Credit; empty lines when
     /// no song is open.
     [[nodiscard]] QStringList credits() const;
     [[nodiscard]] QStringList trackNames() const;
@@ -443,7 +443,7 @@ public:
     [[nodiscard]] QString redoName() const;
     /// Whether the song changed since it was opened or saved.
     [[nodiscard]] bool modified() const { return document_ && document_->isModified(); }
-    /// Whether save() can write back to the file the song came from (.elara).
+    /// Whether save() can write back to the file the song came from (.ghost).
     [[nodiscard]] bool savesInPlace() const;
 
     /// Starts a new song: one track of the instrument preset `presetId`, eight
@@ -451,7 +451,7 @@ public:
     Q_INVOKABLE void newSong(const QString& presetId);
     Q_INVOKABLE void setSongTitle(const QString& title);
     Q_INVOKABLE void setArtist(const QString& artist);
-    /// Sets line `line` (an elara::core::Credit) of the credits to `text`, as
+    /// Sets line `line` (a ghostnote::core::Credit) of the credits to `text`, as
     /// one edit; empty text clears it.
     Q_INVOKABLE void setCredit(int line, const QString& text);
     Q_INVOKABLE void setTempo(int bpm);
@@ -676,7 +676,7 @@ public:
     Q_INVOKABLE void caretToMixChange(int track, int index);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
-    /// Saves the song as a .elara file (the extension is added when missing)
+    /// Saves the song as a .ghost file (the extension is added when missing)
     /// on a worker, so that the window goes on while it is written
     /// (ADR-0107). The state saved is the one the song is in now: edits made
     /// while it is written stay unsaved. saveFinished() follows, after
@@ -1089,4 +1089,4 @@ private:
     QThreadPool exportQueue_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

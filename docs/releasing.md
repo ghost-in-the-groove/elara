@@ -1,15 +1,15 @@
-# Releasing Elara
+# Releasing Ghostnote
 
-How a version of Elara is made (ADR-0138). Nothing is published until a
+How a version of Ghostnote is made (ADR-0138). Nothing is published until a
 maintainer publishes a draft by hand, and nothing is tagged by a script.
 
 ## The version and the changelog
 
-- The version lives in `CMakeLists.txt` (`project(elara VERSION X.Y.Z)`) and
-  `vcpkg.json` (`"version"`); `python scripts/elara.py release version` prints
+- The version lives in `CMakeLists.txt` (`project(ghostnote VERSION X.Y.Z)`) and
+  `vcpkg.json` (`"version"`); `python scripts/ghostnote.py release version` prints
   it and fails when the two differ. The gate runs it.
 - `CHANGELOG.md` says what changed. Its `## Unreleased` section collects what
-  the next version brings, in words for the people who use Elara, grouped as
+  the next version brings, in words for the people who use Ghostnote, grouped as
   they read it (files, notation, playing, editing, the app). Write it when the
   release is prepared, from the commits since the last tag, not in every pull
   request.
@@ -26,7 +26,7 @@ maintainer publishes a draft by hand, and nothing is tagged by a script.
 
    ```sh
    git switch -c release/X.Y.Z origin/main
-   python scripts/elara.py release prepare X.Y.Z
+   python scripts/ghostnote.py release prepare X.Y.Z
    ```
 
    This sets `X.Y.Z` in `CMakeLists.txt` and `vcpkg.json` and turns Unreleased
@@ -38,7 +38,7 @@ maintainer publishes a draft by hand, and nothing is tagged by a script.
 
    ```sh
    git switch main && git pull
-   git tag -a vX.Y.Z -m "Elara X.Y.Z"
+   git tag -a vX.Y.Z -m "Ghostnote X.Y.Z"
    git push origin vX.Y.Z
    ```
 

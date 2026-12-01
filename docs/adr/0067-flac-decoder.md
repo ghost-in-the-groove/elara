@@ -1,4 +1,4 @@
-# 0067. A FLAC decoder of Elara's own
+# 0067. A FLAC decoder of Ghostnote's own
 
 - Status: Accepted
 - Date: 2026-11-25
@@ -7,11 +7,11 @@
 
 Sampled instruments, the SFZ guitar and bass libraries above all (ADR-0066),
 ship their samples as FLAC as often as WAV: a library of several hundred
-megabytes of WAV takes about half as much in FLAC. Elara reads WAV with a
-reader of its own in `elara_audio`, which uses only the standard library.
+megabytes of WAV takes about half as much in FLAC. Ghostnote reads WAV with a
+reader of its own in `ghostnote_audio`, which uses only the standard library.
 
 libFLAC is already built: libsndfile links it, and FluidSynth loads libsndfile
-for SF3 SoundFonts (ADR-0043). Using it from `elara_audio` would give that
+for SF3 SoundFonts (ADR-0043). Using it from `ghostnote_audio` would give that
 module its first third-party dependency, and would put an LGPL library
 (libsndfile) or a second copy of libFLAC's API between the sampler and its
 samples. FLAC is fully specified by RFC 9639, and decoding it is small: a
@@ -20,7 +20,7 @@ coding stereo.
 
 ## Decision
 
-**`elara_audio` decodes FLAC itself, from RFC 9639** (`flac_reader.hpp`):
+**`ghostnote_audio` decodes FLAC itself, from RFC 9639** (`flac_reader.hpp`):
 `decodeFlac()` and `readFlac()` give the same `WavAudio` as the WAV reader,
 and `decodeAudioFile()`/`readAudioFile()` read either, told apart by the
 file's first bytes.
@@ -40,16 +40,16 @@ file's first bytes.
 
 **Tests have an independent source of truth.** Unit tests decode streams
 built bit by bit from the specification, with the samples they must give
-written out. `elara_check_flac` (`audio.flac_against_libflac`) has libFLAC,
+written out. `ghostnote_check_flac` (`audio.flac_against_libflac`) has libFLAC,
 through libsndfile, encode signals at 8, 16 and 24 bits, in one, two and four
 channels, at the fastest and the best compression, and checks that every
 sample decodes exactly. libsndfile is used by that test only.
 
 ## Consequences
 
-- `elara_audio` stays free of third-party code, and the sampler can read the
+- `ghostnote_audio` stays free of third-party code, and the sampler can read the
   FLAC samples of a library (ADR-0066), on every core like its WAV samples.
-- `elara-cli tune` reads FLAC recordings too.
+- `ghostnote-cli tune` reads FLAC recordings too.
 - A debug build decodes 16-bit stereo at about 180 times real time on one
   core, so a library loads in a fraction of its WAV reading time plus the
   decoding; an optimised build is several times faster.

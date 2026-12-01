@@ -1,4 +1,4 @@
-# End-to-end cases of elara-cli: notation laid out and drawn as SVG, PDF and JSON, and the notation font.
+# End-to-end cases of ghostnote-cli: notation laid out and drawn as SVG, PDF and JSON, and the notation font.
 # One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
 
 # Notes put where they are written, as a click puts them (ADR-0200): a note
@@ -6,38 +6,38 @@
 # the notes. A click's note on the staff, and none away from the music.
 [[case]]
 name = 'edit_puts_written_notes'
-run = '--json edit --out {out}/cli-written-notes.elara "add-track flute" "append-measures 1" "caret 0 0 0" "pitch E6" right "pitch F4" "pitch A4 add"'
+run = '--json edit --out {out}/cli-written-notes.ghost "add-track flute" "append-measures 1" "caret 0 0 0" "pitch E6" right "pitch F4" "pitch A4 add"'
 json_has = '{"undo":{"count":5,"next":"Enter note"}}'
-makes = 'cli-written-notes.elara'
+makes = 'cli-written-notes.ghost'
 
 [[case]]
 name = 'dump_written_notes'
-run = '--json dump {out}/cli-written-notes.elara'
+run = '--json dump {out}/cli-written-notes.ghost'
 json_has = '{"measures":[[[{"duration":"4","notes":[{"pitch":"E6"}]},{"duration":"4","notes":[{"pitch":"A4"},{"pitch":"F4"}]}]]]}'
 
 [[case]]
 name = 'render_note_at'
-run = '--json render {out}/cli-written-notes.elara --note-at 0 12 -1'
+run = '--json render {out}/cli-written-notes.ghost --note-at 0 12 -1'
 stdout = '"noteAt":{"page":0,"x":12,"y":-1,"written":"A5","track":0,"staff":0,"measure":0,"beat":1,"head":\['
 
 [[case]]
 name = 'render_note_at_text'
-run = 'render {out}/cli-written-notes.elara --note-at 0 12 2'
+run = 'render {out}/cli-written-notes.ghost --note-at 0 12 2'
 stdout = 'note at page 1, x 12, y 2: B4 on measure 1, beat 2, track 1, staff 1'
 
 [[case]]
 name = 'render_note_at_nothing'
-run = '--json render {out}/cli-written-notes.elara --note-at 0 7.664 40'
+run = '--json render {out}/cli-written-notes.ghost --note-at 0 7.664 40'
 stdout = '"noteAt":{"page":0,"x":7.664,"y":40,"written":null}'
 
 # Drawn above the first staff: a mark (a note and its number) at the start and
 # one at each change, in measures 1 and 2.
 [[case]]
 name = 'render_tempo'
-run = '--json render {out}/cli-tempo.elara'
+run = '--json render {out}/cli-tempo.ghost'
 json_has = '{"tempo":6}'
 
-# Notation font (ADR-0011): the SMuFL metadata in fonts/ next to elara-cli.
+# Notation font (ADR-0011): the SMuFL metadata in fonts/ next to ghostnote-cli.
 [[case]]
 name = 'font'
 run = '--json font'
@@ -200,27 +200,27 @@ stdout = 'viewBox="0 0 35 49\.5".*<text class="t credit"[^>]*>Corpus Band</text>
 # one of them keep it all, and only --fit-staves reports it.
 [[case]]
 name = 'make_six_guitars'
-run = 'edit --out {out}/cli-six-guitars.elara "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "append-measures 16"'
-makes = 'cli-six-guitars.elara'
+run = 'edit --out {out}/cli-six-guitars.ghost "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "add-track electric-guitar" "append-measures 16"'
+makes = 'cli-six-guitars.ghost'
 
 [[case]]
 name = 'render_fit_staves'
-run = '--json render {out}/cli-six-guitars.elara --tracks all --view both --layout page --fit-staves'
+run = '--json render {out}/cli-six-guitars.ghost --tracks all --view both --layout page --fit-staves'
 json_has = '{"layout":"page","staffSpace":1.05}'
 
 [[case]]
 name = 'render_fit_staves_standard'
-run = '--json render {out}/cli-six-guitars.elara --tracks all --layout page --fit-staves'
+run = '--json render {out}/cli-six-guitars.ghost --tracks all --layout page --fit-staves'
 json_has = '{"layout":"page","staffSpace":1.75}'
 
 [[case]]
 name = 'render_fit_staves_one_track'
-run = 'render {out}/cli-six-guitars.elara --tracks 0 --view both --layout page --fit-staves'
+run = 'render {out}/cli-six-guitars.ghost --tracks 0 --view both --layout page --fit-staves'
 stdout = '2 staves \(both\).*[\r\n]+  staff space 1\.75 mm'
 
 [[case]]
 name = 'render_without_fit_staves'
-run = '--json render {out}/cli-six-guitars.elara --tracks all --view both --layout page'
+run = '--json render {out}/cli-six-guitars.ghost --tracks all --view both --layout page'
 stdout = '"layout":"page","pages":'
 absent = 'staffSpace'
 
@@ -364,17 +364,17 @@ stdout = 'time at page 1, x 1, y 1: no measure there'
 # system break at measure 3, which the track shown alone reads.
 [[case]]
 name = 'edit_layout_marks'
-run = 'edit --out {out}/cli-marks.elara "add-track electric-guitar" "append-measures 6" "caret 0 0 0 5" "fret 2" "room 1" "measure-spacing 1 150 track 0" "break 3 system track 0"'
-makes = 'cli-marks.elara'
+run = 'edit --out {out}/cli-marks.ghost "add-track electric-guitar" "append-measures 6" "caret 0 0 0 5" "fret 2" "room 1" "measure-spacing 1 150 track 0" "break 3 system track 0"'
+makes = 'cli-marks.ghost'
 
 [[case]]
 name = 'render_marks'
-run = '--json render {out}/cli-marks.elara --track 0 --layout page --marks'
+run = '--json render {out}/cli-marks.ghost --track 0 --layout page --marks'
 stdout = '"marks":\[{"kind":"room","page":0,"measure":0,"x":[0-9.]+,"y":[0-9.]+,"value":4},{"kind":"spacing","page":0,"measure":1,[^}]*,"value":150},{"kind":"systemBreak","page":0,"measure":3,[^}]*,"value":0}\]'
 
 [[case]]
 name = 'render_marks_text'
-run = 'render {out}/cli-marks.elara --track 0 --layout page --marks'
+run = 'render {out}/cli-marks.ghost --track 0 --layout page --marks'
 stdout = 'mark: room at measure 1 on page 1, x [0-9.]+, y [0-9.]+ \(4\)[\r\n]+mark: spacing at measure 2 on page 1, x [0-9.]+, y [0-9.]+ \(150\)[\r\n]+mark: systemBreak at measure 4 on page 1'
 
 [[case]]
@@ -386,17 +386,17 @@ stdout = 'marks: none'
 # of the first track lacks three quarters, measure 0 of the second a half.
 [[case]]
 name = 'edit_gaps'
-run = 'edit --out {out}/cli-gaps.elara "add-track electric-guitar" "add-track electric-guitar" "append-measures 3" "note 0 1 6 3 4" "note 1 0 6 3 2"'
-makes = 'cli-gaps.elara'
+run = 'edit --out {out}/cli-gaps.ghost "add-track electric-guitar" "add-track electric-guitar" "append-measures 3" "note 0 1 6 3 4" "note 1 0 6 3 2"'
+makes = 'cli-gaps.ghost'
 
 [[case]]
 name = 'render_gaps'
-run = '--json render {out}/cli-gaps.elara --track 0 --layout page --gaps'
+run = '--json render {out}/cli-gaps.ghost --track 0 --layout page --gaps'
 stdout = '"gaps":\[{"page":0,"track":0,"staff":0,"measure":1,"voice":0,"x":[0-9.]+,"y":[0-9.]+,"width":[0-9.]+,"height":[0-9.]+}\]'
 
 [[case]]
 name = 'render_gaps_text'
-run = 'render {out}/cli-gaps.elara --tracks all --layout page --gaps'
+run = 'render {out}/cli-gaps.ghost --tracks all --layout page --gaps'
 stdout = 'gap: measure 2, track 1, staff 1, voice 1 on page 1, x [0-9.]+, y [0-9.]+, width [0-9.]+, height [0-9.]+[\r\n]+gap: measure 1, track 2, staff 1, voice 1 on page 1'
 
 [[case]]
@@ -408,17 +408,17 @@ stdout = 'gaps: none'
 # break at measure 5 and measure 4 kept with the one before.
 [[case]]
 name = 'render_breaks'
-run = '--json render {out}/cli-breaks.elara --track 1 --layout page'
+run = '--json render {out}/cli-breaks.ghost --track 1 --layout page'
 stdout = '"systems":\[{"firstMeasure":0,"measureCount":5,.*"systems":\[{"firstMeasure":5,"measureCount":2,'
 
 # Measures per system win over stored breaks, and the kept measure that starts
 # a system is reported.
 [[case]]
 name = 'render_issues_keep_broken'
-run = '--json render {out}/cli-breaks.elara --track 1 --layout page --measures-per-system 2 --issues'
+run = '--json render {out}/cli-breaks.ghost --track 1 --layout page --measures-per-system 2 --issues'
 stdout = '"issues":\[{"kind":"keepBroken","page":0,"measure":4,"roles":\[\],'
 
 [[case]]
 name = 'render_issues_keep_broken_text'
-run = 'render {out}/cli-breaks.elara --track 1 --layout page --measures-per-system 2 --issues'
+run = 'render {out}/cli-breaks.ghost --track 1 --layout page --measures-per-system 2 --issues'
 stdout = 'issue: measure 5 on page 1 starts a system, though kept with the one before'

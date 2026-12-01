@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/svg.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/svg.hpp>
 
 #include "ink.hpp"
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -188,4 +188,4 @@ std::string toSvg(const DisplayList& list, const SvgOptions& options) {
     return svg;
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

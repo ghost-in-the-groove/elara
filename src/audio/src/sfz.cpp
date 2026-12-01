@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/sfz.hpp>
+#include <ghostnote/audio/sfz.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -12,7 +12,7 @@
 #include <set>
 #include <system_error>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 namespace {
 
 constexpr int kMaxIncludeDepth = 16;
@@ -386,7 +386,7 @@ private:
         }
     }
 
-    // Sets one opcode on a region. False for one Elara does not play.
+    // Sets one opcode on a region. False for one Ghostnote does not play.
     static bool apply(SfzRegion& region, const std::string& name, const std::string& value) {
         const auto key = [&value] {
             return sfzKey(value);
@@ -534,7 +534,7 @@ private:
         } else if (name == "sw_label") {
             region.swLabel = value;
         } else if (name.starts_with("bend_") || name.starts_with("amplitude_smoothcc")) {
-            // Nothing to play: the pitch wheel's range and smoothing (Elara
+            // Nothing to play: the pitch wheel's range and smoothing (Ghostnote
             // bends each note by its own glides); smoothing of a controller,
             // which holds its value.
         } else {
@@ -675,4 +675,4 @@ std::expected<SfzProgram, std::string> readSfz(const std::filesystem::path& path
     return program;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

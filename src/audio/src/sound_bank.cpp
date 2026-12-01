@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The built-in synthesizer as a sound bank (ADR-0043).
-#include <elara/audio/sound_bank.hpp>
-#include <elara/core/instrument.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -54,4 +54,4 @@ std::shared_ptr<const SoundBank> builtinBank() {
     return bank;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

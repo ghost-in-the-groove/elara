@@ -5,7 +5,7 @@ were planned, the owner asked that every feature be simple for a player who
 only wants to pick something and play, and powerful, with full control, for one
 who wants to go further: presets made to be picked, which can also be opened
 and changed in depth, as MOD Desktop's pedalboards are. The owner said this
-applies to every function of Elara and asked for it to be studied rather than
+applies to every function of Ghostnote and asked for it to be studied rather than
 assumed. This study looked at what the research on progressive disclosure
 says, at how music programs and guitar rigs serve both kinds of player, and at
 what goes wrong. It gives the interface its sixth principle
@@ -219,7 +219,7 @@ Nothing was tried by hand.
 - Actions only in a context menu, with no visible way or name to find them by
   (no study found; inferred from NN/g's guidance on discoverability).
 
-## 8. What Elara takes from it
+## 8. What Ghostnote takes from it
 
 The interface's sixth principle (`docs/interface.md`) and these rules, for
 every feature:
@@ -234,7 +234,7 @@ every feature:
    ("Edit rig", "Side chain", "Played length"), never only in a context menu.
 4. **Presets are open objects**: picked from a short list, heard before they are
    chosen, opened into their full structure, saved back or saved as the
-   player's own with tags; Elara's are read-only and copied with a click.
+   player's own with tags; Ghostnote's are read-only and copied with a click.
 5. **Macros**: up to 8 named controls on a preset's face, each driving real
    parameters within ranges, shown and edited in the full view; hovering over
    one lights what it moves.
@@ -293,7 +293,7 @@ lookahead, mid and side) that shows a mark when it is not at its defaults.
   inputs and several cables into one input mixed, without loops; laid out left
   to right by itself, moved by hand if wanted; each block opened into all its
   parameters, with its own presets and the player's defaults. Audio cables only:
-  what MOD does with MIDI and control cables, Elara does with the score's
+  what MOD does with MIDI and control cables, Ghostnote does with the score's
   marks, the lanes and the macros.
 - *Snapshots*: up to 8 a rig, each the switches and values that differ, switched
   without a gap and keeping tails; a changed knob marked, saved into the
@@ -312,7 +312,7 @@ lookahead, mid and side) that shows a mark when it is not at its defaults.
   to by their hash and carried with it; nothing needs a cloud. Guitar Pro's
   pedalboards open into the same model.
 
-What Elara does not take: MOD's control voltage and MIDI cables, sequencer
+What Ghostnote does not take: MOD's control voltage and MIDI cables, sequencer
 plugins and banks of boards for a hardware unit, a cloud of presets, a fixed
 chain.
 

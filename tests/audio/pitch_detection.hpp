@@ -7,7 +7,7 @@
 #include <span>
 #include <vector>
 
-namespace elara::audio::test {
+namespace ghostnote::audio::test {
 
 /// The fundamental frequency of `x` at `rate` frames per second, by the YIN
 /// difference function: the first lag whose cumulative-mean-normalised
@@ -52,4 +52,4 @@ inline double keyFrequency(int key, double cents = 0.0) {
     return 440.0 * std::pow(2.0, ((key - 69) + (cents / 100.0)) / 12.0);
 }
 
-} // namespace elara::audio::test
+} // namespace ghostnote::audio::test

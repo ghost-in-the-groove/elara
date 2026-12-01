@@ -117,8 +117,8 @@ and is dropped when neither fits. Beats that shared a symbol still do.
 
 - The model, the native format, the Guitar Pro 3-8 importers and MusicXML
   both ways keep chord symbols, layout draws them, the caret types them,
-  transposition moves them, and `elara-cli dump` and `import --json` show
-  them. Splitting a name into root, suffix and bass lives in `elara_core`
+  transposition moves them, and `ghostnote-cli dump` and `import --json` show
+  them. Splitting a name into root, suffix and bass lives in `ghostnote_core`
   (`chord_name.hpp`), shared by the MusicXML writer and transposition.
 - A line with chord symbols is taller by their row (about 2.5 staff spaces
   for names, 6 with diagrams), and measures with many of them on short notes

@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace elara::io::detail {
+namespace ghostnote::io::detail {
 
 // General MIDI 1 program names (0-based programs).
 inline constexpr std::array<std::string_view, 128> kProgramNames{"Acoustic Grand Piano",
@@ -144,4 +144,4 @@ inline constexpr std::array<std::string_view, 128> kProgramNames{"Acoustic Grand
     return kProgramNames[static_cast<std::size_t>(std::clamp(program, 0, 127))];
 }
 
-} // namespace elara::io::detail
+} // namespace ghostnote::io::detail

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/effects.hpp>
+#include <ghostnote/core/effects.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -262,4 +262,4 @@ std::optional<int> naturalHarmonicSemitones(double fret) {
     return std::nullopt;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

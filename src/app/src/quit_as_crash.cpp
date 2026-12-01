@@ -13,7 +13,7 @@
 #include <windows.h>
 #endif
 
-namespace elara::app {
+namespace ghostnote::app {
 
 void quitAsCrash(int code) noexcept {
 #ifdef _WIN32
@@ -22,4 +22,4 @@ void quitAsCrash(int code) noexcept {
     std::_Exit(code);
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

@@ -3,11 +3,11 @@
 // once lays out smaller staves than one track alone, the page keeps its size
 // on paper, and the caret stays on its staff. A measure wider than the page
 // gets smaller staves too, so that it fits (ADR-0176).
-#include <elara/core/measure.hpp>
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/staff_size.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 
 #include "score_document.hpp"
 #include <QCoreApplication>
@@ -28,7 +28,7 @@
 namespace {
 
 using Catch::Matchers::WithinAbs;
-using elara::app::ScoreDocument;
+using ghostnote::app::ScoreDocument;
 
 template <typename Done>
 bool settle(Done done) {
@@ -47,8 +47,8 @@ bool laidOut(const ScoreDocument& score) {
 // A guitar playing twelve measures of four quarter notes, the second of 48
 // sixteenth notes with two-digit frets in 12/4: wider than an A4 page with
 // staff spaces 1.75 mm apart.
-elara::core::Song wideMeasure() {
-    using namespace elara::core;
+ghostnote::core::Song wideMeasure() {
+    using namespace ghostnote::core;
     Song song;
     song.info().title = "Wide";
     song.appendMeasures(12);
@@ -80,7 +80,7 @@ double pastTheMargin(const ScoreDocument& score) {
     double past = 0.0;
     const double limit = score.pageSize().width() - 15.0 / score.staffSpace();
     for (int p = 0; p < score.pageCount(); ++p) {
-        for (const elara::notation::SystemBox& system : score.page(p)->systems) {
+        for (const ghostnote::notation::SystemBox& system : score.page(p)->systems) {
             past = std::max(past, system.x + system.width - limit);
         }
     }
@@ -135,8 +135,8 @@ TEST_CASE("Staff size: every track at once gets smaller staves on pages of the s
 TEST_CASE("Staff size: a measure wider than the page gets smaller staves, and fits", "[app]") {
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
-    const QString file = folder.filePath(QStringLiteral("wide.elara"));
-    elara::io::saveNative(wideMeasure(), std::filesystem::path(file.toStdU16String()));
+    const QString file = folder.filePath(QStringLiteral("wide.ghost"));
+    ghostnote::io::saveNative(wideMeasure(), std::filesystem::path(file.toStdU16String()));
 
     ScoreDocument score;
     score.open(QUrl::fromLocalFile(file));
@@ -145,7 +145,7 @@ TEST_CASE("Staff size: a measure wider than the page gets smaller staves, and fi
     // of the same size; nothing runs past the margin and nothing is reported.
     const double narrowed = score.staffSpace();
     CHECK(narrowed < 1.75);
-    CHECK(narrowed >= elara::notation::kLeastStaffShare * 1.75 - 1e-9);
+    CHECK(narrowed >= ghostnote::notation::kLeastStaffShare * 1.75 - 1e-9);
     CHECK_THAT(score.pageSize().width() * narrowed, WithinAbs(210.0, 1e-6));
     CHECK(pastTheMargin(score) < 1e-6);
     CHECK(score.layoutIssueCount() == 0);

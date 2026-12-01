@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/notation/symbol.hpp>
+#include <ghostnote/notation/symbol.hpp>
 
 #include "ink.hpp"
 
@@ -8,7 +8,7 @@
 #include <limits>
 #include <vector>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -174,4 +174,4 @@ std::optional<Symbol> symbolAt(const DisplayList& list, Point point, std::span<c
         .role = hit->role, .measure = hit->measure, .box = box, .staff = staffOf(list, box)};
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

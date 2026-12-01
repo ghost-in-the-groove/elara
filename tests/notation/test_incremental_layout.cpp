@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/effects.hpp>
-#include <elara/core/song.hpp>
-#include <elara/io/open.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/open.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include "song_edits.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -21,36 +21,36 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Fraction;
-using elara::core::MixChange;
-using elara::core::MixParameter;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::SharedOptional;
-using elara::core::Song;
-using elara::core::Syllable;
-using elara::core::Tempo;
-using elara::core::TempoChange;
-using elara::core::Track;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::layoutPages;
-using elara::notation::PageLayoutCache;
-using elara::notation::PageLayoutOptions;
-using elara::notation::selectTracks;
-using elara::notation::StaffSelection;
-using elara::notation::TrackView;
-using elara::notation::test::edit;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Fraction;
+using ghostnote::core::MixChange;
+using ghostnote::core::MixParameter;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::SharedOptional;
+using ghostnote::core::Song;
+using ghostnote::core::Syllable;
+using ghostnote::core::Tempo;
+using ghostnote::core::TempoChange;
+using ghostnote::core::Track;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::PageLayoutCache;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::selectTracks;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::TrackView;
+using ghostnote::notation::test::edit;
 
 namespace {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -60,7 +60,7 @@ const EngravingFont& bravura() {
 // A corpus file played through until it has at least `measures` measures, so
 // that its pages hold enough systems to reuse.
 std::shared_ptr<const Song> open(const std::string& name, std::size_t measures) {
-    auto opened = elara::io::openFile(std::filesystem::path(ELARA_CORPUS_DIR) / name);
+    auto opened = ghostnote::io::openFile(std::filesystem::path(GHOSTNOTE_CORPUS_DIR) / name);
     REQUIRE(opened.has_value());
     Song song = std::move(opened->song);
     const std::size_t written = song.measureCount();
@@ -82,7 +82,7 @@ std::shared_ptr<const Song> open(const std::string& name, std::size_t measures) 
 // One track of `measures` measures of four quarter notes, C4 up.
 Song quarters(std::size_t measures) {
     Song song;
-    song.addTrack(Track("Lead", {}, {elara::core::Staff{}}));
+    song.addTrack(Track("Lead", {}, {ghostnote::core::Staff{}}));
     song.appendMeasures(measures);
     for (std::size_t m = 0; m < song.measureCount(); ++m) {
         auto& voice = song.track(0).staff(0).measure(m).voices[0];
@@ -135,7 +135,7 @@ TEST_CASE("Laying out again after an edit gives the pages a full layout gives",
 TEST_CASE("An edit lays out again only the measures and systems around it",
           "[notation][pages][incremental]") {
     Song song;
-    song.addTrack(Track("Lead", {}, {elara::core::Staff{}}));
+    song.addTrack(Track("Lead", {}, {ghostnote::core::Staff{}}));
     song.appendMeasures(96);
     for (std::size_t m = 0; m < song.measureCount(); ++m) {
         auto& voice = song.track(0).staff(0).measure(m).voices[0];
@@ -246,7 +246,7 @@ TEST_CASE("An edit to the tempo a gradual change goes to lays out the ramp's sys
     // ADR-0082: "rit." at measure 2 runs to the change at measure 40, many
     // systems later; that change decides the word and where the line ends.
     Song song;
-    song.addTrack(Track("Lead", {}, {elara::core::Staff{}}));
+    song.addTrack(Track("Lead", {}, {ghostnote::core::Staff{}}));
     song.appendMeasures(48);
     for (std::size_t m = 0; m < song.measureCount(); ++m) {
         auto& voice = song.track(0).staff(0).measure(m).voices[0];
@@ -283,7 +283,7 @@ TEST_CASE("An edit to a syllable held into later systems lays those systems out 
     // after it, up to 16 measures on, so those read measures well before
     // their first.
     Song song;
-    song.addTrack(Track("Lead", {}, {elara::core::Staff{}}));
+    song.addTrack(Track("Lead", {}, {ghostnote::core::Staff{}}));
     song.appendMeasures(24);
     for (std::size_t m = 0; m < song.measureCount(); ++m) {
         auto& voice = song.track(0).staff(0).measure(m).voices[0];

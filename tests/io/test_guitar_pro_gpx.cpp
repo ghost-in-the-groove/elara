@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/validation.hpp>
-#include <elara/io/guitar_pro.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/guitar_pro.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -14,12 +14,12 @@
 #include <utility>
 #include <vector>
 
-namespace core = elara::core;
+namespace core = ghostnote::core;
 using core::Duration;
 using core::NoteValue;
-using elara::io::importGuitarPro;
-using elara::io::importGuitarProFile;
-using elara::io::ImportResult;
+using ghostnote::io::importGuitarPro;
+using ghostnote::io::importGuitarProFile;
+using ghostnote::io::ImportResult;
 
 namespace {
 
@@ -177,7 +177,7 @@ void checkBass(std::span<const std::uint8_t> bytes) {
 TEST_CASE("Guitar Pro 6: a compressed file keeps its tracks, tunings and drums",
           "[io][guitarpro]") {
     const auto loaded =
-        importGuitarProFile(std::filesystem::path(ELARA_CORPUS_DIR) / "gp" / "duet.gpx");
+        importGuitarProFile(std::filesystem::path(GHOSTNOTE_CORPUS_DIR) / "gp" / "duet.gpx");
     if (!loaded) {
         FAIL(loaded.error().message);
     }

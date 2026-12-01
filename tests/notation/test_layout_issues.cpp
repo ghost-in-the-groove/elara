@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What a laid-out score could not keep (ADR-0150).
-#include <elara/core/song.hpp>
-#include <elara/io/native_format.hpp>
-#include <elara/io/open.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/layout_issues.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/native_format.hpp>
+#include <ghostnote/io/open.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/layout_issues.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include "song_edits.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -29,44 +29,44 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::core::Beat;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::LayoutIssue;
-using elara::notation::LayoutIssueKind;
-using elara::notation::layoutIssues;
-using elara::notation::layoutPages;
-using elara::notation::MeasureBox;
-using elara::notation::mustNotTouch;
-using elara::notation::overlaps;
-using elara::notation::PageLayoutCache;
-using elara::notation::PageLayoutOptions;
-using elara::notation::Point;
-using elara::notation::Role;
-using elara::notation::selectTracks;
-using elara::notation::StaffSelection;
-using elara::notation::SystemBox;
-using elara::notation::TextAlign;
-using elara::notation::TextItem;
-using elara::notation::TrackView;
+using ghostnote::core::Beat;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::LayoutIssue;
+using ghostnote::notation::LayoutIssueKind;
+using ghostnote::notation::layoutIssues;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::MeasureBox;
+using ghostnote::notation::mustNotTouch;
+using ghostnote::notation::overlaps;
+using ghostnote::notation::PageLayoutCache;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::Point;
+using ghostnote::notation::Role;
+using ghostnote::notation::selectTracks;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::SystemBox;
+using ghostnote::notation::TextAlign;
+using ghostnote::notation::TextItem;
+using ghostnote::notation::TrackView;
 
 namespace {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -251,14 +251,14 @@ TEST_CASE("Layout issues: dynamics under a staff never touch", "[notation][issue
 TEST_CASE("Layout issues: the corpus laid out on pages has none", "[notation][issues]") {
     // What the survey of ADR-0150 found: every file clean, as notation and
     // tablature together, so that a change that makes ink collide is caught.
-    const std::filesystem::path corpus(ELARA_CORPUS_DIR);
+    const std::filesystem::path corpus(GHOSTNOTE_CORPUS_DIR);
     std::size_t files = 0;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(corpus)) {
         if (!isCorpusSong(entry.path())) {
             continue;
         }
         INFO(entry.path().filename().string());
-        auto opened = elara::io::openFile(entry.path());
+        auto opened = ghostnote::io::openFile(entry.path());
         REQUIRE(opened.has_value());
         const Song& song = opened->song;
         const std::vector<StaffSelection> staves = everyStaff(song);
@@ -344,13 +344,13 @@ TEST_CASE("Layout issues: the corpus stays clean through random edits",
     const PageLayoutOptions options;
     std::size_t files = 0;
     std::size_t checked = 0;
-    for (const auto& entry :
-         std::filesystem::recursive_directory_iterator(std::filesystem::path(ELARA_CORPUS_DIR))) {
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(
+             std::filesystem::path(GHOSTNOTE_CORPUS_DIR))) {
         if (!isCorpusSong(entry.path())) {
             continue;
         }
         const std::string name = entry.path().filename().string();
-        auto opened = elara::io::openFile(entry.path());
+        auto opened = ghostnote::io::openFile(entry.path());
         REQUIRE(opened.has_value());
         ++files;
         std::vector<std::size_t> tracks(opened->song.trackCount());
@@ -365,19 +365,19 @@ TEST_CASE("Layout issues: the corpus stays clean through random edits",
             std::mt19937 random(kSeed);
             for (int step = 0; step < kEdits; ++step) {
                 Song next = *song;
-                const std::string what = elara::notation::test::edit(next, random);
+                const std::string what = ghostnote::notation::test::edit(next, random);
                 song = std::make_shared<const Song>(std::move(next));
                 std::vector<DisplayList> again = cache.layout(song, staves, bravura(), options);
                 const std::vector<PageIssue> found = issuesOfChangedPages(pages, again, options);
                 checked += again.size();
                 if (!found.empty()) {
-                    // The song as edited, to see it: elara-cli render FILE
+                    // The song as edited, to see it: ghostnote-cli render FILE
                     // --tracks all --view VIEW --layout page --issues.
                     const std::filesystem::path saved =
                         std::filesystem::temp_directory_path() /
-                        std::format("elara-issues-{}-{}-{}.elara", entry.path().stem().string(),
+                        std::format("ghostnote-issues-{}-{}-{}.ghost", entry.path().stem().string(),
                                     viewName(view), step);
-                    elara::io::saveNative(*song, saved);
+                    ghostnote::io::saveNative(*song, saved);
                     const LayoutIssue& issue = found.front().issue;
                     FAIL_CHECK(std::format(
                         "seed {}, edit {} ({}): {} on page {}, measure {}, {} and {}; the song is "
@@ -415,11 +415,11 @@ TEST_CASE("Layout issues: a changed page that overlaps fails the edits test",
 
 namespace {
 
-using elara::core::FretPosition;
-using elara::core::Grace;
-using elara::core::HarmonicKind;
-using elara::core::Tuning;
-using elara::notation::StaffView;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Grace;
+using ghostnote::core::HarmonicKind;
+using ghostnote::core::Tuning;
+using ghostnote::notation::StaffView;
 
 // A whole note of each of `names`, as a chord.
 Beat whole(std::initializer_list<std::string_view> names) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "pedal_controller.hpp"
 
-#include <elara/audio/midi_input.hpp>
+#include <ghostnote/audio/midi_input.hpp>
 
 #include <QSettings>
 #include <QString>
@@ -12,7 +12,7 @@
 #include <optional>
 #include <string>
 
-namespace audio = elara::audio;
+namespace audio = ghostnote::audio;
 
 namespace {
 

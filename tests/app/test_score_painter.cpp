@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/io/open.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/io/open.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include "score_painter.hpp"
 #include <QByteArray>
@@ -20,25 +20,25 @@
 #include <string>
 #include <utility>
 
-using elara::app::ScoreColours;
-using elara::app::ScoreFonts;
-using elara::app::ScorePainter;
-using elara::notation::BeamItem;
-using elara::notation::CurveItem;
-using elara::notation::DisplayList;
-using elara::notation::Glyph;
-using elara::notation::GlyphItem;
-using elara::notation::LineItem;
-using elara::notation::PolygonItem;
-using elara::notation::Role;
-using elara::notation::TextAlign;
-using elara::notation::TextFace;
-using elara::notation::TextItem;
+using ghostnote::app::ScoreColours;
+using ghostnote::app::ScoreFonts;
+using ghostnote::app::ScorePainter;
+using ghostnote::notation::BeamItem;
+using ghostnote::notation::CurveItem;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::GlyphItem;
+using ghostnote::notation::LineItem;
+using ghostnote::notation::PolygonItem;
+using ghostnote::notation::Role;
+using ghostnote::notation::TextAlign;
+using ghostnote::notation::TextFace;
+using ghostnote::notation::TextItem;
 
 namespace {
 
-const std::filesystem::path kFonts = ELARA_FONT_DIR;
-const std::filesystem::path kCorpus = ELARA_CORPUS_DIR;
+const std::filesystem::path kFonts = GHOSTNOTE_FONT_DIR;
+const std::filesystem::path kCorpus = GHOSTNOTE_CORPUS_DIR;
 
 const ScorePainter& painter() {
     static const ScorePainter bravura(
@@ -46,9 +46,9 @@ const ScorePainter& painter() {
     return bravura;
 }
 
-const elara::notation::EngravingFont& metrics() {
-    static const elara::notation::EngravingFont font = [] {
-        auto loaded = elara::notation::EngravingFont::fromMetadataFile(kFonts / "Bravura.json");
+const ghostnote::notation::EngravingFont& metrics() {
+    static const ghostnote::notation::EngravingFont font = [] {
+        auto loaded = ghostnote::notation::EngravingFont::fromMetadataFile(kFonts / "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();
@@ -142,8 +142,8 @@ TEST_CASE("Score painter: a bold text is in the bold face, as wide as layout tak
     CHECK(inkShare(bold) > 1.3 * inkShare(regular));
     // Its last letter ends where layout's bold widths end the text, which is
     // further than the regular face's.
-    const double end = kLeft + elara::notation::textWidth(text, 2.0, TextFace::Bold);
-    CHECK(end > kLeft + elara::notation::textWidth(text, 2.0) + 0.5);
+    const double end = kLeft + ghostnote::notation::textWidth(text, 2.0, TextFace::Bold);
+    CHECK(end > kLeft + ghostnote::notation::textWidth(text, 2.0) + 0.5);
     const double inkEnd = static_cast<double>(rightmostInk(bold) + 1) / kScale;
     CHECK(inkEnd > end - 0.3);
     CHECK(inkEnd < end + 0.05);
@@ -209,7 +209,7 @@ TEST_CASE("Score painter: knocked-out text interrupts the line under it", "[app]
     list.lines.push_back(LineItem{.from = {0.0, 2.0}, .to = {20.0, 2.0}, .thickness = 0.13});
     const double size = 1.3;
     list.texts.push_back(TextItem{.text = "0",
-                                  .origin = {10.0, 2.0 + elara::notation::capHeight(size) / 2},
+                                  .origin = {10.0, 2.0 + ghostnote::notation::capHeight(size) / 2},
                                   .size = size,
                                   .align = TextAlign::Centre,
                                   .knockout = true,
@@ -231,7 +231,7 @@ TEST_CASE("Score painter: a dark page has its paper, its ink and knockouts of it
     list.lines.push_back(LineItem{.from = {0.0, 2.0}, .to = {20.0, 2.0}, .thickness = 0.13});
     const double size = 1.6;
     list.texts.push_back(TextItem{.text = "0",
-                                  .origin = {10.0, 2.0 + elara::notation::capHeight(size) / 2},
+                                  .origin = {10.0, 2.0 + ghostnote::notation::capHeight(size) / 2},
                                   .size = size,
                                   .align = TextAlign::Centre,
                                   .knockout = true,
@@ -294,13 +294,14 @@ TEST_CASE("Score painter: a page on opaque paper is opaque everywhere", "[app]")
     // What lets ScorePage hand the page to the scene graph as an opaque
     // texture, drawn without blending: nothing painted leaves a hole, not
     // the knockouts behind fret numbers, glyphs, curves or polygons.
-    const auto opened = elara::io::openFile(kCorpus / "gp/guitar-techniques.gp");
+    const auto opened = ghostnote::io::openFile(kCorpus / "gp/guitar-techniques.gp");
     REQUIRE(opened.has_value());
     const std::array<std::size_t, 1> tracks{0};
-    const auto staves =
-        elara::notation::selectTracks(opened->song, tracks, elara::notation::TrackView::Both);
-    const auto pages = elara::notation::layoutPages(
-        opened->song, staves, metrics(), elara::notation::pageOptions(elara::notation::kA4));
+    const auto staves = ghostnote::notation::selectTracks(opened->song, tracks,
+                                                          ghostnote::notation::TrackView::Both);
+    const auto pages = ghostnote::notation::layoutPages(
+        opened->song, staves, metrics(),
+        ghostnote::notation::pageOptions(ghostnote::notation::kA4));
     REQUIRE_FALSE(pages.empty());
     constexpr double kScale = 8.0;
     const ScoreColours night{.paper = QColor(0x27, 0x26, 0x2e), .ink = QColor(0xe7, 0xe5, 0xec)};
@@ -356,13 +357,13 @@ TEST_CASE("Score painter: without a music font, everything but glyphs is painted
 
 TEST_CASE("Score painter: a laid-out page keeps its ink inside the margins", "[app]") {
     // Apart from the footer (copyright or page number) in the bottom margin.
-    const auto opened = elara::io::openFile(kCorpus / "gp/guitar-techniques.gp");
+    const auto opened = ghostnote::io::openFile(kCorpus / "gp/guitar-techniques.gp");
     REQUIRE(opened.has_value());
     const std::array<std::size_t, 1> tracks{0};
-    const auto staves =
-        elara::notation::selectTracks(opened->song, tracks, elara::notation::TrackView::Both);
-    const auto options = elara::notation::pageOptions(elara::notation::kA4);
-    const auto pages = elara::notation::layoutPages(opened->song, staves, metrics(), options);
+    const auto staves = ghostnote::notation::selectTracks(opened->song, tracks,
+                                                          ghostnote::notation::TrackView::Both);
+    const auto options = ghostnote::notation::pageOptions(ghostnote::notation::kA4);
+    const auto pages = ghostnote::notation::layoutPages(opened->song, staves, metrics(), options);
     REQUIRE_FALSE(pages.empty());
     constexpr double kScale = 8.0;
     const QImage image = painter().render(pages.front(), kScale);

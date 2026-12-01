@@ -3,7 +3,7 @@
 // directory, the cmap table (formats 4 and 12) and the CFF table with a Type 2
 // charstring interpreter, as the OpenType and Adobe CFF specifications
 // (Technical Notes 5176 and 5177) describe them.
-#include <elara/notation/font_outlines.hpp>
+#include <ghostnote/notation/font_outlines.hpp>
 
 #include <cmath>
 #include <cstddef>
@@ -16,7 +16,7 @@
 #include <string_view>
 #include <utility>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -642,4 +642,4 @@ FontOutlines::fromBytes(std::span<const std::uint8_t> bytes) {
     }
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

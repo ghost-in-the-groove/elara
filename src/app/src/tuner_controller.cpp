@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "tuner_controller.hpp"
 
-#include <elara/audio/microphone_input.hpp>
-#include <elara/audio/pitch_detector.hpp>
-#include <elara/audio/tuner.hpp>
-#include <elara/core/pitch.hpp>
-#include <elara/core/tuning.hpp>
+#include <ghostnote/audio/microphone_input.hpp>
+#include <ghostnote/audio/pitch_detector.hpp>
+#include <ghostnote/audio/tuner.hpp>
+#include <ghostnote/core/pitch.hpp>
+#include <ghostnote/core/tuning.hpp>
 
 #include <QCoreApplication>
 #include <QtGlobal>
@@ -20,7 +20,7 @@
 
 namespace {
 
-using elara::core::Tuning;
+using ghostnote::core::Tuning;
 
 struct TuningLabel {
     std::string_view preset;
@@ -55,7 +55,7 @@ QString label(std::string_view preset) {
 }
 
 // A pitch's letter and accidentals with music signs: "C♯", "E♭".
-QString spelled(const elara::core::Pitch& pitch) {
+QString spelled(const ghostnote::core::Pitch& pitch) {
     constexpr std::string_view kLetters = "CDEFGAB";
     QString text(QChar::fromLatin1(kLetters[static_cast<std::size_t>(pitch.step())]));
     for (int i = 0; i < pitch.alter(); ++i) {
@@ -171,17 +171,17 @@ QString TunerController::deviceDescription() const {
 }
 
 void TunerController::start() {
-    auto input = std::make_unique<elara::audio::MicrophoneInput>();
+    auto input = std::make_unique<ghostnote::audio::MicrophoneInput>();
     if (auto opened = input->open(); !opened) {
         setErrorMessage(tr("No audio input: %1").arg(QString::fromStdString(opened.error())));
         return;
     }
-    if (input->sampleRate() <= 2.0 * elara::audio::PitchDetector::kMaxFrequency) {
+    if (input->sampleRate() <= 2.0 * ghostnote::audio::PitchDetector::kMaxFrequency) {
         setErrorMessage(tr("The audio input's sample rate is too low for the tuner."));
         return;
     }
     input_ = std::move(input);
-    tuner_ = std::make_unique<elara::audio::Tuner>(input_->sampleRate());
+    tuner_ = std::make_unique<ghostnote::audio::Tuner>(input_->sampleRate());
     block_.resize(8192);
     applyOptions();
     setErrorMessage({});

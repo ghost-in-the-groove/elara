@@ -60,7 +60,7 @@ filling an empty measure is: type a fret, right, type a fret, right...
 `clampCaret()` brings any caret back into the song (after an undo removed its
 beat, for example): it is how callers keep the caret valid after every edit.
 
-**Headless.** `elara-cli edit` keeps a caret and an input duration across its
+**Headless.** `ghostnote-cli edit` keeps a caret and an input duration across its
 steps: `caret <track> <measure> <beat> [string]`, `right`, `left`, `up`,
 `down`, `next-measure`, `previous-measure`, `fret <n>`, `duration <d>` (the
 input duration, and the caret beat's), `delete`, `delete-beat`,

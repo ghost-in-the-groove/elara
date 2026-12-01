@@ -7,7 +7,7 @@
 
 A slur is a curve over notes played smoothly, as one phrase: on a wind or a
 voice in one breath, on a string in one bow, on a keyboard joined. It is the
-most frequent mark of standard notation that Elara still dropped: every
+most frequent mark of standard notation that Ghostnote still dropped: every
 MusicXML file with slurs warned "slurs dropped", and the notes stood loose.
 
 How the formats keep them:
@@ -18,7 +18,7 @@ How the formats keep them:
   and start the next, slurs can nest (a phrase over shorter slurs), start or
   stop on grace notes, and join notes of different voices or staves.
 - Guitar Pro has no slurs of its own: its arcs are hammer-ons, pull-offs and
-  legato slides, which Elara keeps as note effects (ADR-0070). MIDI has none.
+  legato slides, which Ghostnote keeps as note effects (ADR-0070). MIDI has none.
 
 Engraving manuals put a slur on the notehead side when all its stems go one
 way, above when they differ (from the tip of a stem going up), above for the
@@ -68,13 +68,13 @@ pull-offs, which standard notation slurs as well (ADR-0097).
 
 **Editing.** The app's entry bar has a slur button next to the hairpins that
 slurs the caret's beat to the next one, lit while it is; the caret's status
-names it. `elara-cli edit` has `slur <on|none>`. Both are one undo step
+names it. `ghostnote-cli edit` has `slur <on|none>`. Both are one undo step
 ("Change beat effects").
 
 ## Consequences
 
 - Slurs come through MusicXML both ways and the native format and show in
-  `elara-cli import --json` and `dump`.
+  `ghostnote-cli import --json` and `dump`.
 - Slurs draw in every layout of standard notation (lines, pages, strips, SVG,
   PDF and the app).
 - A note that ends one slur and starts another comes back as one slur, nested

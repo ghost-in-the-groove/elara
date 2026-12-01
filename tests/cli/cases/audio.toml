@@ -1,4 +1,4 @@
-# End-to-end cases of elara-cli: audio: test tones, offline rendering, SoundFonts, SFZ instruments, the tuner and the trainer.
+# End-to-end cases of ghostnote-cli: audio: test tones, offline rendering, SoundFonts, SFZ instruments, the tuner and the trainer.
 # One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
 
 [[case]]
@@ -178,7 +178,7 @@ run = 'render-audio {corpus}/gp/band.gp --soundfont missing.sf2'
 exit = 1
 
 # SFZ instruments (ADR-0066), with a test guitar of two plucked samples, a map
-# it includes, a release region and an opcode Elara does not play. It plays
+# it includes, a release region and an opcode Ghostnote does not play. It plays
 # band.gp's bass, piano and clarinet; the drums stay on the built-in
 # synthesizer, or on the SoundFont when there is one.
 [[case]]
@@ -220,17 +220,17 @@ needs = 'cli_sfz'
 
 [[case]]
 name = 'sfz_legato_song'
-run = 'edit --out {out}/sfz-legato.elara "add-track electric-guitar" "append-measures 1" "note 0 0 4 0 8" "note 0 0 4 2 2." "rest 0 0 8" "caret 0 0 1 4" "effect legato"'
-makes = 'sfz-legato.elara'
+run = 'edit --out {out}/sfz-legato.ghost "add-track electric-guitar" "append-measures 1" "note 0 0 4 0 8" "note 0 0 4 2 2." "rest 0 0 8" "caret 0 0 1 4" "effect legato"'
+makes = 'sfz-legato.ghost'
 
 [[case]]
 name = 'sfz_legato_events'
-run = '--json sequence {out}/sfz-legato.elara --events'
+run = '--json sequence {out}/sfz-legato.ghost --events'
 stdout = '{"time":0,"kind":"on","track":0,"key":50,"velocity":80},{"time":0\.25,"kind":"legato","track":0,"key":50,"cents":200,"velocity":80},{"time":1\.75,"kind":"off"'
 
 [[case]]
 name = 'sfz_legato_render'
-run = 'render-audio {out}/sfz-legato.elara --sfz {out}/test-sfz/test-legato.sfz --out {out}/sfz-legato.wav'
+run = 'render-audio {out}/sfz-legato.ghost --sfz {out}/test-sfz/test-legato.sfz --out {out}/sfz-legato.wav'
 makes = 'sfz-legato.wav'
 needs = 'cli_sfz'
 
@@ -263,12 +263,12 @@ needs = [
 # read at 22050 Hz, is moved up five semitones and played at 48000 Hz.
 [[case]]
 name = 'sfz_song'
-run = 'edit --out {out}/sfz-d3.elara "add-track electric-guitar" "append-measures 1" "note 0 0 4 0 1"'
-makes = 'sfz-d3.elara'
+run = 'edit --out {out}/sfz-d3.ghost "add-track electric-guitar" "append-measures 1" "note 0 0 4 0 1"'
+makes = 'sfz-d3.ghost'
 
 [[case]]
 name = 'sfz_render_song'
-run = 'render-audio {out}/sfz-d3.elara --sfz {out}/test-sfz/test-guitar.sfz --out {out}/sfz-d3.wav'
+run = 'render-audio {out}/sfz-d3.ghost --sfz {out}/test-sfz/test-guitar.sfz --out {out}/sfz-d3.wav'
 makes = 'sfz-d3.wav'
 needs = 'cli_sfz'
 
@@ -291,7 +291,7 @@ needs = 'cli_sfz'
 
 [[case]]
 name = 'render_audio_sfz_takes'
-run = '--json render-audio {out}/sfz-d3.elara --sfz {out}/test-sfz/test-takes.sfz'
+run = '--json render-audio {out}/sfz-d3.ghost --sfz {out}/test-sfz/test-takes.sfz'
 stdout = '"peak":0\.2[0-9]*,'
 needs = 'cli_sfz'
 
@@ -370,28 +370,28 @@ stdout = '"length":0},"metronome":true,.*"seconds":3,.*{"pass":2,"speed":60,"fro
 # (measures 0 to 1) holds the repeat, 0 to 6 s; "Last" is 6 to 8 s.
 [[case]]
 name = 'edit_saves_loops'
-run = '--json edit --out {out}/cli-named-loops.elara "add-track piano" "append-measures 3" "repeat 0 start end 2" "loop 1 2 Lick" "loop 2 2 Last" "loop 0 1 Lick"'
+run = '--json edit --out {out}/cli-named-loops.ghost "add-track piano" "append-measures 3" "repeat 0 start end 2" "loop 1 2 Lick" "loop 2 2 Last" "loop 0 1 Lick"'
 stdout = '"loops":\[{"name":"Lick","first":0,"last":1},{"name":"Last","first":2,"last":2}\],.*"undo":{"count":[0-9]+,"next":"Save loop"}'
-makes = 'cli-named-loops.elara'
+makes = 'cli-named-loops.ghost'
 
 [[case]]
 name = 'dump_loops'
-run = 'dump {out}/cli-named-loops.elara'
+run = 'dump {out}/cli-named-loops.ghost'
 stdout = 'loop Lick: measures 0 to 1.*loop Last: measures 2 to 2'
 
 [[case]]
 name = 'trainer_named_loop'
-run = '--json trainer {out}/cli-named-loops.elara --loop-named Lick --speeds 100 100 --passes 1'
+run = '--json trainer {out}/cli-named-loops.ghost --loop-named Lick --speeds 100 100 --passes 1'
 stdout = '"passes":\[{"pass":1,"speed":100,"from":0,"to":6,'
 
 [[case]]
 name = 'trainer_named_loop_slower'
-run = '--json trainer {out}/cli-named-loops.elara --loop-named Last --speeds 50 50 --passes 1'
+run = '--json trainer {out}/cli-named-loops.ghost --loop-named Last --speeds 50 50 --passes 1'
 stdout = '"passes":\[{"pass":1,"speed":50,"from":12,"to":16,'
 
 [[case]]
 name = 'trainer_rejects_missing_loop_name'
-run = 'trainer {out}/cli-named-loops.elara --loop-named Coda'
+run = 'trainer {out}/cli-named-loops.ghost --loop-named Coda'
 exit = 1
 stderr = 'error: the song has no loop named "Coda"'
 
@@ -400,7 +400,7 @@ stderr = 'error: the song has no loop named "Coda"'
 # no tail. Written measures 1 to 2 hold the repeat, 0 to 6 s.
 [[case]]
 name = 'render_audio_named_loop'
-run = '--json render-audio {out}/cli-named-loops.elara --loop-named Last --tail 0'
+run = '--json render-audio {out}/cli-named-loops.ghost --loop-named Last --tail 0'
 json_has = [
   '{"range":{"from":6,"to":8},"files":[]}',
   '{"frames":96000,"seconds":2}',
@@ -408,7 +408,7 @@ json_has = [
 
 [[case]]
 name = 'render_audio_measures'
-run = '--json render-audio {out}/cli-named-loops.elara --measures 1 2 --tail 1'
+run = '--json render-audio {out}/cli-named-loops.ghost --measures 1 2 --tail 1'
 json_has = [
   '{"range":{"from":0,"to":6}}',
   '{"frames":336000,"seconds":7}',
@@ -416,19 +416,19 @@ json_has = [
 
 [[case]]
 name = 'render_audio_rejects_missing_loop_name'
-run = 'render-audio {out}/cli-named-loops.elara --loop-named Coda'
+run = 'render-audio {out}/cli-named-loops.ghost --loop-named Coda'
 exit = 1
 stderr = 'error: the song has no loop named "Coda"'
 
 [[case]]
 name = 'render_audio_rejects_measures'
-run = 'render-audio {out}/cli-named-loops.elara --measures 3 2'
+run = 'render-audio {out}/cli-named-loops.ghost --measures 3 2'
 exit = 1
 stderr = 'error: --measures needs 1 <= FIRST <= LAST <= 3'
 
 [[case]]
 name = 'render_audio_rejects_measures_and_loop'
-run = 'render-audio {out}/cli-named-loops.elara --measures 1 2 --loop-named Last'
+run = 'render-audio {out}/cli-named-loops.ghost --measures 1 2 --loop-named Last'
 exit = 2
 stderr = 'excludes'
 

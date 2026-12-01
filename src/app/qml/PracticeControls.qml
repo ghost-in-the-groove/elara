@@ -7,7 +7,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Elara.App
+import Ghostnote.App
 
 RowLayout {
     id: root

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/signature.hpp>
+#include <ghostnote/core/signature.hpp>
 
 #include <array>
 #include <charconv>
@@ -7,7 +7,7 @@
 #include <format>
 #include <system_error>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -261,4 +261,4 @@ int semitonesToPreviousStep(const Pitch& pitch, const KeySignature& key) {
     return pitch.midiNumber() - lower;
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

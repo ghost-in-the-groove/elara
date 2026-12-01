@@ -16,7 +16,7 @@ depend on a downloaded file.
 ## Decision
 
 **A small synthesizer of our own comes first.** `audio::Synth` lives in
-`elara_audio`, plain C++ with no dependency. It is the sound Elara always has,
+`ghostnote_audio`, plain C++ with no dependency. It is the sound Ghostnote always has,
 and the reference that tests and `render-audio` use. Sample-based engines come
 later as other sound sources that take the same per-track calls: strike a
 key, release a key, render the next frames.
@@ -59,7 +59,7 @@ never has to sit in memory and `render-audio` streams it to a WAV file.
 - With logging on, the renderer records every event it dispatched with its
   frame: the event log that tests compare.
 
-**Headless.** `elara-cli render-audio FILE [--out WAV] [--events]` renders
+**Headless.** `ghostnote-cli render-audio FILE [--out WAV] [--events]` renders
 offline and reports frames, peak level and timbres, and with `--events` the
 event log, in text or `--json`.
 

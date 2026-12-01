@@ -18,7 +18,7 @@ test that runs the app twice.
 
 ## Decision
 
-- `WindowState` (`src/app/src/window_state.hpp`, in `elara_app_view`) keeps
+- `WindowState` (`src/app/src/window_state.hpp`, in `ghostnote_app_view`) keeps
   the window's place and size, whether it was maximized, the note effects
   palette, the song panel, the zoom (what it follows, "page", "width" or a
   level chosen by hand), the dark page and the continuous view, in the

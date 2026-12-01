@@ -2,7 +2,7 @@
 // Draws notation display lists with QPainter (ADR-0015).
 #pragma once
 
-#include <elara/notation/display_list.hpp>
+#include <ghostnote/notation/display_list.hpp>
 
 #include <QByteArray>
 #include <QColor>
@@ -10,7 +10,7 @@
 #include <QPainter>
 #include <QString>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// The fonts a score is painted with: the bytes of their font files.
 struct ScoreFonts {
@@ -66,4 +66,4 @@ private:
     ScoreFonts fonts_;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

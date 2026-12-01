@@ -32,7 +32,7 @@ notes the caret is on, the same notes as the toggles, as one undo step
 have that curve, so choosing the bend the note has adds no undo step.
 `bendAtCaret()` reads the bend of the first of those notes.
 
-**CLI.** `elara-cli edit` gains `bend <form> [cents]`, with the forms `none`,
+**CLI.** `ghostnote-cli edit` gains `bend <form> [cents]`, with the forms `none`,
 `bend`, `release`, `pre-bend` and `pre-release` and a full step (200 cents) by
 default. `effect bend` keeps toggling a full-step bend.
 

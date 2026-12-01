@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "song_report.hpp"
 
-#include <elara/core/names.hpp>
+#include <ghostnote/core/names.hpp>
 
 #include "common.hpp"
 
@@ -12,7 +12,7 @@
 #include <string>
 #include <string_view>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -345,4 +345,4 @@ std::string displayPath(const std::filesystem::path& path) {
     return {reinterpret_cast<const char*>(text.data()), text.size()};
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

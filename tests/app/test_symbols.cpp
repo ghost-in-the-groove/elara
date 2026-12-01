@@ -2,9 +2,9 @@
 // Symbols edited where they are drawn (ADR-0130): which symbol of a page the
 // document finds under a point, the measure its value starts at, and a clef
 // changed from a measure that is not the caret's.
-#include <elara/core/entry.hpp>
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
+#include <ghostnote/core/entry.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
 
 #include "caret_editor.hpp"
 #include "score_document.hpp"
@@ -28,12 +28,12 @@
 
 namespace {
 
-using elara::app::CaretEditor;
-using elara::app::ScoreDocument;
-using elara::core::Caret;
-using elara::notation::DisplayList;
-using elara::notation::Point;
-using elara::notation::Role;
+using ghostnote::app::CaretEditor;
+using ghostnote::app::ScoreDocument;
+using ghostnote::core::Caret;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::Point;
+using ghostnote::notation::Role;
 using Move = ScoreDocument::CaretMove;
 using View = ScoreDocument::View;
 
@@ -157,14 +157,14 @@ TEST_CASE("symbols: the time signature is found where it is drawn, and nothing w
 }
 
 TEST_CASE("symbols: in each song the first time signature is found where it is drawn") {
-    const char* source = GENERATE(from_range(elara::app::testing::kSongsToEdit));
+    const char* source = GENERATE(from_range(ghostnote::app::testing::kSongsToEdit));
     INFO(source);
-    elara::app::testing::SongToEdit song(source);
+    ghostnote::app::testing::SongToEdit song(source);
     const ScoreDocument& score = song.score;
     const auto page = score.page(0);
     REQUIRE(page);
     const auto digit =
-        std::ranges::find(page->glyphs, Role::TimeSignature, &elara::notation::GlyphItem::role);
+        std::ranges::find(page->glyphs, Role::TimeSignature, &ghostnote::notation::GlyphItem::role);
     REQUIRE(digit != page->glyphs.end());
 
     const QPointF ink(digit->origin.x + 0.5, digit->origin.y);

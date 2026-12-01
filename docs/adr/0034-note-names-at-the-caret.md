@@ -47,7 +47,7 @@ string to choose one note.
 **Percussion has no names.** Drums take General MIDI keys, not note names;
 `enterPitch` refuses a percussion staff and drum entry gets its own design.
 
-`elara-cli edit` gains `pitch <C..B> [add]` and `shift <semitones>`.
+`ghostnote-cli edit` gains `pitch <C..B> [add]` and `shift <semitones>`.
 
 ## Consequences
 

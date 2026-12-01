@@ -6,7 +6,7 @@
 ## Context
 
 The notation engine (ADR-0011) must turn a staff of the model into something
-the app draws with the Qt scene graph, `elara-cli` writes as SVG and tests can
+the app draws with the Qt scene graph, `ghostnote-cli` writes as SVG and tests can
 check without a screen (ADR-0003). Engraving has many rules (where stems point,
 which notes share a beam, when an accidental is needed, how much room a note
 gets). They need to be written down once, so that the renderers agree and the
@@ -68,7 +68,7 @@ units, so snapshots do not depend on a renderer's font rasteriser.
 
 ## Consequences
 
-- Tests assert positions in staff spaces against the font's metrics; `elara-cli
+- Tests assert positions in staff spaces against the font's metrics; `ghostnote-cli
   render --json` and `--svg` show the same list for a whole file.
 - The constants are named, in `standard_staff.cpp` and (spacing)
   `layout_common.hpp`; changing one shows up in the layout tests and, later,

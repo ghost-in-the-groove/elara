@@ -8,7 +8,7 @@
 
 #include <memory>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -114,4 +114,4 @@ void RecentScores::changed() {
     emit scoresChanged();
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

@@ -5,9 +5,9 @@
   "Electric Guitar: rhythm guessed from the spacing (measure 3)"
  ],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Waltz",
    "artist": "Ghost in the Groove"

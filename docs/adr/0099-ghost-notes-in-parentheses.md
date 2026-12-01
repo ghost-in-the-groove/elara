@@ -32,6 +32,6 @@ were; tablature keeps its parenthesized fret numbers.
 
 - Ghost notes read as such in every layout of standard notation (lines,
   pages, strips, SVG, PDF and the app), on drum staves as well.
-- `elara-cli render --json` counts a new role, `parenthesis`.
+- `ghostnote-cli render --json` counts a new role, `parenthesis`.
 - Tests: the `notation.Ghost notes: ...` layout cases, the role counts of the
   `cli.render_*` cases, and the render snapshot of the MIDI drums corpus file.

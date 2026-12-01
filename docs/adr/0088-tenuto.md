@@ -8,7 +8,7 @@
 A tenuto is a short line over or under a notehead: hold the note for its full
 value, often leaning on it a little. With a staccato dot it is portato (also
 called mezzo-staccato or louré): detached, but less short than staccato.
-Elara kept staccato, accent and marcato but dropped tenuto:
+Ghostnote kept staccato, accent and marcato but dropped tenuto:
 
 - MusicXML writes `<tenuto/>` in a note's `<articulations>`, and
   `<detached-legato/>` for portato as one mark. The importer warned

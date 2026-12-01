@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Export as audio (ADR-0210).
-#include <elara/audio/audio_export.hpp>
+#include <ghostnote/audio/audio_export.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 std::expected<RenderedAudio, std::string>
 renderInto(OfflineRenderer& renderer, WavFileWriter* writer, std::size_t blockFrames,
@@ -56,4 +56,4 @@ std::filesystem::path stemPath(const std::filesystem::path& mix, std::size_t num
     return path.replace_filename(stem);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

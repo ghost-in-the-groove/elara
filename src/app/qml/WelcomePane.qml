@@ -5,7 +5,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Elara.App
+import Ghostnote.App
 
 Item {
     id: root
@@ -52,14 +52,12 @@ Item {
                 Layout.alignment: Qt.AlignTop
                 spacing: 8
 
-                // The logo, with the frets on its strings.
+                // The logo and the name.
                 Logo {
-                    Layout.preferredHeight: 92
-                    Layout.preferredWidth: 92 * aspect
-                    Layout.leftMargin: -4
+                    Layout.preferredHeight: 60
+                    Layout.preferredWidth: 60 * aspect
                     color: Theme.ink
-                    stringColor: Theme.accentInk
-                    ground: Theme.desk
+                    bracketColor: Theme.accentInk
                 }
 
                 Label {
@@ -99,7 +97,7 @@ Item {
 
                 Label {
                     Layout.fillWidth: true
-                    text: qsTr("Guitar Pro 3 to 8 · MusicXML · MIDI · Elara")
+                    text: qsTr("Guitar Pro 3 to 8 · MusicXML · MIDI · Ghostnote")
                     font.pixelSize: Theme.fontSmall
                     color: Theme.inkSoft
                     wrapMode: Text.Wrap

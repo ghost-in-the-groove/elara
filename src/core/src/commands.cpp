@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/commands.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/validation.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/validation.hpp>
 
 #include "held_bytes.hpp"
 
@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 // ---- Measures ----------------------------------------------------------------
 
@@ -1030,4 +1030,4 @@ std::unique_ptr<Command> changeLayoutSettings(const Song& song, const LayoutSett
     return std::make_unique<SetLayoutSettings>(settings);
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

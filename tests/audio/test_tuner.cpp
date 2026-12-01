@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/sample_ring.hpp>
-#include <elara/audio/tuner.hpp>
+#include <ghostnote/audio/sample_ring.hpp>
+#include <ghostnote/audio/tuner.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -13,11 +13,11 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::SampleRing;
-using elara::audio::Tuner;
-using elara::audio::TunerOptions;
-using elara::core::Pitch;
-using elara::core::Tuning;
+using ghostnote::audio::SampleRing;
+using ghostnote::audio::Tuner;
+using ghostnote::audio::TunerOptions;
+using ghostnote::core::Pitch;
+using ghostnote::core::Tuning;
 
 namespace {
 

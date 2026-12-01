@@ -11,7 +11,7 @@ guitar for the verse and an overdriven one for the chorus, a nylon intro
 before the steel strings come in. Guitar Pro keeps such a switch in its mix
 table, beside the volume, pan and tempo changes; MIDI files send a program
 change on the track's channel; MusicXML writes a `<midi-instrument>` in a
-`<sound>`. Elara's importers drop them: an import sweep over 246 public Guitar
+`<sound>`. Ghostnote's importers drop them: an import sweep over 246 public Guitar
 Pro files found them in 9 of them, each warned as "instrument changes dropped".
 
 Volume and pan already change during the song (ADR-0191): a list of changes
@@ -27,7 +27,7 @@ undone as one step, saved, sequenced as points in seconds and played.
   the instrument's program holds. It is stored, moved, edited and undone with
   the volume and pan changes, as Guitar Pro's mix table holds them together.
 - The native format writes it under a key of its own, `programChanges`, so
-  that an Elara that does not know it opens the song without it.
+  that a Ghostnote that does not know it opens the song without it.
 - The sequence gives its points (`mixPoints(track, MixParameter::Program)`), and
   playback turns them into `EventKind::Program` events at their times: after
   the releases there, before the attacks.

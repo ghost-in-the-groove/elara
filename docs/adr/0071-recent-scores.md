@@ -14,7 +14,7 @@ start, offered only Open and New.
 **The app keeps a list of the last eight score files opened or saved, the
 latest first, and shows it on the welcome pane and in an Open recent menu.**
 
-- `RecentScores` (`elara_app_view`, registered in QML as `RecentScores` with
+- `RecentScores` (`ghostnote_app_view`, registered in QML as `RecentScores` with
   `QML_FOREIGN` so that the app tests reach it without a QML engine) holds the
   paths. A file goes to the top when the document's `source` changes: when it
   opens, and when the song is saved under a name. A file already listed moves

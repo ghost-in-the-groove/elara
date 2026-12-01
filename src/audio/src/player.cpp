@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Real-time playback (ADR-0019), through a sound bank (ADR-0043).
-#include <elara/audio/player.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/sound_bank.hpp>
-#include <elara/audio/synth.hpp>
-#include <elara/core/instrument.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
+#include <ghostnote/audio/synth.hpp>
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include "playback.hpp"
 #include "program_set.hpp"
@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 /// A track's sound, the instrument it was made for and where it came from,
 /// kept across loads and across banks that make it the same.
@@ -715,4 +715,4 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
     return n;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

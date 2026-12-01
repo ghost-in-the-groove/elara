@@ -23,13 +23,13 @@ uses. A debug build opens it and plays band.gp's 7 s in under 4 s.
 **The packages carry MuseScore General, and the app plays through it until
 another sound is chosen.**
 
-- `elara.py package` downloads `MuseScore_General.sf3` and its licence from
+- `ghostnote.py package` downloads `MuseScore_General.sf3` and its licence from
   MuseScore's mirror into `build/downloads/soundfont` once, checks both
   against pinned SHA-256 digests, and configures the release build with
-  `ELARA_SOUNDFONT_DIR`. The repository holds neither file; CI keeps the folder
+  `GHOSTNOTE_SOUNDFONT_DIR`. The repository holds neither file; CI keeps the folder
   in its cache. `--no-soundfont` packs without it, with no download.
 - CMake installs that folder where the app looks for it:
-  `share/elara/soundfonts` next to `bin` (Windows, Linux, the AppImage) and
+  `share/ghostnote/soundfonts` next to `bin` (Windows, Linux, the AppImage) and
   `Resources/soundfonts` in the macOS bundle. The app takes the first SF2 or
   SF3 file there (`includedSoundFont()`).
 - At start the app opens the SoundFont saved last time; when the user never
@@ -37,7 +37,7 @@ another sound is chosen.**
   (`startingSoundFont()`). Choosing the built-in synthesizer is remembered as
   a choice, so it stays. "Use the included SoundFont" in the menu brings it
   back.
-- `elara --included-soundfont` plays through it, or fails with a message when
+- `ghostnote --included-soundfont` plays through it, or fails with a message when
   the build has none. The package smoke test plays a song through it from the
   installed tree, and the MSI and the AppImage through theirs.
 

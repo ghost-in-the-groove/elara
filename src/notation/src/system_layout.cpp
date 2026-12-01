@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A system: staves laid out together, their columns spaced as one (ADR-0012),
 // at their natural spacing or stretched to a width (ADR-0014).
-#include <elara/core/fraction.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/parallel.hpp>
-#include <elara/core/signature.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tempo.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/parallel.hpp>
+#include <ghostnote/core/signature.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tempo.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include "layout_common.hpp"
 
@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace detail {
 
@@ -1391,4 +1391,4 @@ DisplayList layoutStaff(const core::Song& song, std::size_t track, std::size_t s
     return layoutSystem(song, std::span(&selection, 1), font, options);
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation

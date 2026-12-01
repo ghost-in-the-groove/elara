@@ -6,7 +6,7 @@
 // moves playback there.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Item {
     id: root

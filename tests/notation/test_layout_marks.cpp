@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where a laid-out page holds layout adjustments (ADR-0152): the marks an
 // editor shows over it, from the page's boxes and the song.
-#include <elara/core/measure.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/song.hpp>
-#include <elara/core/tuning.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/layout_marks.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/core/tuning.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/layout_marks.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,40 +21,40 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Break;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Fraction;
-using elara::core::FretPosition;
-using elara::core::Instrument;
-using elara::core::LayoutScope;
-using elara::core::MeasureLayout;
-using elara::core::MeasureLayouts;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::Tuning;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::LayoutMark;
-using elara::notation::LayoutMarkKind;
-using elara::notation::layoutMarks;
-using elara::notation::layoutPages;
-using elara::notation::markKindName;
-using elara::notation::StaffSelection;
-using elara::notation::StaffView;
-using elara::notation::SystemBox;
+using ghostnote::core::Beat;
+using ghostnote::core::Break;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Fraction;
+using ghostnote::core::FretPosition;
+using ghostnote::core::Instrument;
+using ghostnote::core::LayoutScope;
+using ghostnote::core::MeasureLayout;
+using ghostnote::core::MeasureLayouts;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::Tuning;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::LayoutMark;
+using ghostnote::notation::LayoutMarkKind;
+using ghostnote::notation::layoutMarks;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::markKindName;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::StaffView;
+using ghostnote::notation::SystemBox;
 
 namespace {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();

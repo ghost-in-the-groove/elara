@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "layout_common.hpp"
 
-#include <elara/core/song.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace elara::notation::detail {
+namespace ghostnote::notation::detail {
 
 namespace {
 
@@ -2003,4 +2003,4 @@ std::vector<TupletSpan> tupletSpans(std::span<const RhythmItem> items) {
     return spans;
 }
 
-} // namespace elara::notation::detail
+} // namespace ghostnote::notation::detail

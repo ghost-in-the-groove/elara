@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/tone_generator.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -24,7 +24,7 @@ int countRisingZeroCrossings(const std::vector<float>& samples) {
 } // namespace
 
 TEST_CASE("ToneGenerator produces the requested frequency", "[audio][tone]") {
-    elara::audio::ToneGenerator generator(440.0, 48000.0, 0.5f);
+    ghostnote::audio::ToneGenerator generator(440.0, 48000.0, 0.5f);
     std::vector<float> samples(48000);
     generator.render(samples);
 
@@ -34,15 +34,15 @@ TEST_CASE("ToneGenerator produces the requested frequency", "[audio][tone]") {
 }
 
 TEST_CASE("ToneGenerator respects the amplitude", "[audio][tone]") {
-    elara::audio::ToneGenerator generator(1000.0, 48000.0, 0.25f);
+    ghostnote::audio::ToneGenerator generator(1000.0, 48000.0, 0.25f);
     std::vector<float> samples(4800);
     generator.render(samples);
 
-    REQUIRE_THAT(static_cast<double>(elara::audio::peakLevel(samples)), WithinAbs(0.25, 1e-3));
+    REQUIRE_THAT(static_cast<double>(ghostnote::audio::peakLevel(samples)), WithinAbs(0.25, 1e-3));
 }
 
 TEST_CASE("fadeGain ramps in and out and is silent outside the sound", "[audio][fade]") {
-    using elara::audio::fadeGain;
+    using ghostnote::audio::fadeGain;
     constexpr std::int64_t kTotal = 1000;
     constexpr std::int64_t kFade = 100;
 
@@ -56,10 +56,10 @@ TEST_CASE("fadeGain ramps in and out and is silent outside the sound", "[audio][
 }
 
 TEST_CASE("renderTone has the right length, level and silent edges", "[audio][tone]") {
-    const auto samples = elara::audio::renderTone(440.0, 48000.0, 0.5, 0.2f);
+    const auto samples = ghostnote::audio::renderTone(440.0, 48000.0, 0.5, 0.2f);
 
     REQUIRE(samples.size() == 24000);
     REQUIRE(samples.front() == 0.0f);
     REQUIRE(samples.back() == 0.0f);
-    REQUIRE_THAT(static_cast<double>(elara::audio::peakLevel(samples)), WithinAbs(0.2, 1e-3));
+    REQUIRE_THAT(static_cast<double>(ghostnote::audio::peakLevel(samples)), WithinAbs(0.2, 1e-3));
 }

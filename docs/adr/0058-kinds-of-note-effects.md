@@ -30,7 +30,7 @@ there, as with the toggle. The other kinds sound an octave above the fretted
 note (a node 12 frets up), which is how Guitar Pro writes them by default; a
 harmonic needs strings.
 
-**CLI.** `elara-cli edit` gains `slide-in <from-below|from-above|none>`,
+**CLI.** `ghostnote-cli edit` gains `slide-in <from-below|from-above|none>`,
 `slide-out <shift|legato|downwards|upwards|none>`, `vibrato <slight|wide|none>`,
 `accent <accent|marcato|none>` and `harmonic
 <natural|artificial|pinch|tapped|semi|none>`, named as in the native format.

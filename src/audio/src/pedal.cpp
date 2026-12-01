@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/pedal.hpp>
+#include <ghostnote/audio/pedal.hpp>
 
 #include <algorithm>
 #include <array>
@@ -13,7 +13,7 @@
 #include <system_error>
 #include <vector>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -228,4 +228,4 @@ std::optional<PedalAction> PedalMap::take(const MidiMessage& message) noexcept {
     return std::nullopt;
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

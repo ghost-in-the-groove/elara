@@ -72,11 +72,11 @@ names, so that the app can find what is under the pointer.
 ## Consequences
 
 - `layoutPages()` gives pages; `layoutSystem()` keeps giving one line at its
-  natural spacing, now with its system box. `elara-cli render --layout
+  natural spacing, now with its system box. `ghostnote-cli render --layout
   page|scroll` writes pages as JSON or one SVG per page, `--tracks` takes whole
   tracks.
 - Layout output is the same on one thread and on many; a test checks it.
-- Parallel jobs need threads in the notation library (`elara::core` gives the
+- Parallel jobs need threads in the notation library (`ghostnote::core` gives the
   small `forEachIndex()` helper the io module already used).
 - Not covered yet: cautionary key and time signatures at the end of a system,
   braces for two-staff instruments, abbreviated track names on later systems,

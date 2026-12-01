@@ -3,7 +3,7 @@
 // list that opens under it with a check mark on it.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 ComboBox {
     id: root

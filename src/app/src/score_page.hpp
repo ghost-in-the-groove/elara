@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 /// Shows page `index` of `document` as a texture. The page is painted on a
 /// worker thread at the item's size in device pixels; while the item is
@@ -25,8 +25,8 @@ namespace elara::app {
 class ScorePage : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(
-        elara::app::ScoreDocument* document READ document WRITE setDocument NOTIFY documentChanged)
+    Q_PROPERTY(ghostnote::app::ScoreDocument* document READ document WRITE setDocument NOTIFY
+                   documentChanged)
     Q_PROPERTY(int index READ index WRITE setIndex NOTIFY indexChanged)
     Q_PROPERTY(bool painted READ painted NOTIFY paintedChanged)
     /// What the page is painted in (ADR-0114): black on white unless set.
@@ -51,10 +51,10 @@ public:
     [[nodiscard]] QColor staff() const { return colours_.staff; }
     void setStaff(const QColor& staff);
 
-    /// Pages painted since the program started (for `elara --smoke-test`).
+    /// Pages painted since the program started (for `ghostnote --smoke-test`).
     [[nodiscard]] static int paintCount();
     /// Relayouts that left a page as it was, so that its texture was kept
-    /// instead of painted again (for `elara --smoke-test`).
+    /// instead of painted again (for `ghostnote --smoke-test`).
     [[nodiscard]] static int keptCount();
 
 signals:
@@ -88,4 +88,4 @@ private:
     bool painted_ = false;
 };
 
-} // namespace elara::app
+} // namespace ghostnote::app

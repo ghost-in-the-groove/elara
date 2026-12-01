@@ -54,7 +54,7 @@ jobs:
 
       - name: Check, build and test
         id: ci
-        run: python scripts/elara.py ci --preset ${{ matrix.preset }}
+        run: python scripts/ghostnote.py ci --preset ${{ matrix.preset }}
 
       - name: ccache statistics
         if: always() && steps.ci.outcome != 'skipped'

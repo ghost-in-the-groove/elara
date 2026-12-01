@@ -8,7 +8,7 @@
 Players practise a song a passage at a time and come back to the same
 passages day after day: the intro riff, the solo, the bridge into the last
 chorus. Songsterr, Soundslice and the dedicated practice programs let them
-save such loops by name; players of the others ask for it. Elara's A-B loop
+save such loops by name; players of the others ask for it. Ghostnote's A-B loop
 (ADR-0024) lives in the transport, in seconds, and goes with the song; marking
 it again every session, while playing, is what players complain about.
 
@@ -40,13 +40,13 @@ opens the file: a teacher who saves "Solo, slow part" for a student.
 - **The native format** keeps them under `"loops"` (`{"name","first","last"}`,
   measures counted from 0), only when there are some; other formats have no
   place for them and leave them out.
-- `elara-cli edit` saves and removes them (`loop <first> <last> <name>`,
+- `ghostnote-cli edit` saves and removes them (`loop <first> <last> <name>`,
   `unloop <name>`) and reports them; `play` and `trainer` take
   `--loop-named NAME` in place of `--loop FROM TO`.
 
 ## Consequences
 
-- A file with loops opens in an older Elara of this format, which ignores the
+- A file with loops opens in an older Ghostnote of this format, which ignores the
   key and drops the loops on saving.
 - Saving a loop marks the song modified, as any edit does.
 - A loop is whole measures; a passage that starts on a beat is looped from its

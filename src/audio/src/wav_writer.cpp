@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/wav_writer.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -223,4 +223,4 @@ std::expected<void, std::string> WavFileWriter::finish() {
     return {};
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

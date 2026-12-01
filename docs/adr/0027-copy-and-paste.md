@@ -50,7 +50,7 @@ pitched tracks.
   node in both: the same fret on some string, or an artificial harmonic.
 - Pasting over measures with another time signature can leave voices that do
   not fill their measure. Validation reports them, as it does for any edit.
-- `elara-cli edit` keeps the last `copy` in the session for later `paste`
+- `ghostnote-cli edit` keeps the last `copy` in the session for later `paste`
   steps. The app's clipboard will hold a `MeasureClip` the same way. Copying a
   selection of beats inside a measure needs the selection model and is not
   part of this decision.

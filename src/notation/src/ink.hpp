@@ -5,14 +5,14 @@
 // the SVG and PDF writers place texts by textLeft().
 #pragma once
 
-#include <elara/notation/caret.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/smufl.hpp>
+#include <ghostnote/notation/caret.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/smufl.hpp>
 
 #include <algorithm>
 #include <string_view>
 
-namespace elara::notation::detail {
+namespace ghostnote::notation::detail {
 
 // Text extents as layout assumes them: ascenders (and parentheses) reach
 // 0.75 em above the baseline, descenders 0.21 em below.
@@ -67,4 +67,4 @@ inline constexpr double kTextDescent = 0.21;
             .height = (kTextAscent + kTextDescent) * text.size};
 }
 
-} // namespace elara::notation::detail
+} // namespace ghostnote::notation::detail

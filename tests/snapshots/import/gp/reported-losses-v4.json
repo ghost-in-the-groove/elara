@@ -3,9 +3,9 @@
  "out": null,
  "warnings": [],
  "song": {
-  "format": "elara",
+  "format": "ghostnote",
   "formatVersion": 1,
-  "generator": "Elara",
+  "generator": "Ghostnote",
   "info": {
    "title": "Corpus Pérdidas",
    "subtitle": "Canción del ñandú",
@@ -14,7 +14,7 @@
    "words": "Zoë",
    "music": "Zoë",
    "copyright": "CC0 1.0",
-   "transcriber": "Elara contributors",
+   "transcriber": "Ghostnote contributors",
    "notes": "¡Despacio!\nFichero de prueba «hecho a mano»"
   },
   "tempo": {

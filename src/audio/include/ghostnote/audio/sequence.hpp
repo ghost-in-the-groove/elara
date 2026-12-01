@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The sequencer: a song as it is played, in seconds (ADR-0017).
+#pragma once
+
+#include <ghostnote/audio/synth.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace ghostnote::core {
+class Song;
+enum class MixParameter : std::uint8_t;
+} // namespace ghostnote::core
+
+namespace ghostnote::audio {
+
+/// A written measure as it is played: its index in the song and when it
+/// starts and ends, in seconds from the start of the performance.
+struct PlayedMeasure {
+    std::size_t measure = 0;
+    double start = 0.0;
+    double end = 0.0;
+    friend bool operator==(const PlayedMeasure&, const PlayedMeasure&) = default;
+};
+
+/// A note as it is played, in seconds from the start of the performance,
+/// with its articulations applied (ADR-0022): its key is the pitch it sounds
+/// (a harmonic's partial), its velocity includes accents and ghosting, its end
+/// staccato and let ring, and its touch says how the string is struck.
+///
+/// It knows where it is written (ADR-0211): note `note` of beat `beat` of its
+/// voice in written measure `measure`, or of the beat's grace `grace - 1` when
+/// `grace` is not 0, on `string` of a fretted staff (0 without a fret
+/// position). Every note played from one written note points at it: each
+/// attack of a tremolo, a trill or an ornament, and each pass of a repeat. A
+/// tied chain plays as one note, which points at the chain's first note.
+/// Indices take 32 bits, a note's and a grace's 16 as in core::SoundingNote,
+/// so that a played note is 64 bytes, as it was before it knew its place.
+struct PlayedNote {
+    std::uint32_t track = 0;
+    std::uint32_t staff = 0;
+    std::uint32_t voice = 0;
+    std::uint32_t pass = 0; ///< index in measures() of the played measure of its attack
+    /// The written measure: measures()[pass].measure, or for a measure repeat
+    /// (ADR-0102) the measure whose notes it plays.
+    std::uint32_t measure = 0;
+    std::uint32_t beat = 0;
+    std::uint16_t grace = 0;
+    std::uint16_t note = 0;
+    double start = 0.0;
+    double end = 0.0;
+    int key = 60; ///< sounding MIDI key; percussion: the General MIDI percussion key
+    int velocity = 80;
+    Touch touch = Touch::Normal;
+    /// False when it continues the previous note on its string without a new
+    /// attack: a hammer-on, a pull-off or the end of a legato slide (ADR-0023).
+    bool struck = true;
+    std::int8_t string = 0;
+    friend bool operator==(const PlayedNote&, const PlayedNote&) = default;
+};
+
+/// NoteOff and NoteOn release and strike a key; Pitch moves the pitch of the
+/// voice struck as a key (ADR-0023).
+enum class EventKind : std::uint8_t { NoteOff, NoteOn, Legato, Pitch, Program };
+
+/// What a synthesizer is told, track by track: a key struck again while it
+/// sounds is released and struck again, and released when the last of its
+/// notes ends. A Pitch event moves the voice struck as `key` to `cents` above
+/// that key over `glide` seconds (Synth::glide()): bends, slides and vibrato.
+/// A Legato event sounds the next note on the string of the voice struck as
+/// `key`, `cents` above that key, without picking it: a hammer-on, a pull-off
+/// or the end of a legato slide, with that note's `velocity` (ADR-0070). Its
+/// voice keeps answering to `key`. At one time, releases come first, then
+/// attacks, notes joined, and pitch changes. A Program event plays the notes
+/// struck after it with General MIDI program `key` (ADR-0208): playback makes
+/// them from the track's program changes, after the releases at their time and
+/// before the attacks; a sequence's events hold none.
+struct NoteEvent {
+    double time = 0.0; ///< seconds from the start of the performance
+    EventKind kind = EventKind::NoteOn;
+    Touch touch = Touch::Normal; ///< how a NoteOn strikes its key
+    std::int16_t cents = 0;      ///< Pitch: the offset to reach
+    float glide = 0.0f;          ///< Pitch: seconds to reach it; 0 at once
+    std::size_t track = 0;
+    int key = 60;
+    int velocity = 80;
+    friend bool operator==(const NoteEvent&, const NoteEvent&) = default;
+};
+
+/// A track's volume or pan as it is played (ADR-0191): from `time` seconds
+/// on, `value` (TrackMix's range). A gradual point moves in a straight line
+/// to the next point's value, reached at that point's time.
+struct MixPoint {
+    double time = 0.0;
+    double value = 0.0;
+    bool gradual = false;
+    friend bool operator==(const MixPoint&, const MixPoint&) = default;
+};
+
+/// The value at `seconds` of a volume or pan that changes at `points`
+/// (ordered by time) and is `start` before the first of them.
+[[nodiscard]] double mixValueAt(std::span<const MixPoint> points, double seconds,
+                                double start) noexcept;
+
+/// The playback speed's range: a quarter of the written tempo to twice it.
+inline constexpr double kMinSpeed = 0.25;
+inline constexpr double kMaxSpeed = 2.0;
+
+/// The metronome's keys (General MIDI percussion): a high wood block on the
+/// first beat of a measure, a low one on the others.
+inline constexpr int kMetronomeAccentKey = 76;
+inline constexpr int kMetronomeKey = 77;
+
+/// How a song is played for practice (ADR-0024).
+struct SequenceOptions {
+    /// Times every written tempo, from kMinSpeed to kMaxSpeed (clamped; 1
+    /// when it is not a number). Effects timed in seconds, such as vibrato
+    /// and slides, keep their pace.
+    double speed = 1.0;
+    /// A click on every beat, as events on Sequence::metronomeTrack().
+    bool metronome = false;
+};
+
+/// The clicks before playback starts (ADR-0024): `clicks` of them,
+/// `interval` seconds apart, the first one higher.
+struct CountIn {
+    int clicks = 0;
+    double interval = 0.0;
+    friend bool operator==(const CountIn&, const CountIn&) = default;
+};
+
+/// A song as it is played: its measures in play order (repeats unrolled,
+/// core::Song::playOrder()), its notes and the note events for a
+/// synthesizer, all in seconds. Every measure plays at the tempo written in
+/// it, and a note lasts its length in whole notes over the measures played
+/// after its attack.
+///
+/// Built once, away from the audio thread; afterwards it is only read, so the
+/// audio thread can read it without locks.
+class Sequence {
+public:
+    explicit Sequence(const core::Song& song, SequenceOptions options = {});
+
+    /// The speed played at, as clamped from the options.
+    [[nodiscard]] double speed() const noexcept { return speed_; }
+    /// Whether the metronome's clicks are among the events.
+    [[nodiscard]] bool metronome() const noexcept { return metronome_; }
+    /// The track the metronome's events are on: one past the song's last.
+    [[nodiscard]] std::size_t metronomeTrack() const noexcept { return metronomeTrack_; }
+
+    [[nodiscard]] const std::vector<PlayedMeasure>& measures() const noexcept { return measures_; }
+    /// Ordered by start, then track, staff, voice and key.
+    [[nodiscard]] const std::vector<PlayedNote>& notes() const noexcept { return notes_; }
+    /// The events of `track` (the metronome's on metronomeTrack()), ordered by
+    /// time, releases before attacks before pitch changes, then by key; none
+    /// for a track with none. What playback reads.
+    [[nodiscard]] std::span<const NoteEvent> trackEvents(std::size_t track) const noexcept;
+    /// How many events there are on every track.
+    [[nodiscard]] std::size_t eventCount() const noexcept { return eventCount_; }
+    /// Every track's events in one list, ordered by time, releases before
+    /// attacks before pitch changes, then by track and key: merged on each
+    /// call, for what needs a single list.
+    [[nodiscard]] std::vector<NoteEvent> events() const;
+    /// Seconds from the start to the end of the last played measure.
+    [[nodiscard]] double duration() const noexcept { return duration_; }
+
+    /// How `parameter` of `track` changes as the song is played (ADR-0191):
+    /// each of the track's mix changes every time its measure is played,
+    /// ordered by time; none for a track without any. Its program changes
+    /// too (ADR-0208).
+    [[nodiscard]] std::span<const MixPoint> mixPoints(std::size_t track,
+                                                      core::MixParameter parameter) const noexcept;
+
+    /// A count-in for playback from `seconds`: the beats of one measure of the
+    /// measure played there (its time signature's pulse), at the tempo there.
+    /// Before the start, the first measure's; after the end, the last one's.
+    /// No clicks when there is no measure.
+    [[nodiscard]] CountIn countInAt(double seconds) const noexcept;
+
+    /// The index in measures() of the measure played at `seconds`: the first
+    /// one for earlier times, the last one at its very end, and
+    /// measures().size() after that or when there is none.
+    [[nodiscard]] std::size_t playedMeasureAt(double seconds) const noexcept;
+
+    /// The written measure played after the `played`th of measures() when
+    /// playback leaves the order of the page there (ADR-0198): a repeat going
+    /// back, an ending skipped, a sign or a coda; nothing when the measure
+    /// written after it follows, or it is the last.
+    [[nodiscard]] std::optional<std::size_t> jumpAfter(std::size_t played) const noexcept;
+
+    /// The time `fraction` of the way through written measure `measure` (0 at
+    /// its start, 1 at its end, clamped) the first time it is played; nothing
+    /// when it never is.
+    [[nodiscard]] std::optional<double> secondsAt(std::size_t measure,
+                                                  double fraction) const noexcept;
+
+    /// When written measures `first` to `last` play as a passage, a named
+    /// loop's (ADR-0197): from the first time `first` starts to the end of
+    /// the first `last` played from then on; nothing when either never plays
+    /// then.
+    [[nodiscard]] std::optional<std::pair<double, double>> passage(std::size_t first,
+                                                                   std::size_t last) const noexcept;
+
+    /// Equal when they play the same notes, written in the same places
+    /// (ADR-0211): a song whose mix or title changed plays as before, so
+    /// playback can carry on (ADR-0039).
+    friend bool operator==(const Sequence&, const Sequence&) = default;
+
+private:
+    // A tempo in played time: from `time` on, seconds per whole note.
+    struct TempoPoint {
+        double time = 0.0;
+        double perWhole = 0.0;
+        friend bool operator==(const TempoPoint&, const TempoPoint&) = default;
+    };
+    // The beats of a played measure: `count` of `length` whole notes.
+    struct Pulse {
+        double length = 0.0;
+        int count = 0;
+        friend bool operator==(const Pulse&, const Pulse&) = default;
+    };
+
+    std::vector<PlayedMeasure> measures_;
+    std::vector<PlayedNote> notes_;
+    std::vector<std::vector<NoteEvent>> trackEvents_; // by track, the metronome's last
+    // By track, then volume, pan and program; empty when no track has mix
+    // changes.
+    std::vector<std::array<std::vector<MixPoint>, 3>> mixPoints_;
+    std::size_t eventCount_ = 0;
+    double duration_ = 0.0;
+    double speed_ = 1.0;
+    bool metronome_ = false;
+    std::size_t metronomeTrack_ = 0;
+    std::vector<TempoPoint> tempi_; // ordered by time
+    std::vector<Pulse> pulses_;     // one per played measure
+};
+
+/// Where playback at `seconds` of `from` goes on in `to`: the same share of
+/// the same played measure when both play the same measures in the same order
+/// (another speed, a tempo edit), so it keeps its place in the music; the
+/// same time otherwise. Always inside `to`, at its end from the end of `from`.
+[[nodiscard]] double carriedPosition(const Sequence& from, double seconds,
+                                     const Sequence& to) noexcept;
+
+} // namespace ghostnote::audio

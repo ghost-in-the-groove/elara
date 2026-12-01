@@ -4,12 +4,12 @@
 // MusicXML and MIDI files that read back, each export telling what its format
 // left out. Each suggests the song's file with its own extension, and none
 // changes the song.
-#include <elara/io/compression.hpp>
-#include <elara/io/midi.hpp>
-#include <elara/io/musicxml.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/font_outlines.hpp>
-#include <elara/notation/pdf.hpp>
+#include <ghostnote/io/compression.hpp>
+#include <ghostnote/io/midi.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/font_outlines.hpp>
+#include <ghostnote/notation/pdf.hpp>
 
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
@@ -37,9 +37,9 @@
 
 namespace {
 
-using elara::app::ScoreDocument;
-using elara::app::testing::kSongsToEdit;
-using elara::app::testing::SongToEdit;
+using ghostnote::app::ScoreDocument;
+using ghostnote::app::testing::kSongsToEdit;
+using ghostnote::app::testing::SongToEdit;
 
 template <typename Done>
 bool settle(Done done) {
@@ -124,23 +124,23 @@ TEST_CASE("exporting: a PDF holds the very pages the score shows") {
     // the same systems on each page. So it writes the PDF the pages on screen
     // make, byte for byte: for one track and for every track at once, after
     // an edit the view laid out again in part, and in another view.
-    const auto outlines = elara::notation::FontOutlines::fromFile(
-        std::filesystem::path(ELARA_FONT_DIR) / "Bravura.otf");
+    const auto outlines = ghostnote::notation::FontOutlines::fromFile(
+        std::filesystem::path(GHOSTNOTE_FONT_DIR) / "Bravura.otf");
     REQUIRE(outlines);
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
     SongToEdit song("band.gp");
     ScoreDocument& score = song.score;
     const auto shown = [&score, &outlines] {
-        std::vector<elara::notation::DisplayList> pages;
+        std::vector<ghostnote::notation::DisplayList> pages;
         for (int i = 0; i < score.pageCount(); ++i) {
             pages.push_back(*score.page(i));
         }
         return QByteArray::fromStdString(
-            elara::notation::toPdf(pages, *outlines,
-                                   {.staffSpace = score.staffSpace() * 72.0 / 25.4,
-                                    .title = score.song()->info().title,
-                                    .compress = elara::io::zlibCompress}));
+            ghostnote::notation::toPdf(pages, *outlines,
+                                       {.staffSpace = score.staffSpace() * 72.0 / 25.4,
+                                        .title = score.song()->info().title,
+                                        .compress = ghostnote::io::zlibCompress}));
     };
     CHECK(exportedPdf(score, folder) == shown());
 
@@ -194,9 +194,9 @@ TEST_CASE("exporting: MusicXML and MIDI read back, each telling what its format 
     const QStringList midiLeftOut = reports.last;
 
     const auto xml =
-        elara::io::importMusicXmlFile(pathOf(folder.filePath(QStringLiteral("xml.musicxml"))));
+        ghostnote::io::importMusicXmlFile(pathOf(folder.filePath(QStringLiteral("xml.musicxml"))));
     const auto midi =
-        elara::io::importMidiFile(pathOf(folder.filePath(QStringLiteral("midi.mid"))));
+        ghostnote::io::importMidiFile(pathOf(folder.filePath(QStringLiteral("midi.mid"))));
     REQUIRE(xml);
     REQUIRE(midi);
     CHECK(xml->song.trackCount() == score.song()->trackCount());

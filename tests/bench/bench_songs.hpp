@@ -2,18 +2,18 @@
 // Songs shared by the benchmarks.
 #pragma once
 
-#include <elara/core/song.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
-namespace elara::bench {
+namespace ghostnote::bench {
 
 // A large score: 20 guitar tracks x 500 measures, eight eighth notes per measure,
 // a two-note chord on every beat (80 000 beats, 160 000 notes).
-inline elara::core::Song largeSong() {
-    using namespace elara::core;
+inline ghostnote::core::Song largeSong() {
+    using namespace ghostnote::core;
     Song song;
     const auto* preset = findInstrumentPreset("electric-guitar");
     for (int t = 0; t < 20; ++t) {
@@ -37,8 +37,8 @@ inline elara::core::Song largeSong() {
 
 // `song` with a system break before every measure, in the song's measure
 // layouts and in each track's (ADR-0152): the most layout adjustments hold.
-inline elara::core::Song withBreaksEverywhere(elara::core::Song song) {
-    using namespace elara::core;
+inline ghostnote::core::Song withBreaksEverywhere(ghostnote::core::Song song) {
+    using namespace ghostnote::core;
     const auto everywhere = [&] {
         return MeasureLayouts(std::vector<MeasureLayout>(
             song.measureCount(), MeasureLayout{.breakBefore = Break::System}));
@@ -52,7 +52,7 @@ inline elara::core::Song withBreaksEverywhere(elara::core::Song song) {
 
 // `song` with room before every beat (ADR-0152), from 0.25 to 2 staff spaces:
 // a measure of each track changed in every beat, as many as a song holds.
-inline elara::core::Song withRoomEverywhere(elara::core::Song song) {
+inline ghostnote::core::Song withRoomEverywhere(ghostnote::core::Song song) {
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         auto& track = song.track(t);
         for (std::size_t s = 0; s < track.staffCount(); ++s) {
@@ -68,4 +68,4 @@ inline elara::core::Song withRoomEverywhere(elara::core::Song song) {
     return song;
 }
 
-} // namespace elara::bench
+} // namespace ghostnote::bench

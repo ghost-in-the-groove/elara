@@ -1,9 +1,9 @@
 # nam-bench
 
-What a Neural Amp Modeler capture costs, measured before Elara plays one
-(roadmap, Milestone 9). A standalone program: it is not part of Elara's
+What a Neural Amp Modeler capture costs, measured before Ghostnote plays one
+(roadmap, Milestone 9). A standalone program: it is not part of Ghostnote's
 build, its gate or its packages, and nothing in `src/` uses it. The results
-and what they mean for Elara are in `docs/performance.md`, "Amp captures".
+and what they mean for Ghostnote are in `docs/performance.md`, "Amp captures".
 
 ## What it measures
 
@@ -42,7 +42,7 @@ Options: `--repetitions N` (60), `--loads N` (10), `--blocks 64,128,256,512`,
 `--cpu max|min|any`, `--slim 0..1` (picks a size of a slimmable or packed
 model, as a player's size control would; A2 files hold A2-Lite up to 0.5 and
 A2-Full above), `--no-resample`. `-DNAM_BENCH_AVX2=ON` builds with
-`/arch:AVX2`; Elara's own build does not use it.
+`/arch:AVX2`; Ghostnote's own build does not use it.
 
 Output is tab-separated: a `file` row per model (bytes, load and prepare
 times in ms, bytes held or -1), then one row per block size (minimum and
@@ -61,11 +61,11 @@ written compactly, so they are smaller than the same weights written indented.
 NeuralAmpModelerCore also ships example models (`example_models/` in its
 source, downloaded under `build/.../_deps/nam_core-src`): `wavenet_a1_standard.nam`
 (a Standard) and `A2.nam` (a packed A2-Lite and A2-Full); they can be passed
-to the program the same way. No third-party captures are kept in Elara.
+to the program the same way. No third-party captures are kept in Ghostnote.
 
 ## Pinned sources and their licences
 
-None of them ships with Elara; their licences allow this use.
+None of them ships with Ghostnote; their licences allow this use.
 
 | Source | Version | Licence |
 |---|---|---|

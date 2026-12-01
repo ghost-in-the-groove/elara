@@ -2,10 +2,10 @@
 // The marks of a measure header edited a group at a time (ADR-0123): signs and
 // jumps (ADR-0049), repeats and endings (ADR-0016) and the double barline
 // (ADR-0103).
-#include <elara/core/commands.hpp>
-#include <elara/core/document.hpp>
-#include <elara/core/names.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/names.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -16,7 +16,7 @@
 #include <string_view>
 #include <utility>
 
-using namespace elara::core;
+using namespace ghostnote::core;
 
 namespace {
 

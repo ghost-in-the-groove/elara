@@ -4,7 +4,7 @@
 // bar it takes the bar's colours.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 ToolButton {
     id: root

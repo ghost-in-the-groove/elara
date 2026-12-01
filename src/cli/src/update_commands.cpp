@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Update subcommand: what a check for a newer Elara finds in GitHub's answers
+// Update subcommand: what a check for a newer Ghostnote finds in GitHub's answers
 // (ADR-0192). The CLI does not go online: it reads the answers from files, so
 // scripts and tests see what the app would say to them.
-#include <elara/update/check.hpp>
+#include <ghostnote/update/check.hpp>
 
 #include "common.hpp"
 #include <CLI/CLI.hpp>
@@ -18,7 +18,7 @@
 #include <system_error>
 #include <vector>
 
-namespace elara::cli {
+namespace ghostnote::cli {
 
 namespace {
 
@@ -52,10 +52,10 @@ std::optional<std::string> readText(const std::filesystem::path& path) {
 void printText(const update::Build& build, const update::Finding& found) {
     switch (found.status) {
     case update::Status::upToDate:
-        std::cout << std::format("Elara {} is up to date\n", build.version);
+        std::cout << std::format("Ghostnote {} is up to date\n", build.version);
         break;
     case update::Status::newRelease:
-        std::cout << std::format("Elara {} is out ({}): {}\n", found.version, found.date,
+        std::cout << std::format("Ghostnote {} is out ({}): {}\n", found.version, found.date,
                                  found.page);
         break;
     case update::Status::newOnMain:
@@ -147,10 +147,12 @@ int runUpdateCheck(bool json, const UpdateOptions& options) {
 void addUpdateCommands(CLI::App& app, Context& context) {
     auto options = std::make_shared<UpdateOptions>();
     auto* command = app.add_subcommand(
-        "update-check", "Say whether a newer Elara is out, from GitHub's answers saved in files");
+        "update-check",
+        "Say whether a newer Ghostnote is out, from GitHub's answers saved in files");
     command
-        ->add_option("--releases", options->releases,
-                     "GitHub's list of releases (GET /repos/ghost-in-the-groove/elara/releases)")
+        ->add_option(
+            "--releases", options->releases,
+            "GitHub's list of releases (GET /repos/ghost-in-the-groove/ghostnote/releases)")
         ->required();
     command->add_option(
         "--main", options->main,
@@ -165,4 +167,4 @@ void addUpdateCommands(CLI::App& app, Context& context) {
         [&context, options] { context.exitCode = runUpdateCheck(context.json, *options); });
 }
 
-} // namespace elara::cli
+} // namespace ghostnote::cli

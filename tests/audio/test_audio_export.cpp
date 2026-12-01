@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Export as audio (ADR-0210): a render written to a file as it is made, a
 // range of the song, one track's stem, and the WAV encodings.
-#include <elara/audio/audio_export.hpp>
-#include <elara/audio/offline_renderer.hpp>
-#include <elara/audio/sequence.hpp>
-#include <elara/audio/tone_generator.hpp>
-#include <elara/audio/wav_reader.hpp>
-#include <elara/audio/wav_writer.hpp>
-#include <elara/core/song.hpp>
+#include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/tone_generator.hpp>
+#include <ghostnote/audio/wav_reader.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
+#include <ghostnote/core/song.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -22,28 +22,28 @@
 #include <utility>
 #include <vector>
 
-using elara::audio::Dither;
-using elara::audio::EventKind;
-using elara::audio::OfflineRenderer;
-using elara::audio::readWav;
-using elara::audio::renderInto;
-using elara::audio::RenderOptions;
-using elara::audio::Sequence;
-using elara::audio::WavEncoding;
-using elara::audio::WavFileWriter;
-using elara::audio::WavFormat;
-using elara::core::Beat;
-using elara::core::Duration;
-using elara::core::Dynamic;
-using elara::core::Instrument;
-using elara::core::InstrumentKind;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::TrackMix;
+using ghostnote::audio::Dither;
+using ghostnote::audio::EventKind;
+using ghostnote::audio::OfflineRenderer;
+using ghostnote::audio::readWav;
+using ghostnote::audio::renderInto;
+using ghostnote::audio::RenderOptions;
+using ghostnote::audio::Sequence;
+using ghostnote::audio::WavEncoding;
+using ghostnote::audio::WavFileWriter;
+using ghostnote::audio::WavFormat;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Dynamic;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::TrackMix;
 
 namespace {
 
@@ -95,7 +95,7 @@ std::vector<float> renderedThroughFile(const Song& s, const RenderOptions& optio
                                        WavEncoding encoding, std::size_t blockFrames) {
     const Sequence sequence(s);
     OfflineRenderer renderer(s, sequence, options);
-    const auto path = temporary("elara-export-test.wav");
+    const auto path = temporary("ghostnote-export-test.wav");
     {
         auto writer =
             WavFileWriter::create(path, {.sampleRate = 48000, .channels = 2, .encoding = encoding},
@@ -126,7 +126,7 @@ TEST_CASE("renderInto: a render streamed to a float file is the render held in m
     const Song s = band();
     const RenderOptions options{.sampleRate = kRate, .tail = 0.5};
     const std::vector<float> held = renderedInMemory(s, options);
-    REQUIRE(elara::audio::peakLevel(held) > 0.01f);
+    REQUIRE(ghostnote::audio::peakLevel(held) > 0.01f);
     // In blocks that split neither seconds nor the mix's 256-frame steps.
     CHECK(renderedThroughFile(s, options, WavEncoding::Float32, 1000) == held);
     CHECK(renderedThroughFile(s, options, WavEncoding::Float32, 48000) == held);
@@ -141,7 +141,7 @@ TEST_CASE("renderInto: reports the level and stops when asked", "[audio][export]
     const auto rendered = renderInto(renderer, nullptr, 4800);
     REQUIRE(rendered.has_value());
     CHECK(rendered->frames == static_cast<std::int64_t>(held.size() / 2));
-    CHECK(rendered->peak == elara::audio::peakLevel(held));
+    CHECK(rendered->peak == ghostnote::audio::peakLevel(held));
     CHECK(rendered->rms > 0.0);
 
     OfflineRenderer stopped(s, sequence, options);
@@ -161,7 +161,7 @@ TEST_CASE("renderInto: memory does not grow with the length of the song", "[audi
     const Song s = band(40); // 80 s
     const Sequence sequence(s);
     OfflineRenderer renderer(s, sequence, {.sampleRate = kRate, .tail = 0.0});
-    const auto path = temporary("elara-export-long.wav");
+    const auto path = temporary("ghostnote-export-long.wav");
     std::size_t blocks = 0;
     std::size_t heldAfterFirst = 0;
     {
@@ -195,14 +195,14 @@ TEST_CASE("OfflineRenderer: a stem is its track alone, and the stems sum to the 
     s.track(1).setMix(TrackMix{.volume = 0.6, .pan = 0.3});
     const RenderOptions options{.sampleRate = kRate, .tail = 0.5};
     const std::vector<float> mix = renderedInMemory(s, options);
-    REQUIRE(elara::audio::peakLevel(mix) < 0.75f); // the limiter leaves it as it is
+    REQUIRE(ghostnote::audio::peakLevel(mix) < 0.75f); // the limiter leaves it as it is
     std::vector<float> sum(mix.size(), 0.0f);
     for (std::size_t t = 0; t < 3; ++t) {
         RenderOptions stem = options;
         stem.track = t;
         const std::vector<float> alone = renderedInMemory(s, stem);
         REQUIRE(alone.size() == mix.size());
-        CHECK(elara::audio::peakLevel(alone) > 0.0f);
+        CHECK(ghostnote::audio::peakLevel(alone) > 0.0f);
         for (std::size_t i = 0; i < sum.size(); ++i) {
             sum[i] += alone[i];
         }
@@ -252,11 +252,11 @@ TEST_CASE("OfflineRenderer: a range plays as playback does from its start to its
     // never struck, and the one held at the end is let go there.
     const auto& log = renderer.log();
     REQUIRE_FALSE(log.empty());
-    CHECK(std::ranges::all_of(log, [](const elara::audio::LoggedEvent& event) {
+    CHECK(std::ranges::all_of(log, [](const ghostnote::audio::LoggedEvent& event) {
         return event.frame >= 96000 && event.frame < 6 * 48000;
     }));
     CHECK(std::ranges::none_of(log, [](const auto& event) { return event.key == 72; }));
-    CHECK(std::ranges::count(log, EventKind::NoteOn, &elara::audio::LoggedEvent::kind) == 3);
+    CHECK(std::ranges::count(log, EventKind::NoteOn, &ghostnote::audio::LoggedEvent::kind) == 3);
 
     // Nothing rang before the start, so up to the end it is what the whole
     // song renders there.
@@ -266,8 +266,8 @@ TEST_CASE("OfflineRenderer: a range plays as playback does from its start to its
     CHECK(std::ranges::equal(std::span(part).first(2 * 4 * 48000), there));
     // After it the chord rings out and fades, where the song goes on.
     const auto tail = std::span(part).subspan(2 * 4 * 48000);
-    CHECK(elara::audio::peakLevel(tail.subspan(tail.size() - 2000)) <
-          elara::audio::peakLevel(tail.first(2000)));
+    CHECK(ghostnote::audio::peakLevel(tail.subspan(tail.size() - 2000)) <
+          ghostnote::audio::peakLevel(tail.first(2000)));
     CHECK_FALSE(std::ranges::equal(tail, std::span(all).subspan(2 * 6 * 48000, tail.size())));
 }
 
@@ -282,12 +282,12 @@ TEST_CASE("OfflineRenderer: a range starting in a note leaves it unheard",
     RenderOptions options{.sampleRate = kRate, .tail = 0.0};
     options.range = std::pair{1.0, 4.0};
     OfflineRenderer renderer(s, sequence, options);
-    CHECK(elara::audio::peakLevel(renderer.renderRest()) == 0.0f);
+    CHECK(ghostnote::audio::peakLevel(renderer.renderRest()) == 0.0f);
 }
 
 TEST_CASE("WavFileWriter: 24-bit and float files", "[audio][wav][export]") {
     const std::vector<float> samples{0.0f, 0.5f, -1.0f, 1.0f, 0.25f, -0.125f};
-    const auto pcm24 = elara::audio::encodeWav(
+    const auto pcm24 = ghostnote::audio::encodeWav(
         samples, {.sampleRate = 44100, .channels = 2, .encoding = WavEncoding::Pcm24});
     REQUIRE(pcm24.size() == 44 + samples.size() * 3);
     const auto u16At = [](const std::vector<std::byte>& bytes, std::size_t at) {
@@ -314,7 +314,7 @@ TEST_CASE("WavFileWriter: 24-bit and float files", "[audio][wav][export]") {
     CHECK(sample24(3) == 8388607);
     CHECK(sample24(5) == -1048576);
 
-    const auto floats = elara::audio::encodeWav(
+    const auto floats = ghostnote::audio::encodeWav(
         samples, {.sampleRate = 48000, .channels = 1, .encoding = WavEncoding::Float32});
     REQUIRE(floats.size() == 44 + samples.size() * 4);
     CHECK(u16At(floats, 20) == 3); // IEEE float
@@ -327,7 +327,7 @@ TEST_CASE("WavFileWriter: 24-bit and float files", "[audio][wav][export]") {
 
     // Read back as written.
     for (const WavEncoding encoding : {WavEncoding::Pcm24, WavEncoding::Float32}) {
-        const auto path = temporary("elara-export-encoding.wav");
+        const auto path = temporary("ghostnote-export-encoding.wav");
         {
             auto writer = WavFileWriter::create(
                 path, {.sampleRate = 48000, .channels = 2, .encoding = encoding}, 3);
@@ -353,7 +353,7 @@ TEST_CASE("WavFileWriter: dither adds up to one step of triangular noise", "[aud
         samples[i] = 0.3f * std::sin(static_cast<float>(i) * 0.01f);
     }
     const auto written = [&](WavEncoding encoding, Dither dither) {
-        const auto path = temporary("elara-export-dither.wav");
+        const auto path = temporary("ghostnote-export-dither.wav");
         {
             auto writer = WavFileWriter::create(
                 path, {.sampleRate = 48000, .channels = 1, .encoding = encoding}, samples.size(),
@@ -392,7 +392,7 @@ TEST_CASE("WavFileWriter: dither adds up to one step of triangular noise", "[aud
 }
 
 TEST_CASE("stemPath: beside the mix, after the track's number and name", "[audio][export]") {
-    using elara::audio::stemPath;
+    using ghostnote::audio::stemPath;
     const std::filesystem::path mix = std::filesystem::path("out") / "song.wav";
     CHECK(stemPath(mix, 2, "Lead: left") == std::filesystem::path("out") / "song-2-Lead_ left.wav");
     CHECK(stemPath(mix, 1, "a/b\\c") == std::filesystem::path("out") / "song-1-a_b_c.wav");

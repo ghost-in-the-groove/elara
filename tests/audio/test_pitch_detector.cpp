@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/pitch_detector.hpp>
-#include <elara/audio/synth.hpp>
+#include <ghostnote/audio/pitch_detector.hpp>
+#include <ghostnote/audio/synth.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -15,13 +15,13 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-using elara::audio::PitchDetector;
-using elara::audio::PitchEstimate;
-using elara::audio::Synth;
-using elara::audio::Timbre;
-using elara::audio::tunerReading;
-using elara::core::Pitch;
-using elara::core::Tuning;
+using ghostnote::audio::PitchDetector;
+using ghostnote::audio::PitchEstimate;
+using ghostnote::audio::Synth;
+using ghostnote::audio::Timbre;
+using ghostnote::audio::tunerReading;
+using ghostnote::core::Pitch;
+using ghostnote::core::Tuning;
 
 namespace {
 

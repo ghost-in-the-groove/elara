@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Stored system and page breaks in the page layout, and locking them (ADR-0152).
-#include <elara/core/commands.hpp>
-#include <elara/core/measure_layout.hpp>
-#include <elara/core/song.hpp>
-#include <elara/notation/display_list.hpp>
-#include <elara/notation/layout_issues.hpp>
-#include <elara/notation/page_layout.hpp>
-#include <elara/notation/smufl.hpp>
-#include <elara/notation/staff_layout.hpp>
+#include <ghostnote/core/commands.hpp>
+#include <ghostnote/core/measure_layout.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/display_list.hpp>
+#include <ghostnote/notation/layout_issues.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -21,40 +21,40 @@
 #include <utility>
 #include <vector>
 
-using elara::core::Beat;
-using elara::core::Break;
-using elara::core::changeBreaks;
-using elara::core::Clef;
-using elara::core::Duration;
-using elara::core::Instrument;
-using elara::core::LayoutScope;
-using elara::core::MeasureLayout;
-using elara::core::MeasureLayouts;
-using elara::core::Note;
-using elara::core::NoteValue;
-using elara::core::Pitch;
-using elara::core::Song;
-using elara::core::Staff;
-using elara::core::Track;
-using elara::core::unlockBreaks;
-using elara::notation::DisplayList;
-using elara::notation::EngravingFont;
-using elara::notation::LayoutIssueKind;
-using elara::notation::layoutIssues;
-using elara::notation::layoutPages;
-using elara::notation::layoutScope;
-using elara::notation::lockedBreaks;
-using elara::notation::PageLayoutCache;
-using elara::notation::PageLayoutOptions;
-using elara::notation::StaffSelection;
-using elara::notation::SystemBox;
+using ghostnote::core::Beat;
+using ghostnote::core::Break;
+using ghostnote::core::changeBreaks;
+using ghostnote::core::Clef;
+using ghostnote::core::Duration;
+using ghostnote::core::Instrument;
+using ghostnote::core::LayoutScope;
+using ghostnote::core::MeasureLayout;
+using ghostnote::core::MeasureLayouts;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+using ghostnote::core::unlockBreaks;
+using ghostnote::notation::DisplayList;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::LayoutIssueKind;
+using ghostnote::notation::layoutIssues;
+using ghostnote::notation::layoutPages;
+using ghostnote::notation::layoutScope;
+using ghostnote::notation::lockedBreaks;
+using ghostnote::notation::PageLayoutCache;
+using ghostnote::notation::PageLayoutOptions;
+using ghostnote::notation::StaffSelection;
+using ghostnote::notation::SystemBox;
 
 namespace {
 
 const EngravingFont& bravura() {
     static const EngravingFont font = [] {
-        auto loaded =
-            EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        auto loaded = EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) /
+                                                      "Bravura.json");
         REQUIRE(loaded.has_value());
         return *std::move(loaded);
     }();

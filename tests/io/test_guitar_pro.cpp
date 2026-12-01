@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/validation.hpp>
-#include <elara/io/guitar_pro.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/guitar_pro.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <miniz.h>
@@ -17,18 +17,18 @@
 #include <utility>
 #include <vector>
 
-namespace core = elara::core;
+namespace core = ghostnote::core;
 using core::Duration;
 using core::NoteValue;
-using elara::io::importGpif;
-using elara::io::importGuitarPro;
-using elara::io::importGuitarProFile;
-using elara::io::ImportResult;
+using ghostnote::io::importGpif;
+using ghostnote::io::importGuitarPro;
+using ghostnote::io::importGuitarProFile;
+using ghostnote::io::ImportResult;
 
 namespace {
 
 std::filesystem::path corpusDir() {
-    return std::filesystem::path(ELARA_CORPUS_DIR) / "gp";
+    return std::filesystem::path(GHOSTNOTE_CORPUS_DIR) / "gp";
 }
 
 ImportResult load(const std::string& name) {
@@ -133,7 +133,7 @@ TEST_CASE("Guitar Pro: a guitar keeps its tuning, capo, fret positions and techn
     CHECK(song.playOrder() == std::vector<std::size_t>{0, 1, 0, 1, 0, 2});
     CHECK(core::validate(song).empty());
     CHECK(song.info().title == "Corpus Guitar Techniques");
-    CHECK(song.info().transcriber == "Elara contributors");
+    CHECK(song.info().transcriber == "Ghostnote contributors");
     CHECK(song.startTempo() == core::Tempo(100));
     REQUIRE(song.measureHeader(1).tempoChanges.size() == 1);
     CHECK(song.measureHeader(1).tempoChanges[0].offset == core::Fraction(1, 2));
@@ -428,7 +428,7 @@ TEST_CASE("Guitar Pro: a bar whose clef differs from the bar before changes it",
 }
 
 TEST_CASE("Guitar Pro: a master bar's TripletFeel is its triplet feel", "[io][guitarpro][feel]") {
-    // ADR-0104; a feel Elara does not know plays straight.
+    // ADR-0104; a feel Ghostnote does not know plays straight.
     const std::string beat = R"(<Beat id="0"><Rhythm ref="0"/><Notes>0</Notes></Beat>)";
     const std::string whole = R"(<Rhythm id="0"><NoteValue>Whole</NoteValue></Rhythm>)";
     std::string score = guitarScore(0, "0", beat, whole);

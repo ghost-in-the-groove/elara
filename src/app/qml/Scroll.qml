@@ -3,7 +3,7 @@
 // list cut by the edge of its panel says so.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 ScrollBar {
     id: root

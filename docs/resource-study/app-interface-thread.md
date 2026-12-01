@@ -57,7 +57,7 @@ Evidence:
         return true;
 ```
 
-Why it matters: the window does not answer while the export and the write run. Recorded for the large song (20 tracks, 500 measures, 160k notes): MusicXML export 54 to 100 ms on every core and 148 to 165 ms on one thread; `.mxl` 335 to 393 ms. Recorded for the 1500-measure, 240k-note song with `elara-cli export`: a peak working set of 113 to 114 MB. The write of a file of more than 100 MB of text comes on top and is not recorded. So the stall is about 0.1 s for MusicXML and about 0.4 s for `.mxl` on the large song, once per export. PDF export (`:2714`) and save already run on `exportQueue_` and `saveQueue_` with the shared `const` song.
+Why it matters: the window does not answer while the export and the write run. Recorded for the large song (20 tracks, 500 measures, 160k notes): MusicXML export 54 to 100 ms on every core and 148 to 165 ms on one thread; `.mxl` 335 to 393 ms. Recorded for the 1500-measure, 240k-note song with `ghostnote-cli export`: a peak working set of 113 to 114 MB. The write of a file of more than 100 MB of text comes on top and is not recorded. So the stall is about 0.1 s for MusicXML and about 0.4 s for `.mxl` on the large song, once per export. PDF export (`:2714`) and save already run on `exportQueue_` and `saveQueue_` with the shared `const` song.
 
 Proposal: run both on `exportQueue_` as `exportPdf` does: capture `song_` (shared, no copy), do the `io` call and the write in the job, and report with `report()` or `editFailed()` and `exportFinished()` when it is done. The two `Q_INVOKABLE`s become `void`. The bytes written do not change.
 

@@ -49,7 +49,7 @@ that grows faster than linearly with the song.
 | LAYOUT-2 | Up to six views stay laid out, bounded by count and not by bytes | memory | medium | S | partial | `src/app/src/score_document.cpp:122` |
 | LAYOUT-3 | The continuous view builds one page of the whole song on one thread, then copies it again into strips, on every edit | cpu | medium | M | partial | `src/notation/src/page_layout.cpp:984` |
 | LAYOUT-4 | After each edit every page is compared item by item with the page before | cpu | low | S | partial | `src/app/src/score_document.cpp:273` |
-| LAYOUT-5 | Display-list items carry 8 to 16 bytes of padding each | memory | low | M | partial | `src/notation/include/elara/notation/display_list.hpp:83` |
+| LAYOUT-5 | Display-list items carry 8 to 16 bytes of padding each | memory | low | M | partial | `src/notation/include/ghostnote/notation/display_list.hpp:83` |
 | LAYOUT-6 | A change of page geometry measures every measure again although widths do not depend on the page | cpu | low | S | partial | `src/notation/src/page_layout.cpp:823` |
 
 ### LAYOUT-1 · Every edit copies every system into new pages, and the geometry is held twice
@@ -263,7 +263,7 @@ would not. Do it only as a by-product of LAYOUT-1.
 
 ### LAYOUT-5 · Display-list items carry 8 to 16 bytes of padding each
 
-Where: `src/notation/include/elara/notation/display_list.hpp:83`.
+Where: `src/notation/include/ghostnote/notation/display_list.hpp:83`.
 
 Axis, impact, effort, verdict: memory, low, M, partial.
 

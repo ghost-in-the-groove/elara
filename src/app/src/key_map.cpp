@@ -13,7 +13,7 @@
 #include <span>
 #include <string_view>
 
-namespace elara::app {
+namespace ghostnote::app {
 
 namespace {
 
@@ -499,4 +499,4 @@ void KeyMap::store() const {
     settings->endGroup();
 }
 
-} // namespace elara::app
+} // namespace ghostnote::app

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/document.hpp>
-#include <elara/core/retune.hpp>
-#include <elara/core/validation.hpp>
-#include <elara/io/musicxml.hpp>
-#include <elara/io/native_format.hpp>
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/retune.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/musicxml.hpp>
+#include <ghostnote/io/native_format.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -24,20 +24,20 @@
 #include <utility>
 #include <vector>
 
-namespace core = elara::core;
-using elara::io::exportMusicXml;
-using elara::io::exportMusicXmlFile;
-using elara::io::ExportResult;
-using elara::io::importMusicXml;
-using elara::io::importMusicXmlBytes;
-using elara::io::importMusicXmlFile;
-using elara::io::ImportResult;
-using elara::io::MusicXmlExportOptions;
+namespace core = ghostnote::core;
+using ghostnote::io::exportMusicXml;
+using ghostnote::io::exportMusicXmlFile;
+using ghostnote::io::ExportResult;
+using ghostnote::io::importMusicXml;
+using ghostnote::io::importMusicXmlBytes;
+using ghostnote::io::importMusicXmlFile;
+using ghostnote::io::ImportResult;
+using ghostnote::io::MusicXmlExportOptions;
 
 namespace {
 
 std::filesystem::path corpusDir() {
-    return std::filesystem::path(ELARA_CORPUS_DIR) / "musicxml";
+    return std::filesystem::path(GHOSTNOTE_CORPUS_DIR) / "musicxml";
 }
 
 std::span<const std::uint8_t> bytesOf(const std::string& data) {
@@ -46,8 +46,8 @@ std::span<const std::uint8_t> bytesOf(const std::string& data) {
 
 /// Where two songs first differ, shown as their song.json texts around that point.
 std::string difference(const core::Song& expected, const core::Song& actual) {
-    const std::string a = elara::io::songToJson(expected);
-    const std::string b = elara::io::songToJson(actual);
+    const std::string a = ghostnote::io::songToJson(expected);
+    const std::string b = ghostnote::io::songToJson(actual);
     const auto mismatch = std::ranges::mismatch(a, b);
     const auto at = static_cast<std::size_t>(mismatch.in1 - a.begin());
     const std::size_t from = at > 160 ? at - 160 : 0;
@@ -117,7 +117,7 @@ core::Note pitched(core::Pitch pitch, core::Dynamic dynamic = core::Dynamic::MF)
 /// instruments, a two-staff piano with several voices and dynamics, drums, bass
 /// and ukulele.
 core::Song everythingSong() {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.info() = SongInfo{.title = R"(Rock & <Roll> "Live")",
                            .subtitle = "Take 2",
@@ -359,7 +359,7 @@ core::Song everythingSong() {
 /// A random but valid song: several instruments, meters, tuplets, chords,
 /// ties and techniques, from a fixed seed.
 core::Song randomSong(std::uint32_t seed) {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     std::mt19937 random(seed);
     const auto pick = [&random](int low, int high) {
         return std::uniform_int_distribution<int>(low, high)(random);
@@ -1288,7 +1288,7 @@ TEST_CASE("MusicXML export: lyrics come back with their verses, hyphens and exte
 TEST_CASE("MusicXML export: a gradual tempo change is a word with dashes to the next tempo",
           "[musicxml][export]") {
     // ADR-0082: "rit." or "accel." by the speeds, then dashes to the next tempo.
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.setStartTempo(Tempo(100));
     song.appendMeasures(3);
@@ -1328,7 +1328,7 @@ TEST_CASE("MusicXML export: random songs come back unchanged", "[musicxml][expor
 }
 
 TEST_CASE("MusicXML export: signs and jumps come back unchanged", "[musicxml][export]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     // Every jump, to every ending, next to every sign (ADR-0049).
     for (const JumpTo to : {JumpTo::Start, JumpTo::Segno, JumpTo::SegnoSegno}) {
         for (const JumpThen then :
@@ -1367,7 +1367,7 @@ TEST_CASE("MusicXML export: signs and jumps come back unchanged", "[musicxml][ex
 }
 
 TEST_CASE("MusicXML export: sections are rehearsal marks", "[musicxml][export]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.appendMeasures(2);
     song.addTrack(Track::fromPreset(*findInstrumentPreset("electric-guitar")));
@@ -1382,7 +1382,7 @@ TEST_CASE("MusicXML export: sections are rehearsal marks", "[musicxml][export]")
 }
 
 TEST_CASE("MusicXML export: the document follows the MusicXML mapping", "[musicxml][export]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.appendMeasures(1);
     const std::size_t clarinet = song.addTrack(Track("Clarinet",
@@ -1430,7 +1430,7 @@ TEST_CASE("MusicXML export: the document follows the MusicXML mapping", "[musicx
 
 TEST_CASE("MusicXML export: the mix is written as each instrument's MIDI volume and pan",
           "[musicxml][export]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.appendMeasures(1);
     const std::size_t piano = song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
@@ -1476,7 +1476,7 @@ TEST_CASE("MusicXML export: the mix is written as each instrument's MIDI volume 
 // the volume or pan of each MIDI instrument of the part.
 TEST_CASE("MusicXML export: volume and pan changes come back as sounds where they happen",
           "[musicxml][export]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.appendMeasures(2);
     const std::size_t piano = song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
@@ -1519,7 +1519,7 @@ TEST_CASE("MusicXML export: volume and pan changes come back as sounds where the
 
 TEST_CASE("MusicXML export: gradual mix changes become sudden, one at the start the start mix",
           "[musicxml][export]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.appendMeasures(2);
     song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
@@ -1545,7 +1545,7 @@ TEST_CASE("MusicXML export: a track's sound changes are its MIDI instrument's pr
           "[musicxml][export]") {
     // ADR-0208: a <sound> sets the part's MIDI instrument's program, one at
     // the very start reads back as the instrument's.
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.appendMeasures(3);
     song.addTrack(Track::fromPreset(*findInstrumentPreset("piano")));
@@ -1577,7 +1577,7 @@ TEST_CASE("MusicXML export: a track's sound changes are its MIDI instrument's pr
 
 TEST_CASE("MusicXML export: what MusicXML cannot hold is reported and changed predictably",
           "[musicxml][export]") {
-    using namespace elara::core;
+    using namespace ghostnote::core;
     Song song;
     song.setStartTempo(Tempo(100.0, Duration(NoteValue::Quarter, 0, Tuplet(3, 2))));
     song.appendMeasures(1);
@@ -1606,8 +1606,8 @@ TEST_CASE("MusicXML export: what MusicXML cannot hold is reported and changed pr
     beats[0].effects.whammyBar =
         BendCurve({{.position = 0, .cents = 0}, {.position = 100, .cents = -200}});
     beats[0].effects.bassTechnique = BassTechnique::Slap;
-    beats[1].graces = {elara::core::Grace{.duration = Duration(NoteValue::Eighth),
-                                          .notes = {staff.frettedNote(2, 3)}}};
+    beats[1].graces = {ghostnote::core::Grace{.duration = Duration(NoteValue::Eighth),
+                                              .notes = {staff.frettedNote(2, 3)}}};
     Note louder = staff.frettedNote(6, 0);
     louder.effects.dynamic = Dynamic::F;
     staff.measure(0).voices[1].beats = {beatOf(Duration(NoteValue::Whole), {louder})};
@@ -1655,7 +1655,8 @@ TEST_CASE("MusicXML export: compressed .mxl archives import back", "[musicxml][e
 
 TEST_CASE("MusicXML export: files are written by extension and atomically", "[musicxml][export]") {
     const core::Song song = everythingSong();
-    const auto directory = std::filesystem::temp_directory_path() / "elara-musicxml-export-test";
+    const auto directory =
+        std::filesystem::temp_directory_path() / "ghostnote-musicxml-export-test";
     std::filesystem::remove_all(directory);
     std::filesystem::create_directories(directory);
     for (const char* name : {"song.musicxml", "song.xml", "song.mxl"}) {
@@ -1691,7 +1692,7 @@ TEST_CASE("MusicXML export: a file written from parts on several threads holds t
     // The parts go to the disk one after the other without being joined first.
     const core::Song song = everythingSong();
     const ExportResult serial = exportMusicXml(song, {.threads = 1});
-    const auto directory = std::filesystem::temp_directory_path() / "elara-musicxml-parts-test";
+    const auto directory = std::filesystem::temp_directory_path() / "ghostnote-musicxml-parts-test";
     std::filesystem::remove_all(directory);
     std::filesystem::create_directories(directory);
     for (const unsigned threads : {1U, 2U, 3U, 8U}) {
@@ -1746,8 +1747,8 @@ TEST_CASE("MusicXML export: songs without tracks or measures", "[musicxml][expor
 TEST_CASE("MusicXML export: stored system and page breaks are named as left out",
           "[musicxml][export]") {
     // ADR-0152: only the native format keeps the layout adjustments.
-    using elara::core::LayoutScope;
-    using elara::core::MeasureLayouts;
+    using ghostnote::core::LayoutScope;
+    using ghostnote::core::MeasureLayouts;
     core::Song song;
     song.appendMeasures(4);
     song.addTrack(core::Track::fromPreset(*core::findInstrumentPreset("electric-guitar")));

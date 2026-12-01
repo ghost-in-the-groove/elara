@@ -16,7 +16,7 @@
 #include <cmath>
 #include <cstddef>
 
-using elara::app::ScoreDocument;
+using ghostnote::app::ScoreDocument;
 using Move = ScoreDocument::CaretMove;
 using View = ScoreDocument::View;
 
@@ -175,8 +175,8 @@ TEST_CASE("views: only the views shown last are kept, and the others are laid ou
 }
 
 TEST_CASE("views: the continuous view shows strips no higher than a page, then the pages again") {
-    using elara::app::testing::kSongsToEdit;
-    using elara::app::testing::SongToEdit;
+    using ghostnote::app::testing::kSongsToEdit;
+    using ghostnote::app::testing::SongToEdit;
     const char* source = GENERATE(from_range(kSongsToEdit));
     INFO(source);
     SongToEdit song(source);
@@ -212,7 +212,7 @@ TEST_CASE("views: the continuous view shows strips no higher than a page, then t
 // ADR-0198: guitar-techniques.gp plays its measures 1 2 1 2 1 3; the window
 // outlines where playback goes while the measure before a jump plays.
 TEST_CASE("views: where playback leaves the order of the page") {
-    const elara::app::testing::SongToEdit song("guitar-techniques.gp");
+    const ghostnote::app::testing::SongToEdit song("guitar-techniques.gp");
     const auto& played = song.score.sequence()->measures();
     REQUIRE(played.size() == 6);
     const auto jumpIn = [&](std::size_t index) {

@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Templates as T
-import Elara.App
+import Ghostnote.App
 
 Sheet {
     id: root

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/io/compression.hpp>
+#include <ghostnote/io/compression.hpp>
 
 #include <miniz.h>
 
 #include <array>
 
-namespace elara::io {
+namespace ghostnote::io {
 
 std::string zlibCompress(std::string_view data) {
     mz_ulong size = mz_compressBound(static_cast<mz_ulong>(data.size()));
@@ -49,4 +49,4 @@ std::optional<std::string> zlibDecompress(std::string_view stream, std::size_t l
     return data;
 }
 
-} // namespace elara::io
+} // namespace ghostnote::io

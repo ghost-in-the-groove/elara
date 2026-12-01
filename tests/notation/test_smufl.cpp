@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/notation/smufl.hpp>
+#include <ghostnote/notation/smufl.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,17 +10,17 @@
 #include <string>
 #include <vector>
 
-using elara::notation::Anchor;
-using elara::notation::anchorName;
-using elara::notation::BoundingBox;
-using elara::notation::codepoint;
-using elara::notation::EngravingDefaults;
-using elara::notation::EngravingFont;
-using elara::notation::Glyph;
-using elara::notation::glyphName;
-using elara::notation::glyphNamed;
-using elara::notation::kGlyphCount;
-using elara::notation::Point;
+using ghostnote::notation::Anchor;
+using ghostnote::notation::anchorName;
+using ghostnote::notation::BoundingBox;
+using ghostnote::notation::codepoint;
+using ghostnote::notation::EngravingDefaults;
+using ghostnote::notation::EngravingFont;
+using ghostnote::notation::Glyph;
+using ghostnote::notation::glyphName;
+using ghostnote::notation::glyphNamed;
+using ghostnote::notation::kGlyphCount;
+using ghostnote::notation::Point;
 
 namespace {
 
@@ -106,15 +106,15 @@ TEST_CASE("SMuFL: unreadable metadata is an error with a reason", "[notation][sm
     CHECK(errorOf("[1, 2]") == "SMuFL metadata: not a JSON object");
     CHECK(errorOf("{}") == "SMuFL metadata: no glyphBBoxes");
     CHECK(errorOf(R"({"glyphBBoxes": {"someOtherGlyph": {}}})") ==
-          "SMuFL metadata: it describes none of the glyphs Elara draws");
+          "SMuFL metadata: it describes none of the glyphs Ghostnote draws");
     const auto missingFile = EngravingFont::fromMetadataFile("no/such/metadata.json");
     REQUIRE_FALSE(missingFile.has_value());
     CHECK(missingFile.error().message.starts_with("SMuFL metadata: cannot read "));
 }
 
-TEST_CASE("SMuFL: Bravura describes every glyph Elara draws", "[notation][smufl]") {
+TEST_CASE("SMuFL: Bravura describes every glyph Ghostnote draws", "[notation][smufl]") {
     const auto font =
-        EngravingFont::fromMetadataFile(std::filesystem::path(ELARA_FONT_DIR) / "Bravura.json");
+        EngravingFont::fromMetadataFile(std::filesystem::path(GHOSTNOTE_FONT_DIR) / "Bravura.json");
     if (!font) {
         FAIL(font.error().message);
     }

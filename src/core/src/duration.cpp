@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/core/duration.hpp>
+#include <ghostnote/core/duration.hpp>
 
 #include <charconv>
 #include <format>
 
-namespace elara::core {
+namespace ghostnote::core {
 
 namespace {
 
@@ -86,4 +86,4 @@ std::optional<Duration> Duration::parse(std::string_view text) {
     return Duration(*value, dots, tuplet);
 }
 
-} // namespace elara::core
+} // namespace ghostnote::core

@@ -3,7 +3,7 @@
 // are open. A click shows a song; its cross or a middle click closes it.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 Rectangle {
     id: root

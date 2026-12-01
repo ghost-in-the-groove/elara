@@ -65,7 +65,7 @@ fluid_settings_setint(settings, "synth.threadsafe-api", 0);         // no locks
 fluid_settings_setint(settings, "synth.cpu-cores", 1);
 ```
 
-Why it matters: this is the costliest thing Elara does (recorded: 477 s of processor time for 1000 s of audio, about 2.4 % of a core per track; "the time goes to FluidSynth's voices"). No interpolation method is set anywhere in `src/audio`, so FluidSynth's default applies. Nothing recorded says how many voices a track holds, so it is not known whether the cost is many release tails or a few costly voices.
+Why it matters: this is the costliest thing Ghostnote does (recorded: 477 s of processor time for 1000 s of audio, about 2.4 % of a core per track; "the time goes to FluidSynth's voices"). No interpolation method is set anywhere in `src/audio`, so FluidSynth's default applies. Nothing recorded says how many voices a track holds, so it is not known whether the cost is many release tails or a few costly voices.
 
 Proposal: measure before changing anything. Record the peak and the mean of `fluid_synth_get_active_voice_count` per track over the CLI render of the large song. If the mean is far above the notes held, try a polyphony sized from the measured peak. Separately, time the render with a cheaper interpolation as an A/B. Keep either only if listening on the reference songs finds no difference.
 
@@ -127,7 +127,7 @@ Axis, impact, effort, verdict: latency, low, S, partial.
 Evidence:
 
 ```cpp
-    auto input = std::make_unique<elara::audio::MicrophoneInput>();
+    auto input = std::make_unique<ghostnote::audio::MicrophoneInput>();
     if (auto opened = input->open(); !opened) {
         setErrorMessage(tr("No audio input: %1").arg(QString::fromStdString(opened.error())));
         return;

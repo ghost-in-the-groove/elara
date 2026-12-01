@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/audio/drive.hpp>
-#include <elara/core/instrument.hpp>
+#include <ghostnote/audio/drive.hpp>
+#include <ghostnote/core/instrument.hpp>
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <numbers>
 #include <utility>
 
-namespace elara::audio {
+namespace ghostnote::audio {
 
 namespace {
 
@@ -188,4 +188,4 @@ std::unique_ptr<TrackSound> drivenSound(std::unique_ptr<TrackSound> sound, Drive
     return std::make_unique<DrivenSound>(std::move(sound), kind, sampleRate);
 }
 
-} // namespace elara::audio
+} // namespace ghostnote::audio

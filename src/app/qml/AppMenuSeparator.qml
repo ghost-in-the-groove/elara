@@ -2,7 +2,7 @@
 // A hairline between groups of an AppMenu.
 import QtQuick
 import QtQuick.Controls
-import Elara.App
+import Ghostnote.App
 
 MenuSeparator {
     topPadding: 4

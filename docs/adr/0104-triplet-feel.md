@@ -9,7 +9,7 @@ Blues, shuffles and swing are written in straight eighths and played long
 and short: the first eighth of each pair takes two thirds of the beat, the
 second one third, as if the pair were a triplet quarter and eighth. Scores say
 so once, with a mark above the staff, instead of writing every triplet. Guitar
-Pro calls it triplet feel; Elara dropped it with a warning ("triplet feel
+Pro calls it triplet feel; Ghostnote dropped it with a warning ("triplet feel
 dropped") and played those songs straight.
 
 How the formats keep it:

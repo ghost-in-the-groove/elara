@@ -1,6 +1,6 @@
-name: Elara toolchain
+name: Ghostnote toolchain
 description: >
-  What every workflow sets up before elara.py: Python and its tools, the Linux
+  What every workflow sets up before ghostnote.py: Python and its tools, the Linux
   packages, Qt, vcpkg at the manifest's baseline with its binary cache, and
   ccache. Shared by ci.yml, sanitize.yml and package.yml, so they build with
   the same vcpkg and share its cache (ADR-0134).

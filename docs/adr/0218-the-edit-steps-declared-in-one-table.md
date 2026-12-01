@@ -5,8 +5,8 @@
 
 ## Context
 
-`elara-cli edit` runs steps written as words (`"repeat 1 end 3"`), parsed and
-run in the `elara_cli_steps` library so that tests run them against a song
+`ghostnote-cli edit` runs steps written as words (`"repeat 1 end 3"`), parsed and
+run in the `ghostnote_cli_steps` library so that tests run them against a song
 without the executable. Seen from outside the library is deep: `runStep()`
 and `stepForms()` against some 1400 lines. Inside, a step lived in several
 places: its form in a list for the help, a branch in one of three `if`/`else`
@@ -18,7 +18,7 @@ More steps are coming, and more readers of them: the piano roll's gestures and
 the mixing effects each get a step, and the chat's `edit` tool takes the steps
 and builds its tool list from their declarations (`docs/chat-study.md`). Two
 rules bound where the steps may live: `src/core` uses nothing but the standard
-library, while the step `lock-breaks` lays the song out with `elara_notation`;
+library, while the step `lock-breaks` lays the song out with `ghostnote_notation`;
 and the app may not include `src/cli` (`CONTRIBUTING.md`,
 `scripts/verify_architecture.py`).
 
@@ -47,12 +47,12 @@ and the app may not include `src/cli` (`CONTRIBUTING.md`,
    - *changes the history*: undo, redo, save.
    A step of the first three kinds cannot read what its kind is not given,
    and the compiler says so; the last two are given the document itself.
-3. **The table stays in `elara_cli_steps`**, a library of `src/cli` that uses
-   `elara_core` and `elara_notation` only. Not in core, which may not use
+3. **The table stays in `ghostnote_cli_steps`**, a library of `src/cli` that uses
+   `ghostnote_core` and `ghostnote_notation` only. Not in core, which may not use
    notation, and whose model the steps drive from outside, as the CLI does.
    Not in a module of its own: the library is one already, the one the chat
    study names. It depends on nothing of the executable (CLI11, the JSON
-   writer, `elara_io`, `elara_audio`), so that the app can link it.
+   writer, `ghostnote_io`, `ghostnote_audio`), so that the app can link it.
 4. **The library's interface does not change**: `runStep()`, `stepForms()`,
    `StepState` and `StepSyntaxError`. The table is private to it. What a later
    reader needs of the declarations (the forms by section for the chat's

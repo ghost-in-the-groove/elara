@@ -104,4 +104,4 @@ check that the result is the same on one thread and on several.
   voices follow the greedy rule, and fretted tracks have no tablature until fret
   positions are assigned automatically (a later task).
 - Playback will reuse `soundingNotes`, adding articulations and pitch bends.
-- `elara-cli import <file.mid>` and `elara-cli export <song.elara> <out.mid>`.
+- `ghostnote-cli import <file.mid>` and `ghostnote-cli export <song.ghost> <out.mid>`.

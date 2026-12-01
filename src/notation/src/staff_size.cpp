@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include <elara/notation/staff_size.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 
-namespace elara::notation {
+namespace ghostnote::notation {
 
 namespace {
 
@@ -199,4 +199,4 @@ FittedPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
     return result;
 }
 
-} // namespace elara::notation
+} // namespace ghostnote::notation
