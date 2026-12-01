@@ -5,6 +5,7 @@
 #include <elara/audio/tone_generator.hpp>
 #include <elara/core/song.hpp>
 
+#include "counting_bank.hpp"
 #include "pitch_detection.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -12,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
@@ -399,4 +401,77 @@ TEST_CASE("OfflineRenderer: a track's mix changes move its level as it plays",
                      buffer.begin() + static_cast<std::ptrdiff_t>(2 * n));
     }
     CHECK(split == all);
+}
+
+// ADR-0222: a track that mute or solo keeps quiet is not synthesised; only
+// its events are walked, so the log and the count stay whole.
+TEST_CASE("OfflineRenderer: a muted or soloed-out track's sound does not run",
+          "[audio][render][mix]") {
+    constexpr int kGuitar = 25;
+    constexpr int kBass = 33;
+    constexpr int kDrums = 0;
+    const auto rendered = [](const Song& s) {
+        const auto bank = std::make_shared<elara::audio::test::CountingBank>();
+        const Sequence sequence(s);
+        OfflineRenderer renderer(s, sequence, {.sampleRate = kRate, .tail = 0.5, .bank = bank});
+        static_cast<void>(renderer.renderRest());
+        CHECK(renderer.eventCount() == sequence.events().size());
+        return bank;
+    };
+    const auto frames = static_cast<std::size_t>(frame(8.5));
+    Song muted = band();
+    muted.track(0).setMix(TrackMix{.mute = true});
+    const auto mutedBank = rendered(muted);
+    CHECK(mutedBank->frames(kGuitar) == 0);
+    CHECK(mutedBank->frames(kBass) == frames);
+    CHECK(mutedBank->frames(kDrums) == frames);
+
+    Song soloed = band();
+    soloed.track(2).setMix(TrackMix{.solo = true});
+    const auto soloedBank = rendered(soloed);
+    CHECK(soloedBank->frames(kGuitar) == 0);
+    CHECK(soloedBank->frames(kBass) == 0);
+    CHECK(soloedBank->frames(kDrums) == frames);
+}
+
+// ADR-0222: leaving a quiet track's sound out changes nothing, byte for byte:
+// the render, its log and its count are those of the track at no volume, whose
+// sound runs; on one thread or several, over a range and for a stem.
+TEST_CASE("OfflineRenderer: a muted or soloed-out track renders as one at no volume",
+          "[audio][render][mix]") {
+    using Render = std::pair<std::vector<float>, std::vector<LoggedEvent>>;
+    const auto render = [](const Song& s, RenderOptions options) {
+        const Sequence sequence(s);
+        options.sampleRate = kRate;
+        options.tail = 0.5;
+        options.logEvents = true;
+        OfflineRenderer renderer(s, sequence, options);
+        std::vector<float> out = renderer.renderRest();
+        CHECK(renderer.eventCount() == renderer.log().size());
+        return Render(std::move(out), renderer.log());
+    };
+    Song muted = band();
+    muted.track(0).setMix(TrackMix{.mute = true});
+    Song mutedQuiet = band();
+    mutedQuiet.track(0).setMix(TrackMix{.volume = 0.0});
+    Song soloed = band();
+    soloed.track(2).setMix(TrackMix{.solo = true});
+    Song soloedQuiet = band();
+    soloedQuiet.track(0).setMix(TrackMix{.volume = 0.0});
+    soloedQuiet.track(1).setMix(TrackMix{.volume = 0.0});
+    const std::vector<RenderOptions> options{
+        {.threads = 1},
+        {.threads = 4},
+        {.threads = 4, .range = std::pair(1.25, 5.5)},
+        {.threads = 1, .track = 0},
+        {.threads = 1, .track = 2},
+    };
+    for (const RenderOptions& option : options) {
+        const Render mutedRender = render(muted, option);
+        CHECK(mutedRender == render(mutedQuiet, option));
+        CHECK(render(soloed, option) == render(soloedQuiet, option));
+        if (!option.track) {
+            CHECK(peakLevel(mutedRender.first) > 0.01f);
+        }
+    }
 }
