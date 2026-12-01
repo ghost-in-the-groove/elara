@@ -182,6 +182,7 @@ one that replaces them.
 | [0211](0211-each-played-note-knows-where-it-is-written.md) | Each played note knows where it is written | Accepted |
 | [0212](0212-amp-captures-light-by-default-full-on-request.md) | Amp captures: light by default, full on request | Accepted |
 | [0213](0213-elara-cli-cases-as-data.md) | The elara-cli cases are data | Accepted |
+| [0222](0222-a-quiet-track-runs-no-sound.md) | A track kept quiet by mute or solo runs no sound | Accepted |
 
 ## Template
 
