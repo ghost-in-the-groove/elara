@@ -1,0 +1,1580 @@
+# End-to-end cases of elara-cli: songs edited with `edit`, step after step.
+# One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+# Undoable edits on a new song (ADR-0005).
+[[case]]
+name = 'edit_undo_and_redo_history'
+run = '--json edit "add-track electric-guitar" "append-measures 4" "time 2 6/8" undo'
+stdout = '"measureCount":4,.*"undo":{"count":2,"next":"Insert measures"},"redo":{"count":1,"next":"Change time signature"},"historyBytes":[0-9]+,"modified":true'
+
+# The history says how much it holds: a removed track is kept to undo (ADR-0121).
+[[case]]
+name = 'edit_history_bytes'
+run = '--json edit "add-track electric-guitar" "append-measures 4" "remove-track 0"'
+stdout = '"historyBytes":[1-9][0-9]+,'
+
+[[case]]
+name = 'edit_history_bytes_none'
+run = '--json edit "add-track electric-guitar" "append-measures 4"'
+json_has = '{"historyBytes":0}'
+
+# A signature change runs until the next change, as in the app.
+[[case]]
+name = 'edit_signature_runs_to_next_change'
+run = '--json edit "add-track electric-guitar" "append-measures 4" "time 2 6/8" "time 1 3/4" "key 0 D major"'
+json_has = [
+  '{"measures":[{"time":"4/4","key":"D major"},{"time":"3/4","key":"D major"},{"time":"6/8","key":"D major"},{"time":"6/8","key":"D major"}]}',
+  '{"undo":{"count":5}}',
+]
+
+[[case]]
+name = 'edit_reports_incomplete_measure'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4"'
+json_has = [
+  '{"notes":1}',
+  '{"issues":[{"kind":"voice-incomplete","track":0,"staff":0,"measure":0,"voice":0,"beat":null,"note":null,"gap":"3/4","rests":["4","2"]}]}',
+]
+
+# How much a voice is short or long, and the rests that fill a short one; a
+# long voice has none, nor has a gap after an unfinished 5:3 tuplet.
+[[case]]
+name = 'edit_reports_overfull_measure'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 1" "note 0 0 6 5 4"'
+stdout = '"issues":\[{"kind":"voice-overfull",[^}]*"gap":"-1/4","rests":null}\]'
+
+[[case]]
+name = 'edit_reports_unfillable_gap'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 8*5:3"'
+stdout = '"kind":"voice-incomplete",[^}]*"gap":"37/40","rests":null}'
+
+[[case]]
+name = 'edit_reports_gap_text'
+run = 'edit "add-track electric-guitar" "append-measures 2" "note 0 0 6 3 4" "note 0 0 6 5 8" "note 0 1 6 3 1" "note 0 1 6 5 8"'
+stdout = 'issue: voice-incomplete \(track 0, staff 0, measure 0, voice 0\): 5/8 short, rests 8 2[\r\n]+  issue: voice-overfull \(track 0, staff 0, measure 1, voice 0\): 1/8 long'
+
+[[case]]
+name = 'edit_fill_completes_measure'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4" "fill 0 0"'
+json_has = [
+  '{"beats":3,"notes":1}',
+  '{"issues":[]}',
+]
+
+# Filling the short voices of a range with rests, one undo step; a voice
+# whose gap no rests write is left and counted (ADR-0021).
+[[case]]
+name = 'edit_fill_rests'
+run = '--json edit "add-track electric-guitar" "append-measures 3" "note 0 0 6 3 4" "note 0 1 6 3 8*5:3" "note 0 2 6 3 2" "fill-rests 0 0 2"'
+stdout = '"issues":\[{"kind":"voice-incomplete","track":0,"staff":0,"measure":1,[^]]*\].*"undo":{"count":6,"next":"Fill with rests"}.*"restsFilled":{"filled":2,"left":1}'
+
+[[case]]
+name = 'edit_fill_rests_text'
+run = 'edit "add-track electric-guitar" "append-measures 2" "note 0 1 6 3 4" "fill-rests 0 1"'
+stdout = 'no issues.*undo: Fill with rests.*rests: 1 voice\(s\) filled, 0 left short'
+
+[[case]]
+name = 'edit_fill_rests_outside'
+run = 'edit "add-track electric-guitar" "append-measures 2" "fill-rests 0 1 2"'
+exit = 1
+
+# Fretting (ADR-0196): G3 written at the 15th fret before A3, B3 and C4 in
+# the open position goes to the open G string; the report changes nothing.
+[[case]]
+name = 'edit_writes_a_jump'
+run = '--json edit --out {out}/cli-fretting.elara "add-track electric-guitar" "append-measures 1" "note 0 0 6 15 4" "note 0 0 3 2 4" "note 0 0 2 0 4" "note 0 0 2 1 4"'
+json_has = '{"notes":4}'
+makes = 'cli-fretting.elara'
+
+[[case]]
+name = 'fretting'
+run = '--json fretting {out}/cli-fretting.elara'
+json_has = '{"before":{"shifts":1,"frets":10,"stretches":0},"after":{"shifts":0,"frets":0,"stretches":0},"moves":[{"track":0,"staff":0,"measure":0,"voice":0,"beat":0,"note":0,"from":{"string":6,"fret":15},"to":{"string":3,"fret":0}}]}'
+
+[[case]]
+name = 'fretting_text'
+run = 'fretting {out}/cli-fretting.elara'
+stdout = 'hand before: 1 shift over 10 frets, 0 stretches.hand after: 0 shifts over 0 frets, 0 stretches.*1 note\(s\) moved.*track 1 measure 1 voice 1 beat 1: string 6 fret 15 -> string 3 fret 0'
+
+[[case]]
+name = 'fretting_measures'
+run = '--json fretting {out}/cli-fretting.elara --measures 0 1 --track 0'
+json_has = '{"to":{"string":3,"fret":0}}'
+
+[[case]]
+name = 'fretting_rejects_missing_track'
+run = 'fretting {out}/cli-fretting.elara --track 3'
+exit = 2
+stderr = 'no such track'
+
+[[case]]
+name = 'edit_fretting'
+run = '--json edit --in {out}/cli-fretting.elara "fretting measures 0 1 tracks 0"'
+json_has = [
+  '{"undo":{"count":1,"next":"Choose strings and frets"}}',
+  '{"fretting":{"moved":1,"before":{"shifts":1,"frets":10,"stretches":0},"after":{"shifts":0,"frets":0,"stretches":0}}}',
+]
+
+[[case]]
+name = 'edit_fretting_text'
+run = 'edit --in {out}/cli-fretting.elara fretting'
+stdout = 'undo: Choose strings and frets.*fretting: 1 note\(s\) moved; hand before: 1 shift over 10 frets, 0 stretches; after: 0 shifts over 0 frets, 0 stretches'
+
+[[case]]
+name = 'edit_fretting_rejects_word'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fretting bars 0"'
+exit = 2
+stderr = 'fretting: expected measures or tracks: bars'
+
+# Insert mode: a fret typed on the second of two quarters goes on a new beat
+# before it, which the measure's third beat now is.
+[[case]]
+name = 'edit_insert_mode'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4" "note 0 0 5 2 4" "caret 0 0 1" "typing insert" "fret 5"'
+stdout = '"beats":3,"notes":3}.*"caret":{"track":0,"staff":0,"measure":0,"voice":0,"beat":1,.*"undo":{"count":[0-9]+,"next":"Insert note"}.*"typing":"insert","historyBytes"'
+
+[[case]]
+name = 'edit_insert_mode_text'
+run = 'edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 4" "caret 0 0 0" "typing insert" "fret 5" "typing overwrite" "fret 7"'
+stdout = 'undo: Enter note \([0-9]+ step\(s\)\)'
+absent = 'typing: insert'
+
+[[case]]
+name = 'edit_typing_unknown'
+run = 'edit "add-track electric-guitar" "typing sideways"'
+exit = 2
+
+[[case]]
+name = 'edit_save_point_survives_undo_redo'
+run = '--json edit "title Etude" "append-measures 2" save undo redo'
+json_has = [
+  '{"title":"Etude"}',
+  '{"modified":false}',
+]
+
+# Song credits (ADR-0059): each line on its own, as one undo step; a credit
+# with no text clears the line, and one that reads the text already is no edit.
+[[case]]
+name = 'edit_sets_credits'
+run = '--json edit --out {out}/cli-credits.elara "title Etude" "credit subtitle for two guitars" "credit album Studies" "credit words A. Poet" "credit copyright CC0" "credit transcriber Someone" "credit artist The Band" "credit artist" "credit album Studies"'
+json_has = [
+  '{"title":"Etude"}',
+  '{"undo":{"count":8,"next":"Edit song info"}}',
+]
+makes = 'cli-credits.elara'
+
+[[case]]
+name = 'dump_credits'
+run = '--json dump {out}/cli-credits.elara'
+stdout = '"info":{"title":"Etude","subtitle":"for two guitars","album":"Studies","words":"A. Poet","copyright":"CC0","transcriber":"Someone"}'
+
+[[case]]
+name = 'edit_rejects_unknown_credit'
+run = 'edit "credit composer Someone"'
+exit = 2
+stderr = 'credit: title, subtitle, artist, album, words, music, copyright, transcriber or notes, not composer'
+
+# Sections (ADR-0062): named where they start; no name takes one off.
+[[case]]
+name = 'edit_names_sections'
+run = '--json edit --out {out}/cli-sections.elara "add-track electric-guitar" "append-measures 4" "section 0 Intro" "section 2 First chorus" "section 3 Bridge" "section 3"'
+json_has = '{"undo":{"count":6,"next":"Change section"}}'
+makes = 'cli-sections.elara'
+
+[[case]]
+name = 'dump_sections'
+run = '--json dump {out}/cli-sections.elara'
+stdout = '"section":"Intro"},{[^}]*},{[^}]*"section":"First chorus"},{[^}]*}\]'
+
+[[case]]
+name = 'edit_rejects_section_past_the_end'
+run = 'edit "add-track electric-guitar" "append-measures 2" "section 5 Outro"'
+exit = 1
+stderr = 'section: no measure 5'
+
+# A track's name, to the end of the step; undoable as "Rename track".
+[[case]]
+name = 'edit_renames_track'
+run = '--json edit "add-track electric-bass" "rename-track 0 Bass, fingers"'
+json_has = [
+  '{"name":"Bass, fingers"}',
+  '{"next":"Rename track"}',
+]
+
+[[case]]
+name = 'edit_rejects_rename_of_a_missing_track'
+run = 'edit "add-track electric-bass" "rename-track 3 Nobody"'
+exit = 1
+stderr = 'step 2 \(rename-track 3 Nobody\)'
+
+# A track's General MIDI program, the sound it plays with (ADR-0206);
+# undoable as "Change sound". A drum track plays the kit whatever it says.
+[[case]]
+name = 'edit_sets_track_program'
+run = '--json edit "add-track electric-guitar" "add-track drum-kit" "program 0 29"'
+stdout = '"name":"Electric Guitar","kind":"fretted","program":29,"sound":"Overdriven Guitar","mix".*"name":"Drums","kind":"percussion","program":null,"sound":null,.*"next":"Change sound"'
+
+[[case]]
+name = 'edit_rejects_program_on_drums'
+run = 'edit "add-track drum-kit" "program 0 5"'
+exit = 1
+stderr = 'step 2 \(program 0 5\).*plays the kit'
+
+[[case]]
+name = 'edit_rejects_program_out_of_range'
+run = 'edit "add-track electric-guitar" "program 0 128"'
+exit = 1
+stderr = 'step 2 \(program 0 128\).*from 0 to 127'
+
+[[case]]
+name = 'edit_sets_track_mix'
+run = '--json edit "add-track electric-bass" "mix 0 0.5 -0.25 solo"'
+stdout = '"mix":{"volume":0.5,"pan":-0.25,"mute":false,"solo":true}.*"next":"Change mix"'
+
+[[case]]
+name = 'edit_rejects_mix_out_of_range'
+run = 'edit "add-track electric-bass" "mix 0 1.5 0"'
+exit = 1
+stderr = 'Track: volume must be from 0 to 1'
+
+# Volume and pan changing during the song (ADR-0191).
+[[case]]
+name = 'edit_sets_mix_changes'
+run = '--json edit "add-track electric-bass" "append-measures 4" "mix-change 0 2 volume 0.25 at 1/2 gradual" "mix-change 0 3 pan -1"'
+json_has = [
+  '{"mixChanges":2}',
+  '{"undo":{"count":4,"next":"Change mix changes"}}',
+]
+
+[[case]]
+name = 'edit_removes_a_mix_change'
+run = '--json edit "add-track electric-bass" "append-measures 4" "mix-change 0 2 volume 0.25" "mix-change 0 2 pan 0.5" "mix-change 0 2 volume none"'
+json_has = [
+  '{"mixChanges":1}',
+  '{"undo":{"count":5}}',
+]
+
+[[case]]
+name = 'edit_rejects_a_mix_change_outside_the_song'
+run = 'edit "add-track electric-bass" "append-measures 2" "mix-change 0 5 volume 0.5"'
+exit = 1
+stderr = 'no measure 6 for a mix change'
+
+[[case]]
+name = 'edit_rejects_a_mix_change_of_another_kind'
+run = 'edit "add-track electric-bass" "append-measures 2" "mix-change 0 1 reverb 0.5"'
+exit = 2
+stderr = 'not volume, pan or program: reverb'
+
+# A track's sound changing during the song (ADR-0208): a program change is a
+# mix change, played as a point of its own.
+[[case]]
+name = 'edit_sets_a_program_change'
+run = '--json edit --out {out}/cli-program-changes.elara "add-track electric-guitar" "append-measures 2" "note 0 0 1 0 4" "note 0 1 1 0 4" "mix-change 0 1 program 29"'
+json_has = [
+  '{"mixChanges":1}',
+  '{"undo":{"count":5,"next":"Change mix changes"}}',
+]
+makes = 'cli-program-changes.elara'
+
+[[case]]
+name = 'sequence_lists_program_points'
+run = '--json sequence {out}/cli-program-changes.elara'
+json_has = '{"mixPoints":[{"track":0,"parameter":"program","time":2,"value":29}]}'
+
+[[case]]
+name = 'render_draws_a_sound_change'
+run = '--json render {out}/cli-program-changes.elara'
+stdout = '"sound":1[,}]'
+
+[[case]]
+name = 'edit_rejects_a_gradual_program_change'
+run = 'edit "add-track electric-guitar" "append-measures 2" "mix-change 0 1 program 29 gradual"'
+exit = 1
+stderr = 'a program change is a General MIDI program from 0 to 127, at once'
+
+[[case]]
+name = 'edit_rejects_a_program_change_on_drums'
+run = 'edit "add-track drum-kit" "append-measures 2" "mix-change 0 1 program 29"'
+exit = 1
+stderr = 'a drum track plays the kit, not a program'
+
+# Keyboard entry at a caret (ADR-0021).
+[[case]]
+name = 'edit_types_frets_at_the_caret'
+run = '--json edit "add-track electric-guitar" "append-measures 2" "caret 0 0 0 6" "duration 8" "fret 3" right up "fret 2" right "duration 4" "fret 0"'
+json_has = [
+  '{"beats":3,"notes":3}',
+  '{"caret":{"track":0,"staff":0,"measure":0,"voice":0,"beat":2,"string":5,"freeSlot":false},"input":"4","undo":{"count":5,"next":"Enter note"}}',
+]
+
+[[case]]
+name = 'edit_deletes_at_the_caret'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 1" "fret 0" "duration 2" delete delete'
+json_has = [
+  '{"beats":0,"notes":0}',
+  '{"caret":{"track":0,"staff":0,"measure":0,"voice":0,"beat":0,"string":1,"freeSlot":true},"input":"2","undo":{"count":6,"next":"Delete"}}',
+]
+
+# Note names (ADR-0034): each in the octave nearest the previous note, a chord
+# note above the highest, then a semitone down; on tablature the caret moves to
+# the string that reaches the note.
+[[case]]
+name = 'edit_types_note_names'
+run = '--json edit --out {out}/cli-note-names.elara "add-track flute" "append-measures 1" "caret 0 0 0" "pitch C" right "pitch E" "pitch G add" right "pitch A" "shift -1"'
+json_has = '{"caret":{"track":0,"staff":0,"measure":0,"voice":0,"beat":2,"string":1,"freeSlot":false},"input":"4","undo":{"count":7,"next":"Change pitch"}}'
+makes = 'cli-note-names.elara'
+
+[[case]]
+name = 'dump_note_names'
+run = '--json dump {out}/cli-note-names.elara'
+json_has = '{"measures":[[[{"duration":"4","notes":[{"pitch":"C5"}]},{"duration":"4","notes":[{"pitch":"G5"},{"pitch":"E5"}]},{"duration":"4","notes":[{"pitch":"G#5"}]}]]]}'
+
+# Voices: the caret's voice picks where typing goes, the first voice keeps its
+# notes; voices are 1 to 4.
+[[case]]
+name = 'edit_types_in_voice_two'
+run = '--json edit --out {out}/cli-voices.elara "add-track flute" "append-measures 1" "caret 0 0 0" "pitch C" "voice 2" "pitch E"'
+json_has = '{"caret":{"track":0,"staff":0,"measure":0,"voice":1,"beat":0,"string":1,"freeSlot":false}}'
+makes = 'cli-voices.elara'
+
+[[case]]
+name = 'dump_voice_two'
+run = '--json dump {out}/cli-voices.elara'
+json_has = '{"measures":[[[{"duration":"4","notes":[{"pitch":"C5"}]}],[{"duration":"4","notes":[{"pitch":"E5"}]}]]]}'
+
+# The input duration follows the beat the caret moves to, as the app's keys
+# have it (ADR-0127): back on the eighth, typing uses eighths again.
+[[case]]
+name = 'edit_input_follows_the_caret'
+run = 'edit "add-track electric-guitar" "append-measures 1" "duration 8" "fret 3" right "duration 2" "fret 5" left'
+stdout = 'beat 0, string 1; input 8'
+
+[[case]]
+name = 'edit_rejects_voice_five'
+run = 'edit "add-track flute" "append-measures 1" "voice 5"'
+exit = 2
+stderr = 'voice: 1 to 4, not 5'
+
+[[case]]
+name = 'edit_note_name_on_tablature'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 1" "pitch A"'
+json_has = '{"caret":{"track":0,"staff":0,"measure":0,"voice":0,"beat":0,"string":3,"freeSlot":false}}'
+
+[[case]]
+name = 'edit_rejects_note_name_on_drums'
+run = 'edit "add-track drum-kit" "append-measures 1" "pitch C"'
+exit = 1
+stderr = 'refused: no-note-names'
+
+[[case]]
+name = 'edit_rejects_unknown_note_name'
+run = 'edit "add-track flute" "append-measures 1" "pitch H"'
+exit = 2
+stderr = 'pitch: not a note name \(C to B\): H'
+
+# Drum entry (ADR-0035): a bass drum, a closed hi-hat and a snare on the first
+# beat, the hi-hat toggled off from its lane, then a snare on the second beat.
+[[case]]
+name = 'edit_types_drums'
+run = '--json edit --out {out}/cli-drums.elara "add-track drum-kit" "append-measures 1" "caret 0 0 0" "drum 36" "drum 42" "drum 38" "caret 0 0 0 2" drum right "drum 38"'
+json_has = '{"caret":{"track":0,"staff":0,"measure":0,"voice":0,"beat":1,"string":8,"freeSlot":false}}'
+makes = 'cli-drums.elara'
+
+[[case]]
+name = 'dump_drums'
+run = '--json dump {out}/cli-drums.elara'
+json_has = '{"measures":[[[{"duration":"4","notes":[{"pitch":"D2"},{"pitch":"C2"}]},{"duration":"4","notes":[{"pitch":"D2"}]}]]]}'
+
+[[case]]
+name = 'edit_rejects_drum_on_guitar'
+run = 'edit "add-track electric-guitar" "append-measures 1" drum'
+exit = 1
+stderr = 'refused: needs-drums'
+
+[[case]]
+name = 'edit_rejects_drum_without_lane'
+run = 'edit "add-track drum-kit" "append-measures 1" "drum 56"'
+exit = 1
+stderr = 'drum: no lane for key 56'
+
+# Note effects (ADR-0037): palm mute and let ring on fret 5, let ring off again;
+# a tie on fret 7 after it takes fret 5; a natural harmonic on fret 12.
+[[case]]
+name = 'edit_toggles_effects'
+run = '--json edit --out {out}/cli-effects.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 3" "fret 5" "effect palm-mute" "effect let-ring" "effect let-ring" right "fret 7" "effect tie" right "fret 12" "effect harmonic"'
+json_has = '{"undo":{"count":10,"next":"Change effect"}}'
+makes = 'cli-effects.elara'
+
+[[case]]
+name = 'dump_effects'
+run = '--json dump {out}/cli-effects.elara'
+stdout = '"notes":\[{"pitch":"C4","string":3,"fret":5,"effects":{"palmMute":true}}\]},{"duration":"4","notes":\[{"pitch":"C4","string":3,"fret":5,"effects":{"tiedFromPrevious":true}}\]},{"duration":"4","notes":\[{"pitch":"G4","string":3,"fret":12,"effects":{"harmonic":{"kind":"natural"'
+
+[[case]]
+name = 'edit_rejects_unknown_effect'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 5" "effect wah"'
+exit = 2
+stderr = 'not an effect: wah'
+
+[[case]]
+name = 'edit_rejects_tie_without_note'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 5" "effect tie"'
+exit = 1
+stderr = 'refused: no-note-to-tie'
+
+# Bends of any form (ADR-0055): a half-step bend and release on fret 7, then a
+# pre-bend of a step and a half on fret 9, taken off and put back by undo.
+[[case]]
+name = 'edit_sets_bend'
+run = '--json edit --out {out}/cli-bends.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 3" "fret 7" "bend release 100" right "fret 9" "bend pre-bend 300" "bend none" undo'
+json_has = '{"undo":{"count":6,"next":"Change bend"}}'
+makes = 'cli-bends.elara'
+
+[[case]]
+name = 'dump_bends'
+run = '--json dump {out}/cli-bends.elara'
+stdout = '"fret":7,"effects":{"bend":\[\[0,0\],\[33,100\],\[66,100\],\[100,0\]\]}}\]},{"duration":"4","notes":\[{"pitch":"[A-G][#b]?[0-9]","string":3,"fret":9,"effects":{"bend":\[\[0,300\],\[100,300\]\]}}'
+
+[[case]]
+name = 'edit_rejects_unknown_bend'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 5" "bend wobble"'
+exit = 2
+stderr = 'not a bend form: wobble'
+
+[[case]]
+name = 'edit_rejects_flat_bend'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 5" "bend bend 0"'
+exit = 1
+stderr = 'bendCurve: the bend must go up by 1 to 2400 cents'
+
+# Beat effects (ADR-0056): a chord strummed down, then fret 9 tremolo-picked
+# at sixteenths with an up stroke; the strum taken off and put back by undo.
+[[case]]
+name = 'edit_sets_beat_effects'
+run = '--json edit --out {out}/cli-beat-effects.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 2" "fret 5" "caret 0 0 0 3" "fret 7" "strum down" right "fret 9" "tremolo 16" "pick up" "caret 0 0 0 2" "strum none" undo'
+json_has = '{"undo":{"count":8,"next":"Change beat effects"}}'
+makes = 'cli-beat-effects.elara'
+
+[[case]]
+name = 'dump_beat_effects'
+run = '--json dump {out}/cli-beat-effects.elara'
+stdout = '"effects":{"strum":"down"}},{"duration":"4","notes":\[{"pitch":"[A-G][#b]?[0-9]","string":3,"fret":9}\],"effects":{"pickStroke":"up","tremoloPicking":"16"}}'
+
+[[case]]
+name = 'edit_rejects_unknown_strum'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 5" "strum sideways"'
+exit = 2
+stderr = 'strum: down, up or none, not sideways'
+
+[[case]]
+name = 'edit_rejects_unknown_tremolo'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 5" "tremolo 12"'
+exit = 2
+stderr = 'tremolo: 8, 16, 32 or none, not 12'
+
+# Whammy bar and bass techniques (ADR-0060): fret 5 dips 300 cents and is
+# slapped; fret 7 pulls up 100 cents and returns, and is popped, and taking the
+# pop off is undone.
+[[case]]
+name = 'edit_sets_whammy_and_bass'
+run = '--json edit --out {out}/cli-whammy.elara "add-track electric-bass" "append-measures 1" "fret 5" "whammy dip -300" "bass slap" right "fret 7" "whammy dive" "bass pop" "whammy return 100" "bass none" undo'
+json_has = '{"undo":{"count":9,"next":"Change beat effects"}}'
+makes = 'cli-whammy.elara'
+
+[[case]]
+name = 'dump_whammy_and_bass'
+run = '--json dump {out}/cli-whammy.elara'
+stdout = '"fret":5}\],"effects":{"whammyBar":\[\[0,0\],\[33,-300\],\[66,-300\],\[100,0\]\],"bassTechnique":"slap"}}.*"fret":7}\],"effects":{"whammyBar":\[\[0,100\],\[50,100\],\[100,0\]\],"bassTechnique":"pop"}}'
+
+[[case]]
+name = 'edit_rejects_unknown_whammy'
+run = 'edit "add-track electric-bass" "append-measures 1" "fret 5" "whammy wobble"'
+exit = 2
+stderr = 'not a whammy-bar form: wobble'
+
+[[case]]
+name = 'edit_rejects_whammy_of_nothing'
+run = 'edit "add-track electric-bass" "append-measures 1" "fret 5" "whammy dive 0"'
+exit = 1
+stderr = 'whammyCurve: the bar must go 1 to 2400 cents down or up'
+
+[[case]]
+name = 'edit_rejects_unknown_bass_technique'
+run = 'edit "add-track electric-bass" "append-measures 1" "fret 5" "bass thumb"'
+exit = 2
+stderr = 'bass: none, tap, slap, pop, not thumb'
+
+# Hairpins at the caret (ADR-0078): the first two beats get a crescendo, the
+# third a diminuendo that undo takes back.
+[[case]]
+name = 'edit_sets_hairpins'
+run = '--json edit --out {out}/cli-hairpins.elara "add-track piano" "append-measures 1" "pitch C" "hairpin crescendo" right "pitch D" "hairpin crescendo" right "pitch E" "hairpin diminuendo" "hairpin none" undo'
+stdout = '"undo":{"count":[0-9]+,"next":"Change beat effects"}'
+makes = 'cli-hairpins.elara'
+
+[[case]]
+name = 'dump_hairpins'
+run = '--json dump {out}/cli-hairpins.elara'
+stdout = '"C5"}],"effects":{"hairpin":"crescendo"}}.*"D5"}],"effects":{"hairpin":"crescendo"}}.*"E5"}],"effects":{"hairpin":"diminuendo"}}'
+
+# Chord symbols typed at the caret (ADR-0080): two frets make the diagram of
+# Em; G7 over a single note has none, and goes again.
+[[case]]
+name = 'edit_names_chords'
+run = '--json edit --out {out}/cli-chords.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" "caret 0 0 0 4" "fret 2" "chord Em" right "fret 3" "chord G7" "chord none"'
+stdout = '"undo":{"count":[0-9]+,"next":"Remove chord symbol"}'
+makes = 'cli-chords.elara'
+
+[[case]]
+name = 'dump_chords'
+run = '--json dump {out}/cli-chords.elara'
+json_has = '{"chord":{"name":"Em","diagram":{"firstFret":1,"frets":[-1,-1,-1,2,2,-1]}}}'
+absent = 'G7'
+
+# Transposing moves chord symbols with the notes (ADR-0080): Em/B up a whole
+# tone in C major is F#m/C#, its diagram two frets higher.
+[[case]]
+name = 'edit_transposes_chords'
+run = '--json edit --out {out}/cli-chords-up.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" "caret 0 0 0 4" "fret 2" "chord Em/B" "transpose 2"'
+stdout = '"undo":{"count":[0-9]+,"next":"Transpose"}'
+makes = 'cli-chords-up.elara'
+
+[[case]]
+name = 'dump_transposed_chords'
+run = '--json dump {out}/cli-chords-up.elara'
+json_has = '{"chord":{"name":"F#m/C#","diagram":{"firstFret":1,"frets":[-1,-1,-1,4,4,-1]}}}'
+
+# Beat text typed at the caret (ADR-0081): words with spaces over a note; a
+# second text over the next beat goes again.
+[[case]]
+name = 'edit_writes_text'
+run = '--json edit --out {out}/cli-text.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" "text let it ring" right "fret 3" "text solo" "text none"'
+stdout = '"undo":{"count":[0-9]+,"next":"Remove beat text"}'
+makes = 'cli-text.elara'
+
+[[case]]
+name = 'dump_text'
+run = '--json dump {out}/cli-text.elara'
+json_has = '{"text":"let it ring"}'
+absent = 'solo'
+
+# Lyrics typed as text (ADR-0084): a word over two notes with a blank note
+# before it and the last syllable held, a second verse one syllable too long;
+# then both verses taken away.
+[[case]]
+name = 'edit_types_lyrics'
+run = '--json edit --out {out}/cli-lyrics.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" right "fret 3" right "fret 5" right "fret 7" "lyrics 0 0 Sing  a-long_" "lyrics 1 0 oh oh oh oh oh"'
+stderr = 'lyrics: 1 syllable.s. after the last note dropped'
+makes = 'cli-lyrics.elara'
+
+[[case]]
+name = 'dump_lyrics'
+run = '--json dump {out}/cli-lyrics.elara'
+json_has = [
+  '{"lyrics":["Sing","oh"]}',
+  '{"lyrics":["","oh"]}',
+  '{"lyrics":["a-","oh"]}',
+  '{"lyrics":["long_","oh"]}',
+]
+
+[[case]]
+name = 'edit_removes_lyrics'
+run = '--json edit --in {out}/cli-lyrics.elara "lyrics 0 none" "lyrics 1 none"'
+json_has = '{"undo":{"count":2,"next":"Remove lyrics"}}'
+
+# Grace notes typed at the caret (ADR-0079): two on the 7th fret of the G
+# string, then one on the next note taken off again.
+[[case]]
+name = 'edit_adds_grace_notes'
+run = '--json edit --out {out}/cli-graces.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 3" "fret 7" "grace -2" "grace -1 16 on" right "fret 5" "grace 2" "grace none"'
+stdout = '"undo":{"count":[0-9]+,"next":"Remove grace notes"}'
+makes = 'cli-graces.elara'
+
+[[case]]
+name = 'dump_grace_notes'
+run = '--json dump {out}/cli-graces.elara'
+stdout = '"graces":\[{"duration":"8","notes":\[{[^}]*"string":3,"fret":5}\]},{"duration":"16","notes":\[{[^}]*"string":3,"fret":6}\],"onBeat":true}\]'
+
+[[case]]
+name = 'edit_rejects_grace_off_the_neck'
+run = 'edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 3" "fret 1" "grace -2"'
+exit = 1
+stderr = 'refused: off-the-neck'
+
+# A note moved to another string keeps its pitch, and the caret follows it;
+# the top string has no string above it.
+[[case]]
+name = 'edit_moves_to_string'
+run = '--json edit --out {out}/cli-move-to-string.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 7" "string up"'
+stdout = '"string":4,"freeSlot":false},"input":"4","undo":{"count":[0-9]+,"next":"Change string"}'
+makes = 'cli-move-to-string.elara'
+
+[[case]]
+name = 'dump_moved_to_string'
+run = '--json dump {out}/cli-move-to-string.elara'
+json_has = '{"notes":[{"pitch":"E3","string":4,"fret":2}]}'
+
+[[case]]
+name = 'edit_string_refused'
+run = 'edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 1" "fret 0" "string up"'
+exit = 1
+stderr = 'refused: no-string'
+
+[[case]]
+name = 'edit_string_rejects_word'
+run = 'edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 1" "fret 0" "string sideways"'
+exit = 2
+
+[[case]]
+name = 'edit_rejects_unknown_hairpin'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "hairpin swell"'
+exit = 2
+stderr = 'hairpin: none, crescendo, diminuendo, not swell'
+
+# Fermatas at the caret (ADR-0085): a long one on the C, a short one on a rest,
+# and a normal one on the E that undo takes back. The measure lasts 1.25 s
+# longer: the C three times as long, the rest half as long again.
+[[case]]
+name = 'edit_sets_fermatas'
+run = '--json edit --out {out}/cli-fermatas.elara "add-track piano" "append-measures 1" "pitch C" "fermata long" right insert-rest "fermata short" right "pitch E" "fermata normal" undo'
+json_has = '{"redo":{"count":1,"next":"Change beat effects"}}'
+makes = 'cli-fermatas.elara'
+
+[[case]]
+name = 'dump_fermatas'
+run = '--json dump {out}/cli-fermatas.elara'
+stdout = '"C5"}],"effects":{"fermata":"long"}}.*{"duration":"4","effects":{"fermata":"short"}}.*"E5"}]}.*"durationSeconds":3\.25,'
+
+# Octave lines at the caret (ADR-0089): 8va on the C, 15mb on the D, 8vb on a
+# rest, and 15ma on the E that undo takes back. Each is drawn as a mark, its
+# dashes and a hook.
+[[case]]
+name = 'edit_sets_ottavas'
+run = '--json edit --out {out}/cli-ottavas.elara "add-track piano" "append-measures 1" "pitch C" "ottava 8va" right "pitch D" "ottava 15mb" right insert-rest "ottava 8vb" right "pitch E" "ottava 15ma" undo'
+json_has = '{"redo":{"count":1,"next":"Change beat effects"}}'
+makes = 'cli-ottavas.elara'
+
+[[case]]
+name = 'dump_ottavas'
+run = '--json dump {out}/cli-ottavas.elara'
+stdout = '"C5"}],"effects":{"ottava":"8va"}}.*"D5"}],"effects":{"ottava":"15mb"}}.*{"duration":"4","effects":{"ottava":"8vb"}}.*"E5"}]}'
+
+[[case]]
+name = 'render_ottavas'
+run = '--json render {out}/cli-ottavas.elara'
+stdout = '"octaveLine":9[,}]'
+
+[[case]]
+name = 'edit_rejects_unknown_ottava'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "ottava 22ma"'
+exit = 2
+stderr = 'ottava: none, 8va, 8vb, 15ma, 15mb, not 22ma'
+
+# Fingerings at the caret (ADR-0093): a piano's C-E-G fingered 1 3 5, drawn
+# over the notes; a guitar's note fretted with the ring finger and plucked
+# with i, the fingering small left of the notehead and i over it.
+[[case]]
+name = 'edit_sets_fingerings'
+run = '--json edit --out {out}/cli-fingerings.elara "add-track piano" "append-measures 1" "pitch C" "pitch E add" "pitch G add" "fingering 1 3 5"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change fingering"}'
+makes = 'cli-fingerings.elara'
+
+[[case]]
+name = 'dump_fingerings'
+run = '--json dump {out}/cli-fingerings.elara'
+json_has = [
+  '{"fingering":"little"}',
+  '{"fingering":"middle"}',
+  '{"fingering":"thumb"}',
+]
+
+[[case]]
+name = 'render_fingerings'
+run = '--json render {out}/cli-fingerings.elara'
+stdout = '"fingering":3[,}]'
+
+[[case]]
+name = 'edit_sets_plucks'
+run = '--json edit --out {out}/cli-plucks.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 3" "fingering 3" "pluck i"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change plucking finger"}'
+makes = 'cli-plucks.elara'
+
+[[case]]
+name = 'render_plucks'
+run = '--json render {out}/cli-plucks.elara'
+stdout = '"fingering":2[,}]'
+
+[[case]]
+name = 'edit_rejects_a_sixth_finger'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "fingering 6"'
+exit = 2
+stderr = 'not a finger: 6'
+
+[[case]]
+name = 'edit_rejects_pluck_without_strings'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "pluck i"'
+exit = 1
+stderr = 'refused: needs-strings'
+
+# The sustain pedal at the caret (ADR-0092): down on the C, the D and a rest,
+# changed on the E. Drawn as "Ped.", its line broken by the notch, and the hook.
+[[case]]
+name = 'edit_sets_pedals'
+run = '--json edit --out {out}/cli-pedals.elara "add-track piano" "append-measures 1" "pitch C" "pedal down" right "pitch D" "pedal down" right insert-rest "pedal down" right "pitch E" "pedal change"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change beat effects"}'
+makes = 'cli-pedals.elara'
+
+[[case]]
+name = 'dump_pedals'
+run = '--json dump {out}/cli-pedals.elara'
+stdout = '"C5"}],"effects":{"pedal":"down"}}.*"D5"}],"effects":{"pedal":"down"}}.*{"duration":"4","effects":{"pedal":"down"}}.*"E5"}],"effects":{"pedal":"change"}}'
+
+[[case]]
+name = 'render_pedals'
+run = '--json render {out}/cli-pedals.elara'
+stdout = '"pedal":6[,}]'
+
+[[case]]
+name = 'edit_rejects_unknown_pedal'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "pedal half"'
+exit = 2
+stderr = 'pedal: none, down, change, not half'
+
+# Slurs at the caret (ADR-0086): the C slurred to the D, the E's slur undone.
+[[case]]
+name = 'edit_sets_slurs'
+run = '--json edit --out {out}/cli-slurs.elara "add-track piano" "append-measures 1" "pitch C" "slur on" right "pitch D" right "pitch E" "slur on" undo'
+json_has = '{"redo":{"count":1,"next":"Change beat effects"}}'
+makes = 'cli-slurs.elara'
+
+[[case]]
+name = 'dump_slurs'
+run = '--json dump {out}/cli-slurs.elara'
+stdout = '"C5"}\],"effects":{"slur":true}},{"duration":"4","notes":\[{"pitch":"D5"}\]},{"duration":"4","notes":\[{"pitch":"E5"}\]}'
+
+[[case]]
+name = 'edit_rejects_unknown_slur'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "slur maybe"'
+exit = 2
+stderr = 'slur: none, on, not maybe'
+
+# Tenuto at the caret (ADR-0088): on the C, and with a staccato (portato) on
+# the D, which plays three quarters of its length.
+[[case]]
+name = 'edit_toggles_tenuto'
+run = '--json edit --out {out}/cli-tenuto.elara "add-track piano" "append-measures 1" "pitch C" "effect tenuto" right "pitch D" "effect staccato" "effect tenuto"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change effect"}'
+makes = 'cli-tenuto.elara'
+
+[[case]]
+name = 'dump_tenuto'
+run = '--json dump {out}/cli-tenuto.elara'
+stdout = '"C5","effects":{"tenuto":true}}.*"D5","effects":{"staccato":true,"tenuto":true}}'
+
+# Breaks after the caret's beat (ADR-0095): a breath mark after the C, a
+# caesura after the D, both drawn as articulations.
+[[case]]
+name = 'edit_sets_breaths'
+run = '--json edit --out {out}/cli-breaths.elara "add-track flute" "append-measures 1" "pitch C" "breath comma" right "pitch D" "breath caesura"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change beat effects"}'
+makes = 'cli-breaths.elara'
+
+[[case]]
+name = 'dump_breaths'
+run = '--json dump {out}/cli-breaths.elara'
+json_has = [
+  '{"breath":"comma"}',
+  '{"breath":"caesura"}',
+]
+
+[[case]]
+name = 'render_breaths'
+run = '--json render {out}/cli-breaths.elara'
+stdout = '"articulation":2[,}]'
+
+[[case]]
+name = 'edit_rejects_unknown_breath'
+run = 'edit "add-track flute" "append-measures 1" "pitch C" "breath gasp"'
+exit = 2
+stderr = 'breath: none, comma, caesura, not gasp'
+
+# Staccatissimo at the caret (ADR-0094): on the C, and in the place of the
+# staccato on the D.
+[[case]]
+name = 'edit_toggles_staccatissimo'
+run = '--json edit --out {out}/cli-staccatissimo.elara "add-track piano" "append-measures 1" "pitch C" "effect staccatissimo" right "pitch D" "effect staccato" "effect staccatissimo"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change effect"}'
+makes = 'cli-staccatissimo.elara'
+
+[[case]]
+name = 'dump_staccatissimo'
+run = '--json dump {out}/cli-staccatissimo.elara'
+stdout = '"C5","effects":{"staccatissimo":true}}.*"D5","effects":{"staccatissimo":true}}'
+
+# Clef changes at the caret (ADR-0087): a flute down to the bass clef, its
+# first note name then near the bass staff's middle line; a guitar keeps its
+# octave; the tenor clef undone.
+[[case]]
+name = 'edit_changes_clefs'
+run = '--json edit --out {out}/cli-clefs.elara "add-track flute" "add-track electric-guitar" "append-measures 3" "caret 0 1 0" "clef bass" "pitch C" "caret 1 1 0" "clef bass" "caret 1 2 0" "clef tenor" undo'
+json_has = '{"redo":{"count":1,"next":"Change clef"}}'
+makes = 'cli-clefs.elara'
+
+[[case]]
+name = 'dump_clefs'
+run = '--json dump {out}/cli-clefs.elara'
+stdout = '"clef":"treble","clefs":\[{"measure":1,"clef":"bass"}\].*"C3".*"clef":"treble-8vb",.*"clefs":\[{"measure":1,"clef":"bass-8vb"}\]'
+absent = 'tenor'
+
+# Measure repeats at the caret (ADR-0102): measure 1 repeats measure 0,
+# measures 3 and 4 repeat 1 and 2; then the two-measure sign is written out
+# and undone, and measure 0 refuses a sign.
+[[case]]
+name = 'edit_sets_measure_repeats'
+run = '--json edit --out {out}/cli-simile-edit.elara "add-track electric-guitar" "append-measures 5" "fret 3" "caret 0 1 0" "simile 1" "caret 0 2 0" "fret 5" "caret 0 3 0" "simile 2" "simile none" undo "caret 0 0 0" "simile 1"'
+json_has = '{"redo":{"count":1,"next":"Write out measure repeat"}}'
+makes = 'cli-simile-edit.elara'
+
+[[case]]
+name = 'dump_measure_repeats'
+run = '--json dump {out}/cli-simile-edit.elara'
+json_has = '{"repeats":[{"measure":1,"repeat":"one"},{"measure":3,"repeat":"two-first"},{"measure":4,"repeat":"two-second"}]}'
+
+[[case]]
+name = 'sequence_measure_repeats'
+run = 'sequence {out}/cli-simile-edit.elara'
+stdout = '5 measures, 5 notes'
+
+[[case]]
+name = 'edit_rejects_long_measure_repeats'
+run = 'edit "add-track piano" "append-measures 4" "caret 0 3 0" "simile 3"'
+exit = 1
+stderr = 'a measure repeat repeats one or two measures'
+
+[[case]]
+name = 'edit_rejects_percussion_clef'
+run = 'edit "add-track piano" "append-measures 1" "clef percussion"'
+exit = 2
+stderr = 'clef: treble, treble-8vb, bass, bass-8vb, alto, tenor, not percussion'
+
+[[case]]
+name = 'edit_rejects_unknown_fermata'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "fermata endless"'
+exit = 2
+stderr = 'fermata: none, short, normal, long, not endless'
+
+# Kinds of note effects at the caret (ADR-0058): fret 12 gets an artificial
+# harmonic, wide vibrato, a marcato and slides in from below and out downwards;
+# fret 7 a natural harmonic, then a pinch harmonic that undo takes back.
+[[case]]
+name = 'edit_sets_effect_kinds'
+run = '--json edit --out {out}/cli-effect-kinds.elara "add-track electric-guitar" "append-measures 1" "fret 12" "harmonic artificial" "vibrato wide" "accent marcato" "slide-in from-below" "slide-out downwards" right "fret 7" "harmonic natural" "harmonic pinch" undo'
+json_has = '{"undo":{"count":10,"next":"Change harmonic"}}'
+makes = 'cli-effect-kinds.elara'
+
+[[case]]
+name = 'dump_effect_kinds'
+run = '--json dump {out}/cli-effect-kinds.elara'
+json_has = [
+  '{"string":1,"fret":12,"effects":{"harmonic":{"kind":"artificial","fret":12},"slideIn":"from-below","slideOut":"downwards","vibrato":"wide","accent":"marcato"}}',
+  '{"string":1,"fret":7,"effects":{"harmonic":{"kind":"natural","fret":7}}}',
+]
+
+# Trills at the caret (ADR-0090): in D major the E trills with F# by the
+# key, the G down two semitones in sixty-fourths, and the A's trill comes off.
+[[case]]
+name = 'edit_sets_trills'
+run = '--json edit --out {out}/cli-trills.elara "add-track piano" "append-measures 1" "key 0 D major" "pitch E" "trill on" right "pitch G" "trill -2 64" right "pitch A" "trill on 16" "trill none"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change trill"}'
+makes = 'cli-trills.elara'
+
+[[case]]
+name = 'dump_trills'
+run = '--json dump {out}/cli-trills.elara'
+stdout = '"E5","effects":{"trill":{"semitones":2,"speed":"32"}}}.*"G5","effects":{"trill":{"semitones":-2,"speed":"64"}}}.*"A5"}\]'
+
+[[case]]
+name = 'render_trills'
+run = '--json render {out}/cli-trills.elara'
+stdout = '"ornament":[1-9]'
+
+# Mordents and turns at the caret (ADR-0091): a mordent on the E, an upper
+# mordent on the F, and the G's turn changed to an inverted turn.
+[[case]]
+name = 'edit_sets_ornaments'
+run = '--json edit --out {out}/cli-ornaments.elara "add-track piano" "append-measures 1" "pitch E" "ornament mordent" right "pitch F" "ornament upper-mordent" right "pitch G" "ornament turn" "ornament inverted-turn"'
+stdout = '"undo":{"count":[0-9]+,"next":"Change ornament"}'
+makes = 'cli-ornaments.elara'
+
+[[case]]
+name = 'dump_ornaments'
+run = '--json dump {out}/cli-ornaments.elara'
+stdout = '"E5","effects":{"ornament":"mordent"}}.*"F5","effects":{"ornament":"upper-mordent"}}.*"G5","effects":{"ornament":"inverted-turn"}}'
+
+[[case]]
+name = 'render_ornaments'
+run = '--json render {out}/cli-ornaments.elara'
+stdout = '"ornament":3[,}]'
+
+[[case]]
+name = 'edit_rejects_unknown_ornament'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "ornament shake"'
+exit = 2
+stderr = 'ornament: none, mordent, upper-mordent, turn, inverted-turn, not shake'
+
+[[case]]
+name = 'edit_rejects_trill_past_an_octave'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "trill 13"'
+exit = 2
+stderr = 'trill: on, none or 1 to 12 semitones up or down, not 13'
+
+[[case]]
+name = 'edit_rejects_unknown_trill_speed'
+run = 'edit "add-track piano" "append-measures 1" "pitch C" "trill on 128"'
+exit = 2
+stderr = 'trill: 16, 32 or 64, not 128'
+
+[[case]]
+name = 'edit_rejects_unknown_vibrato'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 5" "vibrato huge"'
+exit = 2
+stderr = 'vibrato: none, slight, wide, not huge'
+
+[[case]]
+name = 'edit_rejects_natural_harmonic_off_node'
+run = 'edit "add-track electric-guitar" "append-measures 1" "fret 6" "harmonic natural"'
+exit = 1
+stderr = 'refused: no-natural-harmonic'
+
+# Dynamics at the caret (ADR-0047): f from the second note holds to the end,
+# and a note typed after it is f too.
+[[case]]
+name = 'edit_sets_dynamic'
+run = '--json edit --out {out}/cli-dynamics.elara "add-track flute" "append-measures 1" "pitch C" right "pitch D" right "pitch E" "caret 0 0 1" "dynamic f" "caret 0 0 3" "pitch F"'
+json_has = '{"undo":{"count":7,"next":"Enter note"}}'
+makes = 'cli-dynamics.elara'
+
+[[case]]
+name = 'dump_dynamics'
+run = '--json dump {out}/cli-dynamics.elara'
+stdout = '{"pitch":"C5"}\]},{"duration":"4","notes":\[{"pitch":"D5","effects":{"dynamic":"f"}}\]},{"duration":"4","notes":\[{"pitch":"E5","effects":{"dynamic":"f"}}\]},{"duration":"4","notes":\[{"pitch":"F5","effects":{"dynamic":"f"}}\]}'
+
+[[case]]
+name = 'edit_rejects_unknown_dynamic'
+run = 'edit "add-track flute" "append-measures 1" "pitch C" "dynamic loud"'
+exit = 2
+stderr = 'not a dynamic: loud'
+
+[[case]]
+name = 'edit_rejects_caret_outside_song'
+run = 'edit "add-track electric-guitar" "append-measures 1" "caret 0 3 0"'
+exit = 1
+stderr = 'the song has no such caret position'
+
+[[case]]
+name = 'edit_rejects_fret_without_track'
+run = 'edit "fret 3"'
+exit = 1
+stderr = 'clampCaret: a song without tracks or measures has no caret'
+
+[[case]]
+name = 'edit_rejects_unknown_step'
+run = 'edit "explode 2"'
+exit = 2
+stderr = 'unknown step: explode'
+
+[[case]]
+name = 'edit_rejects_undo_without_history'
+run = 'edit undo'
+exit = 1
+stderr = 'Document: nothing to undo'
+
+# Transposition (ADR-0026): the open high E down a semitone is D#4 on the B
+# string, and the keys follow to B major.
+[[case]]
+name = 'edit_transpose'
+run = '--json edit --out {out}/cli-transposed.elara "add-track electric-guitar" "add-track flute" "add-track drum-kit" "append-measures 2" "note 0 0 1 0 1" "transpose -1"'
+json_has = [
+  '{"measures":[{"time":"4/4","key":"B major"},{"time":"4/4","key":"B major"}]}',
+  '{"undo":{"count":6,"next":"Transpose"}}',
+]
+makes = 'cli-transposed.elara'
+
+[[case]]
+name = 'dump_transposed'
+run = '--json dump {out}/cli-transposed.elara'
+json_has = '{"notes":[{"pitch":"D#4","string":2,"fret":4}]}'
+
+[[case]]
+name = 'edit_transpose_measures_and_tracks'
+run = '--json edit "add-track electric-guitar" "add-track flute" "append-measures 3" "transpose +2 measures 1 1 tracks 0"'
+stdout = '"key":"C major"},{"time":"4/4","key":"C major"},{"time":"4/4","key":"C major"}\].*"undo":{"count":4,"next":"Transpose"}'
+
+[[case]]
+name = 'edit_rejects_unplayable_transpose'
+run = 'edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 0 1" "transpose -1"'
+exit = 1
+stderr = 'measure 1: no free string can play D#2'
+
+# Retuning (ADR-0046): A2 at the fifth fret of the low string moves to the
+# seventh in drop D; with a capo and the frets kept, G2 at the third fret
+# sounds A2.
+[[case]]
+name = 'edit_tuning'
+run = '--json edit --out {out}/cli-retuned.elara "add-track electric-guitar" "append-measures 1" "note 0 0 6 5 1" "tuning 0 guitar-drop-d"'
+json_has = [
+  '{"tuning":"D2 A2 D3 G3 B3 E4","capo":0}',
+  '{"undo":{"count":4,"next":"Change tuning"}}',
+]
+makes = 'cli-retuned.elara'
+
+[[case]]
+name = 'dump_retuned'
+run = '--json dump {out}/cli-retuned.elara'
+json_has = '{"notes":[{"pitch":"A2","string":6,"fret":7}]}'
+
+[[case]]
+name = 'edit_capo_keeping_frets'
+run = '--json edit --out {out}/cli-capo.elara "add-track electric-guitar" "append-measures 1" "note 0 0 6 3 1" "tuning 0 capo 2 frets"'
+json_has = '{"tuning":"E2 A2 D3 G3 B3 E4","capo":2}'
+makes = 'cli-capo.elara'
+
+[[case]]
+name = 'dump_capo'
+run = '--json dump {out}/cli-capo.elara'
+json_has = '{"notes":[{"pitch":"A2","string":6,"fret":3}]}'
+
+[[case]]
+name = 'edit_rejects_unknown_tuning'
+run = 'edit "add-track electric-guitar" "tuning 0 guitar-banjo-x"'
+exit = 2
+stderr = 'not a tuning: guitar-banjo-x'
+
+[[case]]
+name = 'edit_rejects_unplayable_tuning'
+run = 'edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 0 1" "tuning 0 capo 2"'
+exit = 1
+stderr = 'measure 1: no free string can play E2'
+
+# Drawn where it starts: the sixth string's number in a circle and its new note.
+[[case]]
+name = 'render_tuning_change'
+run = '--json render {out}/cli-tuning-change.elara --view both'
+json_has = [
+  '{"parenthesis":0,"tuning":6,"sound":0}',
+  '{"text":"6","role":"tuning","measure":1}',
+  '{"text":"= D","role":"tuning","measure":1}',
+]
+
+[[case]]
+name = 'edit_tuning_change_back'
+run = '--json edit --in {out}/cli-tuning-change.elara "tuning 0 none from 1 frets"'
+json_has = [
+  '{"tuningChanges":[]}',
+  '{"issues":[]}',
+  '{"next":"Change tuning"}',
+]
+
+[[case]]
+name = 'edit_rejects_tuning_change_strings'
+run = 'edit "add-track electric-guitar" "append-measures 2" "tuning 0 bass from 1"'
+exit = 1
+stderr = 'the staff has 6 strings, the tuning 4'
+
+[[case]]
+name = 'edit_rejects_tuning_change_capo'
+run = 'edit "add-track electric-guitar" "append-measures 2" "tuning 0 guitar capo 2 from 1"'
+exit = 2
+stderr = 'a tuning change keeps the capo'
+
+# Signs and jumps (ADR-0049): 0 | 1 segno | 2 to coda | 3 D.S. al Coda | 4 coda | 5,
+# saved, read back and played in order.
+[[case]]
+name = 'edit_jumps'
+run = '--json edit --out {out}/cli-jumps.elara "add-track electric-guitar" "append-measures 6" "sign 1 segno" "sign 2 to-coda" "jump 3 dal-segno al-coda" "sign 4 coda"'
+stdout = '"measures":\[{"time":"4/4","key":"C major"},{[^}]*"signs":\["segno"\]},{[^}]*"signs":\["to-coda"\]},{[^}]*"jump":"dal-segno","jumpThen":"al-coda"},{[^}]*"signs":\["coda"\]},.*"undo":{"count":6,"next":"Change navigation marks"}'
+makes = 'cli-jumps.elara'
+
+[[case]]
+name = 'dump_jumps'
+run = '--json dump {out}/cli-jumps.elara'
+json_has = '{"jump":"dal-segno","jumpThen":"al-coda"}'
+
+[[case]]
+name = 'sequence_jumps'
+run = 'sequence {out}/cli-jumps.elara'
+stdout = 'played measures: 1 2 3 4 2 3 5 6\n'
+
+[[case]]
+name = 'edit_clears_jumps'
+run = '--json edit "add-track electric-guitar" "append-measures 2" "sign 0 segno fine" "jump 1 da-capo" "sign 0 none" "jump 1 none"'
+json_has = [
+  '{"measures":[{"time":"4/4","key":"C major"},{"time":"4/4","key":"C major"}]}',
+  '{"undo":{"count":6}}',
+]
+
+[[case]]
+name = 'edit_rejects_unknown_sign'
+run = 'edit "add-track electric-guitar" "append-measures 1" "sign 0 dolce"'
+exit = 2
+stderr = 'not a sign: dolce'
+
+[[case]]
+name = 'edit_rejects_unknown_jump'
+run = 'edit "add-track electric-guitar" "append-measures 1" "jump 0 da-capo al-segno"'
+exit = 2
+stderr = 'jump: not al-fine, al-coda or al-double-coda: al-segno'
+
+# Tempo changes (ADR-0042): 0 at the song's 120 | 1 from 60 | 2 from 240. Each
+# 4/4 measure of rests lasts 2 s, then 4 s, then 1 s.
+[[case]]
+name = 'edit_tempo'
+run = '--json edit --out {out}/cli-tempo.elara "add-track electric-guitar" "append-measures 3" "tempo-from 1 60" "tempo-from 2 240"'
+stdout = '"measures":\[{"time":"4/4","key":"C major"},{[^}]*"tempo":60},{[^}]*"tempo":240}\],.*"undo":{"count":4,"next":"Change tempo"}'
+makes = 'cli-tempo.elara'
+
+[[case]]
+name = 'sequence_tempo'
+run = 'sequence {out}/cli-tempo.elara'
+stdout = '3 measures, 0 notes, [0-9]+ events in 7\.000 s'
+
+# Gradual tempo changes (ADR-0082): measure 1 speeds up from 60 to measure 2's
+# 120, so it lasts 4 ln 2 s instead of 4 (2 s + 2.773 s + 2 s); drawn as the
+# marks of tempo-from with "accel." and a dashed line after the second.
+[[case]]
+name = 'edit_gradual_tempo'
+run = '--json edit --out {out}/cli-gradual.elara "add-track electric-guitar" "append-measures 4" "tempo-from 1 60" "tempo-gradual 1 on" "tempo-from 3 120"'
+stdout = '{[^}]*"tempo":60,"gradual":true},{[^}]*},{[^}]*"tempo":120}\],.*"undo":{"count":5,"next":"Change tempo"}'
+makes = 'cli-gradual.elara'
+
+[[case]]
+name = 'sequence_gradual_tempo'
+run = 'sequence {out}/cli-gradual.elara'
+stdout = '4 measures, 0 notes, [0-9]+ events in 9\.545 s'
+
+[[case]]
+name = 'render_gradual_tempo'
+run = '--json render {out}/cli-gradual.elara'
+json_has = '{"tempo":8}'
+
+# Each text says its face (ADR-0133): the tempo in bold, "accel." in italics.
+[[case]]
+name = 'render_text_faces'
+run = '--json render {out}/cli-gradual.elara'
+stdout = '{"text":"= 60","role":"tempo",[^}]*"face":"bold",[^}]*},{"text":"accel\.","role":"tempo",[^}]*"face":"italic",'
+
+[[case]]
+name = 'edit_rejects_gradual_word'
+run = 'edit "add-track electric-guitar" "append-measures 2" "tempo-gradual 1 maybe"'
+exit = 2
+stderr = 'tempo-gradual: on or off, not maybe'
+
+[[case]]
+name = 'edit_clears_tempo'
+run = '--json edit "add-track electric-guitar" "append-measures 2" "tempo-from 1 60" "tempo-from 1 none"'
+json_has = [
+  '{"measures":[{"time":"4/4","key":"C major"},{"time":"4/4","key":"C major"}]}',
+  '{"undo":{"count":4}}',
+]
+
+[[case]]
+name = 'edit_rejects_tempo_out_of_range'
+run = 'edit "add-track electric-guitar" "append-measures 2" "tempo-from 1 5"'
+exit = 2
+stderr = 'tempo-from: 10 to 999 beats per minute, not 5'
+
+# The first measure's tempo is the song's, in the beat it counts in (ADR-0042),
+# as the app's measure popup sets it.
+[[case]]
+name = 'edit_tempo_from_first_measure'
+run = '--json edit "add-track electric-guitar" "append-measures 2" "tempo-from 0 90" "tempo-from 0 none"'
+json_has = [
+  '{"title":"","tempo":90}',
+  '{"undo":{"count":3,"next":"Change tempo"}}',
+]
+
+# Triplet feel (ADR-0104): swung eighths from measure 1, straight again in
+# measure 2; at quarter = 120 the second eighth starts after a third of a
+# second, saved, read back and played.
+[[case]]
+name = 'edit_sets_triplet_feel'
+run = '--json edit --out {out}/cli-feel.elara "add-track electric-guitar" "append-measures 2" "note 0 0 1 3 8" "note 0 0 1 5 8" "feel 0 eighth" "feel 1 none"'
+json_has = [
+  '{"measures":[{"time":"4/4","key":"C major","tripletFeel":"eighth"},{"time":"4/4","key":"C major"}]}',
+  '{"undo":{"count":6,"next":"Change triplet feel"}}',
+]
+makes = 'cli-feel.elara'
+
+[[case]]
+name = 'sequence_triplet_feel'
+run = 'sequence {out}/cli-feel.elara --events'
+stdout = ' +0\.000 on   track 0  key  [0-9]+ velocity +[0-9]+\n +0\.333 off  track 0  key  [0-9]+ velocity   0\n +0\.333 on   track 0  key '
+
+[[case]]
+name = 'edit_rejects_unknown_triplet_feel'
+run = 'edit "add-track electric-guitar" "append-measures 1" "feel 0 shuffle"'
+exit = 2
+stderr = 'not a triplet feel: shuffle'
+
+# Repeats and alternate endings (ADR-0016): |: 1 | 2 (1., 2.) :| 3 (3.) | 4, played
+# three times through, saved, read back and played in order.
+[[case]]
+name = 'edit_repeats'
+run = '--json edit --out {out}/cli-repeats.elara "add-track electric-guitar" "append-measures 4" "repeat 0 start" "repeat 1 end 3" "ending 1 1 2" "ending 2 3"'
+stdout = '"measures":\[{[^}]*"repeatStart":true},{[^}]*"repeatTimes":3,"endings":\[1,2\]},{[^}]*"endings":\[3\]},{"time":"4/4","key":"C major"}\],.*"undo":{"count":6,"next":"Change repeats"}'
+makes = 'cli-repeats.elara'
+
+[[case]]
+name = 'dump_repeats'
+run = '--json dump {out}/cli-repeats.elara'
+json_has = '{"repeatTimes":3,"alternateEndings":[1,2]}'
+
+[[case]]
+name = 'sequence_edited_repeats'
+run = 'sequence {out}/cli-repeats.elara'
+stdout = 'played measures: 1 2 1 2 1 3 4\n'
+
+[[case]]
+name = 'edit_clears_repeats'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "repeat 0 start end 2" "ending 0 1" "repeat 0 none" "ending 0 none"'
+json_has = [
+  '{"measures":[{"time":"4/4","key":"C major"}]}',
+  '{"undo":{"count":6}}',
+]
+
+[[case]]
+name = 'edit_rejects_single_repeat'
+run = 'edit "add-track electric-guitar" "append-measures 1" "repeat 0 end 1"'
+exit = 2
+stderr = 'repeat: a section plays 2 to 255 times, not 1'
+
+[[case]]
+name = 'edit_rejects_unknown_repeat'
+run = 'edit "add-track electric-guitar" "append-measures 1" "repeat 0 twice"'
+exit = 2
+stderr = 'not a repeat: twice'
+
+[[case]]
+name = 'edit_rejects_ending_past_eight'
+run = 'edit "add-track electric-guitar" "append-measures 1" "ending 0 9"'
+exit = 2
+stderr = 'ending: times through are 1 to 8, not 9'
+
+[[case]]
+name = 'edit_rejects_ending_zero'
+run = 'edit "add-track electric-guitar" "append-measures 1" "ending 0 0"'
+exit = 2
+stderr = 'ending: times through are 1 to 8, not 0'
+
+# Double barlines (ADR-0103): two set and one taken off again, each one undo
+# step, saved and read back.
+[[case]]
+name = 'edit_sets_double_barlines'
+run = '--json edit --out {out}/cli-double-bars.elara "add-track electric-guitar" "append-measures 3" "barline 1 double" "barline 2 double" "barline 2 single"'
+json_has = [
+  '{"measures":[{"time":"4/4","key":"C major"},{"time":"4/4","key":"C major","doubleBar":true},{"time":"4/4","key":"C major"}]}',
+  '{"undo":{"count":5,"next":"Change barline"}}',
+]
+makes = 'cli-double-bars.elara'
+
+[[case]]
+name = 'dump_double_barlines'
+run = '--json dump {out}/cli-double-bars.elara'
+json_has = '{"doubleBar":true}'
+
+[[case]]
+name = 'edit_rejects_unknown_barline'
+run = 'edit "add-track electric-guitar" "append-measures 1" "barline 0 triple"'
+exit = 2
+stderr = 'barline: expected double or single, not triple'
+
+# Copy and paste (ADR-0027): a measure pasted over the next, and a 3/4 measure
+# pasted into a new measure before the first, bringing its time signature.
+[[case]]
+name = 'edit_copy_paste'
+run = '--json edit "add-track electric-guitar" "append-measures 2" "note 0 0 6 3 1" "copy 0 1" "paste 1"'
+stdout = '"beats":2,"notes":2}\],"measureCount":2,.*"undo":{"count":4,"next":"Paste"}'
+
+[[case]]
+name = 'edit_paste_insert'
+run = '--json edit "add-track electric-guitar" "add-track flute" "append-measures 2" "time 1 3/4" "note 0 1 6 3 2." "copy 1 1 track 0" "paste 0 insert"'
+json_has = [
+  '{"name":"Electric Guitar"}',
+  '{"beats":2,"notes":2}',
+  '{"measureCount":3,"measures":[{"time":"3/4","key":"C major"},{"time":"4/4","key":"C major"},{"time":"3/4","key":"C major"}]}',
+]
+
+[[case]]
+name = 'edit_rejects_paste_without_copy'
+run = 'edit "add-track flute" "append-measures 1" "paste 0"'
+exit = 1
+stderr = 'Paste: nothing to paste'
+
+[[case]]
+name = 'edit_rejects_malformed_copy'
+run = 'edit "add-track flute" "append-measures 1" "copy 0 1 tracks 0"'
+exit = 2
+stderr = 'copy: expected track or from: tracks'
+
+# Measures copied from another song open beside it (ADR-0160): a guitar riff
+# in 3/4 saved here, pasted into new measures of a new song's second track,
+# bringing its time signature.
+[[case]]
+name = 'edit_saves_a_riff'
+run = '--json edit --out {out}/cli-riff.elara "add-track electric-guitar" "append-measures 2" "time 0 3/4" "note 0 0 6 3 2." "note 0 1 5 2 2."'
+stdout = '"beats":2,"notes":2}\],"measureCount":2'
+makes = 'cli-riff.elara'
+
+[[case]]
+name = 'edit_copies_from_another_song'
+run = '--json edit --from {out}/cli-riff.elara "add-track flute" "add-track electric-guitar" "append-measures 1" "copy 0 2 track 0 from 1" "paste 0 track 1 insert"'
+stdout = '"beats":0,"notes":0},{"name":"Electric Guitar",.*"beats":2,"notes":2}\],"measureCount":3,"measures":\[{"time":"3/4","key":"C major"},{"time":"3/4","key":"C major"},{"time":"4/4","key":"C major"}\]'
+
+[[case]]
+name = 'edit_rejects_copy_from_a_song_not_open'
+run = 'edit --from {out}/cli-riff.elara "add-track flute" "append-measures 1" "copy 0 1 from 2"'
+exit = 1
+stderr = 'copy: no song 2 open beside it \(1 with --from\)'
+
+[[case]]
+name = 'edit_rejects_a_song_beside_it_that_does_not_open'
+run = 'edit --from {out}/no-such-riff.elara "add-track flute"'
+exit = 1
+stderr = 'no-such-riff.elara: '
+
+[[case]]
+name = 'edit_rejects_malformed_transpose'
+run = 'edit "add-track flute" "append-measures 1" "transpose 2 bars 1"'
+exit = 2
+stderr = 'transpose: expected measures or tracks: bars'
+
+[[case]]
+name = 'edit_file_and_save'
+run = '--json edit --in {out}/cli-song.elara --out {out}/cli-edited.elara "note 0 0 6 3 4." "fill 0 0" undo redo'
+stdout = '"undo":{"count":2,"next":"Edit measure"},"redo":{"count":0,"next":null},"historyBytes":[0-9]+,"modified":false}'
+makes = 'cli-edited.elara'
+
+# A distortion guitar's track plays the clean test guitar through a drive
+# (ADR-0203), its sound named for both.
+[[case]]
+name = 'sfz_driven_song'
+run = 'edit --out {out}/sfz-driven.elara "add-track distortion-guitar" "append-measures 1" "note 0 0 6 0 2" "note 0 0 6 3 2"'
+makes = 'sfz-driven.elara'
+
+[[case]]
+name = 'render_audio_sfz_driven'
+run = '--json render-audio {out}/sfz-driven.elara --sfz {out}/test-sfz/test-guitar.sfz'
+stdout = '"peak":0\.[0-9]*[1-9][0-9]*,.*"tracks":\[{"track":0,"name":"Distortion Guitar","timbre":"overdrive","sound":"test-guitar \+ distortion"}\]'
+needs = 'cli_sfz'
+
+# Breaks (ADR-0152): the song's on its measures, a track's own on the track.
+# Removing a measure before them moves them with their measures.
+[[case]]
+name = 'edit_breaks'
+run = '--json edit --out {out}/cli-breaks.elara "add-track electric-guitar" "add-track electric-guitar" "append-measures 8" "break 4 system" "break 6 page track 1" "break 5 keep track 1" "remove-measures 1"'
+stdout = '"notes":0},.*"notes":0,"breaks":\[{"measure":4,"break":"keep"},{"measure":5,"break":"page"}\]}\],.*"measures":\[{[^}]*},{[^}]*},{[^}]*},{[^}]*"break":"system"},.*"undo":{"count":7,"next":"Remove measures"}'
+makes = 'cli-breaks.elara'
+
+[[case]]
+name = 'dump_breaks'
+run = '--json dump {out}/cli-breaks.elara'
+stdout = '"layout":\[{"measure":3,"break":"system"}\],"tracks":\[.*"layout":\[{"measure":4,"break":"keep"},{"measure":5,"break":"page"}\],"staves"'
+
+# Removing the measure that holds a break removes it; undo brings it back.
+[[case]]
+name = 'edit_breaks_undo'
+run = '--json edit "add-track electric-guitar" "append-measures 4" "break 2 page" "remove-measures 2" undo'
+stdout = '"measures":\[{[^}]*},{[^}]*},{[^}]*"break":"page"},{[^}]*}\],'
+
+[[case]]
+name = 'edit_breaks_removed'
+run = '--json edit "add-track electric-guitar" "append-measures 4" "break 2 page" "remove-measures 2"'
+stdout = '"measures":\[{[^}]*},{[^}]*},{[^}]*}\],'
+absent = '"break"'
+
+[[case]]
+name = 'edit_rejects_break_word'
+run = 'edit "add-track electric-guitar" "append-measures 2" "break 1 line"'
+exit = 2
+stderr = 'break: auto, system, page or keep, not line'
+
+[[case]]
+name = 'edit_rejects_break_measure'
+run = 'edit "add-track electric-guitar" "append-measures 2" "break 2 system"'
+exit = 1
+stderr = 'break: no measure 2'
+
+# A measure's spacing (ADR-0152): the song's on its measures, a track's own on
+# the track, and "none" back to 100 percent; the file keeps them.
+[[case]]
+name = 'edit_measure_spacing'
+run = '--json edit --out {out}/cli-spacing.elara "add-track electric-guitar" "append-measures 4" "measure-spacing 1 150" "measure-spacing 2 60 track 0" "measure-spacing 3 200" "measure-spacing 3 none"'
+stdout = '"notes":0,"spacing":\[{"measure":2,"spacing":60}\]}\],.*"measures":\[{[^}]*},{[^}]*"spacing":150},{[^}]*},{[^}]*}\],.*"undo":{"count":6,"next":"Change measure spacing"}'
+absent = '"spacing":200'
+makes = 'cli-spacing.elara'
+
+[[case]]
+name = 'dump_measure_spacing'
+run = '--json dump {out}/cli-spacing.elara'
+stdout = '"layout":\[{"measure":1,"spacing":150}\],"tracks":\[.*"layout":\[{"measure":2,"spacing":60}\]'
+
+[[case]]
+name = 'edit_rejects_measure_spacing'
+run = 'edit "add-track electric-guitar" "append-measures 2" "measure-spacing 1 300"'
+exit = 1
+stderr = 'measure-spacing: 50 to 200 percent, not 300'
+
+# Clearing the layout adjustments of a range (ADR-0152), which edit counts:
+# room before a beat of measure 0, the track's spacing of measure 1 and its
+# break at 2; measure 3 keeps its spacing, outside the range.
+[[case]]
+name = 'edit_reset_layout'
+run = '--json edit "add-track electric-guitar" "append-measures 4" "caret 0 0 0 5" "fret 2" "room 1" "measure-spacing 1 150 track 0" "measure-spacing 3 80 track 0" "break 2 system track 0" "reset-layout 0 2 all track 0"'
+json_has = [
+  '{"spacing":[{"measure":3,"spacing":80}]}',
+  '{"next":"Clear layout adjustments"}',
+  '{"cleared":{"room":1,"spacing":1,"breaks":1}}',
+]
+absent = '"breaks":\['
+
+[[case]]
+name = 'edit_reset_layout_text'
+run = 'edit "add-track electric-guitar" "append-measures 4" "break 2 page" "reset-layout 0 3 breaks"'
+stdout = 'cleared: room before 0 beat\(s\), the spacing of 0 measure\(s\), 1 break\(s\)'
+
+[[case]]
+name = 'edit_rejects_reset_layout'
+run = 'edit "add-track electric-guitar" "append-measures 2" "reset-layout 0 1 notes"'
+exit = 2
+stderr = 'reset-layout: room, spacing, breaks or all, not notes'
+
+# Looser measures take fewer to a system: of 16 empty measures the first
+# system holds 11, and 10 once the first four are at 200 percent in the
+# track's layouts, which a track shown alone reads.
+[[case]]
+name = 'edit_loose_measures'
+run = '--json edit --out {out}/cli-loose.elara "add-track electric-guitar" "append-measures 16" "measure-spacing 0 200 track 0" "measure-spacing 1 200 track 0" "measure-spacing 2 200 track 0" "measure-spacing 3 200 track 0"'
+makes = 'cli-loose.elara'
+
+[[case]]
+name = 'render_measure_spacing'
+run = '--json render {out}/cli-loose.elara --track 0 --layout page'
+stdout = '"systems":\[{"firstMeasure":0,"measureCount":10,'
+
+# Locking (ADR-0152) keeps each system where it is as breaks: a system break at
+# its first measure, a keep at the others, measure 0 left alone; one undo step.
+# A fret entered afterwards fits, and the systems stay where they were.
+[[case]]
+name = 'edit_lock_breaks'
+run = '--json edit --out {out}/cli-locked.elara "add-track electric-guitar" "append-measures 23" lock-breaks "caret 0 9 0 5" "fret 3"'
+stdout = '"measures":\[{[^}]*},{[^}]*"break":"keep"},.*"break":"system"}.*"undo":{"count":4,"next":"Enter note"}'
+absent = '"measures":\[{[^}]*"break"'
+makes = 'cli-locked.elara'
+
+[[case]]
+name = 'render_locked'
+run = '--json render {out}/cli-locked.elara --layout page --issues'
+json_has = '{"issues":[]}'
+absent = 'keepBroken'
+
+[[case]]
+name = 'edit_lock_breaks_undo'
+run = '--json edit "add-track electric-guitar" "append-measures 7" lock-breaks undo'
+json_has = '{"undo":{"count":2,"next":"Insert measures"}}'
+absent = '"break"'
+
+# A range of a track: the track's own breaks, measures 2 to 5 only.
+[[case]]
+name = 'edit_lock_breaks_track'
+run = '--json edit "add-track electric-guitar" "append-measures 7" "lock-breaks 2 5 track 0"'
+stdout = '"breaks":\[{"measure":2,"break":"[a-z]+"},{"measure":3,"break":"[a-z]+"},{"measure":4,"break":"[a-z]+"},{"measure":5,"break":"[a-z]+"}\]}'
+
+# Unlocking takes system breaks and keeps back to auto; a page break stays.
+[[case]]
+name = 'edit_unlock_breaks'
+run = '--json edit "add-track electric-guitar" "append-measures 7" lock-breaks "break 3 page" unlock-breaks'
+stdout = '"measures":\[{[^}]*},{[^}]*},{[^}]*},{[^}]*"break":"page"}.*"next":"Unlock system breaks"}'
+absent = '"break":"(system|keep)"'
+
+[[case]]
+name = 'edit_rejects_lock_range'
+run = 'edit "add-track electric-guitar" "append-measures 3" "lock-breaks 2 9"'
+exit = 1
+stderr = 'lock-breaks: no measures 2 to 9'
+
+[[case]]
+name = 'edit_rejects_lock_word'
+run = 'edit "add-track electric-guitar" "append-measures 3" "unlock-breaks 1 2 tracks 0"'
+exit = 2
+stderr = 'unlock-breaks: expected track: tracks'
+
+# Layout settings (ADR-0153): the song's paper, staff space and margin lay out
+# its pages; render's own options win over them.
+[[case]]
+name = 'edit_layout_settings'
+run = '--json edit --out {out}/cli-settings.elara "add-track electric-guitar" "append-measures 8" "layout-settings paper letter" "layout-settings staff-space 2" "layout-settings margin 20" "layout-settings density 120" "layout-settings density 120"'
+json_has = '{"undo":{"count":6,"next":"Change layout settings"}}'
+makes = 'cli-settings.elara'
+
+[[case]]
+name = 'render_layout_settings'
+run = '--json render --layout page {out}/cli-settings.elara'
+stdout = '"pages":\[{"width":107\.95,"top":0,"bottom":139\.7,.*"systems":\[{"firstMeasure":0,"measureCount":[0-9]+,"x":10,'
+
+[[case]]
+name = 'render_options_over_settings'
+run = '--json render --layout page --staff-space 1.75 --paper a4 {out}/cli-settings.elara'
+stdout = '"pages":\[{"width":120,"top":0,"bottom":169\.71[0-9]*,.*"systems":\[{"firstMeasure":0,"measureCount":[0-9]+,"x":11\.428'
+
+[[case]]
+name = 'dump_layout_settings'
+run = '--json dump {out}/cli-settings.elara'
+stdout = '"layoutSettings":{"paperWidth":215\.9,"paperHeight":279\.4,"staffSpace":2,"margin":20,"density":120},"measures"'
+
+[[case]]
+name = 'edit_rejects_layout_setting'
+run = 'edit "layout-settings colour blue"'
+exit = 2
+stderr = 'layout-settings: paper, staff-space, margin, density, staff-distance, staff-gap, system-distance, system-gap or last-system-fill, not colour'
+
+[[case]]
+name = 'edit_rejects_layout_density'
+run = 'edit "layout-settings density 200"'
+exit = 1
+stderr = 'the density must be from 70 to 150, not 200'
+
+[[case]]
+name = 'edit_rejects_layout_paper'
+run = 'edit "layout-settings paper 210by297"'
+exit = 2
+stderr = 'paper is a4, letter or <width>x<height>, not 210by297'
+
+# Room before a beat (ADR-0152): set at the caret, saved in staff spaces, and
+# the column of that beat further right.
+[[case]]
+name = 'edit_room'
+run = '--json edit --out {out}/cli-room.elara "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" right "fret 3" right "fret 5" "room 4" "room 1.5"'
+stdout = '"undo":{"count":[0-9]+,"next":"Set room"}'
+makes = 'cli-room.elara'
+
+[[case]]
+name = 'dump_room'
+run = '--json dump {out}/cli-room.elara'
+stdout = '{"duration":"4","room":1\.5,"notes"'
+
+[[case]]
+name = 'edit_room_none'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" "room -0.5" "room none"'
+stdout = '"undo":{"count":[0-9]+,"next":"Remove room"}'
+
+[[case]]
+name = 'edit_rejects_room'
+run = 'edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" "room 1.3"'
+exit = 2
+stderr = 'room: a multiple of 0.25 from -2 to 10, or none, not 1.3'
+
+[[case]]
+name = 'edit_rejects_wide_room'
+run = 'edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0 5" "fret 2" "room 10.25"'
+exit = 2
+stderr = 'room: a multiple of 0.25 from -2 to 10, or none, not 10.25'

@@ -512,7 +512,8 @@ Run it with `python scripts/elara.py cli -- <args>`. Conventions:
 - Arguments, file paths and output are UTF-8 on every platform. On Windows an
   application manifest (`elara-cli.manifest`) makes UTF-8 the process code page,
   so paths such as `canción-曲.gp` reach the commands intact.
-- New features add a subcommand here *and* a CTest in `tests/cli/`.
+- New features add a subcommand here *and* cases in `tests/cli/cases/`: what
+  to run, the exit code and the output it must give, as data (ADR-0213).
 - Subcommands are grouped in `src/*_commands.cpp` (audio, theory); each registers
   itself with a callback that stores its exit code in the shared `Context`.
 - The steps of `edit` are parsed and run in `src/edit_steps.cpp`, the
@@ -527,6 +528,6 @@ Run it with `python scripts/elara.py cli -- <args>`. Conventions:
   name (`off-the-neck`, `needs-strings`, ...); one that nothing at the caret
   takes is a warning on stderr, and the steps go on (ADR-0180).
   `tests/cli/test_edit_steps.cpp` runs steps against a song with Catch2; the
-  `cli.edit_rejects_*` CTests check the message each step fails with.
+  `cli.edit_rejects_*` cases check the message each step fails with.
 
 - **May depend on:** every Elara module except `app`. **Must not include:** Qt.

@@ -1,0 +1,181 @@
+# End-to-end cases of elara-cli: the sequencer: measures in play order, their notes and events.
+# One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+# The sequencer (ADR-0017): measures in play order with their times, notes and
+# note events.
+[[case]]
+name = 'sequence_repeats'
+run = '--json sequence {corpus}/gp/guitar-techniques.gp'
+stdout = '"measures":\[{"measure":0,"start":0,[^}]*},{"measure":1,[^}]*},{"measure":0,[^}]*},{"measure":1,[^}]*},{"measure":0,[^}]*},{"measure":2,[^}]*}\],"noteCount":25,"eventCount":93}'
+
+[[case]]
+name = 'sequence_endings'
+run = 'sequence {corpus}/gp/techniques.gp5'
+stdout = 'played measures: 1 2 3 2 4\n5 measures, 23 notes, 69 events in 13\.950 s'
+
+# Signs and jumps read from Guitar Pro (ADR-0049): D.S. al Coda from a Guitar
+# Pro 5 file, D.S.S. al Double Coda from GPIF.
+[[case]]
+name = 'sequence_dal_segno'
+run = 'sequence {corpus}/gp/dal-segno.gp5'
+stdout = 'played measures: 1 2 3 4 2 3 5 6\n'
+
+[[case]]
+name = 'sequence_double_coda'
+run = 'sequence {corpus}/gp/double-coda.gp'
+stdout = 'played measures: 1 2 3 4 5 3 4 7\n'
+
+# Measure repeats (ADR-0102): Guitar Pro's simile marks are kept, the repeated
+# measures sound (4 + 4 + 4 + 4 + 4 + 4 + 1 notes) and show their signs on the
+# notation and the tablature.
+[[case]]
+name = 'sequence_simile'
+run = 'sequence {corpus}/gp/simile.gp'
+stdout = '7 measures, 25 notes, 50 events in 14\.000 s'
+
+[[case]]
+name = 'import_simile'
+run = '--json import {corpus}/gp/simile.gp'
+json_has = [
+  '{"warnings":[]}',
+  '{"repeats":[{"measure":1,"repeat":"one"},{"measure":4,"repeat":"two-first"},{"measure":5,"repeat":"two-second"}]}',
+]
+
+[[case]]
+name = 'render_simile'
+run = '--json render {corpus}/gp/simile.gp --view both'
+json_has = '{"repeat":4}'
+
+# Articulations (ADR-0022): the palm mute, the natural harmonic that rings
+# until its string is struck again in the next pass, the accented dead note
+# (ff 112 + 16, at most 127) and the staccato note (half of the 0.75 s its
+# grace note leaves it, ADR-0079), softer under its diminuendo (ADR-0078).
+[[case]]
+name = 'sequence_articulations'
+run = '--json sequence {corpus}/gp/guitar-techniques.gp --notes --events'
+stdout = '"start":0,"end":0\.6,"key":40,"velocity":80,"touch":"palm-mute"}.*"start":1\.8,"end":6\.9,"key":73,"velocity":88,"touch":"harmonic"}.*"start":4\.35,"end":5\.1,"key":40,"velocity":127,"touch":"dead"}.*"start":12\.975,"end":13\.35,"key":57,"velocity":76}.*"events":\[{"time":0,"kind":"on","track":0,"key":40,"velocity":80,"touch":"palm-mute"}'
+
+# Bends one after the other on the same string play as written: each note is
+# picked again and bends from its own pitch, the bend and release comes back
+# down, and the pre-bend starts bent. Harmonics with vibrato sound as
+# harmonics and waver, the wide vibrato further.
+[[case]]
+name = 'sequence_reported_losses'
+run = '--json sequence {corpus}/gp/reported-losses.gp --events'
+stdout = '"events":\[{"time":0,"kind":"on","track":0,"key":62,[^}]*},{"time":0,"kind":"pitch","track":0,"key":62,"cents":200,"glide":0\.6667},.*{"time":0\.6667,"kind":"on","track":0,"key":62,[^}]*},{"time":0\.6667,"kind":"pitch","track":0,"key":62,"cents":200,"glide":0\.6667},.*{"time":1\.3333,"kind":"on","track":0,"key":62,.*{"time":1\.7333,"kind":"pitch","track":0,"key":62,"cents":0,.*{"time":2,"kind":"on","track":0,"key":62,[^}]*},{"time":2,"kind":"pitch","track":0,"key":62,"cents":200,"glide":0},.*"touch":"harmonic"},{"time":2\.6667,"kind":"pitch","track":0,"key":76,"cents":20,.*"touch":"harmonic"},{"time":4,"kind":"pitch","track":0,"key":76,"cents":50,'
+
+# Pitch articulations (ADR-0023): the hammer-on in the triplet is not struck
+# but joins the voice of the note before it a whole tone up (ADR-0070), and
+# the shift slide goes up to the next note over the last half of the staccato
+# note its grace note shortened (ADR-0079).
+[[case]]
+name = 'sequence_pitch'
+run = '--json sequence {corpus}/gp/guitar-techniques.gp --notes --events'
+stdout = '"start":0\.8,"end":1,"key":49,"velocity":80,"struck":false}.*{"time":0\.8,"kind":"legato","track":0,"key":47,"cents":200,"velocity":80},{"time":1,"kind":"off","track":0,"key":47,"velocity":0}.*{"time":13\.1625,"kind":"pitch","track":0,"key":57,"cents":200,"glide":0\.1875}'
+
+# Strums and tremolo picking (ADR-0025): the upstroke strikes the chord from
+# its highest string, 0.01 s apart; the tremolo-picked quarter is struck every
+# sixteenth, and its last attack picks up its slide out where the attack
+# before it got to.
+[[case]]
+name = 'sequence_strums'
+run = 'sequence {corpus}/gp/techniques.gp5 --events'
+stdout = ' +10\.950 on   track 0  key  68 velocity  96\n +10\.960 on   track 0  key  64 velocity  96\n +10\.970 on   track 0  key  59 velocity  96\n.*\n +12\.637 off  track 0  key  71 velocity   0\n +12\.637 on   track 0  key  71 velocity  96\n.*\n +13\.012 pitch  track 0  key  71 cents   -31 glide 0\.000\n'
+
+[[case]]
+name = 'render_audio_touches'
+run = 'render-audio {corpus}/gp/guitar-techniques.gp --tail 0 --events'
+stdout = '\n +0 on   track 0  key  40 velocity  80  palm-mute\n.* on   track 0  key  73 velocity  88  harmonic\n.* on   track 0  key  40 velocity 127  dead\n'
+
+# Hairpins ramp the velocity (ADR-0078): the crescendo of bar 1 leads from mf
+# (80) to the forte of bar 2 (96), so its second quarter is struck halfway at
+# 88; the diminuendo of bar 3 has no softer dynamic after it and falls one step
+# (16), so its eighth, three quarters of the way, is struck at 68.
+[[case]]
+name = 'sequence_hairpins'
+run = '--json sequence {corpus}/gp/guitar-techniques.gp --notes'
+stdout = '"start":1.2,"end":1.8,"key":59,"velocity":80},{[^}]*"start":1.8,"end":6.9,"key":73,"velocity":88,.*"pass":5,[^}]*"start":12.6,[^}]*"velocity":80}.*"pass":5,[^}]*"start":13.725,"end":14.1,"key":59,"velocity":68}'
+
+# Grace notes (ADR-0079): the thirty-second before the last beat of the Guitar
+# Pro 3 melody cuts the eighth before it short and the beat's open E is
+# hammered on from it; the eighth grace before the first beat of the last
+# measure of guitar-techniques.gp borrows no time from the measure before and
+# delays its beat.
+[[case]]
+name = 'sequence_grace_before_beat'
+run = '--json sequence {corpus}/gp/melody.gp3 --notes'
+stdout = '"start":4\.4,"end":4\.7,"key":45,"velocity":96},{[^}]*"start":4\.7,"end":4\.8,"key":43,"velocity":96},{[^}]*"start":4\.8,"end":5\.6,"key":40,"velocity":96,"struck":false}'
+
+[[case]]
+name = 'sequence_grace_on_measure_start'
+run = '--json sequence {corpus}/gp/guitar-techniques.gp --notes'
+stdout = '"pass":5,"measure":2,"beat":0,"grace":0,"note":0,"string":4,"start":12\.6,"end":12\.975,"key":59,"velocity":80},{[^}]*"pass":5,"measure":2,"beat":0,"note":0,"string":4,"start":12\.975,"end":13\.35,"key":57,'
+
+# Each played note knows where it is written (ADR-0211): the palm-muted E on
+# the sixth string, struck in the first and the third pass of measure 1; the
+# hammer-on of the third beat, played without a new attack, at its own place
+# on the fifth string; a simile measure plays the notes of the measure it
+# repeats, which is where they are written.
+[[case]]
+name = 'sequence_written_places'
+run = '--json sequence {corpus}/gp/guitar-techniques.gp --notes'
+stdout = '"notes":\[{"track":0,"staff":0,"voice":0,"pass":0,"measure":0,"beat":0,"note":0,"string":6,"start":0,[^}]*},{[^}]*"pass":0,"measure":0,"beat":1,"note":0,"string":5,[^}]*},{[^}]*"pass":0,"measure":0,"beat":2,"note":0,"string":5,[^}]*"struck":false}.*{"track":0,"staff":0,"voice":0,"pass":2,"measure":0,"beat":0,"note":0,"string":6,"start":5\.1,'
+
+[[case]]
+name = 'sequence_written_places_simile'
+run = 'sequence {corpus}/gp/simile.gp --notes'
+stdout = ' +2\.000 +2\.500  track 0 staff 0 voice 0  measure 1 beat 1 note 1 string 5  key  48 velocity  80\n'
+
+[[case]]
+name = 'sequence_rejects_missing_file'
+run = 'sequence {corpus}/missing.gp'
+exit = 1
+
+# Practice playback (ADR-0024): half speed doubles every time; the metronome
+# clicks every beat of band.gp (two 4/4 measures at quarter = 90) on a fifth
+# track, a high block on each first beat.
+[[case]]
+name = 'sequence_speed'
+run = '--json sequence {corpus}/musicxml/melody.musicxml --speed 50'
+stdout = '"duration":16\.8,"speed":0\.5,"metronome":false,"measures":\[{"measure":0,"start":0,"end":4\.8}'
+
+[[case]]
+name = 'sequence_metronome'
+run = 'sequence {corpus}/gp/band.gp --metronome --events'
+stdout = '112 events in 5\.333 s\nat 100 % speed, metronome on track 4\n.*\n +0\.000 on   track 4  key  76 velocity 100\n.*\n +0\.667 on   track 4  key  77 velocity  80\n.*\n +2\.667 on   track 4  key  76 velocity 100\n'
+
+[[case]]
+name = 'render_audio_metronome'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --metronome --speed 200'
+stdout = '"seconds":4\.2,.*"eventCount":4[0-9],"speed":2,"metronome":true}'
+
+[[case]]
+name = 'sequence_rejects_speed'
+run = 'sequence {corpus}/musicxml/melody.musicxml --speed 300'
+exit = 2
+
+# Count-in and loop (ADR-0024): the count-in is a measure of beats where
+# playback starts (melody.musicxml ends in 3/4 at quarter = 100; band.gp is
+# 4/4 at quarter = 90, here at half speed). A loop must start before it ends,
+# which play checks before it opens a device.
+[[case]]
+name = 'sequence_count_in'
+run = '--json sequence {corpus}/musicxml/melody.musicxml --count-in-at 7'
+stdout = '"metronome":false,"countIn":{"clicks":3,"interval":0.6},"measures":'
+
+[[case]]
+name = 'sequence_count_in_text'
+run = 'sequence {corpus}/gp/band.gp --count-in-at 1 --speed 50'
+stdout = 'at 50 % speed\ncount-in at 1.000 s: 4 clicks 1.333 s apart\n'
+
+[[case]]
+name = 'play_rejects_reversed_loop'
+run = 'play {corpus}/musicxml/melody.musicxml --loop 2 1'
+exit = 2
+stderr = 'error: --loop needs its start before its end'
+
+# The clarinet of band.gp gets louder halfway through measure 2 (ADR-0191).
+[[case]]
+name = 'sequence_lists_mix_points'
+run = '--json sequence {corpus}/gp/band.gp'
+stdout = '"mixPoints":\[{"track":3,"parameter":"volume","time":[0-9.]+,"value":0.8}\]}'

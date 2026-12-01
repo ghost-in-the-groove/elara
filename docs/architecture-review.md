@@ -1,7 +1,10 @@
 # Architecture review: candidates for deepening
 
-- **State:** pending. No candidate has been chosen and no code has changed.
-  The tasks are in `docs/roadmap.md`, Milestone 7, under "Checks before 1.0".
+- **State:** candidate 1 is done (ADR-0213). The others were explored on
+  2026-12-01: each section ends with what the exploration found and when it
+  proposes to take the candidate up, and each is a step of the roadmap task
+  that changes its code (see "What is left to do"). The tasks are in
+  `docs/roadmap.md`, Milestone 7, under "Checks before 1.0".
 - **Date of the review:** 2026-12-01
 - **Scope:** the hot spots of the last 150 commits (the files changed most
   often), read at `main`, commit c4a5b88.
@@ -40,11 +43,22 @@ together.
 
 ## What is left to do
 
-- Choose which candidate to explore.
-- Check its figures again.
-- Walk the chosen candidate's decisions (constraints, the shape of the
-  module, what stays behind the seam, which tests survive) before proposing
-  interfaces.
+- Small, and worth doing whatever is chosen:
+  - the song's tempo set through `changeTempo` at measure 0 in the app and
+    the CLI, with a test of the masked tempo (candidate 6);
+  - characterization tests of the edit steps through `runStep` and
+    `stepForms` (candidate 7);
+  - a test that the PDF export lays out the same pages as the view
+    (candidate 5).
+- Each other candidate when what its section names comes, written in
+  `docs/roadmap.md` as the first step of that task: 3 and 4, folded into one,
+  and 6 with volume and pan in the lower panel (the first task that touches
+  mix changes); 5 with LAYOUT-3; 7 with the chat's tool list built from the
+  steps. 2 has no task: it waits until a measure header attribute is added or
+  QML is to receive named values.
+- Before taking one up: check its figures again and walk its decisions
+  (constraints, the shape of the module, what stays behind the seam, which
+  tests survive) before proposing interfaces.
 
 ## 1. A deep module for the `elara-cli` cases, out of CMake
 
@@ -130,6 +144,21 @@ this proposal.
 **Priority.** Take it early, because it is the file nearly a third of the
 commits touch and every new feature makes it fatter, although it does not
 deepen any production code and may come after a candidate that does.
+
+**Done (2026-12-01, ADR-0213).** The 495 cases that ran `elara-cli`, read a
+file another case wrote or ran `newer_elara.py` are `[[case]]` tables in
+`tests/cli/cases/*.toml`, read by `tests/cli/cli_cases.py`, which writes one
+CTest test per case. `tests/cli/CMakeLists.txt` went from 2817 lines to about
+100 and keeps only what is not a case: the programs that write the test
+instruments, the corpus snapshots, the usage script and the files written when
+CMake configures. Each case was run once before it was converted, and every
+old expression matched its output. 126 expressions became JSON compared field
+by field, and 305 stay expressions (text output, or values that vary). 101
+cases now check their exit code too. Three expressions that CMake had split at
+`;` are whole again: `edit_fretting_text`, `edit_input_follows_the_caret` and
+`render_svg_content`. Left out on purpose: `tests/CMakeLists.txt` (the Catch2
+sources and the `app.smoke` cases listed by hand), and turning the remaining
+expressions into JSON, which can be done case by case.
 
 ## 2. The caret's measure, a module of its own beside `ScoreDocument`
 
@@ -226,6 +255,24 @@ part of it is moving small adapters, but it is cheap and of low risk: the
 seam exists already, with `CaretEditor` as its first adapter, and it stops
 the measured growth of the file changed most.
 
+**Explored (2026-12-01): wait.** ADR-0128's last consequence keeps the
+caret's time signature, key, signs, tempo and section in the document, beside
+the same reader by measure number, so this candidate contradicts it (the
+review said it did not). The growth since ADR-0128 does not come from the
+measure header: 15 properties and 44 invokables came in since then, mostly
+layout adjustments (21), mix and sound (7) and tuning (3), and no commit added
+a header attribute. The "trio" of property, reader and setter does not exist
+as such: QML never calls `navigationAt`, `repeatsAt` or `tripletFeelAt`. A
+header module would be shallow (adapters from `QVariantMap` to core), and its
+interface would save only the 15 `caretMeasure` arguments of `MeasurePopup`.
+Corrected: 194 definitions; the whole family is 47 functions and about 715
+lines (header 265, tuning 79, mix at the caret 111, layout adjustments 260).
+A smaller step ADR-0128 already allows: move the tuning and the mix at the
+caret (9 members) to `CaretEditor`, and give the repeated range guard a
+private helper. Take the header module up, with an ADR replacing ADR-0128's
+last consequence, when a header attribute is added or QML is to receive named
+values; `SymbolCard.qml` would then use the same module, by measure number.
+
 ## 3. A track's mix changes: from a raw vector to a deep module in core
 
 **Strength:** Worth exploring · **Dependencies:** in-process
@@ -316,6 +363,19 @@ as implementation; only what callers see changes.
 the raw vector), but each repetition is short, and importers and exporters
 will still be touched for their formats, so it is best done just before the
 next parameter of mix change is added.
+
+**Explored (2026-12-01), with candidate 4: one candidate, in core, when mix
+changes are next touched.** Candidate 4 folds into this one: the same
+settling rules are applied outside `src/io` too (core's `fitToHeaders` and
+`changeMix`, the app's `withSoundAt`), and notation cannot use io. Corrected:
+outside core, 15 files (36 uses) read the raw list, and the expansion in play
+order is written 3 times; a duplication was missed, the difference of sound
+changes between two versions of a track (`commands.cpp:299-303` and
+`page_layout.cpp:606-630`). See candidate 4 for the settling. Plan:
+characterization snapshots of a MIDI and a MusicXML file with mix changes; a
+reading module in core, the callers moved one by one without changing what
+they do; the three accidental differences decided in an ADR; then the
+settling in core, the importers as adapters.
 
 ## 4. One module to settle imported mix changes
 
@@ -413,6 +473,19 @@ low risk, but whether the differences between formats are deliberate has to
 be decided before, and the rest of the area already has reasonable seams by
 format.
 
+**Explored (2026-12-01): folded into candidate 3.** "The last one at a place
+wins" is written 5 times, not 4 (`guitar_pro_binary.cpp:1025-1033` was
+missed), and the rules really shared come to about 80 to 100 lines: the rest
+of the 265 is each format's translation and ADR-0194's transitions, which stay
+in each importer. Deliberate differences stay there too: Guitar Pro keeps a
+sudden change that repeats the current value (ADR-0194), and what "the start"
+is depends on the format (ADR-0191, ADR-0208). Three look accidental, with no
+ADR or test behind them: MIDI applies "the last wins" after the filter and can
+keep a change equal to the value before it (against ADR-0191); the percussion
+warning has other conditions in MusicXML than in Guitar Pro and MIDI; and
+Guitar Pro 3-5 does not apply ADR-0208's "a program at the very start is the
+instrument's". Only Guitar Pro snapshots hold mix changes.
+
 ## 5. One entry to lay out a view of the song on pages or strips
 
 **Strength:** Worth exploring · **Dependencies:** in-process
@@ -508,6 +581,21 @@ three callers and about fifteen lines at each, and the cli needs to override
 several options, so the leverage is moderate; worth doing when the
 continuous view or the fitting of the staff space is touched again.
 
+**Explored (2026-12-01): as the first commit of LAYOUT-3.** The three copies
+of the recipe are where the review says. It changed in 5 pull requests that
+touched two or three copies at once (#104, #284, #298, #323, #331), and not
+once in the 51 commits after #331. The hard part was made deep in #323
+(`layoutFitted`, `ViewLayout`); what is left is about 70 lines of glue.
+LAYOUT-3 (systems stacked straight into strips) changes exactly the copied
+protocol, so doing this first gives that change locality. The module has to
+widen `ViewLayout` and `layoutFitted`, which keep state for the incremental
+relayout (ADR-0052, ADR-0175), not add a function without state; no ADR
+forbids it, and ADR-0171 makes "fit or not" one of its inputs. Found on the
+way, deduced from the code and not run: `edit lock-breaks` lays out without
+the staff-space fit (`edit_steps.cpp:441-444`), so with many tracks it could
+lock other breaks than the app shows. A test is missing first: the PDF export
+lays out the same pages as the view.
+
 ## 6. One editing interface: the swap commands become implementation
 
 **Strength:** Worth exploring · **Dependencies:** in-process
@@ -596,6 +684,22 @@ CLI without a comparison before), and the change means migrating about 108
 direct constructions in the tests, so it is best done when the next edit
 without a function of its own is touched.
 
+**Explored (2026-12-01): when candidate 3 is decided or the next edit without
+a checked function comes; one fix now.** Of the "eight edits without a checked
+function", two have one that app and CLI skip (`changeCredit`, and
+`changeTempo` at measure 0): the real gaps are 7 (a track's name, sound and
+mix; inserting and removing measures; inserting and removing tracks). A bug,
+deduced from the code and not run: the app's `setTempo` and the CLI's `tempo`
+step build `SetStartTempo` directly, so when measure 0 starts with a tempo
+change that change rules, and the edit is neither heard nor drawn but leaves
+an undo step and the song marked as changed (`add-track electric-guitar`,
+`append-measures 3`, `tempo-from 1 90`, `remove-measures 0`, `tempo 120`
+prints 120 and plays at 90). Smaller: six CLI steps leave an undo step when
+nothing changes (`mix`, `tempo`, `title`, and the measure steps with a count
+of 0), where the app compares first. `SetMeasureHeader` without its checks is
+not reached from the app or the CLI. 103 of the 108 direct constructions are
+in `tests/core`.
+
 ## 7. Each step of `elara-cli edit` declared in one place
 
 **Strength:** Worth exploring · **Dependencies:** in-process
@@ -675,3 +779,16 @@ ADRs only what the code cites and the index were read, not the whole text.
 **Priority.** Not first: the outside interface is deep already and the CLI
 does not repeat the app, so the gain is only locality inside when steps are
 added, with no risk to correctness that would make it urgent.
+
+**Explored (2026-12-01): when the chat panel's `edit` tool starts (#382), not
+now.** Outside, the steps module is already deep. The chat panel would add a
+second adapter (MCP in the app), which makes the seam real, and
+`scripts/verify_architecture.py` forbids the app including `cli`, so the module
+has to move anyway. No bugs: `knownVerb` and the test "the help lists every
+step there is, and only those" guard both directions, and the 6 verbs in the
+table but never compared are the moves of `kMoves`. "Up to 7 places" is the
+most, not the usual: of the 12 commits since #292 that added a verb, 7 touched
+4 places. Corrected: 96 forms of 91 verbs, 101 comparisons in three
+dispatchers (`runEntryStep`, `markStep`, `runParsedStep`), and `StepState` has
+7 fields. To do now: characterization tests through `runStep` and `stepForms`
+(the order of the forms, the three reports and how long each lasts).

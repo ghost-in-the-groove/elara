@@ -1,0 +1,86 @@
+# End-to-end cases of elara-cli: the version, update checks and MIDI pedals.
+# One [[case]] per test; the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+[[case]]
+name = 'version'
+run = 'version'
+stdout = '^elara {version}'
+
+[[case]]
+name = 'version_json'
+run = '--json version'
+stdout = '"version":"{version}","commit":"([0-9a-f]+)?","commitTime":[0-9]+}'
+
+# Whether a newer Elara is out, from GitHub's answers saved in files
+# (ADR-0192): the highest release newer than the build, nothing when the build
+# is as new, and while nothing is released, main's commits since the build.
+[[case]]
+name = 'update_check_release'
+run = '--json update-check --releases {src}/update/releases.json --build-version 0.2.0'
+json_has = '{"asked":["https://api.github.com/repos/ghost-in-the-groove/elara/releases?per_page=30"],"status":"new-release","version":"0.3.0","head":"","changes":0,"summary":"","date":"2026-12-01","page":"https://github.com/ghost-in-the-groove/elara/releases/tag/v0.3.0"}'
+
+[[case]]
+name = 'update_check_release_text'
+run = 'update-check --releases {src}/update/releases.json --build-version 0.2.0'
+stdout = '^Elara 0\.3\.0 is out \(2026-12-01\): https://github\.com/'
+
+[[case]]
+name = 'update_check_up_to_date'
+run = '--json update-check --releases {src}/update/releases.json --build-version 0.3.0'
+json_has = '{"status":"up-to-date","version":""}'
+
+[[case]]
+name = 'update_check_main'
+run = '''--json update-check --releases {src}/update/no-releases.json --main {src}/update/main.json --main-link '<https://api.github.com/repositories/1/commits?sha=main&per_page=1&page=12>; rel="last"' --build-version 0.1.0 --build-commit 1111111111111111111111111111111111111111 --build-time 1795166130'''
+stdout = '''/elara/commits\?sha=main&per_page=1&since=2026-11-20T09:15:31Z"\],"status":"new-on-main","version":"","head":"2+","changes":12,"summary":"Draw the staves' lines dimmer on the dark page","date":"2026-11-28","page":"https://github\.com/ghost-in-the-groove/elara/compare/1+\.\.\.2+","download":"https://github\.com/ghost-in-the-groove/elara/actions/workflows/package\.yml\?query=branch%3Amain"}'''
+
+[[case]]
+name = 'update_check_needs_main'
+run = 'update-check --releases {src}/update/no-releases.json --build-commit 1111111111111111111111111111111111111111 --build-time 1795166130'
+exit = 2
+stderr = '''error: the check needs main's commits since this build \(--main\)'''
+
+[[case]]
+name = 'update_check_rate_limited'
+run = 'update-check --releases {src}/update/rate-limited.json'
+exit = 1
+stderr = 'error: GitHub answered: API rate limit exceeded'
+
+# Foot pedals through MIDI (ADR-0199). CI has no MIDI input: the list may be
+# empty, and listening to an input that is not there says so. On Linux without
+# a sequencer device ALSA writes its own complaint before the list.
+[[case]]
+name = 'midi_inputs'
+run = '--json midi-inputs'
+stdout = '{"inputs":\[(\]|{"name":)'
+
+[[case]]
+name = 'pedal_listen_to_no_input'
+run = 'pedal --listen 0.1 --input no-such-input'
+exit = 1
+stderr = 'error: no MIDI input no-such-input'
+
+# A sustain pedal pressed, held, let go and pressed again plays and pauses
+# twice; a note starts the next page; a release and an unbound controller ask
+# for nothing.
+[[case]]
+name = 'pedal_messages'
+run = '--json pedal --map "play-pause=cc 64 ch 1" --map "next-page=note 60 ch 1" --messages "B0 40 7F" "B0 40 7F" "B0 40 00" "B0 40 7F" "90 3C 40" "B0 01 7F"'
+json = '{"messages":[{"message":"B0 40 7F","trigger":"cc 64 ch 1","action":"play-pause"},{"message":"B0 40 7F","trigger":"cc 64 ch 1"},{"message":"B0 40 00"},{"message":"B0 40 7F","trigger":"cc 64 ch 1","action":"play-pause"},{"message":"90 3C 40","trigger":"note 60 ch 1","action":"next-page"},{"message":"B0 01 7F","trigger":"cc 1 ch 1"}]}'
+
+[[case]]
+name = 'pedal_messages_text'
+run = 'pedal --map "previous-page=program 3 ch 2" --messages "C1 03" "C0 03"'
+stdout = 'C1 03: program 3 ch 2, previous-page\r?\nC0 03: program 3 ch 1\r?\n'
+
+[[case]]
+name = 'pedal_rejects_map'
+run = 'pedal --map "rewind=cc 64 ch 1" --messages "B0 40 7F"'
+exit = 2
+stderr = '--map: "rewind=cc 64 ch 1" is not ACTION=TRIGGER'
+
+[[case]]
+name = 'pedal_rejects_message'
+run = 'pedal --messages "B0 40"'
+exit = 2
+stderr = '--messages: "B0 40" is not a MIDI message'
