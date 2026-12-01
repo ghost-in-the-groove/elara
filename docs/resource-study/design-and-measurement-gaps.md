@@ -373,3 +373,85 @@ the missing count. The line reference moved from 36 to 33.
 - The recovery copy is written by a worker after the first unsaved change, not at every edit, and never two at once (`src/app/src/score_document.cpp:922` to `937`).
 - Saves and exports run in their own queues of one thread, in order, off the interface thread (`src/app/src/score_document.cpp:637`).
 - Tracks share one loaded SoundFont (ADR-0146): recorded 560 to 379 MiB working set while playing through MuseScore General.
+
+## Measured on 2026-12-01: what the measurement could not see
+
+DESIGN-4, DESIGN-5 and DESIGN-6 are measured now: the app counts and times what a check asks of it (ADR-0214), and `scripts/usage.py` reads it.
+
+### How it was taken
+
+- Machine: the reference machine of `docs/performance.md`.
+  - AMD Ryzen 9 5900X, 24 threads, 32 GB.
+  - Radeon RX 6800 XT, 3440 x 1440 screen.
+  - Windows 11 Home 10.0.26300.
+- Build: the release package (`release` preset) of the branch that adds the hooks, at bffd7a92: `main` at e699ed09 with the hooks.
+- Command line, from 21:54:51 to 22:04:10 UTC:
+
+```
+python scripts/ghostnote.py usage --no-package -- --only "app:" --json usage.json
+```
+
+- Settings: the defaults.
+  - Three runs per scenario, one for each cycles scenario.
+  - The app held 10 s, in a 1280 x 860 window on the real screen.
+  - 40 notes typed, one every 200 ms.
+  - 20 cycles.
+  - The large song: 20 tracks of 500 measures, 120624 notes. The huge one: 1500 measures, 360032 notes.
+  - The Guitar Pro corpus: `tests/corpus/gp`, 16 songs.
+- The measurement lock was held. The run waited until no build or test of other work was running.
+
+### A key to its frame (DESIGN-5)
+
+The app types a fret at the caret (a digit, then the right arrow) every 200 ms. Each note is timed from its key to the layout that holds it, and to the first frame swapped once no page is left painting. Milliseconds, the median of three runs of 40 notes:
+
+| Large song | Notes shown | Key to layout: median, 95th percentile, worst | Key to frame: median, 95th percentile, worst |
+|---|---|---|---|
+| one track, idle | 40 of 40 | 9.2, 11.4, 53.4 | 31.0, 40.3, 234.4 |
+| one track, playing | 40 of 40 | 8.7, 12.8, 53.7 | 27.7, 39.0, 241.6 |
+| all tracks, idle | 40 of 40 | 25.0, 31.5, 37.3 | 59.3, 72.1, 165.3 |
+| all tracks, playing | 40 of 40 | 21.2, 28.5, 35.6 | 56.3, 64.5, 171.8 |
+
+- On one track a note is on the screen about two frames after its key (60 Hz), on all tracks three to four. The layout takes about a third of it.
+- The rest is the page's paint and the frames waited until it is swapped. The study added up the parts it had recorded to about 7 ms before the frame; from key to frame it is 31 ms.
+- Playing does not slow typing.
+- The 95th percentile stays within 13 ms of the median. The worst, 165 to 242 ms, is one note in forty; which one has not been looked at.
+
+### Use over cycles (DESIGN-4)
+
+In one process, each cycle opens the next song and types three notes. It then shows tablature, notation and both, all tracks, the continuous view and pages again, undoes everything and closes the song. The counters are read once each step has settled.
+
+| Cycles | Start | After cycle 1 | After cycle 2 | After cycle 11 | After cycle 20 | Cycle 2 to cycle 20 |
+|---|---|---|---|---|---|---|
+| Guitar Pro corpus: private MiB | 131.9 | 248.8 | 273.8 | 288.2 | 289.2 | +15.4 |
+| Guitar Pro corpus: threads, handles | 37, 1855 | 38, 1879 | 39, 1880 | 39, 1879 | 36, 1879 | -3, -1 |
+| generated songs (large and huge in turn): private MiB | 134.3 | 310.0 | 397.9 | 675.5 | 438.6 | +40.7 |
+| generated songs: threads, handles | 37, 1857 | 65, 1920 | 66, 1921 | 67, 1924 | 63, 1924 | -3, +3 |
+
+- **On the Guitar Pro corpus, nothing grows past cycle 11.** Private bytes stay between 287.7 and 289.2 MiB from cycle 11 to cycle 20. GDI and USER objects stay at 28 and 48 to 49 from the first cycle on.
+- **On the generated songs, memory does not climb, but it is not given back.**
+  - After a song closes the app holds 411 to 466 MiB, or 661 to 701 MiB after six of the twenty cycles, with no trend over the cycles.
+  - It is about 300 MiB above its 134 MiB at start.
+  - Where that memory is held has not been traced: the heap keeping what was freed, the QML engine's objects not yet collected, or caches.
+- Threads: 37 at start, about 65 once a large song has been laid out (39 with the corpus' songs), and 63 after the last cycle. They do not pile up.
+- Handles, GDI and USER objects: flat.
+
+### Wake-ups and frames while idle (DESIGN-6)
+
+Counted over the hold's second half. The share of a core and the switches cover all threads; the wake-ups are the interface thread's event loop. Medians of three runs.
+
+| Large song | CPU, % of a core | Wake-ups/s | Frames/s | Context switches/s | Threads |
+|---|---|---|---|---|---|
+| welcome pane, idle | 0.00 | 0.4 | 0.0 | 165.3 | 36 |
+| open, idle | 0.00 | 0.4 | 0.0 | 165.3 | 65 |
+| open, window minimised | 0.00 | 0.4 | 0.0 | 165.3 | 62 |
+| after 3 s of playback, stopped | 0.00 | 0.8 | 0.0 | 265.8 | 68 |
+| playing, built-in synthesizer | 8.68 | 249.8 | 62.4 | 1408.0 | 69 |
+| playing, window minimised | 0.69 | 125.6 | 0.0 | 405.5 | 63 |
+
+- **Idle, the app is quiet: 0.4 wake-ups a second and no frames**, under the one a second the finding expected. The hold's own timer is among the wake-ups counted.
+- **The context switches outside the event loop do not stop.** They are 165 a second while idle and minimised. On the offscreen platform (no graphics device) they were none in a trial on the debug build, which points at the graphics stack's threads. Not traced further.
+- **After playback stops, 100 switches a second more go on.** That points at the audio device, which stays open after playing, but no processor time shows over the hold.
+- **The share of a core while playing varies from run to run.** The built-in synthesizer took 8.7 % here, 4.9 % in the whole run of `measurements.md` an hour before, and 9.0 % recorded on 2026-11-27.
+- **Minimised while playing, nothing is drawn.**
+  - The processor share falls from 8.7 % to 0.7 % of a core: most of what playing costs is drawing the cursor's frames.
+  - The transport timer still wakes the event loop 125 times a second.

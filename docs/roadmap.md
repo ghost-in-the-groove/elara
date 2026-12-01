@@ -861,7 +861,7 @@ limits.
             machine, the app's scenarios with it (start, each view, idle,
             playing); twenty whole-song transpositions first, which peaked at
             831 MiB in the debug build against 391 MiB recorded
-      - [ ] What the measurement cannot see yet
+      - [x] What the measurement cannot see yet
             (`docs/resource-study/design-and-measurement-gaps.md`): a keystroke
             from the key to the frame that shows it, as a median and a 95th
             percentile, on one track and on all, idle and playing (DESIGN-5);

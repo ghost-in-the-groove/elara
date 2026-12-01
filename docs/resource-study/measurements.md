@@ -213,7 +213,7 @@ Same machine and preset as the figures of 2026-11-27 and 2026-11-28 in `docs/per
   - Rendering through the built-in synthesizer: 2.80 s against 3.34 s, 65 MiB private against 75 MiB.
   - Rendering through the included SoundFont: 32.8 s and 464 s of processor time, against 35.4 s and 478 s; 200 / 203 MiB against 209 / 217 MiB.
   - Playing:
-    - through the built-in synthesizer, 4.9 % of a core against 9.0 %;
+    - through the built-in synthesizer, 4.9 % of a core against 9.0 %; but 8.7 % in the run of `design-and-measurement-gaps.md` an hour later, so this share varies from run to run;
     - with the guitars through the included SFZ, 5.9 % against 14.9 %.
 - **More:**
   - MusicXML export of the huge song: 3.25 s of processor time against 1.69 s, in the same wall time (0.57 s against 0.56 s), so more threads are at work for the same result.
