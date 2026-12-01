@@ -38,7 +38,9 @@ Three targets with different rules:
   voice's pitch, ADR-0023) and `OfflineRenderer`, which plays a sequence
   through one sound per track into stereo, with an event log (ADR-0018). Each
   track sits in the stereo mix at its volume and pan, and mute and solo
-  silence tracks (ADR-0020); its mix changes move them as it plays, from the
+  silence tracks (ADR-0020): the sound of a track they keep quiet does not
+  run, its events are only counted and logged, so the output is the same
+  byte for byte (ADR-0222); its mix changes move them as it plays, from the
   sequence's `mixPoints()` and `mixValueAt()` (ADR-0191). It renders a range
   as playback plays it from its start, paused at its end, or one track alone
   as a stem (`RenderOptions::range`, `track`, ADR-0210);
@@ -106,8 +108,13 @@ Three targets with different rules:
   pass starts at its speed (`atLoop()`, `dropAtLoop()`, ADR-0195). A player made at a device's new
   sample rate goes on from another's place (`takeOver()`: position, loop,
   playing or paused). Paused with no voice sounding, it fills its blocks
-  with silence without running any track's sound. It is an `AudioSource`,
-  the interface a device plays;
+  with silence without running any track's sound. A track that mute or solo
+  keeps quiet runs no sound once it reaches silence and its sound has ended
+  the voices that silenced: its events are followed, and the notes it holds
+  (`detail::HeldNotes`, with their pitch and program) are struck again when
+  it is heard again, a drum kit's hits excepted, so a long note is not lost
+  (ADR-0222). It is an `AudioSource`, the interface a
+  device plays;
 - `OutputDevice`, the interface of the device the transport plays through
   (open a device by `OutputDeviceChoice`, list the outputs, its sample rate,
   the source it plays, the test tone) and the threads it may be used from

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What offline rendering and real-time playback share (ADR-0018, ADR-0019,
 // ADR-0020): note events in sample frames, dispatching them into a track's
-// sound (ADR-0043), and the mix.
+// sound (ADR-0043), the notes a track holds (ADR-0222), and the mix.
 #pragma once
 
 #include <elara/audio/sequence.hpp>
@@ -9,6 +9,8 @@
 #include <elara/core/song.hpp>
 
 #include <algorithm>
+#include <array>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -191,6 +193,90 @@ inline void mixInto(std::span<const float> track, TrackLevel from, TrackLevel to
                     std::span<float> left, std::span<float> right) noexcept {
     mixInto(track, {}, from, to, left, right);
 }
+
+/// The notes a track holds as its events are dispatched, and how it holds
+/// them: what a track whose sound did not run while mute or solo kept it
+/// quiet strikes again when it is heard again (ADR-0222). Fixed in size, so
+/// the audio thread follows and strikes without allocating.
+class HeldNotes {
+public:
+    /// Lets every note go: its sound was reset or released.
+    void clear() noexcept { held_.reset(); }
+
+    /// The program in force from here on (ADR-0208).
+    void setProgram(int program) noexcept { program_ = static_cast<std::uint8_t>(program & 127); }
+
+    /// Follows `event`, dispatched to the track's sound or skipped.
+    void follow(const FrameEvent& event) noexcept {
+        if (event.kind == EventKind::Program) {
+            setProgram(event.key);
+            return;
+        }
+        if (event.key < 0 || event.key >= static_cast<int>(kKeys)) {
+            return;
+        }
+        const auto key = static_cast<std::size_t>(event.key);
+        Note& note = notes_[key];
+        switch (event.kind) {
+        case EventKind::NoteOn:
+            held_.set(key);
+            note = {.velocity = static_cast<std::uint8_t>(std::clamp(event.velocity, 1, 127)),
+                    .program = program_,
+                    .touch = event.touch,
+                    .cents = 0};
+            break;
+        case EventKind::NoteOff:
+            held_.reset(key);
+            break;
+        case EventKind::Legato:
+            note.velocity = static_cast<std::uint8_t>(std::clamp(event.velocity, 1, 127));
+            note.cents = event.cents;
+            break;
+        case EventKind::Pitch:
+            note.cents = event.cents; // where it glides to: reached at once when struck
+            break;
+        case EventKind::Program:
+            break;
+        }
+    }
+
+    /// Strikes every note held on `sound`, at the pitch it holds and, for a
+    /// track whose program changes, on the program that struck it; then
+    /// chooses the program in force.
+    template <typename Sound>
+    void strike(Sound& sound, bool programs) const noexcept {
+        for (std::size_t key = 0; key < kKeys; ++key) {
+            if (!held_.test(key)) {
+                continue;
+            }
+            const Note& note = notes_[key];
+            if (programs) {
+                sound.changeProgram(note.program);
+            }
+            sound.noteOn(static_cast<int>(key), note.velocity, note.touch);
+            if (note.cents != 0) {
+                sound.glide(static_cast<int>(key), note.cents, 0.0);
+            }
+        }
+        if (programs) {
+            sound.changeProgram(program_);
+        }
+    }
+
+private:
+    static constexpr std::size_t kKeys = 128;
+
+    struct Note {
+        std::uint8_t velocity = 80;
+        std::uint8_t program = 0; ///< the program in force when it was struck
+        Touch touch = Touch::Normal;
+        std::int16_t cents = 0; ///< where its pitch was moved to, from its key
+    };
+
+    std::bitset<kKeys> held_{};
+    std::array<Note, kKeys> notes_{};
+    std::uint8_t program_ = 0;
+};
 
 /// The first event at or after `frame`.
 [[nodiscard]] inline std::size_t firstAt(std::span<const FrameEvent> events,

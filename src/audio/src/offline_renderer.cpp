@@ -76,31 +76,44 @@ struct OfflineRenderer::TrackPlayer {
         }
     }
 
+    // Counts `event` as dispatched, and logs it when asked.
+    void record(const detail::FrameEvent& event, std::size_t track, bool log) {
+        ++played;
+        if (log) {
+            dispatched.push_back({.frame = event.frame,
+                                  .kind = event.kind,
+                                  .touch = event.touch,
+                                  .cents = event.cents,
+                                  .glide = event.glide,
+                                  .track = track,
+                                  .key = event.key,
+                                  .velocity = event.velocity});
+        }
+    }
+
     void render(std::int64_t from, std::size_t count, std::size_t track, bool log) {
+        const auto playable = std::span<const detail::FrameEvent>(events).first(stop);
+        const std::int64_t end = from + static_cast<std::int64_t>(count);
+        if (!audible) {
+            // Kept quiet by mute or solo for the whole render, so mixed at
+            // silence: its sound need not run (ADR-0222). Its events are
+            // still counted and logged, as dispatched.
+            for (; next < playable.size() && playable[next].frame < end; ++next) {
+                record(playable[next], track, log);
+            }
+            return;
+        }
         buffer.assign(count, 0.0f);
         if (sound->stereo()) {
             right.assign(count, 0.0f);
         }
-        const auto playable = std::span<const detail::FrameEvent>(events).first(stop);
         const auto play = [&](std::int64_t at, std::size_t offset, std::size_t frames) {
             const std::span<float> rightPart =
                 right.empty() ? std::span<float>() : std::span(right).subspan(offset, frames);
             detail::playTrack(*sound, playable, next, at, std::span(buffer).subspan(offset, frames),
-                              rightPart, [&](const detail::FrameEvent& event) {
-                                  ++played;
-                                  if (log) {
-                                      dispatched.push_back({.frame = event.frame,
-                                                            .kind = event.kind,
-                                                            .touch = event.touch,
-                                                            .cents = event.cents,
-                                                            .glide = event.glide,
-                                                            .track = track,
-                                                            .key = event.key,
-                                                            .velocity = event.velocity});
-                                  }
-                              });
+                              rightPart,
+                              [&](const detail::FrameEvent& event) { record(event, track, log); });
         };
-        const std::int64_t end = from + static_cast<std::int64_t>(count);
         if (releaseAt < from || releaseAt >= end) {
             play(from, 0, count);
             return;
@@ -187,8 +200,11 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
     if (count == 0) {
         return 0;
     }
-    const unsigned threads = core::threadsFor(options_.threads, count * players_.size(),
-                                              kParallelFrames, players_.size());
+    // The work is the tracks whose sound runs; the others only walk events.
+    const auto sounding = static_cast<std::size_t>(std::ranges::count_if(
+        players_, [](const TrackPlayer& player) { return player.included && player.audible; }));
+    const unsigned threads =
+        core::threadsFor(options_.threads, count * sounding, kParallelFrames, sounding);
     core::forEachIndex(0, players_.size(), threads, [&](std::size_t t) {
         if (players_[t].included) {
             players_[t].render(position_, count, t, options_.logEvents);
@@ -201,8 +217,8 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
     const std::span<float> right(mix_.data() + count, count);
     for (std::size_t t = 0; t < players_.size(); ++t) {
         const TrackPlayer& player = players_[t];
-        if (!player.included) {
-            continue;
+        if (!player.included || !player.audible) {
+            continue; // a quiet track mixes at silence, adding nothing
         }
         if (player.curve.empty()) {
             const detail::TrackLevel level{.left = levels_[2 * t], .right = levels_[(2 * t) + 1]};
