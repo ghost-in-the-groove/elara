@@ -28,7 +28,10 @@ Three targets with different rules:
   (`SequenceOptions`, ADR-0024), which `OfflineRenderer` and `Player` play on
   wood blocks at a fixed level. `carriedPosition()` finds where playback
   goes on in a new sequence: the same place in the music after another speed
-  or a tempo edit;
+  or a tempo edit. Each `PlayedNote` knows where it is written: its measure,
+  beat, grace, note and string, the first note of a tied chain and the one
+  note every attack of a tremolo, trill or ornament and every pass of a repeat
+  is played from, in the 64 bytes it took before (ADR-0211);
 - the built-in synthesizer (`Synth`: one track in one `Timbre`, picked from the
   instrument by `timbreFor()`; plucked timbres also play each note's `Touch`:
   palm mute, dead note or harmonic, ADR-0022; `glide()` moves a sounding

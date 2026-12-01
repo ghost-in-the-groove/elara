@@ -143,11 +143,13 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 | 2026-11-29 | the gaps of short voices the app marks over a page it shows: the first A4 page of all 20 staves of the large song with every voice a beat short (10,000 short voices, 60 on the page) | 27 µs | the worst case: the issues of measures the page does not show are passed over by their index, and each gap on the page costs one free-slot caret band |
 | 2026-11-29 | one second of a chord of six SFZ voices at 48 kHz, clean and through the distortion a distortion guitar's track plays through | 1.87 ms; 3.07 ms | first version (ADR-0203): the clipper and the cabinet run at twice the rate, two `tanh` a frame. 1.2 ms a second for a driven track, 0.12 % of one core; clean tracks are not touched |
 | 2026-11-29 | lay out the notation of one 500-measure track of the large song on A4 pages, on one thread: as it is; with a sound change at the start of every measure | 7.7 ms; 10.2 ms | first version (ADR-0208): each measure of the track's first staff looks for its sound changes with one binary search, which finds none in a song without them; 500 names above the staff cost about 5 µs each. An edit of a sound change lays out again only its measure and the next |
+| 2026-12-01 | what a sequence of the large song holds, from `bench -- "[memory]"` (notes and measures by capacity, events by count): as it is; with every four measures repeated | `PlayedNote` 64 B before and after, `NoteEvent` 32 B; 160k played notes 10.2 MB, 320k events 10.2 MB, 20.5 MB in all; 320k notes and 640k events, 41.0 MB | each played note knows where it is written (ADR-0211): measure, beat, grace, note and string fit in what four 64-bit indices and the 6 bytes after `struck` left, as 32-bit indices, so the link costs a note no memory. Sizes from the `dev` build, which optimisation does not change. Its time, a `repeatSource()` per written note and four more fields per played one, is still to be measured with `bench -- "[audio]"` |
 
 The painting benchmarks (`-- "[app]"`) live with the app tests, which need Qt;
 `bench` builds and runs them after the others when the app is built.
 
-`python scripts/elara.py bench -- "[memory]"` prints the size of the model types;
+`python scripts/elara.py bench -- "[memory]"` prints the size of the model types
+and what a sequence of the large song holds;
 `-- "[io]"` prints the size of the large song as JSON, as a `.elara` file, as
 MusicXML, as `.mxl`, as MIDI and as GPIF.
 

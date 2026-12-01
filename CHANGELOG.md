@@ -72,5 +72,7 @@ writes songs.
 - The window opens as it was closed: its place and size, its panels, its zoom,
   its page and its view.
 - `elara-cli` does from a terminal what the app does, with JSON output.
+  `elara-cli sequence --notes` lists the notes as played with where each is
+  written: its measure, beat, note and string.
 - Installers for Windows (MSI) and Linux (AppImage), a disk image for macOS,
   and portable archives, with MuseScore General and a guitar SFZ instrument.

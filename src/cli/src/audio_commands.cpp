@@ -236,6 +236,29 @@ std::string touchText(audio::Touch touch) {
                                          : std::format("  {}", audio::touchName(touch));
 }
 
+// Where a played note is written (ADR-0211), counted from 0 as the model
+// counts: its measure, its beat, its grace when it is a grace note, its note
+// and, on a fretted staff, its string.
+void writeWritten(JsonWriter& json, const audio::PlayedNote& note) {
+    json.field("measure", note.measure).field("beat", note.beat);
+    if (note.grace != 0) {
+        json.field("grace", note.grace - 1);
+    }
+    json.field("note", note.note);
+    if (note.string != 0) {
+        json.field("string", static_cast<int>(note.string));
+    }
+}
+
+// The same counted from 1, as measures and beats are named to a player.
+std::string writtenText(const audio::PlayedNote& note) {
+    return std::format("measure {} beat {}{} note {}{}", note.measure + 1, note.beat + 1,
+                       note.grace != 0 ? std::format(" grace {}", note.grace) : std::string(),
+                       note.note + 1,
+                       note.string != 0 ? std::format(" string {}", static_cast<int>(note.string))
+                                        : std::string());
+}
+
 // What an event does after its key: the velocity it strikes or releases
 // with, the offset a pitch event moves to and how long it takes, or the
 // offset and velocity of a note joined to the key.
@@ -288,8 +311,9 @@ std::string sequenceJson(const audio::Sequence& sequence, const SequenceOptions&
                 .field("track", note.track)
                 .field("staff", note.staff)
                 .field("voice", note.voice)
-                .field("pass", note.pass)
-                .field("start", note.start)
+                .field("pass", note.pass);
+            writeWritten(json, note);
+            json.field("start", note.start)
                 .field("end", note.end)
                 .field("key", note.key)
                 .field("velocity", note.velocity);
@@ -373,9 +397,9 @@ int runSequence(bool json, const SequenceOptions& options) {
     if (options.notes) {
         for (const audio::PlayedNote& note : sequence.notes()) {
             std::cout << std::format(
-                "{:9.3f} {:9.3f}  track {} staff {} voice {}  key {:3} velocity {:3}{}{}\n",
-                note.start, note.end, note.track, note.staff, note.voice, note.key, note.velocity,
-                touchText(note.touch), note.struck ? "" : "  legato");
+                "{:9.3f} {:9.3f}  track {} staff {} voice {}  {}  key {:3} velocity {:3}{}{}\n",
+                note.start, note.end, note.track, note.staff, note.voice, writtenText(note),
+                note.key, note.velocity, touchText(note.touch), note.struck ? "" : "  legato");
         }
     }
     if (options.events) {
@@ -1271,7 +1295,8 @@ void addAudioCommands(CLI::App& app, Context& context) {
                     "(repeats unrolled), its notes and note events, in seconds");
     sequence->add_option("file", sequenced->file, "A .elara file or any file import reads")
         ->required();
-    sequence->add_flag("--notes", sequenced->notes, "List the notes as played");
+    sequence->add_flag("--notes", sequenced->notes,
+                       "List the notes as played, with where each is written");
     sequence->add_flag("--events", sequenced->events, "List the note events for a synthesizer");
     addPracticeOptions(*sequence, sequenced->practice);
     sequence->add_option("--count-in-at", sequenced->countInAt,
