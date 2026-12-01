@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SoundFonts as sound banks, played through FluidSynth (ADR-0043).
 #include <elara/audio/offline_renderer.hpp>
+#include <elara/audio/player.hpp>
 #include <elara/audio/sequence.hpp>
 #include <elara/audio/sound_font.hpp>
 #include <elara/audio/tone_generator.hpp>
 #include <elara/core/song.hpp>
 
+#include "counting_bank.hpp"
 #include "pitch_detection.hpp"
 #include "test_soundfont.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -29,6 +32,7 @@ using Catch::Matchers::WithinRel;
 using elara::audio::builtinBank;
 using elara::audio::OfflineRenderer;
 using elara::audio::peakLevel;
+using elara::audio::Player;
 using elara::audio::Sequence;
 using elara::audio::SoundFont;
 using elara::audio::SoundFontPreset;
@@ -428,4 +432,64 @@ TEST_CASE("SoundFont: a preset panned to one side plays there, through the track
     // the way right, it has nothing left to play.
     CHECK(sides(-1.0).first > centreLeft * 1.3f);
     CHECK(sides(1.0).first < 1e-4f);
+}
+
+// ADR-0222: FluidSynth ends the voices a reset silenced only as it renders.
+// A track that mute keeps quiet runs its sound, unmixed, until they have
+// ended; else they would sound forever, and a paused player would never stop
+// running every track's sound.
+TEST_CASE("Player: a track muted while its SoundFont sounds lets its voices go",
+          "[audio][soundfont][player][mix]") {
+    const auto bank = std::make_shared<elara::audio::test::CountingBank>(testFont());
+    // A guitar holding A4 through its first measure (two seconds), and a bass
+    // resting.
+    Song song;
+    song.addTrack(Track("Guitar", kGuitar, {Staff{}}));
+    song.addTrack(Track("Bass", pitched(33), {Staff{}}));
+    song.appendMeasures(2);
+    for (std::size_t t = 0; t < 2; ++t) {
+        for (std::size_t m = 0; m < 2; ++m) {
+            Beat whole{.duration = Duration(NoteValue::Whole)};
+            if (t == 0 && m == 0) {
+                whole.notes.push_back(Note{.pitch = Pitch::fromMidi(69)});
+            }
+            song.track(t).staff(0).measure(m).voices[0].beats = {whole};
+        }
+    }
+    Song muted = song;
+    muted.track(0).setMix({.mute = true});
+    const auto ran = [&] {
+        return bank->frames(25) + bank->frames(33);
+    };
+    Player player(kRate);
+    player.setSoundBank(bank);
+    player.load(song, Sequence(song));
+    player.play();
+    // The peak of the last 0.4 s of `seconds` played in blocks of 480 frames.
+    const auto play = [&](double seconds) {
+        std::vector<float> left(frames(seconds));
+        std::vector<float> right(left.size());
+        for (std::size_t done = 0; done < left.size(); done += 480) {
+            const std::size_t n = std::min<std::size_t>(480, left.size() - done);
+            player.render(std::span(left).subspan(done, n), std::span(right).subspan(done, n));
+        }
+        return peakLevel(std::span(left).last(std::min(left.size(), frames(0.4))));
+    };
+    const float held = play(0.5);
+    REQUIRE(held > 0.05f);
+
+    player.updateMix(muted);
+    CHECK(play(0.5) == 0.0f);
+    // Heard again, the SoundFont strikes the note held.
+    player.updateMix(song);
+    CHECK(play(0.5) > 0.5f * held);
+
+    // Muted again and paused: whatever rang ends, and then no sound runs.
+    player.updateMix(muted);
+    static_cast<void>(play(0.2));
+    player.pause();
+    static_cast<void>(play(1.0));
+    const std::size_t paused = ran();
+    static_cast<void>(play(0.5));
+    CHECK(ran() == paused);
 }

@@ -793,7 +793,9 @@ TEST_CASE("Player: a note held when its track sounds again is heard", "[audio][p
     SECTION("after a solo on another track") {
         quiet.track(1).setMix(TrackMix{.solo = true});
     }
+    const auto bank = std::make_shared<elara::audio::test::CountingBank>();
     Player player(kRate);
+    player.setSoundBank(bank);
     player.load(s, Sequence(s));
     player.play();
     const std::vector<float> before = play(player, 0.5);
@@ -801,8 +803,10 @@ TEST_CASE("Player: a note held when its track sounds again is heard", "[audio][p
     REQUIRE(held > 0.02f);
 
     player.updateMix(quiet);
+    const std::size_t organ = bank->frames(kOrgan);
     const std::vector<float> silent = play(player, 0.5); // 0.5 to 1 s
     CHECK(peakLevel(between(silent, 0.01, 0.5)) == 0.0f);
+    CHECK(bank->frames(kOrgan) == organ + 480); // the block it fades out in, then nothing
     player.updateMix(s);
     const std::vector<float> back = play(player, 0.5); // 1 to 1.5 s
     CHECK(peakLevel(between(back, 0.1, 0.5)) > 0.5f * held);
@@ -847,6 +851,33 @@ TEST_CASE("Player: a track sounding again strikes only the notes it holds, as it
         static_cast<void>(play(player, 0.5));
         player.updateMix(s);
         player.play();
+        CHECK(peakLevel(play(player, 0.5)) == 0.0f);
+    }
+    SECTION("a note struck again by a loop's next pass") {
+        const Song s = heldNote();
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(muted, Sequence(muted));
+        player.setLoop(0.0, 1.0); // inside the held note
+        player.play();
+        CHECK(peakLevel(play(player, 1.5)) == 0.0f); // round at 1 s, then 0.5 s on
+        player.updateMix(s);
+        const std::vector<float> back = play(player, 0.4); // 0.5 to 0.9 s of the next pass
+        CHECK(peakLevel(between(back, 0.1, 0.4)) > 0.02f);
+    }
+    SECTION("no drum hit: struck late, it would sound off the beat") {
+        Song s;
+        s.addTrack(Track("Drums", Instrument{.kind = InstrumentKind::Percussion}, {Staff{}}));
+        s.appendMeasures(1);
+        s.track(0).staff(0).measure(0).voices[0].beats = {beat(NoteValue::Whole, {49})};
+        Song muted = s;
+        muted.track(0).setMix(TrackMix{.mute = true});
+        Player player(kRate);
+        player.load(muted, Sequence(muted));
+        player.play();
+        static_cast<void>(play(player, 0.5)); // the crash written to last two seconds
+        player.updateMix(s);
         CHECK(peakLevel(play(player, 0.5)) == 0.0f);
     }
     SECTION("a bent note, at the pitch it was bent to") {

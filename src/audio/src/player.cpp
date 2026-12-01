@@ -60,11 +60,16 @@ struct Player::Loaded {
         std::vector<int> changed{};
         int program = 0;
         // Audio thread (ADR-0222): the notes it holds, whether its fader lets
-        // it be heard in this block, and whether its sound runs: not while
-        // mute or solo keeps it quiet and it was mixed at silence.
+        // it be heard in this block, whether mute or solo keeps it quiet and
+        // it was mixed at silence (its events followed, not played), and
+        // whether its sound still runs: while heard, and once quiet only
+        // until it has ended what silencing it began. A drum kit's hits are
+        // not struck again when it is heard again.
         detail::HeldNotes held{};
         bool audible = true;
         bool silent = false;
+        bool runs = true;
+        bool chases = true;
 
         // Selects the program in force just before `frame`.
         void selectAt(std::int64_t frame) noexcept {
@@ -139,15 +144,18 @@ struct Player::Loaded {
             Track& track = tracks[t];
             track.audible = faders[t].audible.load(std::memory_order_relaxed);
             const bool silent = !track.audible && track.applied == kSilence;
-            if (silent == track.silent) {
-                continue;
+            if (silent != track.silent) {
+                track.silent = silent;
+                if (silent) {
+                    track.sound->reset();
+                } else if (track.chases) {
+                    track.held.strike(*track.sound, !track.changes.empty());
+                }
             }
-            track.silent = silent;
-            if (silent) {
-                track.sound->reset();
-            } else {
-                track.held.strike(*track.sound, !track.changes.empty());
-            }
+            // A sound may end the voices reset() silenced only as it renders
+            // (FluidSynth does it in its next block), so a quiet track's sound
+            // runs, unmixed and fed no events, until it has none left.
+            track.runs = !track.silent || (track.runs && track.sound->activeVoices() > 0);
         }
     }
 
@@ -275,6 +283,8 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
                                   .program = instrument.midiProgram});
         Player::Loaded::Track& added = loaded->tracks.back();
         added.held.setProgram(instrument.midiProgram);
+        // A drum hit struck late would sound off the beat (ADR-0222).
+        added.chases = instrument.kind != core::InstrumentKind::Percussion;
         added.changes.reserve(changes.size());
         added.changed.reserve(changes.size());
         for (const MixPoint& change : changes) {
@@ -577,7 +587,7 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
     // to the mix while it stays so (ADR-0222).
     current_->settleSilence();
     for (Loaded::Track& track : current_->tracks) {
-        if (track.silent) {
+        if (!track.runs) {
             continue;
         }
         std::fill_n(track.buffer.begin(), n, 0.0f);
@@ -588,17 +598,20 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
     const auto slice = [](std::vector<float>& buffer, std::size_t at, std::size_t count) {
         return buffer.empty() ? std::span<float>() : std::span<float>(buffer).subspan(at, count);
     };
+    // A track's sound, with no event to play.
+    const auto run = [&](Loaded::Track& track, std::size_t at, std::size_t count) {
+        if (track.right.empty()) {
+            track.sound->render(slice(track.buffer, at, count));
+        } else {
+            track.sound->renderStereo(slice(track.buffer, at, count),
+                                      slice(track.right, at, count));
+        }
+    };
     // Released notes ringing out.
     const auto ring = [&](std::size_t at, std::size_t count) {
         for (Loaded::Track& track : current_->tracks) {
-            if (track.silent) {
-                continue;
-            }
-            if (track.right.empty()) {
-                track.sound->render(slice(track.buffer, at, count));
-            } else {
-                track.sound->renderStereo(slice(track.buffer, at, count),
-                                          slice(track.right, at, count));
+            if (track.runs) {
+                run(track, at, count);
             }
         }
     };
@@ -631,6 +644,9 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
         for (Loaded::Track& track : current_->tracks) {
             if (track.silent) {
                 track.skip(frame_ + static_cast<std::int64_t>(count));
+                if (track.runs) {
+                    run(track, done, count); // ending what silencing it began, unmixed
+                }
                 continue;
             }
             detail::HeldNotes& held = track.held;

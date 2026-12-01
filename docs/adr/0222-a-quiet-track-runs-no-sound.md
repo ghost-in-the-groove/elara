@@ -24,7 +24,13 @@ render, which exports and tests compare with, must not change at all.
   track's `audible` flag once, and uses that one reading for the block. A
   track that is not audible and whose level was last mixed at zero is
   *silent*: its sound is reset once, then it no longer renders, rings or
-  mixes. Its events are still walked as playback passes them, and a small
+  mixes. A sound may end the voices a reset silenced only as it renders:
+  FluidSynth queues their end for its next block. So a silent track's sound
+  still renders, unmixed and fed no events, until it reports no voice left,
+  one block as a rule; otherwise its voices would never end, a paused
+  player would never stop running every sound, and each seek or loop would
+  queue their end again until FluidSynth's queue filled. Its events are
+  still walked as playback passes them, and a small
   fixed table (`detail::HeldNotes`, 128 keys) follows the notes they hold:
   velocity, touch, the pitch a bend, slide or legato moved them to, and the
   program they were struck on. The table is cleared wherever playback lets
@@ -35,7 +41,9 @@ render, which exports and tests compare with, must not change at all.
   force. The level ramps up from silence over that block, as any mix change
   does. A note struck again starts again: its attack is heard, not the decay
   it had reached. This is how a DAW chases notes when playback starts inside
-  one; a drum still ringing out is struck again too.
+  one. A drum kit's notes are not struck again: a hit is over as it starts,
+  its written length means nothing to the kit, and struck late it would be
+  heard off the beat. A drum track comes back with its next hit.
 - **The block that goes quiet still renders**, so the ramp down to silence is
   heard as before; the skip starts with the next block. Volume at zero, from
   the fader or a mix change, is not silence for this purpose: the sound runs.
@@ -54,10 +62,11 @@ render, which exports and tests compare with, must not change at all.
 - With one track of twenty heard, the player runs one sound instead of
   twenty (measured in `docs/performance.md`).
 - A track that is heard again strikes its held notes afresh. Instruments that
-  decay (piano, plucked strings, drums) are louder for that moment than they
-  would have been; organ-like sounds are not told apart. Only the real-time
-  player does this: the offline render never changes its mute or solo while
-  it plays.
+  decay (piano, plucked strings) are louder for that moment than they would
+  have been; organ-like sounds are not told apart. A cymbal still ringing
+  when its track is heard again is not heard: before, its tail faded in.
+  Only the real-time player does this: the offline render never changes its
+  mute or solo while it plays.
 - A sound's own clock stands still while its track is silent (as it does
   for a paused player). FluidSynth's 64-frame block phase may then differ
   from a run that never muted, which only the real-time player can show.

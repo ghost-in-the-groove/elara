@@ -109,10 +109,11 @@ Three targets with different rules:
   sample rate goes on from another's place (`takeOver()`: position, loop,
   playing or paused). Paused with no voice sounding, it fills its blocks
   with silence without running any track's sound. A track that mute or solo
-  keeps quiet runs no sound from the block after it reaches silence: its
-  events are followed, and the notes it holds (`detail::HeldNotes`, with
-  their pitch and program) are struck again when it is heard again, so a
-  long note is not lost (ADR-0222). It is an `AudioSource`, the interface a
+  keeps quiet runs no sound once it reaches silence and its sound has ended
+  the voices that silenced: its events are followed, and the notes it holds
+  (`detail::HeldNotes`, with their pitch and program) are struck again when
+  it is heard again, a drum kit's hits excepted, so a long note is not lost
+  (ADR-0222). It is an `AudioSource`, the interface a
   device plays;
 - `OutputDevice`, the interface of the device the transport plays through
   (open a device by `OutputDeviceChoice`, list the outputs, its sample rate,

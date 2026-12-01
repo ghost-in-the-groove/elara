@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A sound bank for tests that counts what each track's sound renders: the
-// built-in synthesizer's sounds, with the frames they render counted by the
-// General MIDI program of their instrument.
+// sounds of another bank (the built-in synthesizer's unless told), with the
+// frames they render counted by the General MIDI program of their instrument.
 #pragma once
 
 #include <elara/audio/sound_bank.hpp>
@@ -19,14 +19,17 @@ namespace elara::audio::test {
 
 class CountingBank final : public SoundBank {
 public:
+    explicit CountingBank(std::shared_ptr<const SoundBank> bank = builtinBank())
+        : bank_(std::move(bank)) {}
+
     [[nodiscard]] std::unique_ptr<TrackSound> sound(const core::Instrument& instrument,
                                                     double sampleRate) const override {
-        return std::make_unique<Counted>(builtinBank()->sound(instrument, sampleRate),
+        return std::make_unique<Counted>(bank_->sound(instrument, sampleRate),
                                          frames_[program(instrument)]);
     }
 
     [[nodiscard]] std::string soundName(const core::Instrument& instrument) const override {
-        return builtinBank()->soundName(instrument);
+        return bank_->soundName(instrument);
     }
 
     /// The frames rendered so far by the sounds of instruments of `program`.
@@ -75,6 +78,7 @@ private:
         return static_cast<std::size_t>(instrument.midiProgram) % 128U;
     }
 
+    std::shared_ptr<const SoundBank> bank_;
     mutable std::array<std::atomic<std::size_t>, 128> frames_{};
 };
 
