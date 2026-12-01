@@ -73,7 +73,10 @@ The mechanism also hid faults:
   - the rest stayed expressions, with only TOML's quoting;
   - 101 cases that only looked for an error message now also check its exit
     code;
-  - the three expressions CMake had split are whole again.
+  - the three expressions CMake had split are whole again;
+  - `tune_rejects_other_files` named the corpus folder before the old file
+    set it, so it ran on a path that does not exist and passed on any error;
+    it now reads the corpus's `band.gp` and expects its error.
 - Each case starts a Python process. The `cli.` tests took about 22 s instead
   of 15 s in the debug build on a 16-thread machine.
 - `check_file_size.cmake` is gone: `read` and `size` do its work.

@@ -58,8 +58,9 @@ exit = 1
 
 [[case]]
 name = 'tune_rejects_other_files'
-run = 'tune /gp/band.gp'
-exit = 2
+run = 'tune {corpus}/gp/band.gp'
+exit = 1
+stderr = 'not a RIFF/WAVE file'
 
 # Listening needs an input device, which CI does not have; bad arguments fail
 # before the device is opened.
