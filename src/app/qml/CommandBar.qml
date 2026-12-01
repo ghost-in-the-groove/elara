@@ -87,11 +87,9 @@ Rectangle {
             Layout.preferredHeight: 26
             Layout.preferredWidth: 26 * aspect
             Layout.rightMargin: 8
-            detailed: false
             named: false
             color: Theme.pearl
-            stringColor: Theme.lilac
-            ground: Theme.night
+            bracketColor: Theme.lilac
         }
 
         Item {

@@ -186,6 +186,7 @@ if(TARGET ghostnote)
       "${GHOSTNOTE_FONT_DIR}/Arimo-Bold.ttf")
   target_compile_definitions(ghostnote_app_tests PRIVATE
     GHOSTNOTE_APP_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote.svg"
+    GHOSTNOTE_APP_SMALL_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote-16.svg"
     GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
     GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
   ghostnote_target_warnings(ghostnote_app_tests)

@@ -952,13 +952,11 @@ ApplicationWindow {
             spacing: 8
 
             Logo {
-                Layout.preferredHeight: 56
-                Layout.preferredWidth: 56 * aspect
+                Layout.preferredHeight: 40
+                Layout.preferredWidth: 40 * aspect
                 Layout.bottomMargin: 6
-                detailed: false
                 color: Theme.ink
-                stringColor: Theme.accentInk
-                ground: Theme.surface
+                bracketColor: Theme.accentInk
             }
             Label {
                 text: qsTr("Version %1 (alpha)").arg(Qt.application.version)

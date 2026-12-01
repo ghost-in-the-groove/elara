@@ -26,7 +26,8 @@ ghostnote_source_warnings(src/command_search.cpp src/general_midi.cpp src/includ
   src/keyboard_guide.cpp src/mix_changes.cpp src/recent_scores.cpp src/recovery_store.cpp
   src/score_painter.cpp src/track_list.cpp src/updates.cpp src/window_state.cpp)
 
-# The app icon (ADR-0064), drawn from icons/ghostnote.svg at build time by a tool of
+# The app icon (ADR-0064), drawn from icons/ghostnote.svg (and icons/ghostnote-16.svg
+# at 16 pixels, ADR-0226) at build time by a tool of
 # its own: PNG images for the window, an .ico file for the Windows executable
 # and an .icns file for the macOS bundle. Linux desktops take the SVG itself.
 add_library(ghostnote_app_icon STATIC src/app_icon.cpp)
@@ -49,8 +50,8 @@ add_custom_command(
   # On Windows the tool finds the Qt libraries on PATH.
   COMMAND "${CMAKE_COMMAND}" -E env --modify "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     "$<TARGET_FILE:ghostnote_icon_files>" "${CMAKE_CURRENT_SOURCE_DIR}/icons/ghostnote.svg"
-    "${GHOSTNOTE_ICON_DIR}"
-  DEPENDS ghostnote_icon_files icons/ghostnote.svg
+    "${CMAKE_CURRENT_SOURCE_DIR}/icons/ghostnote-16.svg" "${GHOSTNOTE_ICON_DIR}"
+  DEPENDS ghostnote_icon_files icons/ghostnote.svg icons/ghostnote-16.svg
   COMMENT "Drawing the app icon"
   VERBATIM)
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
-// The app icon (ADR-0064): drawn from icons/ghostnote.svg at build time and packed
-// as the icon of the window, the Windows executable and the macOS bundle.
+// The app icon (ADR-0064): drawn from icons/ghostnote.svg, and from
+// icons/ghostnote-16.svg at the smallest size, at build time and packed as the
+// icon of the window, the Windows executable and the macOS bundle.
 
 #include <QByteArray>
 #include <QImage>
@@ -15,6 +16,10 @@ namespace ghostnote::app {
 /// The sizes the build draws the icon at, in pixels: the window takes those up
 /// to 256, the Windows icon file too, and the macOS one those it names.
 inline constexpr std::array<int, 9> kIconSizes{16, 24, 32, 48, 64, 128, 256, 512, 1024};
+
+/// The sizes up to this one are drawn from the icon's small drawing, which keeps
+/// only what still reads at so few pixels (ADR-0226).
+inline constexpr int kSmallIconLargest = 16;
 
 /// Draws an SVG image as a square icon `size` pixels wide, on a transparent
 /// ground; a null image when `svg` is not an SVG image.

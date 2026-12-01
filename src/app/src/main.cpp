@@ -98,7 +98,7 @@ int main(int argc, char* argv[]) {
     }
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Ghostnote"));
-    QGuiApplication::setOrganizationName(QStringLiteral("Ghostnote"));
+    QGuiApplication::setOrganizationName(QStringLiteral("Ghost in the Groove"));
     QGuiApplication::setApplicationVersion(
         QString::fromUtf8(ghostnote::core::version().data(),
                           static_cast<qsizetype>(ghostnote::core::version().size())));
@@ -415,7 +415,7 @@ int main(int argc, char* argv[]) {
         std::printf("ui language: %s\n", qPrintable(ghostnoteTranslator.language()));
     }
 
-    // The music font for the logo and the UI's music symbols.
+    // The music font for the UI's music symbols.
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Bravura.otf"));
 
     // Where unsaved songs are copied while the app runs (ADR-0106). Checks

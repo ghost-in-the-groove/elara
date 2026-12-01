@@ -42,4 +42,5 @@ Only the build uses Qt Svg; the app itself loads PNG images.
   through `PATH`, set for that command alone.
 - Installers can take `ghostnote.ico` and the desktop entry as they are.
 - Small sizes are scaled from the same drawing; if they read poorly, a simpler
-  drawing for 16 and 24 pixels can join the SVG later.
+  drawing for 16 and 24 pixels can join the SVG later. ADR-0226 added one for
+  16 pixels, `icons/ghostnote-16.svg`, with the new icon.

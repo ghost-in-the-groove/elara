@@ -52,14 +52,12 @@ Item {
                 Layout.alignment: Qt.AlignTop
                 spacing: 8
 
-                // The logo, with the frets on its strings.
+                // The logo and the name.
                 Logo {
-                    Layout.preferredHeight: 92
-                    Layout.preferredWidth: 92 * aspect
-                    Layout.leftMargin: -4
+                    Layout.preferredHeight: 60
+                    Layout.preferredWidth: 60 * aspect
                     color: Theme.ink
-                    stringColor: Theme.accentInk
-                    ground: Theme.desk
+                    bracketColor: Theme.accentInk
                 }
 
                 Label {

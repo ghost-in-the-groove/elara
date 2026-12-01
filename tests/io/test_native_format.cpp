@@ -615,7 +615,7 @@ TEST_CASE("A native file is a zip with a mimetype and song.json", "[io][native]"
     // The first entry is the uncompressed mimetype, readable at a fixed offset.
     const std::string head(bytes.begin() + 30, bytes.begin() + 38);
     CHECK(head == "mimetype");
-    const std::string mime(bytes.begin() + 38, bytes.begin() + 38 + 30);
+    const std::string mime(bytes.begin() + 38, bytes.begin() + 38 + 34);
     CHECK(mime == "application/vnd.ghostnote.song+zip");
 
     const auto loaded = decodeNative(bytes);

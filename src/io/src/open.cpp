@@ -33,7 +33,7 @@ std::expected<ImportResult, FormatError> openFile(const std::filesystem::path& p
     std::string extension(raw.begin(), raw.end());
     std::ranges::transform(extension, extension.begin(),
                            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (extension == ".ghost") {
+    if (extension == kNativeExtension) {
         return openNative(path);
     }
     if (among(extension, {".musicxml", ".xml", ".mxl"})) {
