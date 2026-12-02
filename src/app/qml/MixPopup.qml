@@ -87,7 +87,6 @@ Sheet {
             implicitWidth: 28
             implicitHeight: 28
             padding: 6
-            takesFocus: false
             enabled: line.here
             opacity: line.here ? 1.0 : 0.0
             iconPath: Icons.close

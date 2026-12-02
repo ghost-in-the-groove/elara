@@ -133,6 +133,7 @@ Sheet {
                 Picker {
                     Layout.fillWidth: true
                     takesFocus: false
+                    Accessible.name: qsTr("Clef")
                     model: [qsTr("Treble"), qsTr("Bass"), qsTr("Alto"), qsTr("Tenor")]
                     currentIndex: root.editor.caretClef
                     onActivated: index => root.editor.setClef(index)
@@ -156,6 +157,7 @@ Sheet {
                 Picker {
                     id: tuningField
 
+                    Accessible.name: qsTr("Tuning")
                     // A tuning no preset has comes first, as the notes it plays.
                     readonly property string preset: root.tuning.preset ?? ""
                     readonly property var choices: (preset === "" ? [{
@@ -186,7 +188,6 @@ Sheet {
                     implicitWidth: 28
                     implicitHeight: 28
                     padding: 6
-                    takesFocus: false
                     visible: root.tuning.own === true
                     iconPath: Icons.close
                     tip: qsTr("Remove the tuning change")
@@ -224,6 +225,7 @@ Sheet {
                 Picker {
                     Layout.fillWidth: true
                     takesFocus: false
+                    Accessible.name: qsTr("Repeat")
                     model: [qsTr("None"), qsTr("The measure before"), qsTr("The two measures before")]
                     currentIndex: root.editor.caretRepeat
                     onActivated: index => root.editor.setMeasureRepeat(index)
@@ -260,6 +262,7 @@ Sheet {
                 }
                 Stepper {
                     Layout.fillWidth: true
+                    Accessible.name: qsTr("Tempo")
                     from: 10
                     to: 999
                     value: root.tempo.bpm ?? 120
@@ -279,7 +282,6 @@ Sheet {
                     implicitWidth: 28
                     implicitHeight: 28
                     padding: 6
-                    takesFocus: false
                     visible: root.tempo.own === true && root.tempo.first !== true
                     iconPath: Icons.close
                     tip: qsTr("Remove the tempo change")
@@ -299,6 +301,7 @@ Sheet {
                 Picker {
                     Layout.fillWidth: true
                     takesFocus: false
+                    Accessible.name: qsTr("Swing")
                     model: [qsTr("Straight"), qsTr("Triplet eighths"), qsTr("Triplet sixteenths"),
                         qsTr("Dotted eighths"), qsTr("Dotted sixteenths"), qsTr("Scottish eighths"),
                         qsTr("Scottish sixteenths")]
@@ -329,6 +332,7 @@ Sheet {
                 Field {
                     id: sectionField
 
+                    Accessible.name: qsTr("Section")
                     Layout.fillWidth: true
                     text: root.document.caretSection
                     placeholderText: qsTr("Intro, Verse, Chorus…")
@@ -400,6 +404,7 @@ Sheet {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     takesFocus: false
+                    Accessible.name: qsTr("Jump")
                     model: [qsTr("No jump"), qsTr("D.C."), qsTr("D.S."), qsTr("D.S.S.")]
                     currentIndex: root.marks.jump ?? 0
                     onActivated: index => root.document.setNavigation(root.document.caretMeasure, {
@@ -410,6 +415,7 @@ Sheet {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     takesFocus: false
+                    Accessible.name: qsTr("After the jump")
                     enabled: jumpField.currentIndex > 0
                     model: [qsTr("to the end"), qsTr("al Fine"), qsTr("al Coda"), qsTr("al Double Coda")]
                     currentIndex: root.marks.jumpThen ?? 0
@@ -450,7 +456,7 @@ Sheet {
                     readonly property int times: Math.max(2, root.repeats.times ?? 2)
 
                     Layout.preferredWidth: 140
-                    focusPolicy: Qt.NoFocus
+                    Accessible.name: qsTr("How many times")
                     enabled: (root.repeats.times ?? 0) >= 2
                     from: 2
                     to: 255
@@ -536,7 +542,6 @@ Sheet {
                 spacing: 6
 
                 TextButton {
-                    focusPolicy: Qt.NoFocus
                     text: qsTr("Insert before")
                     onClicked: root.document.insertMeasure(false)
                     ToolTip.visible: hovered
@@ -545,7 +550,6 @@ Sheet {
                                              KeyMap.labels["edit.insertMeasure"] ?? "")
                 }
                 TextButton {
-                    focusPolicy: Qt.NoFocus
                     text: qsTr("Insert after")
                     onClicked: root.document.insertMeasure(true)
                 }
@@ -553,7 +557,6 @@ Sheet {
                     Layout.fillWidth: true
                 }
                 TextButton {
-                    focusPolicy: Qt.NoFocus
                     enabled: root.document.measureCount > 1
                     kind: "danger"
                     text: qsTr("Delete")

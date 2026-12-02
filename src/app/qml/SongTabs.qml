@@ -47,7 +47,8 @@ Rectangle {
             height: tabs.height - 8
             width: Math.min(220, Math.max(96, name.implicitWidth + 46))
             hoverEnabled: true
-            focusPolicy: Qt.NoFocus
+            // Tab reaches each song, and Space shows it (ADR-0235).
+            focusPolicy: Qt.TabFocus
             onClicked: root.songs.currentIndex = index
             Accessible.role: Accessible.PageTab
             Accessible.name: title
@@ -59,7 +60,7 @@ Rectangle {
                 radius: Theme.radiusSmall
                 color: tab.chosen ? Theme.accentWash
                                   : tab.down ? Theme.pressed : tab.hovered ? Theme.hover : "transparent"
-                border.width: tab.chosen ? 1 : 0
+                border.width: tab.visualFocus ? 2 : tab.chosen ? 1 : 0
                 border.color: Theme.accentInk
             }
 
@@ -89,7 +90,7 @@ Rectangle {
                     width: 20
                     height: 20
                     hoverEnabled: true
-                    focusPolicy: Qt.NoFocus
+                    focusPolicy: Qt.TabFocus
                     onClicked: root.closeRequested(tab.index)
                     Accessible.name: qsTr("Close song")
                     ToolTip.visible: hovered
@@ -100,6 +101,8 @@ Rectangle {
                         radius: Theme.radiusSmall
                         color: closeButton.down ? Theme.pressed
                                                 : closeButton.hovered ? Theme.hover : "transparent"
+                        border.width: closeButton.visualFocus ? 2 : 0
+                        border.color: Theme.accentInk
                     }
                     contentItem: Icon {
                         path: Icons.close
