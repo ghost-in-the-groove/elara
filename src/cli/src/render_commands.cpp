@@ -641,7 +641,7 @@ notation::ViewOptions viewOptions(const RenderOptions& options) {
 int runRender(bool json, RenderOptions options) {
     const auto song = openSong(options.file);
     if (!song) {
-        return fail(std::format("{}: {}", options.file, song.error()));
+        return fail(song.error());
     }
     const auto selection = selectStaves(*song, options);
     if (!selection) {
@@ -893,7 +893,7 @@ void addRenderCommands(CLI::App& app, Context& context) {
         "render", "Lay out staves of a song in standard notation, tablature or both, on one line "
                   "or on pages: print the display list (glyphs, lines, beams, text and curves in "
                   "staff spaces) or write it as SVG or PDF");
-    render->add_option("file", options->file, "A .ghost file or any file import reads")->required();
+    addSongFile(*render, options->file);
     auto* track = render->add_option("--track", options->track, "Track index (0 = first)")
                       ->capture_default_str();
     auto* staff = render->add_option("--staff", options->staff, "Staff index in the track")

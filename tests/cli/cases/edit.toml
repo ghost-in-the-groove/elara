@@ -97,8 +97,15 @@ stdout = 'hand before: 1 shift over 10 frets, 0 stretches.hand after: 0 shifts o
 
 [[case]]
 name = 'fretting_measures'
-run = '--json fretting {out}/cli-fretting.ghost --measures 0 1 --track 0'
+run = '--json fretting {out}/cli-fretting.ghost --measures 0 0 --track 0'
 json_has = '{"to":{"string":3,"fret":0}}'
+
+# --measures FIRST LAST, as read and find take it: the song has one measure.
+[[case]]
+name = 'fretting_measures_past_the_end'
+run = '--json fretting {out}/cli-fretting.ghost --measures 0 1'
+exit = 2
+json = '{"error":{"message":"measures 0 to 1: the song has 1 measures","hint":"--measures FIRST LAST, counted from 0 to 0"}}'
 
 [[case]]
 name = 'fretting_rejects_missing_track'

@@ -7,7 +7,8 @@
   that changes its code (see "What is left to do"). The three small items the
   exploration found are done. The tasks are in
   `docs/roadmap.md`, Milestone 7, under "Checks before 1.0".
-- **Date of the review:** 2026-12-01
+- **Date of the review:** 2026-12-01; a second pass on 2026-12-02 added
+  candidates 8 to 19 (see "Second pass").
 - **Scope:** the hot spots of the last 150 commits (the files changed most
   often), read at `main`, commit fe95d67.
 - **How far to trust it:** the figures were counted once, area by area. The
@@ -34,6 +35,18 @@
 | 5 | One entry to lay out a view of the song on pages or strips | Worth exploring | in-process |
 | 6 | One editing interface: the swap commands become implementation | Worth exploring | in-process |
 | 7 | Each step of `ghostnote-cli edit` declared in one place | Worth exploring | in-process |
+| 8 | Test sources found by their names, our sources' warnings from their targets | Strong | local-substitutable |
+| 9 | The app's command line read in one module | Strong | in-process |
+| 10 | The layout job behind `LayoutMemories` | Worth doing | in-process |
+| 11 | A text tab's reading options, a module of their own | Worth doing | in-process |
+| 12 | The CLI's song file: one argument, one opening, its warnings kept | Worth doing | in-process |
+| 13 | Values read from words once, and one convention for ranges | Worth doing | in-process |
+| 14 | The READMEs checked against what the code declares | Worth doing | local-substitutable |
+| 15 | Paged replies in one module | Later | in-process |
+| 16 | The app's CTest cases through one function | Later | local-substitutable |
+| 17 | The start-up scenarios, each with its own state | Later | in-process |
+| 18 | One module for the music font | Later | in-process |
+| 19 | The page bands kept apart from `ScoreDocument` | Rejected | in-process |
 
 ## Main recommendation
 
@@ -67,6 +80,35 @@ together.
 - Before taking one up: check its figures again and walk its decisions
   (constraints, the shape of the module, what stays behind the seam, which
   tests survive) before proposing interfaces.
+
+## Second pass (2026-12-02)
+
+- **Scope:** the files changed most often in the 46 commits from fe95d67 to
+  `main` at cdd96b21: `tests/CMakeLists.txt` (22 of them), `src/cli/README.md`
+  and `src/app/README.md` (16 each), `score_document.cpp` (12) and its header
+  (11), `edit_steps.cpp` (9), `src/app/CMakeLists.txt` (9), `startup.cpp` and
+  its header (7 each), and the CLI's subcommands. Four areas were read apart,
+  then each figure used below was counted again by hand at `main`.
+- **Left to other tasks:** audio export and libsndfile (#417, #421, #423), the
+  piano roll with its lower panel, volume and pan (the core part of candidates
+  3, 4 and 6), and the Guitar Pro and MusicXML import. What this pass found
+  there is under "Noted for other tasks" and was not touched.
+- **Decided:** 8 to 14 are taken up now, each in a change of its own with its
+  tests and its figures; 15 to 18 wait for what their sections name; 19 is
+  rejected. Candidate 2 is unchanged: no member of the caret's measure was
+  added, and the range guard is still written 14 times.
+
+### Noted for other tasks
+
+- The extensions of each format are written three times
+  (`src/io/src/open.cpp`, `ScoreDocument::nameFilters`, the CLI's
+  `kImportTypes` and `foreignFormat` in `file_commands.cpp`), and the CLI picks
+  an importer by extension apart from `io::openFile`: for the import task.
+- Edit commands are still built by hand in the app (14) and the CLI (13), 8
+  kinds in both, and the app refuses a program change on a drum track that
+  core refuses already: candidate 6, with the piano roll.
+- `startup.cpp`'s audio export, SoundFont, SFZ and track-row scenarios: for
+  the audio export and piano roll tasks (candidate 17).
 
 ## 1. A deep module for the `ghostnote-cli` cases, out of CMake
 
@@ -830,3 +872,322 @@ Decided:
   the README written by hand.
 - A new step now touches 2 places in the code, its function and its row, then
   the README and its cases; one that reports, 5.
+
+## 8. Test sources found by their names, our sources' warnings from their targets
+
+**Strength:** Strong · **Dependencies:** local-substitutable
+
+**Files:** `tests/CMakeLists.txt`, `src/app/CMakeLists.txt`,
+`cmake/GhostnoteWarnings.cmake`
+
+**Problem.** Every Catch2 source is listed by hand in `tests/CMakeLists.txt`
+(one list a module, `ghostnote_add_unit_tests`), so a test file added is a
+second change in a shared file. In the app, each of our sources is named twice:
+in its target and again in a `ghostnote_source_warnings` call that gives it the
+project's warnings and sanitizer flags (ADR-0105), so that moc and qmlcache
+output does not get them. The second list has already drifted:
+`src/document_set.cpp` is in the app's sources (`src/app/CMakeLists.txt:148`)
+and not in the warnings list (`:224-227`) since #273, so the app builds it
+without the project's warnings; only `ghostnote_app_tests` compiles it with
+them.
+
+**Solution.** `ghostnote_add_unit_tests` finds `<module>/test_*.cpp` itself
+(`file(GLOB CONFIGURE_DEPENDS)`, as `tests/cli` already finds its cases,
+ADR-0213); a function next to `ghostnote_source_warnings` gives the warnings
+to the `.cpp` files of a target that are in the source tree, read from the
+target's sources.
+
+**Measured**
+
+- Of the 22 commits since fe95d67 that touch `tests/CMakeLists.txt`, 14 add a
+  test source to a list, and 11 of those change nothing else in the file.
+- Of the 9 that touch `src/app/CMakeLists.txt`, 6 add a `.cpp` and name it
+  twice.
+- No ADR speaks of globbing; `tests/cli/CMakeLists.txt:10` and `:59` glob the
+  case files with `CONFIGURE_DEPENDS` already.
+
+**Decision.** Now (ADR-0260). The lists of `audio` and `app` stay as they are
+until #417, #421 and #425, which add to them, have landed.
+
+**Done (2026-12-02, ADR-0260).** `ghostnote_add_unit_tests(<module> LIBRARIES ...)`
+finds `<module>/test_*.cpp` itself; core, io, notation, cli and update lost
+their lists. `ghostnote_own_source_warnings(<target>)` gives the warnings to a
+target's own `.cpp` files, so `document_set.cpp` is now built by the app with
+them, with no warning to fix. The build checks 39 globs before each build where
+it checked 34, in 83 to 91 ms; a build with nothing to do and the tests (2180)
+are as before (`docs/performance.md`).
+
+## 9. The app's command line read in one module
+
+**Strength:** Strong · **Dependencies:** in-process
+
+**Files:** `src/app/src/main.cpp`, `src/app/src/startup.hpp`,
+`src/app/src/startup.cpp`, `src/app/README.md`, `tests/CMakeLists.txt`
+
+**Problem.** `main()` declares 37 options and reads them over 171 lines
+(`main.cpp:322-492`) into the 28 fields of `StartupOptions`, with 14 ways out
+through `EXIT_FAILURE`. None of it can be reached from a test: the rules
+between options are only met by launching the app, and three of the error
+paths have a CTest case. The rule "this run is a check" is written twice
+(`main.cpp:483` and `Startup::checking()`, `startup.cpp:284`), and a third,
+wider list decides whether `Startup` runs at all (`main.cpp:559-560`). An
+option touches up to 9 places in 6 files; `--every-view` (6ce3166a) touched
+`main.cpp` in four, `startup.hpp`, `startup.cpp`, the Spanish strings, the
+README and `scripts/usage.py`.
+
+Read in the code and not run, the rules this spreads lose:
+`--stop-after` without `--hold` is ignored (`Startup::tick()` stops before
+measuring); `--minimised` alone never starts `Startup`; six smoke modes are
+picked by first match with nothing refusing two of them; `--menu layout` is
+accepted but `uncoverScore()` does not close the layout menu, its list of
+menus being a second copy (`startup.cpp:2826-2831`).
+
+**Solution.** `parseStartup(arguments)` in the app's view library gives
+`StartupOptions` or the error to print, with the help, the rules between
+options and `checking()` in one place; `main()` only runs what it gives. The
+menus the smoke test closes come from the same list `--menu` accepts.
+
+**Decision.** Now (ADR-0261), with tests of every rule in
+`ghostnote_app_tests`.
+
+**Done (2026-12-02, ADR-0261).** `src/app/src/command_line.hpp` declares the
+options from one table and reads them into a `CommandLine` or the error to
+print; `main()` went from 568 lines to 178 and acts on `checking()`,
+`drivesWindow()` and `windowProperties()`. The smoke test's own checks are
+resolved once into `SmokeCheck`, which `Startup` switches on. 13 test cases in
+`tests/app/test_command_line.cpp` reach every rule and all 16 errors; the
+error texts the CTest cases expect are unchanged, and the help reads as
+before in both languages (lupdate found no new string). Now refused, where they were taken and
+left without a word: `--stop-after` or `--minimised` without a check;
+`--hold-still`, `--follow`, `--updates-from` or `--crash-after-recovery-copy`
+without `--smoke-test`, or with a file; two checks of the smoke test's own at
+once; `--crash-after-recovery-copy` without `--recovery-folder`.
+`--screenshot=shot.png` now renders on the GUI thread as `--screenshot
+shot.png` did. The smoke test closes the layout menu too (`--smoke-test --menu
+layout` passed before and passes now). The start is as fast: from the
+application made to the engine made, 43.6 ms before and 43.1 ms after (median
+of 15, `docs/performance.md`).
+
+## 10. The layout job behind `LayoutMemories`
+
+**Strength:** Worth doing · **Dependencies:** in-process
+
+**Files:** `src/app/src/score_document.cpp:208-331`,
+`src/app/src/layout_memories.hpp`, `tests/app/test_layout_memories.cpp`
+
+**Problem.** `LayoutMemories` keeps the views laid out, but each caller runs
+the sequence that uses them: find the memory, compare the songs, forget the
+song, lay out, find the layout issues of the pages that changed and the
+measure issues of the measures that changed, record them, then `trim()`. The
+sequence is written in `layOut()` and again, shorter, in the test's helper
+(`test_layout_memories.cpp:34-41`), and the rules of reuse (a page's issues
+kept when the page is the same object, a measure's issues kept when it is
+the same measure) are tested only through `ScoreDocument` and its event loop.
+It changed in 4 of the 12 commits that touched `score_document.cpp`.
+
+**Solution.** `LayoutMemories::layOut(song, view, font)` runs the job and
+gives the pages, their issues, the staff space and whether the pages were
+kept, with no Qt type; `ScoreDocument` only turns errors into its text.
+
+**Decision.** Now, after candidate 9.
+
+**Done (2026-12-02).** `LayoutMemories::layOut(song, view, font)` runs the job
+and gives a `ViewLaidOut` (pages, their issues, the measure issues, the staff
+space, whether the pages were kept) or the error, with no Qt type;
+`ScoreDocument`'s `layOut()` went from 52 lines and two helpers to 30 lines
+that add the music font and turn the error into its text. `shownTracks()`
+moved with it, and `kAllTracks` is checked against `ScoreDocument`'s. Three
+new tests reach the rules of reuse without the window: a view shown again
+gives the same pages and lists; after an edit to the last measure the first
+page and its list of issues (non-empty, from a measure wider than the page)
+are the same objects, the measure issues a new list, and an edit that leaves
+every voice as long gives the same list again; a layout that fails says why
+and keeps nothing. Making the first page's issues be found again fails the
+second test. The job's figures, release build: 74 ns for a view shown again,
+34.6 us for an edit to the last of 120 measures, 1.15 ms for a first layout
+(`docs/performance.md`). No ADR: nothing is decided anew.
+
+## 11. A text tab's reading options, a module of their own
+
+**Strength:** Worth doing · **Dependencies:** in-process
+
+**Files:** `src/app/src/score_document.cpp:1594-1718`,
+`src/app/src/score_document.hpp:1171-1185`,
+`src/app/qml/ReadingOptionsDialog.qml`
+
+**Problem.** The text a tab was read from, its options, its string counts,
+and the options and warnings recorded with each revision for undo live in
+five members and three private functions of `ScoreDocument` (#418). Read in
+the code: the dialog builds each request from the options applied, not from
+those asked last, while `readAgain` skips options equal to the applied ones,
+so two changes made while a read is running can lose the second; and
+`newSong()` keeps the reading state of the song before.
+
+**Solution.** The reading state and its rules behind a small interface,
+tested without QML; `ScoreDocument` keeps the `QVariantMap` it shows and the
+worker lane.
+
+**Decision.** Now: the two faults first, each with its test.
+
+**Done (2026-12-02).** Both faults had a test that failed first: a change
+made while a read ran lost the one before (the dialog built it from the
+options of the song shown), choosing again the options in use while a read
+ran let the read replace the song, and `newSong()` on the same document left
+Reading options to read the old text in place of the new song. The rules now
+live in `TextReadings` (`src/app/src/text_readings.hpp`): the text, the sizes
+of its staves, the options read with and those asked last, which the dialog
+shows (ADR-0262), and the options and warnings of each state undo returns to.
+`ask()` says whether to read, do nothing or drop the read that runs;
+`failed()`, `replaced()` and `returnTo()` keep the rest. `ScoreDocument` lost
+five members and a struct and keeps the `QVariantMap`, the worker lane and
+the undo step; `newSong()` ends the reading. Three tests reach the rules
+without the window. Release build: 10.6 ns to decide about options asked,
+88.8 ns to record a reading put in place and return to the one before,
+against 17.4 us to read the small tab again; an open song read from text
+keeps one more set of options, 32 bytes (`docs/performance.md`).
+
+## 12. The CLI's song file: one argument, one opening, its warnings kept
+
+**Strength:** Worth doing · **Dependencies:** in-process
+
+**Files:** `src/cli/src/common.hpp`, `src/cli/src/common.cpp`, the
+subcommands that read a song
+
+**Problem.** The song file is declared in 8 subcommands with 4 help texts;
+`openSong` (`common.cpp:77-83`) drops the warnings of the read, among them
+"saved by a newer Ghostnote" (ADR-0139), which `edit` and `dump`, opening the
+file by hand, do print; a failure names the file in some subcommands and not
+in others, and none gives the extensions that can be opened as a hint.
+
+**Solution.** One way to declare the song argument and one `openSong` that
+fails with the path and the extensions, and passes the warnings on.
+
+**Decision.** Now.
+
+**Done (2026-12-02).** `addSongFile(command, file)` declares the song file of
+7 of the 8 subcommands with one help text (`render-audio` keeps its own line,
+which reads the same, for the audio export work to take: #417 changes the line
+after it), and `openSong(file)` gives the song or a
+`Failure`: a file of another kind names the extensions read (as `hint` and
+`valid`, ADR-0230), a missing one says "no such file" whatever its format
+(Guitar Pro and MIDI named the path themselves, the others did not), and
+every failure starts with the file. What the file could not give goes to
+stderr, `warning: <file>: ...` as `edit` writes it, which leaves `--json`'s
+reply alone. Five cases failed before the change and pass after; one case
+that wanted its error on stderr's first line now looks for it at the start of
+a line. Of the 50 songs of the test corpus, 23 now say something, 38 lines in
+all, at most 4 (703 bytes) for one; `read band.gp` takes 47.2 ms against 48.3
+before (dev build, median of 22 runs).
+
+## 13. Values read from words once, and one convention for ranges
+
+**Strength:** Worth doing · **Dependencies:** in-process
+
+**Files:** `src/cli/src/edit_steps.cpp`, `src/cli/src/common.cpp`,
+`src/cli/src/file_commands.cpp`, `src/cli/src/theory_commands.cpp`,
+`src/cli/src/edit_commands.cpp`, `src/cli/src/read_commands.cpp`
+
+**Problem.** A time signature is read in 5 places with 3 different failures
+(with a hint at `file_commands.cpp:45` and `:233`, without at
+`theory_commands.cpp:379` and `:437` and `edit_steps.cpp:448`); a tuning
+("a preset, else open strings") inline twice in the steps beside
+`tuningFromOption`; a key and a duration fail with texts written twice. The
+cause: `common.cpp` is built into the executable, outside the steps library
+(`src/cli/CMakeLists.txt`), so the steps cannot use it. And `--measures`
+means FIRST LAST in `read` and `find` but FIRST COUNT in `fretting`: the same
+words give another range.
+
+**Solution.** The readers of values and their failures in the steps library,
+used by the steps and the subcommands; `fretting` takes its range as `read`
+does.
+
+**Decision.** Now, after candidate 12.
+
+**Done (2026-12-02).** `src/cli/src/values.hpp`, in the steps library, reads
+a time signature, a tuning, a key and a duration from words, and the range of
+`--measures`, each giving the value or a `Failure`, which moved there from
+`common.hpp`; a step throws it as a `StepSyntaxError` (a new constructor), a
+command prints it (ADR-0263). The five readings of a time signature, the
+three of a tuning, the three of a key and the two of a duration are one each;
+`tuningFromOption()`, `unknownTuning()`, `unknownKey()` and the steps' two
+hints are gone. The failures read alike ("unknown tuning: lute" in a command
+became "not a tuning: lute", as the step said; `meter`, `rests` and the `time`
+step gained the hint). `fretting --measures` is FIRST LAST, from 0, as `read`
+and `find` take it. Eight CLI cases failed on the binary before the
+change (three new failures, the fretting range, the texts that changed);
+`tests/cli/test_values.cpp` reaches the readers without the executable.
+Release build: reading a tuning by its strings takes 169 ns against 161 ns
+parsed inline as before, a time signature 17 ns, a key 28 ns, a duration
+18 ns, and a tuning that is none 643 ns with the presets listed. Left as they
+are, for their owners: `render-audio --measures` counts from 1 (audio
+export), and the steps `transpose`, `fretting` and `copy` take `<m> <n>` as
+the first measure and how many, as their forms say.
+
+## 14. The READMEs checked against what the code declares
+
+**Strength:** Worth doing · **Dependencies:** local-substitutable
+
+**Files:** `src/cli/README.md`, `src/app/README.md`,
+`tests/cli/test_edit_steps.cpp`, `src/cli/src/app_commands.cpp`
+
+**Problem.** The READMEs copy what the code declares and nothing checks the
+copies: the app's options summary lacks 13 of its 37 options (`--hold-still`
+appears nowhere); the CLI's synopsis lacks options of `edit`; the steps column
+of `app_commands.cpp` paraphrases three forms wrongly (`pitch`,
+`insert-measures`, `mix-change`) and its test checks the verbs only; and
+`test_edit_steps.cpp` keeps a third copy of the 98 forms, written while
+candidate 7 moved them.
+
+**Solution.** Tests that every step form, every CLI option and every app
+option are in their README, and that each command's steps are forms the
+steps declare; the copies brought up to date.
+
+**Decision.** Now.
+
+## 15. Paged replies in one module
+
+**Strength:** Later · **Dependencies:** in-process
+
+The steps of a reply cut into pages (ADR-0234) are written three times
+(`read_commands.cpp:113-143` and `:441-483`, `edit_commands.cpp:310-419`),
+each with its own rule for the size of an item. A `printPaged` would test the
+counting once; with three replies of different shapes it would mostly move
+code. **Decision:** when a fourth paged reply comes.
+
+## 16. The app's CTest cases through one function
+
+**Strength:** Later · **Dependencies:** local-substitutable
+
+44 `app.*` cases are written as `add_test`, with the offscreen environment
+repeated 11 times and a list of 23 names that a new smoke case joins by hand.
+Only 5 cases were added in 46 commits, and the list holds `app.smoke_mix`.
+**Decision:** with the piano roll's cases, after its task.
+
+## 17. The start-up scenarios, each with its own state
+
+**Strength:** Later · **Dependencies:** in-process
+
+`Startup` (3840 lines) queues 142 steps from 32 `queue*` functions that share
+66 members, about 40 of them used by one scenario; its tests read 29 printed
+lines and 167 QML properties, and no test can link it, `startup.cpp` being
+part of the executable's QML module. A step runner tested against a fake
+document and scenarios that own their state would pay in locality, but touch
+the audio export, SoundFont, SFZ and track-row scenarios of other tasks.
+**Decision:** after them; candidate 9 takes the command line out first.
+
+## 18. One module for the music font
+
+**Strength:** Later · **Dependencies:** in-process
+
+`Bravura.otf` is read twice (`score_document.cpp:155`, `score_painter.cpp:268`)
+and `ScoreDocument::painter()` is on the document's interface for
+`score_page.cpp` alone. **Decision:** when the font is next touched.
+
+## 19. The page bands kept apart from `ScoreDocument`
+
+**Strength:** Rejected · **Dependencies:** in-process
+
+The bands of each page (#420) are kept beside the pages and reconciled in two
+places of `score_document.cpp`, but they have one caller and are tested
+(`test_score_editing.cpp`). Moving them into `page_bands.hpp` would gain
+little. **Decision:** rejected.

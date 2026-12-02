@@ -60,7 +60,8 @@ stdout = '"count":16,"more":\{"count":\d+,"bytes":\d+,"from":\d+\}\}'
 name = 'find_page_past_the_end'
 run = 'find {corpus}/gp/band.gp --notes d42 --from 16'
 exit = 2
-stderr = '^error: --from 16: the reply has 16 matches\n'
+# After what opening band.gp could not keep, on lines of its own.
+stderr = '(?m)^error: --from 16: the reply has 16 matches\n'
 
 # edit: --max-bytes cuts the issues of --changes alone.
 [[case]]

@@ -1,0 +1,102 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [
+  "Guitar: rasgueado dropped (measure 1)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Rasgueado",
+   "artist": "Ghost in the Groove",
+   "copyright": "CC0 1.0",
+   "transcriber": "Ghostnote contributors"
+  },
+  "tempo": {
+   "bpm": 90
+  },
+  "measures": [
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitar",
+    "instrument": {
+     "name": "Nylon Guitar",
+     "kind": "fretted",
+     "midiProgram": 24,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.795
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "C3",
+            "string": 5,
+            "fret": 3
+           },
+           {
+            "pitch": "E3",
+            "string": 4,
+            "fret": 2
+           },
+           {
+            "pitch": "G3",
+            "string": 3,
+            "fret": 0
+           },
+           {
+            "pitch": "C4",
+            "string": 2,
+            "fret": 1
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "C3",
+            "string": 5,
+            "fret": 3
+           },
+           {
+            "pitch": "E3",
+            "string": 4,
+            "fret": 2
+           },
+           {
+            "pitch": "G3",
+            "string": 3,
+            "fret": 0
+           },
+           {
+            "pitch": "C4",
+            "string": 2,
+            "fret": 1
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 2.6667,
+ "issues": []
+}
