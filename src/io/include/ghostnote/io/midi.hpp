@@ -19,6 +19,13 @@ struct MidiOptions {
     /// and the machine, 1 does everything on the calling thread. The result never
     /// depends on it.
     unsigned threads = 0;
+    /// Export only: a fretted track's strings each on a MIDI channel of its own,
+    /// as MIDI guitars send them (ADR-0258). Its notes keep their strings and
+    /// frets, its tuning and capo go in a text event, and its bends, slides,
+    /// vibrato and whammy bar are written as each string's pitch bend. Tracks
+    /// whose strings do not fit in MIDI's channels keep one channel, and the
+    /// warnings say so.
+    bool stringChannels = false;
 };
 
 /// Reads a Standard MIDI File (format 0 or 1; format 2 is read as format 1).
@@ -26,7 +33,9 @@ struct MidiOptions {
 /// holds them exactly or, for played (unquantized) music, the closest one; then
 /// written as notes, rests, ties and tuplets in up to four voices per staff.
 /// Pitches are spelled in the key in force. Each channel of each track becomes a
-/// track whose instrument comes from its program (channel 10: drums). Fails only
+/// track whose instrument comes from its program (channel 10: drums), except a
+/// guitar sent a channel a string, which becomes one fretted track with each
+/// note on its channel's string (ADR-0257). Fails only
 /// when the bytes are not a Standard MIDI File; what the model cannot hold is
 /// listed in ImportResult::warnings.
 [[nodiscard]] std::expected<ImportResult, FormatError>
@@ -45,6 +54,7 @@ importMidiFile(const std::filesystem::path& path, const MidiOptions& options = {
 
 /// Writes a .mid file atomically and returns the warnings. Throws
 /// std::runtime_error (with the path) on I/O failure.
-std::vector<std::string> exportMidiFile(const core::Song& song, const std::filesystem::path& path);
+std::vector<std::string> exportMidiFile(const core::Song& song, const std::filesystem::path& path,
+                                        const MidiOptions& options = {});
 
 } // namespace ghostnote::io
