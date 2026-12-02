@@ -198,8 +198,9 @@ TEST_CASE("Edit steps: a malformed step says how it is written and the words all
     const auto tuning = syntaxErrorOf(run, "tuning 0 lute");
     REQUIRE(tuning);
     CHECK(tuning->hint().starts_with("tuning <track> [<preset>|<notes>|none]"));
-    CHECK(tuning->hint().ends_with("; a preset (ghostnote-cli tunings lists them), or the open "
-                                   "strings from the lowest, such as D2 A2 D3 G3 B3 E4"));
+    CHECK(tuning->hint().ends_with("; a tuning is a preset (ghostnote-cli tunings lists them), or "
+                                   "the open strings from the lowest, such as \"D2 A2 D3 G3 B3 "
+                                   "E4\""));
     CHECK(holds(tuning->valid(), "guitar-drop-d"));
 
     const auto preset = syntaxErrorOf(run, "add-track guitar");
@@ -380,116 +381,10 @@ TEST_CASE("Edit steps: the notation section's example is a measure the write ste
 
 // ---- What the steps do now, kept while they move (candidate 7) ---------------
 // docs/architecture-review.md, candidate 7: the steps are to be declared in one
-// place. These tests hold what that move must keep: the help's forms and their
-// order, what each verb does with no words after it, and how long what a step
-// reports lasts.
-
-TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[cli][edit]") {
-    const std::vector<std::string_view> expected{
-        "add-track <preset> [at]",
-        "remove-track <i>",
-        "rename-track <i> [name]",
-        "program <track> <0..127>",
-        "insert-measures <at> [n]",
-        "append-measures <n>",
-        "remove-measures <at> [n]",
-        "time <m> <N/D>",
-        "key <m> <key>",
-        "mix <track> <volume 0..1> <pan -1..1> [mute] [solo]",
-        "mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]",
-        "tempo <bpm> [beat <d>]",
-        "tempo-from <m> <bpm|none> [at <n/d>] [beat <d>] [gradual]",
-        "tempo-gradual <m> <on|off>",
-        "feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
-        "scottish-sixteenth>",
-        "sign <m> <segno|segno-segno|coda|double-coda|fine|to-coda|to-double-coda>...",
-        "sign <m> none",
-        "jump <m> <da-capo|dal-segno|dal-segno-segno|none> [al-fine|al-coda|al-double-coda]",
-        "repeat <m> [start] [end <times>]",
-        "repeat <m> none",
-        "ending <m> <time>...",
-        "ending <m> none",
-        "barline <m> <double|single>",
-        "section <m> [name]",
-        "loop <first> <last> <name>",
-        "unloop <name>",
-        "break <m> <system|page|keep|auto> [track <t>]",
-        "lock-breaks [<first> <last>] [track <t>]",
-        "unlock-breaks [<first> <last>] [track <t>]",
-        "measure-spacing <m> <percent 50..200|none> [track <t>]",
-        "reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]",
-        "layout-settings <staff-space|margin|density|staff-distance|staff-gap|system-distance|"
-        "system-gap|last-system-fill> <value>",
-        "layout-settings paper <a4|letter|<width>x<height>>",
-        "title <text>",
-        "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
-        "tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]",
-        "note <track> <m> <string> <fret> <duration>",
-        "write <track>[.<staff>] <m> [<measure>]",
-        "rest <track> <m> <duration>",
-        "fill <track> <m>",
-        "fill-rests <track> <first> [last]",
-        "copy <m> <n> [track <t> [<count>]] [from <song>]",
-        "paste <m> [track <t>] [insert]",
-        "transpose <semitones> [measures <m> <n>] [tracks <t>...]",
-        "fretting [measures <m> <n>] [tracks <t>...]",
-        "caret <track> <m> <beat> [string]",
-        "voice <1-4>",
-        "right",
-        "left",
-        "up",
-        "down",
-        "next-measure",
-        "previous-measure",
-        "typing <insert|overwrite>",
-        "fret <n>",
-        "pitch <C|D|E|F|G|A|B>[octave] [add]",
-        "shift <semitones>",
-        "string <up|down>",
-        "duration <d>",
-        "delete",
-        "delete-beat",
-        "insert-rest",
-        "drum [key]",
-        "effect <tie|legato|slide|bend|vibrato|palm-mute|dead-note|let-ring|harmonic|ghost|accent|"
-        "staccato|tenuto|staccatissimo>",
-        "bend <none|bend|release|pre-bend|pre-release> [cents]",
-        "strum <down|up|none>",
-        "pick <down|up|none>",
-        "tremolo <8|16|32|none>",
-        "whammy <dive|dip|pre-dive|return|none> [cents]",
-        "bass <tap|slap|pop|none>",
-        "grace <semitones> [duration] [on]",
-        "grace none",
-        "dynamic <ppp|pp|p|mp|mf|f|ff|fff>",
-        "hairpin <crescendo|diminuendo|none>",
-        "fermata <short|normal|long|none>",
-        "slur <on|none>",
-        "ottava <8va|8vb|15ma|15mb|none>",
-        "pedal <down|change|none>",
-        "breath <comma|caesura|none>",
-        "chord <name|none>",
-        "text <words|none>",
-        "room <spaces|none>",
-        "lyrics <verse> <measure> <text>",
-        "lyrics <verse> none",
-        "clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>",
-        "simile <1|2|none>",
-        "slide-in <from-below|from-above|none>",
-        "slide-out <shift|legato|downwards|upwards|none>",
-        "vibrato <slight|wide|none>",
-        "accent <accent|marcato|none>",
-        "trill <on|semitones|none> [16|32|64]",
-        "ornament <mordent|upper-mordent|turn|inverted-turn|none>",
-        "fingering <1|2|3|4|5|t|none>...",
-        "pluck <p|i|m|a|c|none>",
-        "harmonic <natural|artificial|pinch|tapped|semi|none>",
-        "undo",
-        "redo",
-        "save",
-    };
-    CHECK(std::vector<std::string_view>(stepForms().begin(), stepForms().end()) == expected);
-}
+// place. These tests hold what that move must keep: what each verb does with
+// no words after it, and how long what a step reports lasts. The forms
+// themselves are held by src/cli/README.md, which writes each out as the help
+// lists it (cli.readme_names_what_is_declared).
 
 TEST_CASE("Edit steps: each verb with no words after it fails or runs as it always has",
           "[cli][edit]") {

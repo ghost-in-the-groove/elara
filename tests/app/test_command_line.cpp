@@ -2,7 +2,10 @@
 #include <QByteArray>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFile>
+#include <QIODevice>
 #include <QMessageLogContext>
+#include <QRegularExpression>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -336,4 +339,42 @@ TEST_CASE("Before the application exists, options are read in both their forms",
     CHECK_FALSE(early({}).language.has_value());
     CHECK(early({"--language", "es"}).language == QStringLiteral("es"));
     CHECK(early({"--language=en", "a.gp"}).language == QStringLiteral("en"));
+}
+
+TEST_CASE("Every option the app declares is in the summary of its README", "[app][command line]") {
+    QCommandLineParser parser;
+    ghostnote::app::declareOptions(parser);
+    static const QRegularExpression declared(
+        QStringLiteral(R"(^\s+(?:-\S+, )*--([a-z][a-z0-9-]*))"),
+        QRegularExpression::MultilineOption);
+    // Qt's own: --help, --help-all and --version.
+    const QStringList qts{QStringLiteral("help"), QStringLiteral("help-all"),
+                          QStringLiteral("version")};
+    QStringList options;
+    for (auto found = declared.globalMatch(parser.helpText()); found.hasNext();) {
+        const QString option = found.next().captured(1);
+        if (!qts.contains(option)) {
+            options.append(option);
+        }
+    }
+    CHECK(options.contains(QStringLiteral("track")));
+    CHECK(options.contains(QStringLiteral("settings")));
+
+    // The block that opens the README's section "Command line".
+    QFile file(QStringLiteral(GHOSTNOTE_APP_README));
+    REQUIRE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QString readme = QString::fromUtf8(file.readAll());
+    const qsizetype section = readme.indexOf(QStringLiteral("\n## Command line\n"));
+    REQUIRE(section >= 0);
+    const qsizetype start = readme.indexOf(QStringLiteral("```\n"), section);
+    const qsizetype end = readme.indexOf(QStringLiteral("```"), start + 4);
+    REQUIRE(start >= 0);
+    REQUIRE(end > start);
+    const QString summary = readme.mid(start, end - start);
+    for (const QString& option : options) {
+        INFO("--" << option.toStdString());
+        const QRegularExpression named(QStringLiteral("--") + QRegularExpression::escape(option) +
+                                       QStringLiteral("(?![a-z0-9-])"));
+        CHECK(named.match(summary).hasMatch());
+    }
 }

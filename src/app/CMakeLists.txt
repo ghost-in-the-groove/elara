@@ -19,6 +19,7 @@ add_library(ghostnote_app_view STATIC
   src/recent_scores.cpp
   src/recovery_store.cpp
   src/score_painter.cpp
+  src/text_readings.cpp
   src/track_list.cpp
   src/updates.cpp
   src/window_state.cpp)
@@ -217,7 +218,8 @@ target_link_libraries(ghostnote PRIVATE
   ghostnote::notation
   ghostnote::core
   ghostnote::audio_juce
-  ghostnote::audio_fluid)
+  ghostnote::audio_fluid
+  ghostnote::audio_sndfile)
 
 # Strict warnings for our sources only, not for moc/qmlcache output.
 ghostnote_own_source_warnings(ghostnote)

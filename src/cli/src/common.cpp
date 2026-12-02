@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "common.hpp"
 
-#include "names.hpp"
-
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -16,6 +14,8 @@
 #endif
 
 #include <ghostnote/io/open.hpp>
+
+#include <CLI/CLI.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -74,21 +74,6 @@ std::filesystem::path defaultFontMetadata() {
     return executableDirectory() / "fonts" / "Bravura.json";
 }
 
-std::expected<core::Song, std::string> openSong(const std::filesystem::path& path) {
-    auto opened = io::openFile(path);
-    if (!opened) {
-        return std::unexpected(opened.error().message);
-    }
-    return std::move(opened->song);
-}
-
-std::optional<core::Tuning> tuningFromOption(std::string_view text) {
-    if (auto preset = core::Tuning::preset(text)) {
-        return preset;
-    }
-    return core::Tuning::parse(text);
-}
-
 namespace {
 
 bool failuresAsJson = false;
@@ -138,20 +123,6 @@ int printFailure(const Failure& failure, int exitCode) {
     return exitCode;
 }
 
-Failure unknownTuning(std::string_view text) {
-    return {.message = std::format("unknown tuning: {}", text),
-            .hint = "a tuning is a preset (ghostnote-cli tunings lists them), or the open "
-                    "strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\"",
-            .valid = tuningPresetIds()};
-}
-
-Failure unknownKey(std::string_view text) {
-    return {.message = std::format("not a key: {}", text),
-            .hint = "a key is a tonic and major or minor, such as \"D major\" or \"Bb minor\"; "
-                    "ghostnote-cli keys lists them",
-            .valid = keyNames()};
-}
-
 std::optional<Failure> pageFailure(const PageOptions& options, std::size_t count,
                                    std::string_view items) {
     if (options.maxBytes < kLeastReplyBytes || options.maxBytes > kMostReplyBytes) {
@@ -182,6 +153,40 @@ void writeMore(JsonWriter& json, const ReplyPage& page) {
         .field("bytes", page.moreBytes)
         .field("from", page.end)
         .endObject();
+}
+
+CLI::Option* addSongFile(CLI::App& command, std::string& file) {
+    return command.add_option("file", file, "A .ghost file or any file import reads")->required();
+}
+
+std::expected<core::Song, Failure> openSong(const std::string& file) {
+    const std::filesystem::path path(file);
+    const std::u8string extension = path.extension().u8string();
+    std::string lower(extension.begin(), extension.end());
+    std::ranges::transform(lower, lower.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const auto read = io::openExtensions();
+    if (std::ranges::find(read, lower) == read.end()) {
+        return std::unexpected(
+            Failure{.message = std::format("{}: unsupported file type", file),
+                    .hint = "a song file is a .ghost file or one import reads",
+                    .valid = std::vector<std::string>(read.begin(), read.end())});
+    }
+    // Said here, the same for every format: some readers name the path
+    // themselves, others do not.
+    std::error_code error;
+    if (!std::filesystem::exists(path, error)) {
+        return std::unexpected(Failure{.message = std::format("{}: no such file", file)});
+    }
+    auto opened = io::openFile(path);
+    if (!opened) {
+        return std::unexpected(
+            Failure{.message = std::format("{}: {}", file, opened.error().message)});
+    }
+    for (const std::string& warning : opened->warnings) {
+        std::cerr << std::format("warning: {}: {}\n", file, warning);
+    }
+    return std::move(opened->song);
 }
 
 int fail(const Failure& failure) {

@@ -22,6 +22,7 @@ Community Group).
 | `lead-sheet.musicxml` | Chord symbols under held notes, placed by `backup` and `forward` or by an `offset`, and words between beats, which split the held notes into tied ones; a chord under a note with a fermata, which stays whole and warns; a chord over a measure rest, written out as a rest |
 | `fermatas.musicxml` | Fermatas: normal, angled and square, upright and inverted, on notes, a chord, a rest and a whole-measure rest, and on both voices of a piano staff while the voice holds its own |
 | `transposition-change.musicxml` | A clarinet part that changes from the E-flat clarinet to the B-flat one and back, with its written keys, all in concert B-flat major |
+| `unread-marks.musicxml` | Marks the model has no place for (ADR-0279): a violin with a sforzando and a forte-piano among its dynamics, a mute among its directions and an open string among its technical marks, beside levels, a `pppp`, words extended by dashes and an up-bow that are kept |
 
 ## Guitar Pro 6-8 (`gp/`)
 
