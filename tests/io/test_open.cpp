@@ -4,6 +4,7 @@
 #include <ghostnote/io/native_format.hpp>
 #include <ghostnote/io/open.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <miniz.h>
 
@@ -60,7 +61,7 @@ TEST_CASE("Open: every format by its extension", "[io]") {
 TEST_CASE("Open: native files, and extensions in any case", "[io]") {
     const auto imported = ghostnote::io::openFile(kCorpus / "gp/band.gp");
     REQUIRE(imported.has_value());
-    const auto native = std::filesystem::temp_directory_path() / "ghostnote-open-test.GHOST";
+    const auto native = ghostnote::testing::temporaryPath("ghostnote-open-test.GHOST");
     ghostnote::io::saveNative(imported->song, native);
     const auto opened = ghostnote::io::openFile(native);
     REQUIRE(opened.has_value());
@@ -72,7 +73,7 @@ TEST_CASE("Open: native files, and extensions in any case", "[io]") {
 TEST_CASE("Open: a native file from a newer Ghostnote says what saving here loses", "[io]") {
     const auto imported = ghostnote::io::openFile(kCorpus / "gp/band.gp");
     REQUIRE(imported.has_value());
-    const auto newer = std::filesystem::temp_directory_path() / "ghostnote-open-test-newer.ghost";
+    const auto newer = ghostnote::testing::temporaryPath("ghostnote-open-test-newer.ghost");
     saveAsNewer(imported->song, newer);
     const auto opened = ghostnote::io::openFile(newer);
     REQUIRE(opened.has_value());
@@ -83,7 +84,7 @@ TEST_CASE("Open: a native file from a newer Ghostnote says what saving here lose
 }
 
 TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]") {
-    const auto document = std::filesystem::temp_directory_path() / "ghostnote-open-test.doc";
+    const auto document = ghostnote::testing::temporaryPath("ghostnote-open-test.doc");
     std::ofstream(document) << "not music";
     const auto unsupported = ghostnote::io::openFile(document);
     REQUIRE_FALSE(unsupported.has_value());
@@ -91,14 +92,14 @@ TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]")
     std::filesystem::remove(document);
 
     // Text is read as tablature (ADR-0209): without a staff, it says so.
-    const auto text = std::filesystem::temp_directory_path() / "ghostnote-open-test.txt";
+    const auto text = ghostnote::testing::temporaryPath("ghostnote-open-test.txt");
     std::ofstream(text) << "not music";
     const auto prose = ghostnote::io::openFile(text);
     REQUIRE_FALSE(prose.has_value());
     CHECK(prose.error().message.starts_with("no tablature found"));
     std::filesystem::remove(text);
 
-    const auto broken = std::filesystem::temp_directory_path() / "ghostnote-open-test.gp5";
+    const auto broken = ghostnote::testing::temporaryPath("ghostnote-open-test.gp5");
     std::ofstream(broken) << "not a guitar pro file";
     CHECK_FALSE(ghostnote::io::openFile(broken).has_value());
     std::filesystem::remove(broken);

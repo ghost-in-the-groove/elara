@@ -3,6 +3,7 @@
 #include <ghostnote/io/musicxml.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "../temporary_path.hpp"
 #include "musicxml_parts.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <miniz.h>
@@ -1800,7 +1801,7 @@ std::string manyParts(std::size_t parts, int measures) {
 }
 
 std::filesystem::path writeFile(const std::string& name, std::string_view text) {
-    const auto path = std::filesystem::temp_directory_path() / name;
+    const auto path = ghostnote::testing::temporaryPath(name);
     std::ofstream(path, std::ios::binary) << text;
     return path;
 }

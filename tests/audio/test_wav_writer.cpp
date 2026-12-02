@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <ghostnote/audio/wav_writer.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
@@ -80,7 +81,7 @@ TEST_CASE("WavFileWriter writes block by block what encodeWavPcm16 writes at onc
         samples.push_back(static_cast<float>(i % 200) / 100.0f - 1.0f);
     }
     const ghostnote::audio::WavFormat format{.sampleRate = 48000, .channels = 2};
-    const auto path = std::filesystem::temp_directory_path() / "ghostnote-wav-writer-test.wav";
+    const auto path = ghostnote::testing::temporaryPath("ghostnote-wav-writer-test.wav");
     {
         auto writer = ghostnote::audio::WavFileWriter::create(path, format, samples.size() / 2);
         REQUIRE(writer.has_value());
@@ -104,7 +105,7 @@ TEST_CASE("WavFileWriter writes block by block what encodeWavPcm16 writes at onc
 
 TEST_CASE("WavFileWriter reports a file shorter or longer than its header says", "[audio][wav]") {
     const ghostnote::audio::WavFormat format{.sampleRate = 48000, .channels = 1};
-    const auto path = std::filesystem::temp_directory_path() / "ghostnote-wav-writer-short.wav";
+    const auto path = ghostnote::testing::temporaryPath("ghostnote-wav-writer-short.wav");
     {
         auto writer = ghostnote::audio::WavFileWriter::create(path, format, 10);
         REQUIRE(writer.has_value());

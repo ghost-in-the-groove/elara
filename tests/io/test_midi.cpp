@@ -3,6 +3,7 @@
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/io/midi.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -759,7 +760,7 @@ TEST_CASE("MIDI export gives drums channel 10 and skips it for other tracks", "[
 }
 
 TEST_CASE("MIDI files are written atomically", "[io][midi]") {
-    const auto folder = std::filesystem::temp_directory_path() / "ghostnote-midi-test";
+    const auto folder = ghostnote::testing::temporaryPath("ghostnote-midi-test");
     std::filesystem::remove_all(folder);
     std::filesystem::create_directories(folder);
     Song song = pianoSong(1);

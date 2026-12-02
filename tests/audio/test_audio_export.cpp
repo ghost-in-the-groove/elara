@@ -9,6 +9,7 @@
 #include <ghostnote/audio/wav_writer.hpp>
 #include <ghostnote/core/song.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -87,7 +88,7 @@ Song band(std::size_t measures = 3) {
 }
 
 std::filesystem::path temporary(const char* name) {
-    return std::filesystem::temp_directory_path() / name;
+    return ghostnote::testing::temporaryPath(name);
 }
 
 // Renders through renderInto() into a file of `format`, read back.

@@ -2,6 +2,7 @@
 #include <ghostnote/core/version.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
@@ -205,7 +206,7 @@ core::Song richSong() {
 }
 
 std::filesystem::path tempFile(const char* name) {
-    return std::filesystem::temp_directory_path() / name;
+    return ghostnote::testing::temporaryPath(name);
 }
 
 } // namespace
