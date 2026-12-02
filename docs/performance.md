@@ -149,8 +149,9 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 | 2026-12-01 | one second of the large song playing in the player, 512-frame blocks, built-in synthesizer: all 20 tracks heard; 19 of them muted | 10.58 ms; 10.45 ms before. Now 10.66 ms; 0.58 ms | a track that mute or solo keeps quiet runs no sound once it is mixed at silence (ADR-0222, AUDIO-1): its events are only followed, so that the notes it holds are struck again when it is heard again. Soloing one track of twenty costs about what that track does alone (18x less than before). The offline renderer leaves such a track out too; 76 WAV files of corpus songs with tracks muted and soloed, whole, one measure and as stems, are the same bytes before and after. Before and after run alternately, three rounds, lowest mean of each |
 | 2026-12-01 | the same through MuseScore General | 73.7 ms; 73.9 ms before. Now 73.8 ms; 3.70 ms | 20x less with one track heard. FluidSynth ends the voices a reset silenced only as it renders, so a muted track's sound runs one more block, unmixed, before it stops; without it a paused player would never go idle |
 | 2026-12-01 | one second of a sound with no voice sounding, 512-frame blocks: built-in synthesizer; SoundFont (MuseScore General); SFZ sampler; the sampler through the distortion | 7.6 µs; 135 µs; 4.1 µs; 0.78 ms | AUDIO-2 measured: at most 0.08 % of a core for a track resting through the distortion, 0.014 % through a SoundFont (twenty resting SoundFont tracks: 0.27 %, against 7.4 % to play them). Not skipped: the gain is that small, and a skip would let FluidSynth's output depend on how its renders are split (its 64-frame blocks) unless it caught up before the next note, while the drive would have to know its tail had passed. A track with sound changes runs one such sound per program, also left as is |
+| 2026-12-02 | export the large song from the app's document (`ghostnote_app_tests "Export benchmarks"`, release build, the two builds run alternately three times): the time the export call holds the interface thread, as MusicXML; as `.mxl`; as MIDI (median of five calls each) | 100 to 155 ms; 349 to 389 ms; 29 to 32 ms before. Now 0.016 to 0.032 ms; 0.014 to 0.018 ms; 0.015 to 0.016 ms (longest 0.069 ms) | UI-1 and IO-1 of the resource study: MusicXML and MIDI are written on the export queue's worker, as the PDF is (ADR-0238), with the song shared, not copied. The time until the file is on the disk is unchanged (103 to 153 ms; 358 to 362 ms; 30 to 36 ms), and so are the bytes written. MIDI now goes through `io`'s atomic write (flushed, then renamed) like the others |
 
-The painting benchmarks (`-- "[app]"`) live with the app tests, which need Qt;
+The painting and export benchmarks (`-- "[app]"`) live with the app tests, which need Qt;
 `bench` builds and runs them after the others when the app is built.
 
 `python scripts/ghostnote.py bench -- "[memory]"` prints the size of the model types
@@ -641,7 +642,10 @@ On the default song the release build takes 400 MiB, against 391 MiB on
 Against the rows above:
 - Lower:
   - playing through the built-in synthesizer and the SFZ costs less: 4.9 %
-    against 9.0 %, and 5.9 % against 14.9 %;
+    against 9.0 %, and 5.9 % against 14.9 %. The built-in synthesizer's share
+    varies from run to run, though: it took 13.2 % and 5.6 % later that night,
+    in the two passes of "A key to its frame, use over cycles, and idle"
+    below;
   - MIDI export and rendering through the built-in synthesizer are faster.
 - Higher:
   - MusicXML export takes twice the processor time in the same wall time;
@@ -688,6 +692,50 @@ Memory is as before: nothing new is kept. In the `dev` (debug) build the
 first switch to "All tracks" of that song takes about 3.5 s, 3.1 s of it the
 layout itself, and switching back to a view already laid out (ADR-0175) about
 0.1 s; the `release` build is the one to judge speed by.
+
+## A key to its frame, use over cycles, and idle
+
+What `scripts/usage.py` reads from the app itself (ADR-0214):
+- typing: the time from a key to the frame that shows its note;
+- cycles: memory, threads and handles at each step of many cycles of use;
+- holds: wake-ups and frames a second while held.
+
+The full tables, with how they were taken, are in
+`docs/resource-study/design-and-measurement-gaps.md`.
+
+**2026-12-01 and 02, release package, reference machine.** The release
+package of `main` (e57fd937) with the hooks, at b7d1a855. Command:
+`python scripts/ghostnote.py usage --no-package -- --only "<part>"`, in parts
+under the measurement lock, from 23:46 to 00:18 UTC. Settings: the defaults,
+in a 1280 x 860 window on a 1920 x 1080 screen at 165 Hz. The machine was in
+use: the held and typing figures come from the faster of two passes.
+
+| Measure | Baseline |
+|---|---|
+| key to frame, large song, one track: median, 95th percentile | 30.7 ms, 42.2 ms (29.1, 40.0 playing) |
+| key to frame, large song, all tracks | 59.5 ms, 68.5 ms (62.4, 94.4 playing) |
+| key to layout, one track; all tracks (medians) | 9.0 ms; 22.4 ms |
+| 20 cycles over the Guitar Pro corpus: private bytes at start, after cycles 2, 10, 20 | 125.7, 236.0, 260.5, 284.3 MiB; threads and handles flat |
+| 20 cycles over the large and huge songs in turn: at start, after the huge song closes in cycles 2, 10, 20 | 123.9, 357.4, 695.5, 773.0 MiB; threads and handles flat |
+| idle on the welcome pane, minimised or after playback: wake-ups, frames a second | 0.4, 0 |
+| context switches a second: idle; after playback | 165 (as many as the screen's refreshes); 266 |
+| large song open and idle on screen: wake-ups a second | 0.6 to 5.6 in three measurements, no frames |
+| playing, built-in synthesizer: wake-ups, frames, switches a second; CPU | 135, 62, 1524; 5.6 % of a core (13.2 % in the slower pass) |
+| playing, window minimised | 63, 0, 403; 1.0 % of a core (6.9 % in the slower pass) |
+
+What the numbers point at next:
+- **Memory after large songs close, and its growth.** After the huge song
+  closes the app holds 357 MiB at cycle 2 and 773 MiB at cycle 20. On the
+  corpus' small songs it holds about 160 MiB over start, levelling off late.
+  Where it is held has not been traced.
+- **The wake-ups with a large song open on screen**: 4.8 and 5.6 a second in
+  two passes, with no frame drawn.
+- **165 context switches a second while idle**, likely one per refresh of the
+  screen, and 100 more after playback, which points at the audio device left
+  open.
+- **The 31 ms from a key to its note on one track, 60 ms on all tracks.** The
+  layout is under a third of it on one track, about 40 % on all; the rest is
+  the page's paint and the frame.
 
 ## Amp captures
 

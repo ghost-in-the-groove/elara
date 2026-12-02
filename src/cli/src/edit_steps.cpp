@@ -21,6 +21,8 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "names.hpp"
+
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -30,6 +32,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <memory>
@@ -49,6 +52,15 @@ namespace {
 
 using namespace core;
 
+// What a step that takes a duration or a tuning says besides its form, when
+// the word is none (ADR-0230).
+constexpr std::string_view kDurationHint =
+    "a duration is 1, 2, 4, 8, 16, 32, 64 or breve, a dot after for dotted (8.), "
+    "*3:2 after for a triplet (8*3:2)";
+constexpr std::string_view kTuningHint =
+    "a preset (ghostnote-cli tunings lists them), or the open strings from the lowest, such as "
+    "D2 A2 D3 G3 B3 E4";
+
 std::vector<std::string_view> splitWords(std::string_view text) {
     std::vector<std::string_view> words;
     while (!text.empty()) {
@@ -62,6 +74,24 @@ std::vector<std::string_view> splitWords(std::string_view text) {
         text.remove_prefix(end);
     }
     return words;
+}
+
+// The names of `Kind` in the model (core::EnumNames), but `leftOut`: the words
+// a step that names one takes.
+template <NamedEnum Kind>
+std::vector<std::string> namesOf(std::optional<Kind> leftOut = std::nullopt) {
+    std::vector<std::string> names;
+    for (const Kind value : enumValues<Kind>()) {
+        if (value != leftOut) {
+            names.emplace_back(nameOf(value));
+        }
+    }
+    return names;
+}
+
+// Words, as the names a step allows where it has another.
+std::vector<std::string> wordsOf(std::initializer_list<std::string_view> words) {
+    return {words.begin(), words.end()};
 }
 
 // The words of a step, and how a step reads them.
@@ -135,7 +165,8 @@ public:
         const std::string_view text = word(i);
         const auto found = text.size() == 1 ? kNames.find(text.front()) : std::string_view::npos;
         if (found == std::string_view::npos) {
-            throw StepSyntaxError(std::format("{}: not a note name (C to B): {}", verb(), text));
+            throw StepSyntaxError(std::format("{}: not a note name (C to B): {}", verb(), text),
+                                  wordsOf({"C", "D", "E", "F", "G", "A", "B"}));
         }
         return static_cast<core::Step>(found);
     }
@@ -160,7 +191,8 @@ public:
     [[nodiscard]] Duration duration(std::size_t i) const {
         const auto parsed = Duration::parse(word(i));
         if (!parsed) {
-            throw StepSyntaxError(std::format("{}: not a duration: {}", verb(), word(i)));
+            throw StepSyntaxError(std::format("{}: not a duration: {}", verb(), word(i)), {},
+                                  std::string(kDurationHint));
         }
         return *parsed;
     }
@@ -199,6 +231,17 @@ constexpr std::array<std::pair<std::string_view, BendForm>, 5> kWhammyForms{{
     {"return", BendForm::PreBendRelease},
 }};
 
+// The names of a table of forms, as a step allows them.
+template <std::size_t N>
+std::vector<std::string>
+formNames(const std::array<std::pair<std::string_view, BendForm>, N>& forms) {
+    std::vector<std::string> names;
+    for (const auto& form : forms) {
+        names.emplace_back(form.first);
+    }
+    return names;
+}
+
 // The repeated notes' value `tremolo` takes, or none.
 std::optional<NoteValue> tremoloSpeed(std::string_view word) {
     if (word == "none") {
@@ -212,7 +255,8 @@ std::optional<NoteValue> tremoloSpeed(std::string_view word) {
     const auto found =
         std::ranges::find_if(kSpeeds, [word](const auto& speed) { return speed.first == word; });
     if (found == kSpeeds.end()) {
-        throw StepSyntaxError(std::format("tremolo: 8, 16, 32 or none, not {}", word));
+        throw StepSyntaxError(std::format("tremolo: 8, 16, 32 or none, not {}", word),
+                              wordsOf({"8", "16", "32", "none"}));
     }
     return found->second;
 }
@@ -243,7 +287,8 @@ template <NamedEnum Direction>
 Direction strokeDirection(std::string_view verb, std::string_view word) {
     const std::optional<Direction> direction = parseName<Direction>(word);
     if (!direction) {
-        throw StepSyntaxError(std::format("{}: down, up or none, not {}", verb, word));
+        throw StepSyntaxError(std::format("{}: down, up or none, not {}", verb, word),
+                              namesOf<Direction>());
     }
     return *direction;
 }
@@ -258,7 +303,8 @@ NoteValue trillSpeed(std::string_view word) {
     const auto found =
         std::ranges::find_if(kSpeeds, [word](const auto& speed) { return speed.first == word; });
     if (found == kSpeeds.end()) {
-        throw StepSyntaxError(std::format("trill: 16, 32 or 64, not {}", word));
+        throw StepSyntaxError(std::format("trill: 16, 32 or 64, not {}", word),
+                              wordsOf({"16", "32", "64"}));
     }
     return found->second;
 }
@@ -271,13 +317,12 @@ Kind kindOf(std::string_view verb, std::string_view word,
             std::optional<Kind> leftOut = std::nullopt) {
     const std::optional<Kind> kind = parseName<Kind>(word);
     if (!kind || kind == leftOut) {
+        std::vector<std::string> names = namesOf<Kind>(leftOut);
         std::string all;
-        for (const Kind value : enumValues<Kind>()) {
-            if (value != leftOut) {
-                all += std::format("{}{}", all.empty() ? "" : ", ", nameOf(value));
-            }
+        for (const std::string& name : names) {
+            all += std::format("{}{}", all.empty() ? "" : ", ", name);
         }
-        throw StepSyntaxError(std::format("{}: {}, not {}", verb, all, word));
+        throw StepSyntaxError(std::format("{}: {}, not {}", verb, all, word), std::move(names));
     }
     return *kind;
 }
@@ -301,7 +346,8 @@ LayoutScope scopeAt(const Step& step, std::size_t at) {
         return LayoutScope::song();
     }
     if (step.word(at) != "track") {
-        throw StepSyntaxError(std::format("{}: expected track: {}", step.verb(), step.word(at)));
+        throw StepSyntaxError(std::format("{}: expected track: {}", step.verb(), step.word(at)),
+                              wordsOf({"track"}));
     }
     return LayoutScope::ofTrack(step.index(at + 1));
 }
@@ -346,7 +392,8 @@ void enterAtCaret(Document& doc, EditSession& session, Entry edit, std::string_v
 std::unique_ptr<Command> addTrackStep(const Song& song, const Step& step) {
     const auto* preset = findInstrumentPreset(step.word(1));
     if (preset == nullptr) {
-        throw StepSyntaxError(std::format("unknown instrument preset: {}", step.word(1)));
+        throw StepSyntaxError(std::format("unknown instrument preset: {}", step.word(1)),
+                              instrumentPresetIds(), "ghostnote-cli instruments lists them");
     }
     const std::size_t at = step.has(2) ? step.index(2) : song.trackCount();
     return std::make_unique<InsertTrack>(at, Track::fromPreset(*preset));
@@ -408,7 +455,8 @@ std::unique_ptr<Command> keyStep(const Song& song, const Step& step) {
     const std::size_t measure = step.index(1);
     const auto key = KeySignature::parse(step.rest(2));
     if (!key) {
-        throw StepSyntaxError(std::format("not a key: {}", step.rest(2)));
+        throw StepSyntaxError(std::format("not a key: {}", step.rest(2)), keyNames(),
+                              "ghostnote-cli keys lists them");
     }
     return changeKeySignature(song, measure, *key);
 }
@@ -422,7 +470,8 @@ std::unique_ptr<Command> mixStep(const Song& /*song*/, const Step& step) {
         } else if (step.word(i) == "solo") {
             mix.solo = true;
         } else {
-            throw StepSyntaxError(std::format("mix: not mute or solo: {}", step.word(i)));
+            throw StepSyntaxError(std::format("mix: not mute or solo: {}", step.word(i)),
+                                  wordsOf({"mute", "solo"}));
         }
     }
     return std::make_unique<SetTrackMix>(step.index(1), mix);
@@ -436,7 +485,8 @@ std::unique_ptr<Command> mixChangeStep(const Song& song, const Step& step) {
     const std::optional<MixParameter> parameter = parseName<MixParameter>(step.word(3));
     if (!parameter) {
         throw StepSyntaxError(
-            std::format("mix-change: not volume, pan or program: {}", step.word(3)));
+            std::format("mix-change: not volume, pan or program: {}", step.word(3)),
+            namesOf<MixParameter>());
     }
     const bool none = step.word(4) == "none";
     const double value = none ? 0.0 : step.decimal(4);
@@ -449,7 +499,8 @@ std::unique_ptr<Command> mixChangeStep(const Song& song, const Step& step) {
             offset = wholeNotes(step.word(++i));
         } else {
             throw StepSyntaxError(
-                std::format("mix-change: not at <n/d> or gradual: {}", step.word(i)));
+                std::format("mix-change: not at <n/d> or gradual: {}", step.word(i)),
+                wordsOf({"at", "gradual"}));
         }
     }
     return changeMix(song, track, measure, offset, *parameter,
@@ -485,7 +536,8 @@ std::unique_ptr<Command> tempoGradualStep(const Song& song, const Step& step) {
     }
     const std::string_view value = step.word(2);
     if (value != "on" && value != "off") {
-        throw StepSyntaxError(std::format("tempo-gradual: on or off, not {}", value));
+        throw StepSyntaxError(std::format("tempo-gradual: on or off, not {}", value),
+                              wordsOf({"on", "off"}));
     }
     return changeTempoGradual(song, measure, value == "on");
 }
@@ -496,7 +548,8 @@ std::unique_ptr<Command> feelStep(const Song& song, const Step& step) {
     const std::size_t measure = step.index(1);
     const std::optional<TripletFeel> feel = parseName<TripletFeel>(step.word(2));
     if (!feel || step.has(3)) {
-        throw StepSyntaxError(std::format("not a triplet feel: {}", step.word(2)));
+        throw StepSyntaxError(std::format("not a triplet feel: {}", step.word(2)),
+                              namesOf<TripletFeel>());
     }
     return changeTripletFeel(song, measure, *feel);
 }
@@ -518,7 +571,8 @@ std::unique_ptr<Command> signStep(const Song& song, const Step& step) {
         for (std::size_t i = 2; step.has(i); ++i) {
             const std::optional<NavigationSign> sign = parseName<NavigationSign>(step.word(i));
             if (!sign) {
-                throw StepSyntaxError(std::format("not a sign: {}", step.word(i)));
+                throw StepSyntaxError(std::format("not a sign: {}", step.word(i)),
+                                      namesOf<NavigationSign>());
             }
             marks.set(*sign, true);
         }
@@ -532,7 +586,7 @@ std::unique_ptr<Command> jumpStep(const Song& song, const Step& step) {
     NavigationMarks marks = navigationOf(song.measureHeader(measure));
     const std::optional<JumpTo> to = parseName<JumpTo>(step.word(2));
     if (!to) {
-        throw StepSyntaxError(std::format("not a jump: {}", step.word(2)));
+        throw StepSyntaxError(std::format("not a jump: {}", step.word(2)), namesOf<JumpTo>());
     }
     // The step names the whole jump: without al-... it plays to the end.
     marks.jump = *to;
@@ -542,7 +596,8 @@ std::unique_ptr<Command> jumpStep(const Song& song, const Step& step) {
         if (!then || marks.jump == JumpTo::None || step.has(4)) {
             throw StepSyntaxError(std::format("jump: not al-fine, al-coda or "
                                               "al-double-coda: {}",
-                                              step.word(3)));
+                                              step.word(3)),
+                                  namesOf<JumpThen>(JumpThen::End));
         }
         marks.jumpThen = *then;
     }
@@ -567,7 +622,8 @@ std::unique_ptr<Command> repeatStep(const Song& song, const Step& step) {
                 checked(step.verb(), [times] { checkRepeatTimes(times); });
                 marks.times = times;
             } else {
-                throw StepSyntaxError(std::format("not a repeat: {}", step.word(i)));
+                throw StepSyntaxError(std::format("not a repeat: {}", step.word(i)),
+                                      wordsOf({"start", "end", "none"}));
             }
         }
     }
@@ -595,7 +651,8 @@ std::unique_ptr<Command> barlineStep(const Song& song, const Step& step) {
     (void)song.measureHeader(measure);
     const std::string_view kind = step.word(2);
     if ((kind != "double" && kind != "single") || step.has(3)) {
-        throw StepSyntaxError(std::format("barline: expected double or single, not {}", kind));
+        throw StepSyntaxError(std::format("barline: expected double or single, not {}", kind),
+                              wordsOf({"double", "single"}));
     }
     return changeBarline(song, measure, kind == "double");
 }
@@ -635,7 +692,8 @@ std::unique_ptr<Command> breakStep(const Song& song, const Step& step) {
     const std::string_view name = step.word(2);
     const std::optional<Break> kind = parseName<Break>(name);
     if (!kind) {
-        throw StepSyntaxError(std::format("break: {}, not {}", choiceOf<Break>(), name));
+        throw StepSyntaxError(std::format("break: {}, not {}", choiceOf<Break>(), name),
+                              namesOf<Break>());
     }
     const LayoutScope scope = scopeAt(step, 3);
     if (measure >= song.measureCount()) {
@@ -716,8 +774,11 @@ LayoutSettings layoutSettingsOf(const Song& song, const Step& step) {
                 char* end = nullptr;
                 const double parsed = std::strtod(text.c_str(), &end);
                 if (text.empty() || end != text.c_str() + text.size()) {
-                    throw StepSyntaxError(std::format(
-                        "layout-settings: paper is a4, letter or <width>x<height>, not {}", value));
+                    throw StepSyntaxError(
+                        std::format(
+                            "layout-settings: paper is a4, letter or <width>x<height>, not {}",
+                            value),
+                        wordsOf({"a4", "letter"}), "or <width>x<height> in millimetres");
                 }
                 return parsed;
             };
@@ -756,10 +817,13 @@ LayoutSettings layoutSettingsOf(const Song& song, const Step& step) {
         settings.density = static_cast<std::uint8_t>(density);
         return settings;
     } else {
-        throw StepSyntaxError(std::format(
-            "layout-settings: paper, staff-space, margin, density, staff-distance, staff-gap, "
-            "system-distance, system-gap or last-system-fill, not {}",
-            key));
+        throw StepSyntaxError(
+            std::format(
+                "layout-settings: paper, staff-space, margin, density, staff-distance, staff-gap, "
+                "system-distance, system-gap or last-system-fill, not {}",
+                key),
+            wordsOf({"paper", "staff-space", "margin", "density", "staff-distance", "staff-gap",
+                     "system-distance", "system-gap", "last-system-fill"}));
     }
     *number = step.decimal(2);
     return settings;
@@ -781,7 +845,8 @@ std::unique_ptr<Command> creditStep(const Song& song, const Step& step) {
     const std::string_view line = step.word(1);
     const std::optional<Credit> credit = parseName<Credit>(line);
     if (!credit) {
-        throw StepSyntaxError(std::format("credit: {}, not {}", choiceOf<Credit>(), line));
+        throw StepSyntaxError(std::format("credit: {}, not {}", choiceOf<Credit>(), line),
+                              namesOf<Credit>());
     }
     return changeCredit(song, *credit, step.has(2) ? step.rest(2) : "");
 }
@@ -822,7 +887,8 @@ std::unique_ptr<Command> tuningStep(const Song& song, const Step& step) {
                 change.tuning = Tuning::parse(notes);
             }
             if (!change.tuning) {
-                throw StepSyntaxError(std::format("not a tuning: {}", notes));
+                throw StepSyntaxError(std::format("not a tuning: {}", notes), tuningPresetIds(),
+                                      std::string(kTuningHint));
             }
         }
         return makeTuningChange(song, change);
@@ -834,7 +900,8 @@ std::unique_ptr<Command> tuningStep(const Song& song, const Step& step) {
             tuning = Tuning::parse(notes);
         }
         if (!tuning) {
-            throw StepSyntaxError(std::format("not a tuning: {}", notes));
+            throw StepSyntaxError(std::format("not a tuning: {}", notes), tuningPresetIds(),
+                                  std::string(kTuningHint));
         }
         what.tuning = *tuning;
     } else if (staff.tuning()) {
@@ -894,7 +961,8 @@ std::unique_ptr<Command> transposeStep(const Song& song, const Step& step) {
             }
         } else {
             throw StepSyntaxError(
-                std::format("transpose: expected measures or tracks: {}", step.word(i)));
+                std::format("transpose: expected measures or tracks: {}", step.word(i)),
+                wordsOf({"measures", "tracks"}));
         }
     }
     return makeTranspose(song, what);
@@ -955,7 +1023,8 @@ std::unique_ptr<Command> resetLayoutStep(const Song& song, const Step& step, Ste
         parts = LayoutParts::all();
     } else {
         throw StepSyntaxError(
-            std::format("reset-layout: room, spacing, breaks or all, not {}", what));
+            std::format("reset-layout: room, spacing, breaks or all, not {}", what),
+            wordsOf({"room", "spacing", "breaks", "all"}));
     }
     const LayoutScope scope = scopeAt(step, 4);
     if (first > last || last >= song.measureCount()) {
@@ -1005,7 +1074,8 @@ std::unique_ptr<Command> copyStep(const Song& song, const Step& step, StepState&
             source = &state.sources[number - 1];
             i += 2;
         } else {
-            throw StepSyntaxError(std::format("copy: expected track or from: {}", step.word(i)));
+            throw StepSyntaxError(std::format("copy: expected track or from: {}", step.word(i)),
+                                  wordsOf({"track", "from"}));
         }
     }
     state.clipboard = copyMeasures(*source, first, count, track, tracks);
@@ -1022,7 +1092,8 @@ std::unique_ptr<Command> pasteStep(const Song& song, const Step& step, StepState
         } else if (step.word(i) == "insert") {
             mode = PasteMode::Insert;
         } else {
-            throw StepSyntaxError(std::format("paste: expected track or insert: {}", step.word(i)));
+            throw StepSyntaxError(std::format("paste: expected track or insert: {}", step.word(i)),
+                                  wordsOf({"track", "insert"}));
         }
     }
     return makePaste(song, state.clipboard, step.index(1), track, mode);
@@ -1046,7 +1117,8 @@ std::unique_ptr<Command> frettingStep(const Song& song, const Step& step, StepSt
             }
         } else {
             throw StepSyntaxError(
-                std::format("fretting: expected measures or tracks: {}", step.word(i)));
+                std::format("fretting: expected measures or tracks: {}", step.word(i)),
+                wordsOf({"measures", "tracks"}));
         }
     }
     FrettingResult fretted = chooseFrets(song, what);
@@ -1095,7 +1167,8 @@ void voiceStep(Document& doc, EditSession& session, const Step& step) {
 void typingStep(Document& /*doc*/, EditSession& session, const Step& step) {
     const std::string_view mode = step.word(1);
     if (mode != "insert" && mode != "overwrite") {
-        throw StepSyntaxError(std::format("typing: expected insert or overwrite, got {}", mode));
+        throw StepSyntaxError(std::format("typing: expected insert or overwrite, got {}", mode),
+                              wordsOf({"insert", "overwrite"}));
     }
     session.setTyping(mode == "insert" ? TypingMode::Insert : TypingMode::Overwrite);
 }
@@ -1114,7 +1187,12 @@ void drumStep(Document& doc, EditSession& session, const Step& step) {
         const auto pieces = drumPieces();
         const auto found = std::ranges::find(pieces, key, &DrumPiece::key);
         if (found == pieces.end()) {
-            throw std::out_of_range(std::format("drum: no lane for key {}", key));
+            std::vector<std::string> keys;
+            for (const DrumPiece& piece : pieces) {
+                keys.push_back(std::to_string(piece.key));
+            }
+            throw StepSyntaxError(std::format("drum: no lane for key {}", key), std::move(keys),
+                                  "ghostnote-cli instruments lists the drum kit's pieces");
         }
         Caret lane = session.caret();
         lane.string = static_cast<int>(found - pieces.begin()) + 1;
@@ -1134,7 +1212,8 @@ Entry fretStep(const Song& song, const EditSession& session, const Step& step) {
 // pitch <C..B>[octave] [add]
 Entry pitchStep(const Song& song, const EditSession& session, const Step& step) {
     if (step.has(2) && step.word(2) != "add") {
-        throw StepSyntaxError(std::format("pitch: expected add, got {}", step.word(2)));
+        throw StepSyntaxError(std::format("pitch: expected add, got {}", step.word(2)),
+                              wordsOf({"add"}));
     }
     const PitchMode mode = step.has(2) ? PitchMode::AddToChord : PitchMode::Replace;
     // With an octave, where it is written, as a click puts it (ADR-0200).
@@ -1155,7 +1234,8 @@ Entry shiftStep(const Song& song, const EditSession& session, const Step& step) 
 Entry stringStep(const Song& song, const EditSession& session, const Step& step) {
     const std::string_view side = step.word(1);
     if (side != "up" && side != "down") {
-        throw StepSyntaxError(std::format("string: expected up or down, got {}", side));
+        throw StepSyntaxError(std::format("string: expected up or down, got {}", side),
+                              wordsOf({"up", "down"}));
     }
     return moveToString(song, session.caret(),
                         side == "up" ? CaretMove::StringUp : CaretMove::StringDown);
@@ -1178,7 +1258,7 @@ Entry effectStep(const Song& song, const EditSession& session, const Step& step)
     const std::string_view name = step.word(1);
     const std::optional<NoteEffect> effect = parseName<NoteEffect>(name);
     if (!effect) {
-        throw StepSyntaxError(std::format("not an effect: {}", name));
+        throw StepSyntaxError(std::format("not an effect: {}", name), namesOf<NoteEffect>());
     }
     return toggleEffect(song, session.caret(), *effect);
 }
@@ -1190,7 +1270,7 @@ Entry bendStep(const Song& song, const EditSession& session, const Step& step) {
     const auto found =
         std::ranges::find_if(kBendForms, [name](const auto& form) { return form.first == name; });
     if (found == kBendForms.end()) {
-        throw StepSyntaxError(std::format("not a bend form: {}", name));
+        throw StepSyntaxError(std::format("not a bend form: {}", name), formNames(kBendForms));
     }
     const int cents = step.has(2) ? step.number<int>(2) : kFullStep;
     return setBend(song, session.caret(), bendCurve(found->second, cents));
@@ -1224,7 +1304,8 @@ Entry whammyStep(const Song& song, const EditSession& session, const Step& step)
     const auto found =
         std::ranges::find_if(kWhammyForms, [name](const auto& form) { return form.first == name; });
     if (found == kWhammyForms.end()) {
-        throw StepSyntaxError(std::format("not a whammy-bar form: {}", name));
+        throw StepSyntaxError(std::format("not a whammy-bar form: {}", name),
+                              formNames(kWhammyForms));
     }
     return setBeatEffect(song, session.caret(), &BeatEffects::whammyBar,
                          whammyCurve(found->second, step.has(2) ? step.number<int>(2) : kStepDown));
@@ -1252,7 +1333,8 @@ Entry fermataStep(const Song& song, const EditSession& session, const Step& step
 Entry slurStep(const Song& song, const EditSession& session, const Step& step) {
     const std::string_view word = step.word(1);
     if (word != "none" && word != "on") {
-        throw StepSyntaxError(std::format("{}: none, on, not {}", step.verb(), word));
+        throw StepSyntaxError(std::format("{}: none, on, not {}", step.verb(), word),
+                              wordsOf({"on", "none"}));
     }
     return setBeatEffect(song, session.caret(), &BeatEffects::slur, word == "on");
 }
@@ -1311,7 +1393,8 @@ Entry fingeringStep(const Song& song, const EditSession& session, const Step& st
         const std::optional<Finger> finger =
             word == "none" ? std::optional(Finger::None) : fingerOfText(word, fretted);
         if (!finger) {
-            throw StepSyntaxError(std::format("not a finger: {}", word));
+            throw StepSyntaxError(std::format("not a finger: {}", word),
+                                  wordsOf({"1", "2", "3", "4", "5", "t", "none"}));
         }
         fingers.push_back(*finger);
     }
@@ -1324,7 +1407,8 @@ Entry pluckStep(const Song& song, const EditSession& session, const Step& step) 
     const std::optional<Finger> finger =
         word == "none" ? std::optional(Finger::None) : pluckOfText(word);
     if (!finger) {
-        throw StepSyntaxError(std::format("not a plucking finger: {}", word));
+        throw StepSyntaxError(std::format("not a plucking finger: {}", word),
+                              wordsOf({"p", "i", "m", "a", "c", "none"}));
     }
     return setPluck(song, session.caret(), *finger);
 }
@@ -1430,7 +1514,7 @@ Entry dynamicStep(const Song& song, const EditSession& session, const Step& step
     const std::string_view name = step.word(1);
     const std::optional<Dynamic> dynamic = parseName<Dynamic>(name);
     if (!dynamic) {
-        throw StepSyntaxError(std::format("not a dynamic: {}", name));
+        throw StepSyntaxError(std::format("not a dynamic: {}", name), namesOf<Dynamic>());
     }
     return setDynamic(song, session.caret(), *dynamic);
 }
@@ -1536,7 +1620,9 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
      .forms = {"reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]"},
      .run = &resetLayoutStep},
     {.verb = "layout-settings",
-     .forms = {"layout-settings <key> <value>"},
+     .forms = {"layout-settings <staff-space|margin|density|staff-distance|staff-gap|"
+               "system-distance|system-gap|last-system-fill> <value>",
+               "layout-settings paper <a4|letter|<width>x<height>>"},
      .run = &layoutSettingsStep},
     {.verb = "title", .forms = {"title <text>"}, .run = &titleStep},
     {.verb = "credit",
@@ -1572,7 +1658,7 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
      .run = &moveStep<CaretMove::PreviousMeasure>},
     {.verb = "typing", .forms = {"typing <insert|overwrite>"}, .run = &typingStep},
     {.verb = "fret", .forms = {"fret <n>"}, .run = &fretStep},
-    {.verb = "pitch", .forms = {"pitch <C..B>[octave] [add]"}, .run = &pitchStep},
+    {.verb = "pitch", .forms = {"pitch <C|D|E|F|G|A|B>[octave] [add]"}, .run = &pitchStep},
     {.verb = "shift", .forms = {"shift <semitones>"}, .run = &shiftStep},
     {.verb = "string", .forms = {"string <up|down>"}, .run = &stringStep},
     {.verb = "duration", .forms = {"duration <d>"}, .run = &durationStep},
@@ -1580,8 +1666,13 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
     {.verb = "delete-beat", .forms = {"delete-beat"}, .run = &deleteBeatStep},
     {.verb = "insert-rest", .forms = {"insert-rest"}, .run = &insertRestStep},
     {.verb = "drum", .forms = {"drum [key]"}, .run = &drumStep},
-    {.verb = "effect", .forms = {"effect <name>"}, .run = &effectStep},
-    {.verb = "bend", .forms = {"bend <form> [cents]"}, .run = &bendStep},
+    {.verb = "effect",
+     .forms = {"effect <tie|legato|slide|bend|vibrato|palm-mute|dead-note|let-ring|harmonic|"
+               "ghost|accent|staccato|tenuto|staccatissimo>"},
+     .run = &effectStep},
+    {.verb = "bend",
+     .forms = {"bend <none|bend|release|pre-bend|pre-release> [cents]"},
+     .run = &bendStep},
     {.verb = "strum", .forms = {"strum <down|up|none>"}, .run = &strumStep},
     {.verb = "pick", .forms = {"pick <down|up|none>"}, .run = &pickStep},
     {.verb = "tremolo", .forms = {"tremolo <8|16|32|none>"}, .run = &tremoloStep},
@@ -1592,7 +1683,7 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
     {.verb = "grace",
      .forms = {"grace <semitones> [duration] [on]", "grace none"},
      .run = &graceStep},
-    {.verb = "dynamic", .forms = {"dynamic <ppp..fff>"}, .run = &dynamicStep},
+    {.verb = "dynamic", .forms = {"dynamic <ppp|pp|p|mp|mf|f|ff|fff>"}, .run = &dynamicStep},
     {.verb = "hairpin", .forms = {"hairpin <crescendo|diminuendo|none>"}, .run = &hairpinStep},
     {.verb = "fermata", .forms = {"fermata <short|normal|long|none>"}, .run = &fermataStep},
     {.verb = "slur", .forms = {"slur <on|none>"}, .run = &slurStep},
@@ -1619,7 +1710,7 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
     {.verb = "ornament",
      .forms = {"ornament <mordent|upper-mordent|turn|inverted-turn|none>"},
      .run = &ornamentStep},
-    {.verb = "fingering", .forms = {"fingering <1-5|t|none>..."}, .run = &fingeringStep},
+    {.verb = "fingering", .forms = {"fingering <1|2|3|4|5|t|none>..."}, .run = &fingeringStep},
     {.verb = "pluck", .forms = {"pluck <p|i|m|a|c|none>"}, .run = &pluckStep},
     {.verb = "harmonic",
      .forms = {"harmonic <natural|artificial|pinch|tapped|semi|none>"},
@@ -1686,6 +1777,26 @@ constexpr auto allForms() {
 
 constexpr auto kStepForms = allForms();
 
+// The verb of every step, in the order of the declarations.
+constexpr auto allVerbs() {
+    std::array<std::string_view, kSteps.size()> verbs{};
+    for (std::size_t i = 0; i < kSteps.size(); ++i) {
+        verbs[i] = kSteps[i].verb;
+    }
+    return verbs;
+}
+
+constexpr auto kStepVerbs = allVerbs();
+
+// A step's forms as a hint says them: "sign <m> <...>... or sign <m> none".
+std::string formsOf(const StepDeclaration& step) {
+    std::string forms(step.forms[0]);
+    if (!step.forms[1].empty()) {
+        (forms += " or ") += step.forms[1];
+    }
+    return forms;
+}
+
 // Gives a declared step's function what its kind reads, then makes the edit it
 // returns, enters what it types at the caret, or lets it change the session or
 // the history itself.
@@ -1715,13 +1826,29 @@ std::span<const std::string_view> stepForms() noexcept {
     return kStepForms;
 }
 
+std::span<const std::string_view> stepVerbs() noexcept {
+    return kStepVerbs;
+}
+
 void runStep(core::Document& doc, std::string_view text, StepState& state) {
     const Step step(text);
     const auto declared = std::ranges::find(kSteps, step.verb(), &StepDeclaration::verb);
     if (declared == kSteps.end()) {
-        throw StepSyntaxError(std::format("unknown step: {}", step.verb()));
+        throw StepSyntaxError(std::format("unknown step: {}", step.verb()),
+                              nearestNames(step.verb(), kStepVerbs),
+                              "ghostnote-cli edit --help lists the steps");
     }
-    std::visit(RunDeclared{.doc = doc, .step = step, .state = state}, declared->run);
+    try {
+        std::visit(RunDeclared{.doc = doc, .step = step, .state = state}, declared->run);
+    } catch (StepSyntaxError& error) {
+        // The step's right form first, then what else the error says.
+        std::string hint = formsOf(*declared);
+        if (!error.hint().empty()) {
+            (hint += "; ") += error.hint();
+        }
+        error.setHint(std::move(hint));
+        throw;
+    }
     // Undo, removals and other edits can take the caret's beat away.
     state.session.songChanged(doc.song());
 }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Music-theory subcommands: pitch, fret, positions, tunings, key, spell, meter, rests.
+// Music-theory subcommands: pitch, fret, positions, tunings, instruments, keys,
+// key, spell, meter, rests.
 #include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/pitch.hpp>
 #include <ghostnote/core/signature.hpp>
 #include <ghostnote/core/tempo.hpp>
@@ -110,7 +112,7 @@ struct FretOptions {
 int runFret(bool json, const FretOptions& options) {
     const auto tuning = tuningFromOption(options.tuning);
     if (!tuning) {
-        return usageError(std::format("unknown tuning: {}", options.tuning));
+        return usageError(unknownTuning(options.tuning));
     }
     if (options.string < 1 || options.string > tuning->stringCount()) {
         return usageError(std::format("string {} does not exist on a {}-string tuning",
@@ -150,7 +152,7 @@ struct PositionsOptions {
 int runPositions(bool json, const PositionsOptions& options) {
     const auto tuning = tuningFromOption(options.tuning);
     if (!tuning) {
-        return usageError(std::format("unknown tuning: {}", options.tuning));
+        return usageError(unknownTuning(options.tuning));
     }
     const auto pitch = Pitch::parse(options.pitch);
     if (!pitch) {
@@ -201,6 +203,77 @@ int runTunings(bool json) {
     return kExitOk;
 }
 
+// ---- instruments / keys ----------------------------------------------------------
+// The names `new --track`, `add-track`, `--key` and the key step take
+// (ADR-0230), listed as `tunings` lists the tuning presets.
+
+int runInstruments(bool json) {
+    JsonWriter out;
+    out.beginObject().key("instruments").beginArray();
+    for (const core::InstrumentPreset& preset : core::instrumentPresets()) {
+        const bool drums = preset.kind == core::InstrumentKind::Percussion;
+        if (!json) {
+            std::cout << std::format("{:<20} {}, {}, program {}{}{}\n", preset.id, preset.name,
+                                     core::nameOf(preset.kind), preset.midiProgram,
+                                     preset.staffCount > 1 ? ", two staves" : "",
+                                     preset.tuningPreset.empty()
+                                         ? std::string()
+                                         : std::format(", tuning {}", preset.tuningPreset));
+            if (drums) { // the keys the drum step takes
+                for (const core::DrumPiece& piece : core::drumPieces()) {
+                    std::cout << std::format("  drum {:<3} {}\n", piece.key, piece.name);
+                }
+            }
+            continue;
+        }
+        out.beginObject()
+            .field("id", preset.id)
+            .field("name", preset.name)
+            .field("kind", core::nameOf(preset.kind))
+            .field("program", preset.midiProgram)
+            .field("staves", preset.staffCount)
+            .key("tuning");
+        if (preset.tuningPreset.empty()) {
+            out.null();
+        } else {
+            out.string(preset.tuningPreset);
+        }
+        if (drums) {
+            out.key("drums").beginArray();
+            for (const core::DrumPiece& piece : core::drumPieces()) {
+                out.beginObject().field("key", piece.key).field("name", piece.name).endObject();
+            }
+            out.endArray();
+        }
+        out.endObject();
+    }
+    if (json) {
+        out.endArray().endObject();
+        std::cout << out.text() << '\n';
+    }
+    return kExitOk;
+}
+
+int runKeys(bool json) {
+    JsonWriter out;
+    out.beginObject().key("keys").beginArray();
+    for (const core::KeyMode mode : {core::KeyMode::Major, core::KeyMode::Minor}) {
+        for (int fifths = -KeySignature::kMaxFifths; fifths <= KeySignature::kMaxFifths; ++fifths) {
+            const KeySignature key(fifths, mode);
+            if (json) {
+                out.beginObject().field("name", key.toString()).field("fifths", fifths).endObject();
+            } else {
+                std::cout << std::format("{:<10} {:+}\n", key.toString(), fifths);
+            }
+        }
+    }
+    if (json) {
+        out.endArray().endObject();
+        std::cout << out.text() << '\n';
+    }
+    return kExitOk;
+}
+
 // ---- key / spell -------------------------------------------------------------
 
 std::string stepWithAlter(core::Step step, int alter) {
@@ -212,8 +285,7 @@ std::string stepWithAlter(core::Step step, int alter) {
 int runKey(bool json, const std::string& name) {
     const auto key = KeySignature::parse(name);
     if (!key) {
-        return usageError(
-            std::format("not a key (expected e.g. \"D major\", \"Bb minor\"): {}", name));
+        return usageError(unknownKey(name));
     }
     std::vector<std::string> accidentals;
     for (const auto step : key->alteredSteps()) {
@@ -255,7 +327,7 @@ int runSpell(bool json, const SpellOptions& options) {
     }
     const auto key = KeySignature::parse(options.key);
     if (!key) {
-        return usageError(std::format("not a key: {}", options.key));
+        return usageError(unknownKey(options.key));
     }
     const auto pitch = key->spell(*midi);
     if (json) {
@@ -311,7 +383,10 @@ int runMeter(bool json, const MeterOptions& options) {
     }
     const auto beatUnit = beatUnitFromName(options.beatUnit);
     if (!beatUnit) {
-        return usageError(std::format("unknown beat unit: {}", options.beatUnit));
+        return usageError(Failure{.message = std::format("unknown beat unit: {}", options.beatUnit),
+                                  .valid = {"whole", "half", "quarter", "eighth", "sixteenth",
+                                            "dotted-whole", "dotted-half", "dotted-quarter",
+                                            "dotted-eighth", "dotted-sixteenth"}});
     }
     const core::Tempo tempo(options.bpm, *beatUnit);
     const double seconds = tempo.secondsFor(time->measureLength());
@@ -450,6 +525,12 @@ void addTheoryCommands(CLI::App& app, Context& context) {
     app.add_subcommand("tunings", "List the tuning presets")->callback([&context] {
         context.exitCode = runTunings(context.json);
     });
+    app.add_subcommand("instruments",
+                       "List the instrument presets a track starts from (new --track, "
+                       "add-track), and the drum kit's pieces (the drum step)")
+        ->callback([&context] { context.exitCode = runInstruments(context.json); });
+    app.add_subcommand("keys", "List every key (new --key, key, spell --key, the key step)")
+        ->callback([&context] { context.exitCode = runKeys(context.json); });
 
     auto keyName = std::make_shared<std::string>();
     auto* keyCommand = app.add_subcommand("key", "Show a key signature: tonic and accidentals");

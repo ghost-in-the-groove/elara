@@ -487,6 +487,10 @@ Item {
 
     focus: true
     activeFocusOnTab: true
+    // One control for a reader and the keys: what is on its pages, the
+    // keys reach through the caret (ADR-0235).
+    Accessible.role: Accessible.Pane
+    Accessible.name: qsTr("Score")
 
     Keys.onPressed: event => {
         if (gripDragging && event.key === Qt.Key_Escape) {
@@ -906,6 +910,10 @@ Item {
                             // A dark page has no shadow to stand out by: a hairline.
                             border.width: root.darkPage && !root.document.showsStrips ? 1 : 0
                             border.color: Theme.line
+                            // Its clicks put the caret, open what is under it
+                            // or put a note: what the score's keys and the
+                            // commands do from the keyboard (ADR-0235).
+                            Accessible.ignored: true
 
                             ScorePage {
                                 anchors.fill: parent
@@ -1167,13 +1175,15 @@ Item {
                                         objectName: "layoutGrip"
                                         width: 24
                                         height: 24
+                                        // The Layout menu's commands do from the
+                                        // keys what a grip does by the pointer
+                                        // (ADR-0235).
+                                        Accessible.ignored: true
                                         x: (info.x ?? 0) * grips.scale - width / 2
                                         y: (info.top ?? 0) * grips.scale - grips.markSize - 4 - height
                                         hoverEnabled: true
                                         preventStealing: true
                                         cursorShape: Qt.SizeHorCursor
-                                        Accessible.name: room ? qsTr("Room before the beat")
-                                                              : qsTr("Measure spacing")
                                         onHotChanged: {
                                             if (hot)
                                                 grips.lit = index;

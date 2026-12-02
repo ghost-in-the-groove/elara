@@ -849,12 +849,15 @@ Popup {
                     }
                 }
 
+                // The field steps through the rows with the arrows and runs one
+                // with Enter: the click is the pointer's way (ADR-0235).
                 MouseArea {
                     id: rowArea
 
                     anchors.fill: parent
                     enabled: !!row.command
                     hoverEnabled: true
+                    Accessible.ignored: true
                     onClicked: {
                         root.current = row.index;
                         root.runChosen(false);

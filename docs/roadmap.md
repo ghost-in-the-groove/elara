@@ -19,6 +19,11 @@ checks at the end. Within a step, take the tasks in the order they have below.
    - each step of `ghostnote-cli edit` declared in one place (under the chat's
      tool list), which the piano roll's gestures and the effects' steps need
      as well;
+   - `ghostnote-cli` ready for agents (under the chat's tool list): failures
+     that name the right form, every name listable, measures read by range in
+     few bytes, and every command of the app reached by a step, so that each
+     new panel's commands come with their steps and the chat's tools only
+     wrap the command line;
    - accessibility held by `app.smoke` (Milestone 7, the first part of
      "Accessible"), so that the new panels are built to it;
    - the resource study's findings of medium impact (Milestone 7), cheapest
@@ -861,7 +866,7 @@ limits.
             machine, the app's scenarios with it (start, each view, idle,
             playing); twenty whole-song transpositions first, which peaked at
             831 MiB in the debug build against 391 MiB recorded
-      - [ ] What the measurement cannot see yet
+      - [x] What the measurement cannot see yet
             (`docs/resource-study/design-and-measurement-gaps.md`): a keystroke
             from the key to the frame that shows it, as a median and a 95th
             percentile, on one track and on all, idle and playing (DESIGN-5);
@@ -869,7 +874,9 @@ limits.
             views, undo and close, flat after the second cycle, on the
             generated songs and on the Guitar Pro corpus (DESIGN-4); wake-ups
             and frames a second while idle, after playback and minimised
-            (DESIGN-6)
+            (DESIGN-6). Measured 2026-12-01: the generated songs are not flat,
+            memory after the huge song closes grows from 357 to 773 MiB over
+            the cycles, not yet traced
       - [ ] Start-up split at four points, from the process to the first
             frame, cold and warm, and measured as a person starts it, with the
             sound of the last session restored
@@ -878,9 +885,10 @@ limits.
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
           measured before and after as its file says, no setting added
-      - [ ] The window answers while a song is exported: MusicXML and MIDI
+      - [x] The window answers while a song is exported: MusicXML and MIDI
             written on the export queue as PDF is, under 1 ms left on the
-            interface thread (UI-1, IO-1)
+            interface thread (UI-1, IO-1: 0.07 ms at most, from 100 to 389 ms
+            on the large song; ADR-0238)
       - [ ] The track list built once for an edit, not once more for every row
             of the song panel, and the tuning presets parsed once (UI-2)
       - [x] A muted or soloed-out track costs nothing while it stays silent: a
@@ -944,10 +952,11 @@ limits.
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of
           anything
-      - [ ] First, held by `app.smoke`: every control the window shows has an
+      - [x] First, held by `app.smoke`: every control the window shows has an
             accessible name and takes the keyboard's focus, and one that lacks
             either fails the test, so that new panels keep it from their first
-            pull request
+            pull request; the main window's tab order goes as it is read
+            (ADR-0235)
       - [ ] Then checked by hand with a screen reader on each platform, and the
             themes' contrast measured
   - [ ] 1.0, once every open task before Milestone 10 not marked "After 1.0" is
@@ -1290,10 +1299,8 @@ servers of tools, at the two protocols and at what keeps the tokens down
         song's summary under 1 KB with the first message and again only when
         it changes; the whole song only when the player widens the context to
         it
-  - [ ] Measures read in a compact notation, one line per measure and staff
-        in the terms of the edit steps, at most a third of the bytes of
-        `ghostnote-cli dump --json` for the same measures, written back with the
-        same steps (an ADR); JSON only when asked
+  - [ ] Measures read in the compact notation of `ghostnote-cli read` (below);
+        JSON only when asked
   - [ ] A tool's reply under 4 KB by default, saying how much more there is,
         with a cursor; up to 32 KB when asked; an edit replies with what
         changed (measures, issues raised or cleared, the undo step's name),
@@ -1323,11 +1330,47 @@ servers of tools, at the two protocols and at what keeps the tokens down
   - [ ] The answer appended as it streams, at most once a frame; the score
         laid out only when an edit lands; a long chat drawing only the messages
         in view
+- [ ] `ghostnote-cli` ready for agents, before the chat's tools are built on
+      it, since `read`, `edit`, `find` and `ghostnote-cli mcp --in FILE` are
+      the command line in another wrapper: every failure said so that the
+      call can be put right, every name it takes listed, the song read by
+      range in few bytes, and every command of the app reached by a step.
+      Seen on 2026-12-01: `new --track guitar` failed with a line of text
+      under `--json`, naming no preset; `dump --json` spends about 400 bytes a
+      measure and track, `edit --help` 5 KB at once, and `edit --json`
+      replies with the song's summary
+  - [x] With `--json`, a failure one JSON object too, `{"error": {"message",
+        "hint", "valid"}}`, with the same exit codes; a name not known (a
+        preset, a tuning, a key, a step's word) answered with the names
+        allowed or the command that lists them, a wrong step with its right
+        form (ADR-0230)
+  - [x] Every name a command takes listed by a command: the instrument
+        presets beside `tunings` (`instruments`, `keys`, `font --glyphs`;
+        ADR-0230)
+  - [ ] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a
+        compact notation, one line per measure and staff in the terms of the
+        edit steps, at most a third of the bytes of `dump --json` for the same
+        measures, and written back by `edit` to the same song (an ADR);
+        `find <FILE>` filtering notes, techniques, sections and issues in
+        Ghostnote and printing the matches only
+  - [ ] `edit --help [SECTION]`: the steps' grammar by section (the song,
+        measures, notes, techniques, the caret...), drawn from the steps'
+        table; with no section, the sections named first; `edit --json` able
+        to reply with what changed alone (the measures, the issues raised or
+        cleared, the undo step's name)
+  - [ ] Every command of the app reached by a step of `ghostnote-cli edit` or
+        named in a list of those that need the window (playing, the view,
+        files), held by a test, so that a panel's new command comes with its
+        step
+  - [ ] The bytes of `read`, `find`, `edit`'s reply and the help held by the
+        tests under the limits of "Few tokens"; a change that raises them
+        says why
 - [ ] Ghostnote's tools over MCP (specification 2025-11-25), served by the app on
       the song the player sees
   - [ ] The tools: `context` (the caret, the selection, the song's summary),
-        `read`, `edit` (the steps of `ghostnote-cli edit`, parsed by
-        `ghostnote_cli_steps`), `find` (notes, techniques, sections, issues),
+        `read` (as `ghostnote-cli read`), `edit` (the steps of `ghostnote-cli
+        edit`, parsed by `ghostnote_cli_steps`), `find` (as `ghostnote-cli
+        find`: notes, techniques, sections, issues),
         `play` (play, stop, loop, speed), `view` (a measure, a track, a view
         shown), `render` (an image of measures, only on request) and `file`
         (save, export, open; always asking)

@@ -9,10 +9,12 @@
 #include <ghostnote/notation/display_list.hpp>
 #include <ghostnote/update/check.hpp>
 
+#include "accessible_controls.hpp"
 #include "audio_controller.hpp"
 #include "caret_editor.hpp"
 #include "key_map.hpp"
 #include "keyboard_guide.hpp"
+#include "measuring.hpp"
 #include "quit_as_crash.hpp"
 #include "recent_scores.hpp"
 #include "score_page.hpp"
@@ -38,6 +40,7 @@
 #include <QSizeF>
 #include <QSslSocket>
 #include <QStringList>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QVariantList>
 #include <QVariantMap>
@@ -69,6 +72,8 @@ constexpr qint64 kStepTimeoutMilliseconds = 30000;
 // How long a screenshot waits for animations once the window is ready.
 constexpr qint64 kSettleMilliseconds = 900;
 constexpr int kTickMilliseconds = 30;
+// How often `--type-notes` types a note: a quick hand on the digits.
+constexpr int kNotePaceMilliseconds = 200;
 // The title of the song app.smoke_recovery_crash leaves a copy of.
 constexpr char kCrashedTitle[] = "Left by a crash";
 
@@ -154,6 +159,77 @@ QQuickItem* findItem(QQuickItem* item, const QString& name) {
     return nullptr;
 }
 
+// Whether a popup shows in `window`, fading out included: it holds the
+// window's keys while it does. Tool tips hold none.
+bool popupShows(const QQuickWindow* window) {
+    const auto objects = window->findChildren<QObject*>();
+    return std::ranges::any_of(objects, [](const QObject* object) {
+        return object->inherits("QQuickPopup") && !object->inherits("QQuickToolTip") &&
+               object->property("visible").toBool();
+    });
+}
+
+// The most controls the Tab key may stop at going round the window.
+constexpr int kMostTabStops = 400;
+
+// The parts of the main window, in the order a person reads them: a bar is
+// read from the left, a panel from the top.
+struct TabRegion {
+    const char* name;
+    bool bar;
+};
+constexpr std::array<TabRegion, 9> kTabRegions = {{
+    {"commandBar", true},
+    {"songString", true},
+    {"toolRow", true},
+    {"songTabs", true},
+    {"effectsPanel", false},
+    {"scoreView", false},
+    {"songPane", false},
+    {"tunerPane", false},
+    {"statusBar", true},
+}};
+
+// Which of the window's parts `item` lies in, or -1.
+int tabRegion(const QQuickItem* item) {
+    for (const QQuickItem* above = item; above != nullptr; above = above->parentItem()) {
+        const QString name = above->objectName();
+        for (std::size_t at = 0; at < kTabRegions.size(); ++at) {
+            if (name == QLatin1StringView(kTabRegions[at].name)) {
+                return static_cast<int>(at);
+            }
+        }
+    }
+    return -1;
+}
+
+// Where `item` lies in the window as laid out: the layouts above it that
+// changed arrange it with the next frame, so they arrange it now, from the
+// top down.
+QRectF laidOut(QQuickItem* item) {
+    QList<QQuickItem*> above;
+    for (QQuickItem* at = item->parentItem(); at != nullptr; at = at->parentItem()) {
+        if (at->inherits("QQuickLayout") || at->inherits("QQuickBasePositioner")) {
+            above.prepend(at);
+        }
+    }
+    for (QQuickItem* layout : above) {
+        layout->ensurePolished();
+    }
+    return item->mapRectToScene(QRectF(0.0, 0.0, item->width(), item->height()));
+}
+
+// Whether a person reads `item` before `other`, in a bar or in a panel: it
+// lies wholly to its left in a bar, wholly above it in a panel. Beside each
+// other in a panel they may come either way: its rows grow with the font,
+// which the smoke test's has taller than a person's.
+bool readsBefore(QQuickItem* item, QQuickItem* other, bool bar) {
+    const QRectF one = laidOut(item);
+    const QRectF two = laidOut(other);
+    constexpr double kSlack = 0.5;
+    return bar ? one.right() <= two.left() + kSlack : one.bottom() <= two.top() + kSlack;
+}
+
 } // namespace
 
 void reportSmokeTest(bool ok, const QString& detail) {
@@ -205,7 +281,8 @@ void Startup::start() {
 }
 
 bool Startup::checking() const {
-    return options_.smokeTest || !options_.screenshot.isEmpty() || options_.hold.has_value();
+    return options_.smokeTest || !options_.screenshot.isEmpty() || options_.hold.has_value() ||
+           options_.typeNotes > 0 || options_.cycles > 0;
 }
 
 void Startup::queueSteps() {
@@ -254,6 +331,7 @@ void Startup::queueSteps() {
             queueLayoutMenu();
             queueLayoutIssues();
             queueChosenKeys();
+            queueTabOrder();
         }
         return;
     }
@@ -737,13 +815,8 @@ void Startup::queueChosenKeys() {
         }
         return nullptr;
     };
-    // A popup holds the window's keys while it shows, fading out included.
     const auto popupShows = [this] {
-        const auto objects = window_->findChildren<QObject*>();
-        return std::ranges::any_of(objects, [](const QObject* object) {
-            return object->inherits("QQuickPopup") && !object->inherits("QQuickToolTip") &&
-                   object->property("visible").toBool();
-        });
+        return ghostnote::app::popupShows(window_);
     };
     steps_.emplace_back([this, check, keyMap, itemOf, popupShows] {
         if (popupShows()) {
@@ -850,6 +923,169 @@ void Startup::queueChosenKeys() {
         check(!guide->property("opened").toBool() && keysDialog->property("visible").toBool(),
               QStringLiteral("Choose keys did not take the guide to the Keys dialog"));
         QMetaObject::invokeMethod(keysDialog, "close");
+        return false;
+    });
+}
+
+// The Tab key goes round the controls the window shows, each once, in the
+// order a person reads them (ADR-0235): the command bar, the song string, the
+// tool row, the note effects, the score, the song panel and the status bar,
+// then the score again. Shift+Tab goes round the other way. Where the system's
+// Tab reaches only text (macOS, until its keyboard navigation is turned on),
+// there is no round to go.
+void Startup::queueTabOrder() {
+    if (QGuiApplication::styleHints()->tabFocusBehavior() != Qt::TabFocusAllControls) {
+        tabOrder_ = QStringLiteral("tab order: not checked, Tab reaches only text here");
+        return;
+    }
+    const auto check = [this](bool ok, const QString& what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ = QStringLiteral("tab order check failed: %1").arg(what);
+        }
+    };
+    // Both sides of the score shown, and no popup holding the keys.
+    steps_.emplace_back([this] {
+        if (popupShows(window_)) {
+            again_ = true;
+            return false;
+        }
+        window_->setProperty("showSongPane", true);
+        if (auto* palette = window_->findChild<QObject*>(QStringLiteral("effectsPanel"))) {
+            palette->setProperty("opened", true);
+        }
+        return false;
+    });
+    steps_.emplace_back([this, check] {
+        auto* score = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
+        auto* palette = window_->findChild<QQuickItem*>(QStringLiteral("effectsPanel"));
+        auto* songPane = window_->findChild<QQuickItem*>(QStringLiteral("songPane"));
+        if (score == nullptr || palette == nullptr || songPane == nullptr ||
+            songPane->parentItem() == nullptr) {
+            check(false, QStringLiteral("no score, note effects or song panel"));
+            return false;
+        }
+        // Once both have slid in.
+        if (palette->width() < palette->property("fullWidth").toDouble() ||
+            songPane->parentItem()->width() < songPane->width()) {
+            again_ = true;
+            return false;
+        }
+        score->forceActiveFocus(Qt::TabFocusReason);
+        QQuickItem* start = tabStop(window_->activeFocusItem());
+        if (start != score) {
+            check(false, QStringLiteral("the score did not take the keyboard"));
+            return false;
+        }
+        // Round the window one way, from the score back to it: what went
+        // wrong, if anything.
+        const auto round = [this, start](bool forward, QList<QQuickItem*>& stops) {
+            const QString key = forward ? QStringLiteral("Tab") : QStringLiteral("Shift+Tab");
+            for (int pressed = 0; pressed < kMostTabStops; ++pressed) {
+                if (forward) {
+                    pressKey(Qt::Key_Tab);
+                } else {
+                    pressKey(Qt::Key_Backtab, Qt::ShiftModifier);
+                }
+                QQuickItem* focused = window_->activeFocusItem();
+                const QString from = describeControl(stops.isEmpty() ? start : stops.constLast());
+                if (focused == nullptr) {
+                    return QStringLiteral("%1 from %2 left the keyboard with nothing")
+                        .arg(key, from);
+                }
+                QQuickItem* stop = tabStop(focused);
+                if (stop == start) {
+                    return QString();
+                }
+                if (inPopup(stop)) {
+                    return QStringLiteral("%1 from %2 went into a popup").arg(key, from);
+                }
+                stops.append(stop);
+            }
+            return QStringLiteral("%1 did not come back to the score in %2 stops")
+                .arg(key)
+                .arg(kMostTabStops);
+        };
+        QList<QQuickItem*> forward;
+        QList<QQuickItem*> backward;
+        QString problem = round(true, forward);
+        if (problem.isEmpty()) {
+            problem = round(false, backward);
+        }
+        if (!problem.isEmpty()) {
+            check(false, problem);
+            return false;
+        }
+        QList<QQuickItem*> stops{start};
+        stops.append(forward);
+        // Each control the window shows, once.
+        QStringList missed;
+        for (QQuickItem* control : tabStops(window_->contentItem())) {
+            const auto times = stops.count(control);
+            if (times != 1) {
+                missed.append(
+                    QStringLiteral("%1 %2 times").arg(describeControl(control)).arg(times));
+            }
+        }
+        check(missed.isEmpty(),
+              QStringLiteral("Tab reached %1").arg(missed.join(QStringLiteral(", "))));
+        // Shift+Tab the same way back.
+        const QList<QQuickItem*> back(forward.crbegin(), forward.crend());
+        if (backward != back) {
+            qsizetype at = 0;
+            while (at < backward.size() && at < back.size() && backward[at] == back[at]) {
+                ++at;
+            }
+            check(false, QStringLiteral("Shift+Tab went to %1, not %2")
+                             .arg(at < backward.size() ? describeControl(backward[at])
+                                                       : QStringLiteral("the score"),
+                                  at < back.size() ? describeControl(back[at])
+                                                   : QStringLiteral("the score")));
+        }
+        // From part to part down the window and once back up, and in each
+        // as it is read.
+        QStringList outOfOrder;
+        QStringList upward;
+        for (qsizetype at = 0; at < stops.size(); ++at) {
+            QQuickItem* from = stops[at];
+            QQuickItem* to = stops[(at + 1) % stops.size()];
+            const int fromRegion = tabRegion(from);
+            const int toRegion = tabRegion(to);
+            if (fromRegion < 0) {
+                outOfOrder.append(
+                    QStringLiteral("%1 lies outside the regions").arg(describeControl(from)));
+            } else if (toRegion < fromRegion) {
+                upward.append(QStringLiteral("%1 goes back up to %2")
+                                  .arg(describeControl(from), describeControl(to)));
+            } else if (toRegion == fromRegion &&
+                       readsBefore(to, from, kTabRegions[static_cast<std::size_t>(toRegion)].bar)) {
+                outOfOrder.append(QStringLiteral("%1 goes back to %2")
+                                      .arg(describeControl(from), describeControl(to)));
+            }
+        }
+        // Once, from the status bar to the command bar.
+        if (upward.size() > 1) {
+            outOfOrder.append(upward);
+        }
+        check(outOfOrder.isEmpty(),
+              QStringLiteral("Tab is out of order: %1").arg(outOfOrder.join(QStringLiteral("; "))));
+        // How many in each part, for the log.
+        std::array<int, kTabRegions.size()> counts{};
+        for (const QQuickItem* stop : stops) {
+            if (const int region = tabRegion(stop); region >= 0) {
+                ++counts[static_cast<std::size_t>(region)];
+            }
+        }
+        QStringList parts;
+        for (std::size_t at = 0; at < kTabRegions.size(); ++at) {
+            if (counts[at] > 0) {
+                parts.append(QStringLiteral("%1 %2")
+                                 .arg(QLatin1StringView(kTabRegions[at].name))
+                                 .arg(counts[at]));
+            }
+        }
+        tabOrder_ = QStringLiteral("tab order: %1 controls round the window (%2)")
+                        .arg(stops.size())
+                        .arg(parts.join(QStringLiteral(", ")));
         return false;
     });
 }
@@ -2220,6 +2456,11 @@ void Startup::tick() {
         layoutsAskedBefore_ = score_ != nullptr ? score_->layoutWork().asked : 0;
         if (againSince_ < 0) {
             ++stepsRun_;
+            // Every control the window shows as the step starts has a name
+            // and takes the keyboard (ADR-0235).
+            if (options_.smokeTest && window_ != nullptr) {
+                controls_.walk(window_->contentItem());
+            }
         }
         const bool changed = step();
         if (!failure_.isEmpty()) {
@@ -2287,15 +2528,30 @@ void Startup::tick() {
         finish(false, overlap);
         return;
     }
+    if (measureFirst()) {
+        return;
+    }
     // `--hold`: the window stays open with the check's timer stopped, so
-    // that only the app's own work runs, then the check ends as usual.
+    // that only the app's own work runs, then the check ends as usual. Over
+    // its second half, once opening has settled, the app counts the wake-ups
+    // of its event loop and the frames it shows.
     if (options_.hold && !held_) {
         held_ = true;
         timer_.stop();
         std::printf("hold: %g s\n", *options_.hold);
         std::fflush(stdout);
-        QTimer::singleShot(static_cast<int>(std::lround(*options_.hold * 1000.0)), this,
-                           [this] { timer_.start(); });
+        const double counted = *options_.hold / 2.0;
+        const int half = static_cast<int>(std::lround(counted * 1000.0));
+        QTimer::singleShot(half, this, [this, counted, half] {
+            auto* activity = new ActivityCount(window_);
+            QTimer::singleShot(half, this, [this, activity, counted] {
+                std::printf("held: %g s, %d wake-ups, %d frames\n", counted, activity->wakeUps(),
+                            activity->frames());
+                std::fflush(stdout);
+                delete activity;
+                timer_.start();
+            });
+        });
         return;
     }
     QString detail;
@@ -2320,6 +2576,56 @@ void Startup::tick() {
         }
         std::fflush(stdout);
     }
+}
+
+bool Startup::measureFirst() {
+    if (options_.stopAfter && !stopped_) {
+        stopped_ = true;
+        timer_.stop();
+        QTimer::singleShot(
+            static_cast<int>(std::lround(*options_.stopAfter * 1000.0)), this, [this] {
+                auto* audio = window_ != nullptr ? window_->findChild<AudioController*>() : nullptr;
+                if (audio != nullptr && audio->playingSong()) {
+                    audio->togglePlayback();
+                }
+                timer_.start();
+            });
+        return true;
+    }
+    if (options_.typeNotes > 0 && !typed_) {
+        typed_ = true;
+        timer_.stop();
+        auto* keys =
+            new KeyTimes(window_, songs_ != nullptr ? songs_->current() : score_.data(),
+                         options_.typeNotes, kNotePaceMilliseconds, [this](const QString& line) {
+                             std::printf("%s\n", qPrintable(line));
+                             std::fflush(stdout);
+                             timer_.start();
+                         });
+        keys->start();
+        return true;
+    }
+    if (options_.cycles > 0 && !cycled_) {
+        cycled_ = true;
+        timer_.stop();
+        auto* cycles = new UseCycles(window_, songs_, options_.cycleFiles, options_.cycles,
+                                     [this](bool ok, const QString& detail) {
+                                         if (!ok) {
+                                             finish(false, detail);
+                                             return;
+                                         }
+                                         std::printf("cycles: %s\n", qPrintable(detail));
+                                         std::fflush(stdout);
+                                         timer_.start();
+                                     });
+        cycles->start();
+        return true;
+    }
+    if (options_.minimised && !minimised_ && window_ != nullptr) {
+        minimised_ = true;
+        window_->showMinimized();
+    }
+    return false;
 }
 
 // Nothing may cover the score where the pointer goes, as a popup open at the
@@ -3284,6 +3590,18 @@ void Startup::finish(bool ok, const QString& detail) {
         ok = false;
         outcome = popupProblem_;
     }
+    // The window as the check ends, too.
+    if (options_.smokeTest && window_ != nullptr) {
+        controls_.walk(window_->contentItem());
+        for (const QString& problem : controls_.problems()) {
+            std::fprintf(stderr, "control: %s\n", qPrintable(problem));
+        }
+        if (ok && !controls_.problems().isEmpty()) {
+            ok = false;
+            outcome = QStringLiteral("%1 controls lack a name, a role or the keyboard")
+                          .arg(controls_.problems().size());
+        }
+    }
     // The update check reaches GitHub over HTTPS (ADR-0192): a TLS backend
     // comes with the app, which packages are smoke-tested from.
     if (ok && options_.smokeTest && !QSslSocket::supportsSsl()) {
@@ -3314,6 +3632,15 @@ void Startup::finish(bool ok, const QString& detail) {
     // Which TLS backend a package carries, for its smoke test's log.
     if (options_.smokeTest) {
         std::printf("tls: %s\n", qPrintable(QSslSocket::activeBackend()));
+        // What the walks held to ADR-0235 and what they cost, and how the
+        // Tab key went round the window.
+        std::printf("controls: %lld in %lld items over %d walks, %.1f ms\n",
+                    static_cast<long long>(controls_.controls()),
+                    static_cast<long long>(controls_.items()), controls_.walks(),
+                    static_cast<double>(controls_.nanoseconds()) / 1e6);
+        if (!tabOrder_.isEmpty()) {
+            std::printf("%s\n", qPrintable(tabOrder_));
+        }
     }
     QCoreApplication::exit(ok ? EXIT_SUCCESS : EXIT_FAILURE);
 }

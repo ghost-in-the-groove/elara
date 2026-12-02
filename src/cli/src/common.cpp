@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "common.hpp"
 
+#include "names.hpp"
+
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -87,14 +89,83 @@ std::optional<core::Tuning> tuningFromOption(std::string_view text) {
     return core::Tuning::parse(text);
 }
 
+namespace {
+
+bool failuresAsJson = false;
+
+} // namespace
+
+void printFailuresAsJson(bool json) noexcept {
+    failuresAsJson = json;
+}
+
+int printFailure(const Failure& failure, int exitCode) {
+    if (failuresAsJson) {
+        JsonWriter out;
+        out.beginObject().key("error").beginObject().field("message", failure.message).key("hint");
+        if (failure.hint.empty()) {
+            out.null();
+        } else {
+            out.string(failure.hint);
+        }
+        out.key("valid");
+        if (failure.valid.empty()) {
+            out.null();
+        } else {
+            out.beginArray();
+            for (const std::string& name : failure.valid) {
+                out.string(name);
+            }
+            out.endArray();
+        }
+        out.endObject().endObject();
+        std::cout << out.text() << '\n';
+        return exitCode;
+    }
+    std::cerr << "error: " << failure.message << '\n';
+    if (!failure.hint.empty()) {
+        std::cerr << "hint: " << failure.hint << '\n';
+    }
+    if (!failure.valid.empty()) {
+        std::cerr << "valid:";
+        std::string_view separator = " ";
+        for (const std::string& name : failure.valid) {
+            std::cerr << separator << name;
+            separator = ", ";
+        }
+        std::cerr << '\n';
+    }
+    return exitCode;
+}
+
+Failure unknownTuning(std::string_view text) {
+    return {.message = std::format("unknown tuning: {}", text),
+            .hint = "a tuning is a preset (ghostnote-cli tunings lists them), or the open "
+                    "strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\"",
+            .valid = tuningPresetIds()};
+}
+
+Failure unknownKey(std::string_view text) {
+    return {.message = std::format("not a key: {}", text),
+            .hint = "a key is a tonic and major or minor, such as \"D major\" or \"Bb minor\"; "
+                    "ghostnote-cli keys lists them",
+            .valid = keyNames()};
+}
+
+int fail(const Failure& failure) {
+    return printFailure(failure, kExitError);
+}
+
 int fail(std::string_view message) {
-    std::cerr << "error: " << message << '\n';
-    return kExitError;
+    return fail(Failure{.message = std::string(message)});
+}
+
+int usageError(const Failure& failure) {
+    return printFailure(failure, kExitUsage);
 }
 
 int usageError(std::string_view message) {
-    std::cerr << "error: " << message << '\n';
-    return kExitUsage;
+    return usageError(Failure{.message = std::string(message)});
 }
 
 } // namespace ghostnote::cli

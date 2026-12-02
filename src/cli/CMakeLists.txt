@@ -2,8 +2,9 @@
 # Every user-visible capability should be reachable from here with --json output.
 
 # The steps of `ghostnote-cli edit`, parsed and run against a document, in a library
-# of their own so that tests run them without the executable.
-add_library(ghostnote_cli_steps STATIC src/edit_steps.cpp)
+# of their own so that tests run them without the executable; with them, the
+# names the command line takes and the nearest of them to a word (ADR-0230).
+add_library(ghostnote_cli_steps STATIC src/edit_steps.cpp src/names.cpp)
 target_include_directories(ghostnote_cli_steps PUBLIC src)
 target_link_libraries(ghostnote_cli_steps PUBLIC ghostnote::core ghostnote::notation)
 ghostnote_target_warnings(ghostnote_cli_steps)

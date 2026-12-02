@@ -1650,6 +1650,10 @@
         <translation>A la doble coda</translation>
     </message>
     <message>
+        <source>Jump</source>
+        <translation>Salto</translation>
+    </message>
+    <message>
         <source>No jump</source>
         <translation>Sin salto</translation>
     </message>
@@ -1664,6 +1668,10 @@
     <message>
         <source>D.S.S.</source>
         <translation>D.S.S.</translation>
+    </message>
+    <message>
+        <source>After the jump</source>
+        <translation>Tras el salto</translation>
     </message>
     <message>
         <source>to the end</source>
@@ -1692,6 +1700,10 @@
     <message>
         <source>End</source>
         <translation>Fin</translation>
+    </message>
+    <message>
+        <source>How many times</source>
+        <translation>Cuántas veces</translation>
     </message>
     <message>
         <source>%1 times</source>
@@ -2065,12 +2077,8 @@
         <translation>Siguiente</translation>
     </message>
     <message>
-        <source>Room before the beat</source>
-        <translation>Espacio antes del tiempo</translation>
-    </message>
-    <message>
-        <source>Measure spacing</source>
-        <translation>Espaciado del compás</translation>
+        <source>Score</source>
+        <translation>Partitura</translation>
     </message>
     <message>
         <source>Chord symbol</source>
@@ -4585,6 +4593,22 @@
     <message>
         <source>Once the window is ready, stay open this many seconds, then quit (for measuring).</source>
         <translation>Con la ventana lista, sigue abierta esos segundos y luego sale (para medir).</translation>
+    </message>
+    <message>
+        <source>With --play, stop playback after this many seconds, then hold (for measuring).</source>
+        <translation>Con --play, detiene la reproducción tras esos segundos y luego espera (para medir).</translation>
+    </message>
+    <message>
+        <source>Once the window is ready, type this many frets at the caret, timing each to the frame that shows it (for measuring).</source>
+        <translation>Con la ventana lista, teclea esos trastes en el cursor y mide cada uno hasta el fotograma que lo muestra (para medir).</translation>
+    </message>
+    <message>
+        <source>Open the files named in turn this many times, each time editing it, showing every view, undoing and closing it (for measuring).</source>
+        <translation>Abre por turnos los archivos indicados esas veces y, cada vez, lo edita, muestra todas las vistas, deshace y lo cierra (para medir).</translation>
+    </message>
+    <message>
+        <source>Minimise the window once it is ready (for measuring).</source>
+        <translation>Minimiza la ventana cuando está lista (para medir).</translation>
     </message>
     <message>
         <source>Open the tuner at start.</source>

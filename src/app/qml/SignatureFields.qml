@@ -109,6 +109,7 @@ ColumnLayout {
             model: root.majorTonics.map((tonic, index) => root.keyLabel(index, root.minor))
             currentIndex: root.fifths + 7
             onActivated: index => root.keyChosen(index - 7, root.minor)
+            Accessible.name: qsTr("Key signature")
         }
 
         ModeSwitch {

@@ -83,5 +83,10 @@ writes songs.
 - `ghostnote-cli` does from a terminal what the app does, with JSON output.
   `ghostnote-cli sequence --notes` lists the notes as played with where each is
   written: its measure, beat, note and string.
+- A `ghostnote-cli` call that fails says how to put it right: with `--json`
+  as a JSON object too, naming the presets, tunings, keys or words allowed
+  where it had another, and a step written wrong with its right form.
+  `ghostnote-cli instruments`, `keys` and `font --glyphs` list the names the
+  other commands take, beside `tunings`.
 - Installers for Windows (MSI) and Linux (AppImage), a disk image for macOS,
   and portable archives, with MuseScore General and a guitar SFZ instrument.

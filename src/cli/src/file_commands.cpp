@@ -10,6 +10,7 @@
 #include <ghostnote/io/text_tab.hpp>
 
 #include "common.hpp"
+#include "names.hpp"
 #include "song_report.hpp"
 #include <CLI/CLI.hpp>
 
@@ -43,11 +44,13 @@ struct NewOptions {
 int runNew(bool json, const NewOptions& options) {
     const auto time = core::TimeSignature::parse(options.time);
     if (!time) {
-        return usageError(std::format("not a time signature: {}", options.time));
+        return usageError(Failure{.message = std::format("not a time signature: {}", options.time),
+                                  .hint = "--time takes beats and their note value, such as 4/4 "
+                                          "or 6/8"});
     }
     const auto key = core::KeySignature::parse(options.key);
     if (!key) {
-        return usageError(std::format("not a key: {}", options.key));
+        return usageError(unknownKey(options.key));
     }
     core::Song song;
     song.info().title = options.title;
@@ -55,7 +58,10 @@ int runNew(bool json, const NewOptions& options) {
     for (const auto& id : options.tracks) {
         const auto* preset = core::findInstrumentPreset(id);
         if (preset == nullptr) {
-            return usageError(std::format("unknown instrument preset: {}", id));
+            return usageError(Failure{.message = std::format("unknown instrument preset: {}", id),
+                                      .hint = "--track takes an instrument preset; "
+                                              "ghostnote-cli instruments lists them",
+                                      .valid = instrumentPresetIds()});
         }
         song.addTrack(core::Track::fromPreset(*preset));
     }
