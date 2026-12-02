@@ -601,6 +601,29 @@ TEST_CASE("MusicXML: pedal marks put the beats under them under the sustain peda
     CHECK(result.warnings[0].find("sostenuto pedal marks dropped") != std::string::npos);
 }
 
+TEST_CASE("MusicXML: marks the model has no place for are reported", "[musicxml]") {
+    // ADR-0279: sforzandos and forte-pianos, a mute and an open string are
+    // dropped with a warning each; the levels, the words a dashed line extends
+    // and the bow stay, and comments among the marks are not marks.
+    const ImportResult result = load("unread-marks.musicxml");
+    CHECK(result.warnings ==
+          std::vector<std::string>{
+              "Violin: technical marks other than fingers, string and fret, hammer-ons, "
+              "pull-offs, bends, harmonics, taps and pick strokes dropped (measure 1)",
+              "Violin: dynamics other than ppp to fff dropped (2 times, first in measure 1)",
+              "Violin: directions other than words, dynamics, tempos, hairpins, octave lines, "
+              "pedals, rehearsal marks and signs dropped (measure 1)"});
+    using enum core::Dynamic;
+    CHECK(noteOf(result.song, 0, 0).effects.dynamic == P);
+    CHECK(noteOf(result.song, 0, 1).effects.dynamic == P);
+    CHECK(noteOf(result.song, 0, 2).effects.dynamic == P);
+    CHECK(noteOf(result.song, 1, 0).effects.dynamic == PPP);
+    const auto& beats = voiceOf(result.song, 0, 0, 0).beats;
+    CHECK(beats[0].effects.pickStroke == core::PickStroke::Up);
+    REQUIRE(beats[2].text);
+    CHECK(*beats[2].text == "cresc.");
+}
+
 TEST_CASE("MusicXML: lyrics give each beat a syllable per verse", "[musicxml]") {
     // ADR-0084: <lyric number> is the verse; begin and middle syllables join
     // the next one with a hyphen; elided syllables share the beat; <extend/>
@@ -1075,6 +1098,27 @@ TEST_CASE("MusicXML: transposing parts keep sounding pitch, concert key and writ
     CHECK(summary(voiceOf(song, 1, 0, 1)) == "2.=D2");
 
     CHECK(hasWarning(result, "pickup", "measure 1"));
+}
+
+TEST_CASE("MusicXML: notes after a transposition change sound by it", "[musicxml]") {
+    // ADR-0278: an E-flat clarinet, then a B-flat one, then the E-flat one
+    // again, all in concert B-flat major: each note and key is read with the
+    // transposition written before it, and the track stays written for the first.
+    const ImportResult result = load("transposition-change.musicxml");
+    const core::Song& song = result.song;
+    REQUIRE(song.measureCount() == 4);
+    for (std::size_t measure = 0; measure < 4; ++measure) {
+        CHECK(song.measureHeader(measure).keySignature ==
+              core::KeySignature(-2, core::KeyMode::Major));
+    }
+    CHECK(song.track(0).instrument().writtenOffset == -3);
+    CHECK(summary(voiceOf(song, 0, 0, 0)) == "4=Eb5 4=F5 4=G5 4=A5");
+    CHECK(summary(voiceOf(song, 0, 0, 1)) == "4=C5 4=D5 4=Eb5 4=F5");
+    CHECK(summary(voiceOf(song, 0, 0, 2)) == "1=Bb4");
+    CHECK(summary(voiceOf(song, 0, 0, 3)) == "1=Bb4");
+    CHECK(result.warnings ==
+          std::vector<std::string>{"Clarinet: notes after a transposition change written in the "
+                                   "first transposition (2 times, first in measure 2)"});
 }
 
 TEST_CASE("MusicXML: every corpus file imports to a valid song that the native format keeps",

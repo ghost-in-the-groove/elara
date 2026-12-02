@@ -210,15 +210,6 @@ Fermata fermataOf(pugi::xml_node fermata) {
     return Fermata::Normal;
 }
 
-std::optional<Dynamic> dynamicOf(pugi::xml_node dynamics) {
-    for (pugi::xml_node mark : dynamics.children()) {
-        if (const auto dynamic = detail::dynamicNamed(mark.name())) {
-            return dynamic;
-        }
-    }
-    return std::nullopt;
-}
-
 /// Number at the start of text such as "100" or "c. 92".
 std::optional<double> leadingNumber(std::string_view text) {
     const auto digit = text.find_first_of("0123456789");
@@ -1579,6 +1570,16 @@ private:
             divisions_ = value > 0 ? value : 1;
             oneDivision_ = divisionsToWholes(1);
         }
+        // The notes after a new transposition sound by it, and so does the key
+        // written with it; the track is still written in its first (ADR-0278).
+        if (const pugi::xml_node transpose = attributes.child("transpose")) {
+            if (const Transposition changed = readTranspose(transpose);
+                changed != layout_.transposition) {
+                layout_.transposition = changed;
+                warn("notes after a transposition change written in the first transposition",
+                     index);
+            }
+        }
         if (header != nullptr) {
             if (const pugi::xml_node key = attributes.child("key")) {
                 readKey(key, index, *header);
@@ -1616,10 +1617,6 @@ private:
         }
         for (pugi::xml_node details : attributes.children("staff-details")) {
             readTuningChange(details, index, cursor);
-        }
-        if (const pugi::xml_node transpose = attributes.child("transpose");
-            transpose && readTranspose(transpose) != layout_.transposition) {
-            warn("transposition changes dropped", index);
         }
         for (pugi::xml_node style : attributes.children("measure-style")) {
             readMeasureRepeat(style, index);
@@ -1863,7 +1860,7 @@ private:
             for (pugi::xml_node mark : type.children()) {
                 const std::string_view name = mark.name();
                 if (name == "dynamics") {
-                    if (const auto dynamic = dynamicOf(mark)) {
+                    if (const auto dynamic = readDynamics(mark, index)) {
                         dynamics.push_back(
                             DynamicMark{.onset = onset, .staff = staff, .dynamic = *dynamic});
                     }
@@ -1925,6 +1922,13 @@ private:
                     } else if (isType(mark, "sostenuto")) {
                         warn("sostenuto pedal marks dropped", index);
                     }
+                } else if (mark.type() == pugi::node_element && name != "dashes" &&
+                           name != "bracket") {
+                    // Dashes and brackets only draw how far the words before
+                    // them go (ADR-0279).
+                    warn("directions other than words, dynamics, tempos, hairpins, octave lines, "
+                         "pedals, rehearsal marks and signs dropped",
+                         index);
                 }
             }
         }
@@ -2391,7 +2395,7 @@ private:
                     event.beatEffects.strum =
                         mark.attribute("direction").value() == "down"sv ? Strum::Up : Strum::Down;
                 } else if (name == "dynamics") {
-                    if (const auto dynamic = dynamicOf(mark)) {
+                    if (const auto dynamic = readDynamics(mark, index)) {
                         dynamics.push_back(DynamicMark{
                             .onset = event.onset, .staff = event.staff, .dynamic = *dynamic});
                     }
@@ -2420,6 +2424,23 @@ private:
         if (!bends.empty()) {
             fx.bend = bendCurveOf(bends);
         }
+    }
+
+    /// The level a <dynamics> sets, if any. Its accents (sf, sfz, fp...) and
+    /// words have no place in the model and are reported (ADR-0279).
+    std::optional<Dynamic> readDynamics(pugi::xml_node dynamics, std::size_t index) {
+        std::optional<Dynamic> level;
+        for (pugi::xml_node mark : dynamics.children()) {
+            if (mark.type() != pugi::node_element) {
+                continue;
+            }
+            if (const auto dynamic = detail::dynamicNamed(mark.name())) {
+                level = level.value_or(*dynamic);
+            } else {
+                warn("dynamics other than ppp to fff dropped", index);
+            }
+        }
+        return level;
     }
 
     void readTechnical(pugi::xml_node technical, Event& event, NoteEffects& fx,
@@ -2467,6 +2488,10 @@ private:
                 event.beatEffects.bassTechnique = BassTechnique::Tap; // the beat's (ADR-0060)
             } else if (const auto stroke = detail::valueNamed(detail::kPickStrokes, name)) {
                 event.beatEffects.pickStroke = *stroke;
+            } else if (mark.type() == pugi::node_element) {
+                warn("technical marks other than fingers, string and fret, hammer-ons, pull-offs, "
+                     "bends, harmonics, taps and pick strokes dropped",
+                     index);
             }
         }
     }

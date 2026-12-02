@@ -113,6 +113,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] Guitar Pro 3/4/5 (binary) import
   - [x] Keyboards reaching into both clefs on a grand staff, split at middle C
         (ADR-0075)
+  - [ ] After 1.0: a mix table's tempo change over several beats read as a
+        gradual tempo change, as its volume and pan are (ADR-0194, ADR-0277)
+  - [ ] After 1.0: grace notes bent into their note, read instead of dropped
+        ("bends from grace notes dropped", ADR-0277)
 - [x] MusicXML import (partwise, `.mxl`) with `ghostnote-cli import`
   - [x] Chord symbols and words between beats split the held note into tied
         notes instead of being dropped (ADR-0096)
@@ -311,6 +315,25 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Read and written in MusicXML, read from Guitar Pro 3-5
   - [x] Drawn over or under the notes, small and left of them for a fretting hand
   - [x] Set at the caret
+- [ ] After 1.0: pickup measures: a first measure shorter than its time
+      signature, read from Guitar Pro's anacrusis and MusicXML's implicit first
+      measure instead of rests before its notes (ADR-0277)
+- [ ] After 1.0: volume swells: a note that fades in, in the model, played,
+      drawn and set at the caret, read from Guitar Pro instead of dropped
+      (ADR-0277)
+- [ ] After 1.0: rasgueado: a strum of each finger in turn, in the model,
+      played, drawn and set at the caret, read from Guitar Pro instead of
+      dropped (ADR-0277)
+- [ ] After 1.0: tremolos between two notes: two notes or chords alternated
+      for the length of both, in the model, played, drawn and set at the
+      caret, read from MusicXML instead of dropped (ADR-0279)
+- [ ] After 1.0: accents written as dynamics (`sf`, `sfz`, `fz`, `rf`, `fp`,
+      `sfp`...): the note stressed, and after `fp` the level falling back, in
+      the model, played, drawn and set at the caret, read from MusicXML
+      instead of dropped (ADR-0279)
+- [ ] After 1.0: common and cut time: a 4/4 or 2/2 time signature drawn as C
+      or ¢, kept by the native format, read from and written to MusicXML
+      (ADR-0279)
 
 ## Milestone 4 - Playback  -> usable as a player
 
@@ -758,7 +781,8 @@ limits.
   - [ ] Dragged on the note's stalk in the dynamics lane and marked there, with
         a command that gives the selected notes back to their dynamics
   - [ ] Read from and written to MIDI (each note's velocity kept beside the
-        measure's dynamic, ADR-0045) and MusicXML (a note's `dynamics`)
+        measure's dynamic, ADR-0045) and MusicXML (a note's `dynamics`), and
+        read from Guitar Pro 7-8 (a note's `Velocity`, ADR-0277)
 - [ ] A played start and length apart from the written ones, as Dorico keeps
       them: the score stays as written, playback follows what is played
   - [ ] In the model and kept by the native format (ADR-0139), heard in
@@ -979,12 +1003,31 @@ limits.
             added or QML is to receive named values, its smaller step (the
             tuning and the mix at the caret moved to `CaretEditor`) when that
             code is next touched
-    - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
+    - [x] The second pass of the architecture review (2026-12-02, candidates 8
+          to 19 of `docs/architecture-review.md`): 8 to 14 done, each in a
+          change of its own with its figures; 15 to 18 not started, left to
+          what their sections name, 19 rejected
+      - [x] Test sources found by their names, and our sources given the
+            project's warnings from their targets, `document_set.cpp` among
+            them (candidate 8)
+      - [x] The app's command line read in one module that tests reach, its
+            rules between options in one place (candidate 9)
+      - [x] The layout job run by `LayoutMemories`, its rules of reuse tested
+            without the window (candidate 10)
+      - [x] A text tab's reading options in a module of their own, a change
+            made while a read runs no longer lost (candidate 11)
+      - [x] The CLI's song file declared and opened one way, its warnings
+            kept (candidate 12)
+      - [x] Values read from words once in the CLI, and `--measures` meaning
+            the same in every subcommand (candidate 13)
+      - [x] The READMEs checked against the steps and options the code
+            declares (candidate 14, ADR-0264)
+    - [x] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Ghostnote holds after
           import (`ghostnote-cli import --json`), over the self-made corpus and a
           sweep of public files; each warning still given either a task or a
           recorded decision (Ghostnote to Guitar Pro is not needed); MusicXML the
-          same way
+          same way (ADR-0277, ADR-0279)
     - [ ] Accessible: every control named and reached from the keyboard,
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of
@@ -1061,7 +1104,8 @@ can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
       where the drive is (ADR-0203); a reverb bus and a delay bus every track
       sends to; a master chain before the output
   - [ ] MIDI's reverb and chorus sends (controllers 91 and 93) read as the
-        track's sends, and written
+        track's sends, and written; Guitar Pro's reverb and chorus, in its
+        tracks and mix tables, read the same way (ADR-0277)
   - [ ] Guitar Pro's track and master effects read where the file holds them and
         Ghostnote has the same effect, the rest told
 - [ ] The equaliser, working as Pro-Q does

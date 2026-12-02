@@ -73,7 +73,7 @@ exit = 2
 name = 'listen_rejects_unknown_tuning'
 run = 'listen --tuning banjo-9'
 exit = 2
-stderr = 'unknown tuning: banjo-9'
+stderr = 'not a tuning: banjo-9'
 
 [[case]]
 name = 'tune_rejects_unknown_tuning'

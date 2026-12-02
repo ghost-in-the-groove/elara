@@ -323,3 +323,41 @@ name = 'dump_newer_file_saved'
 run = '--json dump {out}/cli-newer-saved.ghost'
 stdout = '"warnings":\[\],"song":{"format":"ghostnote","formatVersion":1,"generator":"Ghostnote [^"]+","info":{"title":"Later","subtitle":"for two guitars"'
 absent = 'comingLater|99\.0\.0'
+
+# The song file (candidate 12 of the architecture review): every subcommand
+# that reads one declares it and opens it alike. A failure names the file, and
+# the extensions read when it has another; what opening it could not keep goes
+# to stderr, which leaves --json's output alone.
+[[case]]
+name = 'song_file_of_another_kind'
+run = 'read {out}/cli-song.abc'
+exit = 1
+stderr = [
+  'error: [^\n]*cli-song\.abc: unsupported file type',
+  'hint: a song file is a \.ghost file or one import reads',
+  'valid: \.ghost, \.musicxml, \.xml, \.mxl, \.mid, \.midi, \.smf, \.kar, \.gp, \.gpx, \.gp5, \.gp4, \.gp3, \.txt',
+]
+
+[[case]]
+name = 'song_file_of_another_kind_json'
+run = '--json render {out}/cli-song.abc'
+exit = 1
+json = '{"error":{"hint":"a song file is a .ghost file or one import reads","valid":[".ghost",".musicxml",".xml",".mxl",".mid",".midi",".smf",".kar",".gp",".gpx",".gp5",".gp4",".gp3",".txt"]}}'
+
+[[case]]
+name = 'song_file_missing_named'
+run = 'sequence {corpus}/missing.gp'
+exit = 1
+stderr = 'error: [^\n]*missing\.gp: no such file\n'
+absent = ['hint:', 'cannot open']
+
+[[case]]
+name = 'read_newer_file'
+run = '--json read {out}/cli-newer.ghost'
+stderr = 'warning: [^\n]*cli-newer\.ghost: saved by Ghostnote 99\.0\.0, newer than this one'
+stdout = '^\{"'
+
+[[case]]
+name = 'song_file_help_alike'
+run = 'fretting --help'
+stdout = 'A \.ghost file or any file import reads'
