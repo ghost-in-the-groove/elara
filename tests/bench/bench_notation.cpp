@@ -13,6 +13,7 @@
 #include <ghostnote/notation/pdf.hpp>
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 #include <ghostnote/notation/svg.hpp>
 
 #include "bench_songs.hpp"
@@ -50,37 +51,10 @@ const EngravingFont& bravura() {
     return font;
 }
 
-// The bytes a display list holds: its vectors by capacity, with what their
+// The bytes display lists hold: their vectors by capacity, with what their
 // items hold (onsets, text beyond the small-string buffer, polygon points).
-template <class T>
-std::size_t heldBytes(const std::vector<T>& items) {
-    return items.capacity() * sizeof(T);
-}
-
-std::size_t geometryBytes(const ghostnote::notation::DisplayList& list) {
-    std::size_t bytes = sizeof(list) + heldBytes(list.systems) + heldBytes(list.staves) +
-                        heldBytes(list.measures) + heldBytes(list.columns) +
-                        heldBytes(list.glyphs) + heldBytes(list.lines) + heldBytes(list.beams) +
-                        heldBytes(list.texts) + heldBytes(list.curves) + heldBytes(list.polygons);
-    for (const auto& measure : list.measures) {
-        bytes += heldBytes(measure.onsets);
-    }
-    const std::size_t small = std::string().capacity();
-    for (const auto& text : list.texts) {
-        bytes += text.text.capacity() > small ? text.text.capacity() + 1 : 0;
-    }
-    for (const auto& polygon : list.polygons) {
-        bytes += heldBytes(polygon.points);
-    }
-    return bytes;
-}
-
 std::size_t geometryBytes(const std::vector<ghostnote::notation::DisplayList>& pages) {
-    std::size_t bytes = 0;
-    for (const auto& page : pages) {
-        bytes += geometryBytes(page);
-    }
-    return bytes;
+    return ghostnote::notation::heldBytes(std::span(pages));
 }
 
 } // namespace
@@ -415,6 +389,89 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
         return ghostnote::core::changeBreaks(
             song, ghostnote::core::LayoutScope::ofTrack(0),
             ghostnote::notation::lockedBreaks(shown, 0, song.measureCount()), "Lock system breaks");
+    };
+}
+
+namespace {
+
+// One view of the large song laid out as the app lays it out (ADR-0153,
+// ADR-0171, ADR-0057): through a view layout, on the paper of the song's
+// layout settings at the staff space that fits the staves, or on one endless
+// page cut into strips as high as a page.
+struct LaidOutView {
+    ghostnote::notation::ViewLayout layout;
+    std::vector<ghostnote::notation::DisplayList> pages;
+
+    LaidOutView(const std::shared_ptr<const ghostnote::core::Song>& song,
+                std::span<const StaffSelection> staves, bool continuous) {
+        const ghostnote::core::LayoutSettings& settings = song->layoutSettings();
+        ghostnote::notation::PageLayoutOptions rest = ghostnote::notation::pageOptions(settings);
+        if (continuous) {
+            rest.height = 0.0;
+        }
+        auto fitted =
+            layout.layout(song, staves, bravura(), ghostnote::notation::paperFit(settings), rest);
+        pages = std::move(fitted.pages);
+        if (continuous) {
+            ghostnote::core::LayoutSettings at = settings;
+            at.staffSpace = fitted.staffSpace;
+            pages = ghostnote::notation::cutIntoStrips(pages.front(),
+                                                       ghostnote::notation::pageOptions(at).height);
+        }
+    }
+};
+
+} // namespace
+
+// Not a timing: the bytes the app's layout worker keeps for each view of the
+// large song (ADR-0175, ADR-0242): the systems its view layout keeps for the
+// next edit and the pages or strips it gave, vectors by capacity
+// (notation::heldBytes), for the six views of one track, of every track, and
+// of one track of a song three times as long
+// (python scripts/ghostnote.py bench -- "[memory]").
+TEST_CASE("layout memory footprint", "[benchmark][notation][memory]") {
+    using ghostnote::notation::TrackView;
+    const auto song = std::make_shared<const ghostnote::core::Song>(ghostnote::bench::largeSong());
+    std::vector<std::size_t> every(song->trackCount());
+    for (std::size_t t = 0; t < every.size(); ++t) {
+        every[t] = t;
+    }
+    const std::array<std::size_t, 1> first{0};
+    // Notation, tablature and both, on pages and continuous; the sum.
+    const auto sixViews = [](const char* name,
+                             const std::shared_ptr<const ghostnote::core::Song>& of,
+                             std::span<const std::size_t> tracks) {
+        std::size_t all = 0;
+        for (const bool continuous : {false, true}) {
+            for (const auto& [view, what] : {std::pair{TrackView::Standard, "notation"},
+                                             std::pair{TrackView::Tablature, "tablature"},
+                                             std::pair{TrackView::Both, "both"}}) {
+                const auto staves = ghostnote::notation::selectTracks(*of, tracks, view);
+                const LaidOutView laidOut(of, staves, continuous);
+                const std::size_t systems = laidOut.layout.heldBytes();
+                const std::size_t pages = ghostnote::notation::heldBytes(std::span(laidOut.pages));
+                std::printf("%s, %s%s: %zu %s, systems %.1f MB, %s %.1f MB: %.1f MB\n", name, what,
+                            continuous ? ", continuous" : "", laidOut.pages.size(),
+                            continuous ? "strips" : "pages", static_cast<double>(systems) / 1e6,
+                            continuous ? "strips" : "pages", static_cast<double>(pages) / 1e6,
+                            static_cast<double>(systems + pages) / 1e6);
+                all += systems + pages;
+            }
+        }
+        std::printf("the six views of %s: %.1f MB\n", name, static_cast<double>(all) / 1e6);
+    };
+    sixViews("one track", song, first);
+    sixViews("every track", song, every);
+    sixViews("one track of 1500 measures",
+             std::make_shared<const ghostnote::core::Song>(ghostnote::bench::largeSong(1, 1500)),
+             first);
+
+    // What counting them costs the layout worker after each layout: the
+    // largest view, every track as notation and tablature on pages.
+    const auto staves = ghostnote::notation::selectTracks(*song, every, TrackView::Both);
+    const LaidOutView score(song, staves, false);
+    BENCHMARK("count the bytes the view of every track holds, systems and pages") {
+        return score.layout.heldBytes() + ghostnote::notation::heldBytes(std::span(score.pages));
     };
 }
 

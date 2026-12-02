@@ -205,6 +205,12 @@ int main(int argc, char* argv[]) {
     const QCommandLineOption continuousOption(
         QStringLiteral("continuous"),
         QCoreApplication::translate("main", "Show the score as one continuous scroll."));
+    const QCommandLineOption everyViewOption(
+        QStringLiteral("every-view"),
+        QCoreApplication::translate("main",
+                                    "Show the tracks shown as notation, tablature and both, on "
+                                    "pages and as one continuous scroll, one after the other "
+                                    "(for measuring)."));
     const QCommandLineOption menuOption(
         QStringLiteral("menu"),
         QCoreApplication::translate(
@@ -256,33 +262,20 @@ int main(int argc, char* argv[]) {
                                     "in this file instead of the settings, also with "
                                     "--smoke-test."),
         QStringLiteral("file"));
-    parser.addOptions({trackOption,
-                       viewOption,
-                       seekOption,
-                       playOption,
-                       holdOption,
-                       smokeTest,
-                       screenshot,
-                       tunerOption,
-                       songPaneOption,
-                       measureOption,
-                       lyricsOption,
-                       mixOption,
-                       effectsOption,
-                       commandsOption,
-                       tuningOption,
-                       continuousOption,
-                       menuOption,
-                       sizeOption,
-                       languageOption,
-                       soundFontOption,
-                       includedSoundFontOption,
-                       guitarSfzOption,
-                       includedGuitarSfzOption,
-                       bassSfzOption,
-                       recoveryFolderOption,
-                       crashOption,
-                       windowStateOption});
+    parser.addOptions({trackOption,     viewOption,
+                       seekOption,      playOption,
+                       holdOption,      smokeTest,
+                       screenshot,      tunerOption,
+                       songPaneOption,  measureOption,
+                       lyricsOption,    mixOption,
+                       effectsOption,   commandsOption,
+                       tuningOption,    continuousOption,
+                       everyViewOption, menuOption,
+                       sizeOption,      languageOption,
+                       soundFontOption, includedSoundFontOption,
+                       guitarSfzOption, includedGuitarSfzOption,
+                       bassSfzOption,   recoveryFolderOption,
+                       crashOption,     windowStateOption});
     parser.addOption(layoutSettingsOption);
     parser.addOption(holdStillOption);
     parser.addOption(followOption);
@@ -390,6 +383,7 @@ int main(int argc, char* argv[]) {
         options.size = size;
     }
     options.continuous = parser.isSet(continuousOption);
+    options.everyView = parser.isSet(everyViewOption);
     options.smokeTest = parser.isSet(smokeTest);
     options.effects = parser.isSet(effectsOption);
     options.commands = parser.isSet(commandsOption);
@@ -478,7 +472,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     if (checking || options.track || options.view || options.seek || options.continuous ||
-        options.size || options.play) {
+        options.everyView || options.size || options.play) {
         auto* startup = new ghostnote::app::Startup(window, options, qmlWarnings);
         startup->start();
     }

@@ -546,6 +546,43 @@ TEST_CASE("Page layout: rejected options", "[notation]") {
     CHECK_THROWS_AS(layoutPages(song, {}, bravura(), narrow()), std::invalid_argument);
 }
 
+TEST_CASE("Page layout: the bytes a display list holds, its vectors by capacity", "[notation]") {
+    using ghostnote::notation::heldBytes;
+    using ghostnote::notation::MeasureBox;
+    using ghostnote::notation::PolygonItem;
+    DisplayList list;
+    CHECK(heldBytes(list) == sizeof(DisplayList));
+    list.glyphs.reserve(10);
+    std::size_t expected = sizeof(DisplayList) + list.glyphs.capacity() * sizeof(GlyphItem);
+    CHECK(heldBytes(list) == expected);
+
+    // A text too long for the string's own room holds it besides; a short
+    // one holds nothing more. So do a measure's onsets and a polygon's points.
+    list.texts.push_back(TextItem{.text = "5"});
+    list.texts.push_back(TextItem{.text = std::string(100, 'x')});
+    expected += list.texts.capacity() * sizeof(TextItem) + list.texts.back().text.capacity() + 1;
+    CHECK(heldBytes(list) == expected);
+    list.measures.push_back(MeasureBox{.onsets = {{.at = 0.0, .x = 1.0}, {.at = 0.5, .x = 2.0}}});
+    list.polygons.push_back(PolygonItem{.points = {{0.0, 0.0}, {1.0, 0.0}, {0.5, 1.0}}});
+    expected += list.measures.capacity() * sizeof(MeasureBox) +
+                list.measures.front().onsets.capacity() * sizeof(list.measures.front().onsets[0]) +
+                list.polygons.capacity() * sizeof(PolygonItem) +
+                list.polygons.front().points.capacity() * sizeof(list.polygons.front().points[0]);
+    CHECK(heldBytes(list) == expected);
+
+    // Pages hold what each of them holds.
+    PageLayoutOptions options = narrow();
+    options.height = 80.0;
+    const auto all = pages(quarters(64), options);
+    REQUIRE(all.size() > 1);
+    std::size_t sum = 0;
+    for (const DisplayList& page : all) {
+        sum += heldBytes(page);
+    }
+    CHECK(heldBytes(std::span<const DisplayList>(all)) == sum);
+    CHECK(sum > all.size() * sizeof(DisplayList));
+}
+
 TEST_CASE("Page layout: paper sizes in staff spaces", "[notation]") {
     const PageLayoutOptions a4 =
         ghostnote::notation::pageOptions(ghostnote::notation::kA4, 2.0, 10.0);

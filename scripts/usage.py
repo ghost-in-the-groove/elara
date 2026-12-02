@@ -544,14 +544,28 @@ def main(argv: list[str] | None = None) -> int:
                 Scenario("app: smoke-test session on large song (edits, views, PDF, export)",
                          [a, str(large), *size, "--smoke-test"], app=True),
             ]
-            if "--hold" in subprocess.run([a, "--help"], env=env, capture_output=True,
-                                          text=True).stdout:
+            options = subprocess.run([a, "--help"], env=env, capture_output=True,
+                                     text=True).stdout
+            if "--hold" in options:
                 hold = f"{args.hold:g}"
                 scenarios += [
                     Scenario("app: welcome pane, idle", [a, *size, "--hold", hold],
                              hold=args.hold, app=True),
                     Scenario("app: large song open and idle", [a, str(large), *size, "--hold",
                                                                hold], hold=args.hold, app=True),
+                ]
+                if "--every-view" in options:
+                    # One view of every track kept laid out, then the six of them
+                    # (ADR-0175, ADR-0242).
+                    scenarios += [
+                        Scenario("app: large song, every track shown, idle",
+                                 [a, str(large), *size, "--track", "all", "--hold", hold],
+                                 hold=args.hold, app=True),
+                        Scenario("app: large song, every track shown in its six views, idle",
+                                 [a, str(large), *size, "--track", "all", "--every-view", "--hold",
+                                  hold], hold=args.hold, app=True),
+                    ]
+                scenarios += [
                     Scenario("app: large song playing (built-in synth)",
                              [a, str(large), *size, "--hold", hold, "--play"], hold=args.hold,
                              app=True),
