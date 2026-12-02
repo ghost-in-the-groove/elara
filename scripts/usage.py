@@ -964,17 +964,16 @@ def main(argv: list[str] | None = None) -> int:
                         "app: large song playing (included guitar SFZ)",
                         [a, str(large), *size, "--hold", hold, "--play",
                          "--included-guitar-sfz"], hold=args.hold, app=True))
+                scenarios += [
+                    Scenario("app: huge song open and idle", [a, str(huge), *size, "--hold",
+                                                              hold], hold=args.hold, app=True),
+                    Scenario("app: huge song playing (built-in synth)",
+                             [a, str(huge), *size, "--hold", hold, "--play"], hold=args.hold,
+                             app=True),
+                ]
                 if "--lower-panel" in help_text:
                     # The lower panel (ADR-0265) open over the large and the
-                    # huge song, still and following playback, beside the huge
-                    # song without it.
-                    scenarios += [
-                        Scenario("app: huge song open and idle", [a, str(huge), *size, "--hold",
-                                                                  hold], hold=args.hold, app=True),
-                        Scenario("app: huge song playing (built-in synth)",
-                                 [a, str(huge), *size, "--hold", hold, "--play"],
-                                 hold=args.hold, app=True),
-                    ]
+                    # huge song, still and following playback.
                     for key, song in (("large", large), ("huge", huge)):
                         scenarios += [
                             Scenario(f"app: {key} song open and idle, lower panel open",
