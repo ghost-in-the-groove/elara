@@ -324,6 +324,16 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [ ] After 1.0: rasgueado: a strum of each finger in turn, in the model,
       played, drawn and set at the caret, read from Guitar Pro instead of
       dropped (ADR-0277)
+- [ ] After 1.0: tremolos between two notes: two notes or chords alternated
+      for the length of both, in the model, played, drawn and set at the
+      caret, read from MusicXML instead of dropped (ADR-0279)
+- [ ] After 1.0: accents written as dynamics (`sf`, `sfz`, `fz`, `rf`, `fp`,
+      `sfp`...): the note stressed, and after `fp` the level falling back, in
+      the model, played, drawn and set at the caret, read from MusicXML
+      instead of dropped (ADR-0279)
+- [ ] After 1.0: common and cut time: a 4/4 or 2/2 time signature drawn as C
+      or ¢, kept by the native format, read from and written to MusicXML
+      (ADR-0279)
 
 ## Milestone 4 - Playback  -> usable as a player
 
@@ -1002,12 +1012,12 @@ limits.
             the same in every subcommand (candidate 13)
       - [ ] The READMEs checked against the steps and options the code
             declares (candidate 14)
-    - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
+    - [x] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Ghostnote holds after
           import (`ghostnote-cli import --json`), over the self-made corpus and a
           sweep of public files; each warning still given either a task or a
           recorded decision (Ghostnote to Guitar Pro is not needed); MusicXML the
-          same way
+          same way (ADR-0277, ADR-0279)
     - [ ] Accessible: every control named and reached from the keyboard,
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of

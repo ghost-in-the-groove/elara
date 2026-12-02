@@ -601,6 +601,29 @@ TEST_CASE("MusicXML: pedal marks put the beats under them under the sustain peda
     CHECK(result.warnings[0].find("sostenuto pedal marks dropped") != std::string::npos);
 }
 
+TEST_CASE("MusicXML: marks the model has no place for are reported", "[musicxml]") {
+    // ADR-0279: sforzandos and forte-pianos, a mute and an open string are
+    // dropped with a warning each; the levels, the words a dashed line extends
+    // and the bow stay, and comments among the marks are not marks.
+    const ImportResult result = load("unread-marks.musicxml");
+    CHECK(result.warnings ==
+          std::vector<std::string>{
+              "Violin: technical marks other than fingers, string and fret, hammer-ons, "
+              "pull-offs, bends, harmonics, taps and pick strokes dropped (measure 1)",
+              "Violin: dynamics other than ppp to fff dropped (2 times, first in measure 1)",
+              "Violin: directions other than words, dynamics, tempos, hairpins, octave lines, "
+              "pedals, rehearsal marks and signs dropped (measure 1)"});
+    using enum core::Dynamic;
+    CHECK(noteOf(result.song, 0, 0).effects.dynamic == P);
+    CHECK(noteOf(result.song, 0, 1).effects.dynamic == P);
+    CHECK(noteOf(result.song, 0, 2).effects.dynamic == P);
+    CHECK(noteOf(result.song, 1, 0).effects.dynamic == PPP);
+    const auto& beats = voiceOf(result.song, 0, 0, 0).beats;
+    CHECK(beats[0].effects.pickStroke == core::PickStroke::Up);
+    REQUIRE(beats[2].text);
+    CHECK(*beats[2].text == "cresc.");
+}
+
 TEST_CASE("MusicXML: lyrics give each beat a syllable per verse", "[musicxml]") {
     // ADR-0084: <lyric number> is the verse; begin and middle syllables join
     // the next one with a hyphen; elided syllables share the beat; <extend/>
