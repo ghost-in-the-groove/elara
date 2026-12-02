@@ -59,7 +59,8 @@ int runNew(bool json, const NewOptions& options) {
         const auto* preset = core::findInstrumentPreset(id);
         if (preset == nullptr) {
             return usageError(Failure{.message = std::format("unknown instrument preset: {}", id),
-                                      .hint = "--track takes an instrument preset",
+                                      .hint = "--track takes an instrument preset; "
+                                              "ghostnote-cli instruments lists them",
                                       .valid = instrumentPresetIds()});
         }
         song.addTrack(core::Track::fromPreset(*preset));

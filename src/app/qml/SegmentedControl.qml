@@ -72,8 +72,21 @@ Rectangle {
                                                   || root.enabledChoices[index]
                 readonly property bool current: index === root.currentIndex
 
+                function choose() {
+                    if (!choice.current)
+                        root.activated(choice.index);
+                }
+
                 width: label.implicitWidth + 2 * root.sidePadding
                 height: root.height
+                // Tab reaches each choice that can be picked, and Space or
+                // Enter picks it (ADR-0235); a click leaves the keyboard where
+                // it was.
+                enabled: choosable
+                activeFocusOnTab: true
+                Keys.onSpacePressed: choose()
+                Keys.onReturnPressed: choose()
+                Keys.onEnterPressed: choose()
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData
                 Accessible.checked: current
@@ -84,6 +97,16 @@ Rectangle {
                     radius: Theme.radiusSmall - 2
                     color: Theme.hover
                     visible: area.containsMouse && !choice.current && choice.choosable
+                }
+
+                // Only Tab gives a choice the keyboard: the ring shows for it.
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radiusSmall
+                    color: "transparent"
+                    border.width: 2
+                    border.color: Theme.accentInk
+                    visible: choice.activeFocus
                 }
 
                 Label {
@@ -108,10 +131,7 @@ Rectangle {
                     anchors.fill: parent
                     enabled: choice.choosable && root.enabled
                     hoverEnabled: true
-                    onClicked: {
-                        if (!choice.current)
-                            root.activated(choice.index);
-                    }
+                    onClicked: choice.choose()
                 }
             }
         }

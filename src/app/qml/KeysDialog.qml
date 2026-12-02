@@ -115,6 +115,7 @@ AppDialog {
 
                 objectName: "keysFind"
                 Layout.fillWidth: true
+                Accessible.name: qsTr("Find a command")
                 placeholderText: qsTr("Find a command")
                 text: root.filter
                 onTextEdited: root.filter = text
@@ -219,7 +220,6 @@ AppDialog {
                                     implicitHeight: 22
                                     padding: 4
                                     iconPath: Icons.close
-                                    takesFocus: false
                                     tip: qsTr("Take %1 from it").arg(KeyMap.label(key.modelData))
                                     onClicked: {
                                         root.stopCatching();
@@ -230,12 +230,10 @@ AppDialog {
                         }
                     }
                     TextButton {
-                        focusPolicy: Qt.NoFocus
                         text: row.listening ? qsTr("Cancel") : qsTr("Add keys")
                         onClicked: row.listening ? root.stopCatching() : root.catchKeys(row.command)
                     }
                     TextButton {
-                        focusPolicy: Qt.NoFocus
                         visible: row.chosen
                         text: qsTr("Restore")
                         onClicked: {
@@ -270,7 +268,6 @@ AppDialog {
             }
             TextButton {
                 objectName: "keysGive"
-                focusPolicy: Qt.NoFocus
                 visible: root.clash.length > 0
                 kind: "main"
                 text: qsTr("Give it here")

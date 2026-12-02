@@ -153,6 +153,12 @@ Item {
 
                         Layout.fillWidth: true
                         implicitHeight: 46
+                        // Tab reaches each score, and Space or Enter opens it
+                        // (ADR-0235).
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.recentRequested(row.modelData.url)
+                        Keys.onReturnPressed: root.recentRequested(row.modelData.url)
+                        Keys.onEnterPressed: root.recentRequested(row.modelData.url)
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTr("Open %1").arg(modelData.name)
 
@@ -170,6 +176,8 @@ Item {
                             anchors.fill: parent
                             radius: Theme.radiusSmall
                             color: hover.hovered ? Theme.hover : "transparent"
+                            border.width: row.activeFocus ? 2 : 0
+                            border.color: Theme.accentInk
                         }
 
                         RowLayout {

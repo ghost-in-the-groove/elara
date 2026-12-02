@@ -60,6 +60,8 @@ public:
     /// Checks as this build instead of the running one (tests).
     void setBuild(update::Build build);
 
+    /// The setting that turns the check at start off when false.
+    [[nodiscard]] static QString checkAtStartKey();
     [[nodiscard]] bool checkAtStart() const noexcept { return checkAtStart_; }
     void setCheckAtStart(bool on);
 

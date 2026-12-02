@@ -19,6 +19,7 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <numeric>
@@ -196,8 +197,8 @@ TEST_CASE("Edit steps: a malformed step says how it is written and the words all
     const auto tuning = syntaxErrorOf(run, "tuning 0 lute");
     REQUIRE(tuning);
     CHECK(tuning->hint().starts_with("tuning <track> [<preset>|<notes>|none]"));
-    CHECK(tuning->hint().ends_with("; a preset, or the open strings from the lowest, such as "
-                                   "D2 A2 D3 G3 B3 E4"));
+    CHECK(tuning->hint().ends_with("; a preset (ghostnote-cli tunings lists them), or the open "
+                                   "strings from the lowest, such as D2 A2 D3 G3 B3 E4"));
     CHECK(holds(tuning->valid(), "guitar-drop-d"));
 
     const auto preset = syntaxErrorOf(run, "add-track guitar");
@@ -227,6 +228,83 @@ TEST_CASE("Edit steps: a malformed step says how it is written and the words all
                          (form.size() == verb.size() || form[verb.size()] == ' ');
               }) >= 1);
     }
+}
+
+namespace {
+
+// The words of a step's forms: what stands between spaces, brackets, bars and
+// dots ("<down|up|none>" holds down, up and none).
+std::set<std::string, std::less<>> formWords(std::string_view verb) {
+    std::set<std::string, std::less<>> words;
+    for (const std::string_view form : stepForms()) {
+        if (!form.starts_with(verb) || (form.size() > verb.size() && form[verb.size()] != ' ')) {
+            continue;
+        }
+        std::string word;
+        for (const char c : form) {
+            if (std::string_view(" <>|[].").contains(c)) {
+                if (!word.empty()) {
+                    words.insert(word);
+                }
+                word.clear();
+            } else {
+                word += c;
+            }
+        }
+        if (!word.empty()) {
+            words.insert(word);
+        }
+    }
+    return words;
+}
+
+} // namespace
+
+TEST_CASE("Edit steps: every name a step takes is in its forms or listed by a command",
+          "[cli][edit]") {
+    // ADR-0230: where a step names something, the help spells the names
+    // allowed there, or its failure names the command that lists them
+    // (instruments, keys, tunings). Each step is tried with a word no step
+    // takes in each of its first places, the places before it zero, and in
+    // the places after a name it takes.
+    std::vector<std::string> steps;
+    for (const std::string_view verb : ghostnote::cli::stepVerbs()) {
+        std::string step(verb);
+        for (int place = 1; place <= 4; ++place) {
+            steps.push_back(step + " zzz");
+            step += " 0";
+        }
+    }
+    for (const char* step :
+         {"jump 0 da-capo zzz", "mix-change 0 0 volume 0.5 zzz", "layout-settings paper zzz",
+          "break 0 system zzz", "reset-layout 0 0 all zzz", "copy 0 1 zzz", "paste 0 zzz",
+          "transpose 1 zzz", "mix 0 0.5 0 zzz", "pitch C4 zzz", "repeat 0 start zzz",
+          "tuning 0 guitar from zzz", "drum 56"}) {
+        steps.emplace_back(step);
+    }
+    std::size_t named = 0;
+    for (const std::string& step : steps) {
+        Run run = runSteps({"add-track electric-guitar", "add-track drum-kit", "append-measures 2",
+                            "caret 0 0 0", "fret 3"});
+        if (step.starts_with("drum")) {
+            runStep(run.doc, "caret 1 0 0", run.state);
+        }
+        const auto error = syntaxErrorOf(run, step);
+        if (!error || error->valid().empty()) {
+            continue;
+        }
+        ++named;
+        const std::string_view verb = std::string_view(step).substr(0, step.find(' '));
+        const auto words = formWords(verb);
+        const bool listed = error->hint().contains("ghostnote-cli instruments") ||
+                            error->hint().contains("ghostnote-cli keys") ||
+                            error->hint().contains("ghostnote-cli tunings");
+        for (const std::string& name : error->valid()) {
+            CAPTURE(step, name, error->hint());
+            CHECK((words.contains(name) || listed));
+        }
+    }
+    CHECK(named > 60); // the steps that name something were reached
 }
 
 // ---- The session the steps share with the app (ADR-0127) -----------------------
@@ -286,7 +364,9 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "unlock-breaks [<first> <last>] [track <t>]",
         "measure-spacing <m> <percent 50..200|none> [track <t>]",
         "reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]",
-        "layout-settings <key> <value>",
+        "layout-settings <staff-space|margin|density|staff-distance|staff-gap|system-distance|"
+        "system-gap|last-system-fill> <value>",
+        "layout-settings paper <a4|letter|<width>x<height>>",
         "title <text>",
         "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
         "tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]",
@@ -308,7 +388,7 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "previous-measure",
         "typing <insert|overwrite>",
         "fret <n>",
-        "pitch <C..B>[octave] [add]",
+        "pitch <C|D|E|F|G|A|B>[octave] [add]",
         "shift <semitones>",
         "string <up|down>",
         "duration <d>",
@@ -316,8 +396,9 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "delete-beat",
         "insert-rest",
         "drum [key]",
-        "effect <name>",
-        "bend <form> [cents]",
+        "effect <tie|legato|slide|bend|vibrato|palm-mute|dead-note|let-ring|harmonic|ghost|accent|"
+        "staccato|tenuto|staccatissimo>",
+        "bend <none|bend|release|pre-bend|pre-release> [cents]",
         "strum <down|up|none>",
         "pick <down|up|none>",
         "tremolo <8|16|32|none>",
@@ -325,7 +406,7 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "bass <tap|slap|pop|none>",
         "grace <semitones> [duration] [on]",
         "grace none",
-        "dynamic <ppp..fff>",
+        "dynamic <ppp|pp|p|mp|mf|f|ff|fff>",
         "hairpin <crescendo|diminuendo|none>",
         "fermata <short|normal|long|none>",
         "slur <on|none>",
@@ -345,7 +426,7 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "accent <accent|marcato|none>",
         "trill <on|semitones|none> [16|32|64]",
         "ornament <mordent|upper-mordent|turn|inverted-turn|none>",
-        "fingering <1-5|t|none>...",
+        "fingering <1|2|3|4|5|t|none>...",
         "pluck <p|i|m|a|c|none>",
         "harmonic <natural|artificial|pinch|tapped|semi|none>",
         "undo",

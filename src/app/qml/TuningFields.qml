@@ -121,6 +121,7 @@ ColumnLayout {
         Field {
             id: notesField
 
+            Accessible.name: qsTr("Strings")
             Layout.fillWidth: true
             text: root.notes
             ToolTip.visible: hovered
@@ -145,6 +146,7 @@ ColumnLayout {
         Stepper {
             id: capoField
 
+            Accessible.name: qsTr("Capo")
             Layout.fillWidth: true
             from: 0
             to: 24

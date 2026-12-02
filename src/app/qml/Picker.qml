@@ -8,7 +8,8 @@ import Ghostnote.App
 ComboBox {
     id: root
 
-    /// A click never takes the keyboard from the score when off.
+    /// Whether a click takes the keyboard: off where it must stay with the
+    /// score. Tab reaches the picker either way (ADR-0235).
     property bool takesFocus: true
     /// A colour for each choice, drawn as a dot before it; none by default,
     /// and none for a choice whose colour is transparent.
@@ -29,7 +30,7 @@ ComboBox {
     leftInset: 0
     rightInset: 0
     hoverEnabled: true
-    focusPolicy: takesFocus ? Qt.StrongFocus : Qt.NoFocus
+    focusPolicy: takesFocus ? Qt.StrongFocus : Qt.TabFocus
     font.pixelSize: Theme.fontBody
 
     background: Rectangle {

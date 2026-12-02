@@ -877,10 +877,13 @@ limits.
             (DESIGN-6). Measured 2026-12-01: the generated songs are not flat,
             memory after the huge song closes grows from 357 to 773 MiB over
             the cycles, not yet traced
-      - [ ] Start-up split at four points, from the process to the first
+      - [x] Start-up split at four points, from the process to the first
             frame, cold and warm, and measured as a person starts it, with the
             sound of the last session restored
-            (`docs/resource-study/startup-and-footprint.md`, START-5, START-2)
+            (`docs/resource-study/startup-and-footprint.md`, START-5, START-2).
+            Measured 2026-12-02: loading the window is 63 % to 74 % of the
+            start, and a person's cold start loads it 94 ms more slowly than
+            the checks' start, not yet explained
     - [ ] The resource study's findings each done, or closed with the
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
@@ -956,10 +959,11 @@ limits.
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of
           anything
-      - [ ] First, held by `app.smoke`: every control the window shows has an
+      - [x] First, held by `app.smoke`: every control the window shows has an
             accessible name and takes the keyboard's focus, and one that lacks
             either fails the test, so that new panels keep it from their first
-            pull request
+            pull request; the main window's tab order goes as it is read
+            (ADR-0235)
       - [ ] Then checked by hand with a screen reader on each platform, and the
             themes' contrast measured
   - [ ] 1.0, once every open task before Milestone 10 not marked "After 1.0" is
@@ -1347,8 +1351,9 @@ servers of tools, at the two protocols and at what keeps the tokens down
         preset, a tuning, a key, a step's word) answered with the names
         allowed or the command that lists them, a wrong step with its right
         form (ADR-0230)
-  - [ ] Every name a command takes listed by a command: the instrument
-        presets beside `tunings`
+  - [x] Every name a command takes listed by a command: the instrument
+        presets beside `tunings` (`instruments`, `keys`, `font --glyphs`;
+        ADR-0230)
   - [ ] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a
         compact notation, one line per measure and staff in the terms of the
         edit steps, at most a third of the bytes of `dump --json` for the same

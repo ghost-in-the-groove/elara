@@ -59,7 +59,8 @@ constexpr std::string_view kDurationHint =
     "a duration is 1, 2, 4, 8, 16, 32, 64 or breve, a dot after for dotted (8.), "
     "*3:2 after for a triplet (8*3:2)";
 constexpr std::string_view kTuningHint =
-    "a preset, or the open strings from the lowest, such as D2 A2 D3 G3 B3 E4";
+    "a preset (ghostnote-cli tunings lists them), or the open strings from the lowest, such as "
+    "D2 A2 D3 G3 B3 E4";
 
 std::vector<std::string_view> splitWords(std::string_view text) {
     std::vector<std::string_view> words;
@@ -393,7 +394,7 @@ std::unique_ptr<Command> addTrackStep(const Song& song, const Step& step) {
     const auto* preset = findInstrumentPreset(step.word(1));
     if (preset == nullptr) {
         throw StepSyntaxError(std::format("unknown instrument preset: {}", step.word(1)),
-                              instrumentPresetIds());
+                              instrumentPresetIds(), "ghostnote-cli instruments lists them");
     }
     const std::size_t at = step.has(2) ? step.index(2) : song.trackCount();
     return std::make_unique<InsertTrack>(at, Track::fromPreset(*preset));
@@ -455,7 +456,8 @@ std::unique_ptr<Command> keyStep(const Song& song, const Step& step) {
     const std::size_t measure = step.index(1);
     const auto key = KeySignature::parse(step.rest(2));
     if (!key) {
-        throw StepSyntaxError(std::format("not a key: {}", step.rest(2)), keyNames());
+        throw StepSyntaxError(std::format("not a key: {}", step.rest(2)), keyNames(),
+                              "ghostnote-cli keys lists them");
     }
     return changeKeySignature(song, measure, *key);
 }
@@ -1188,7 +1190,12 @@ void drumStep(Document& doc, EditSession& session, const Step& step) {
         const auto pieces = drumPieces();
         const auto found = std::ranges::find(pieces, key, &DrumPiece::key);
         if (found == pieces.end()) {
-            throw std::out_of_range(std::format("drum: no lane for key {}", key));
+            std::vector<std::string> keys;
+            for (const DrumPiece& piece : pieces) {
+                keys.push_back(std::to_string(piece.key));
+            }
+            throw StepSyntaxError(std::format("drum: no lane for key {}", key), std::move(keys),
+                                  "ghostnote-cli instruments lists the drum kit's pieces");
         }
         Caret lane = session.caret();
         lane.string = static_cast<int>(found - pieces.begin()) + 1;
@@ -1616,7 +1623,9 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
      .forms = {"reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]"},
      .run = &resetLayoutStep},
     {.verb = "layout-settings",
-     .forms = {"layout-settings <key> <value>"},
+     .forms = {"layout-settings <staff-space|margin|density|staff-distance|staff-gap|"
+               "system-distance|system-gap|last-system-fill> <value>",
+               "layout-settings paper <a4|letter|<width>x<height>>"},
      .run = &layoutSettingsStep},
     {.verb = "title", .forms = {"title <text>"}, .run = &titleStep},
     {.verb = "credit",
@@ -1652,7 +1661,7 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
      .run = &moveStep<CaretMove::PreviousMeasure>},
     {.verb = "typing", .forms = {"typing <insert|overwrite>"}, .run = &typingStep},
     {.verb = "fret", .forms = {"fret <n>"}, .run = &fretStep},
-    {.verb = "pitch", .forms = {"pitch <C..B>[octave] [add]"}, .run = &pitchStep},
+    {.verb = "pitch", .forms = {"pitch <C|D|E|F|G|A|B>[octave] [add]"}, .run = &pitchStep},
     {.verb = "shift", .forms = {"shift <semitones>"}, .run = &shiftStep},
     {.verb = "string", .forms = {"string <up|down>"}, .run = &stringStep},
     {.verb = "duration", .forms = {"duration <d>"}, .run = &durationStep},
@@ -1660,8 +1669,13 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
     {.verb = "delete-beat", .forms = {"delete-beat"}, .run = &deleteBeatStep},
     {.verb = "insert-rest", .forms = {"insert-rest"}, .run = &insertRestStep},
     {.verb = "drum", .forms = {"drum [key]"}, .run = &drumStep},
-    {.verb = "effect", .forms = {"effect <name>"}, .run = &effectStep},
-    {.verb = "bend", .forms = {"bend <form> [cents]"}, .run = &bendStep},
+    {.verb = "effect",
+     .forms = {"effect <tie|legato|slide|bend|vibrato|palm-mute|dead-note|let-ring|harmonic|"
+               "ghost|accent|staccato|tenuto|staccatissimo>"},
+     .run = &effectStep},
+    {.verb = "bend",
+     .forms = {"bend <none|bend|release|pre-bend|pre-release> [cents]"},
+     .run = &bendStep},
     {.verb = "strum", .forms = {"strum <down|up|none>"}, .run = &strumStep},
     {.verb = "pick", .forms = {"pick <down|up|none>"}, .run = &pickStep},
     {.verb = "tremolo", .forms = {"tremolo <8|16|32|none>"}, .run = &tremoloStep},
@@ -1672,7 +1686,7 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
     {.verb = "grace",
      .forms = {"grace <semitones> [duration] [on]", "grace none"},
      .run = &graceStep},
-    {.verb = "dynamic", .forms = {"dynamic <ppp..fff>"}, .run = &dynamicStep},
+    {.verb = "dynamic", .forms = {"dynamic <ppp|pp|p|mp|mf|f|ff|fff>"}, .run = &dynamicStep},
     {.verb = "hairpin", .forms = {"hairpin <crescendo|diminuendo|none>"}, .run = &hairpinStep},
     {.verb = "fermata", .forms = {"fermata <short|normal|long|none>"}, .run = &fermataStep},
     {.verb = "slur", .forms = {"slur <on|none>"}, .run = &slurStep},
@@ -1699,7 +1713,7 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
     {.verb = "ornament",
      .forms = {"ornament <mordent|upper-mordent|turn|inverted-turn|none>"},
      .run = &ornamentStep},
-    {.verb = "fingering", .forms = {"fingering <1-5|t|none>..."}, .run = &fingeringStep},
+    {.verb = "fingering", .forms = {"fingering <1|2|3|4|5|t|none>..."}, .run = &fingeringStep},
     {.verb = "pluck", .forms = {"pluck <p|i|m|a|c|none>"}, .run = &pluckStep},
     {.verb = "harmonic",
      .forms = {"harmonic <natural|artificial|pinch|tapped|semi|none>"},

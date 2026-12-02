@@ -8,9 +8,11 @@ import io
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 
 import usage
 
@@ -23,6 +25,10 @@ smoke-test: ok (3 pages, 3 painted, 1 layouts)
 
 KEYS = ("keys: 40 typed, 39 shown; to the frame: median 12.5 ms, 95th percentile 30.1 ms, "
         "worst 41.0 ms; to the layout: median 3.2 ms, 95th percentile 5.0 ms, worst 6.4 ms\n")
+
+START = ("start: main 41.2 ms, application 120.5 ms, engine 160.0 ms, loaded 512.3 ms, "
+         "first frame 690.4 ms (from the process)\n"
+         "start: sound restored 830.1 ms (from the process)\n")
 
 
 def _mark(private: float, threads: int, handles: int) -> dict:
@@ -75,6 +81,41 @@ class Switches(unittest.TestCase):
         self.assertEqual(usage.switches_between({7: 900}, {7: 30}), 30)
         # Threads are told apart by id and the time they started.
         self.assertEqual(usage.switches_between({(7, 100): 900}, {(7, 200): 950}), 950)
+
+
+class StartLines(unittest.TestCase):
+    def test_each_moment_of_the_start_is_read_from_the_process(self) -> None:
+        self.assertEqual(usage.parse_start("hold: 3 s\n" + START), {
+            "from": "the process", "main_ms": 41.2, "application_ms": 120.5, "engine_ms": 160.0,
+            "loaded_ms": 512.3, "first_frame_ms": 690.4, "sound_restored_ms": 830.1})
+
+    def test_a_start_counted_from_main_says_so(self) -> None:
+        self.assertEqual(usage.parse_start("start: main 0.0 ms, application 52.5 ms (from main)\n"),
+                         {"from": "main", "main_ms": 0.0, "application_ms": 52.5})
+
+    def test_no_start_line_gives_nothing(self) -> None:
+        self.assertIsNone(usage.parse_start(HELD))
+
+
+@unittest.skipUnless(usage.can_start_cold(), "a copy is left out of the file cache on Windows "
+                     "and where posix_fadvise is")
+class ColdStarts(unittest.TestCase):
+    def test_a_fresh_copy_holds_every_file_and_replaces_the_one_before(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "stage"
+            (source / "bin").mkdir(parents=True)
+            (source / "bin" / "ghostnote.txt").write_bytes(b"x" * 70000)
+            (source / "share" / "sound").mkdir(parents=True)
+            (source / "share" / "sound" / "font.sf3").write_bytes(b"y" * 5000)
+            target = Path(folder) / "cold"
+            usage.fresh_copy(source, target)
+            (target / "left over").write_text("from the run before")
+            copy = usage.fresh_copy(source, target)
+            self.assertEqual(copy, target)
+            self.assertEqual(sorted(f.relative_to(copy).as_posix() for f in copy.rglob("*")),
+                             ["bin", "bin/ghostnote.txt", "share", "share/sound",
+                              "share/sound/font.sf3"])
+            self.assertEqual((copy / "bin" / "ghostnote.txt").stat().st_size, 70000)
 
 
 class Marks(unittest.TestCase):
@@ -178,7 +219,14 @@ class Tables(unittest.TestCase):
                        {"name": "cycle 1 closed", **_mark(130.0, 22, 320)},
                        {"name": "cycle 2 closed", **_mark(131.0, 22, 320)}]},
         ]
+        results.append({
+            "name": "app: start as a person does, warm", "runs": 1, "wall_s": 3.9, "cpu_s": 1.1,
+            "peak_ws_mib": 180.0, "peak_private_mib": 170.0, "read_mib": 40.0,
+            "written_mib": 0.0, "output_mib": None, "start_from": "the process",
+            **{"start_" + k: v for k, v in usage.parse_start(START).items() if k != "from"}})
         text = usage.markdown(results)
+        self.assertIn("| app: start as a person does, warm | 41 | 120 | 160 | 512 | 690 | 830 |",
+                      text)
         self.assertIn("| cli: version | 0.10 | 0.10 |", text)
         self.assertIn("| app: welcome pane, idle | 1.20 | 0.00 | 130.0 | 120.0 | 0.4 | 3.0 | 0.0 "
                       "| 30 | 500 |", text)
