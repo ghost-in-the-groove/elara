@@ -79,9 +79,10 @@ Ghostnote, so they stay dropped without a warning:
 - **Guitar Pro 5 artificial harmonics** are read 12 frets above, as the file
   gives the harmonic's pitch as a note name and octave, not where it is
   touched.
-- **The mix table's effect sends** (chorus, reverb, phaser, tremolo):
-  reading them waits for the effect buses (Milestone 8), whose task now names
-  Guitar Pro's mix tables.
+- **The effects of a track and its mix tables** (chorus, reverb, phaser,
+  tremolo): the chorus and reverb wait for the sends to the effect buses
+  (Milestone 8), whose task now names Guitar Pro; the phaser and tremolo for
+  the modulation pedals (Milestone 9).
 - **A note's own velocity** (Guitar Pro 7 and 8 `Velocity`): reading it waits
   for the task "a velocity of its own per note", which now names Guitar Pro.
 - **A partial capo** across some strings: dropped. Every public file has it
