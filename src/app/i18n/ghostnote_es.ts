@@ -1650,6 +1650,10 @@
         <translation>A la doble coda</translation>
     </message>
     <message>
+        <source>Jump</source>
+        <translation>Salto</translation>
+    </message>
+    <message>
         <source>No jump</source>
         <translation>Sin salto</translation>
     </message>
@@ -1664,6 +1668,10 @@
     <message>
         <source>D.S.S.</source>
         <translation>D.S.S.</translation>
+    </message>
+    <message>
+        <source>After the jump</source>
+        <translation>Tras el salto</translation>
     </message>
     <message>
         <source>to the end</source>
@@ -1692,6 +1700,10 @@
     <message>
         <source>End</source>
         <translation>Fin</translation>
+    </message>
+    <message>
+        <source>How many times</source>
+        <translation>Cuántas veces</translation>
     </message>
     <message>
         <source>%1 times</source>
@@ -2065,12 +2077,8 @@
         <translation>Siguiente</translation>
     </message>
     <message>
-        <source>Room before the beat</source>
-        <translation>Espacio antes del tiempo</translation>
-    </message>
-    <message>
-        <source>Measure spacing</source>
-        <translation>Espaciado del compás</translation>
+        <source>Score</source>
+        <translation>Partitura</translation>
     </message>
     <message>
         <source>Chord symbol</source>

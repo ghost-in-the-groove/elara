@@ -44,7 +44,8 @@ Item {
     implicitWidth: row.implicitWidth
     implicitHeight: Theme.tool
 
-    // A tool of the row: never takes the keyboard from the score.
+    // A tool of the row: a click never takes the keyboard from the score, and
+    // Tab reaches it (ADR-0235).
     component Tool: AbstractButton {
         id: tool
 
@@ -57,15 +58,15 @@ Item {
 
         implicitWidth: Theme.tool
         implicitHeight: Theme.tool
-        focusPolicy: Qt.NoFocus
+        focusPolicy: Qt.TabFocus
         hoverEnabled: true
 
         background: Rectangle {
             radius: Theme.radiusSmall
             color: tool.pressed ? Theme.pressed : tool.lit ? Theme.accentWash
                                                            : tool.hovered ? Theme.hover : "transparent"
-            border.width: tool.lit ? 1 : 0
-            border.color: Qt.alpha(Theme.accentInk, 0.4)
+            border.width: tool.visualFocus ? 2 : tool.lit ? 1 : 0
+            border.color: tool.visualFocus ? Theme.accentInk : Qt.alpha(Theme.accentInk, 0.4)
         }
 
         ToolTip.visible: hovered && tip.length > 0

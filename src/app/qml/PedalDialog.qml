@@ -45,6 +45,7 @@ AppDialog {
                 objectName: "pedalInputPicker"
                 Layout.preferredWidth: 260
                 takesFocus: false
+                Accessible.name: qsTr("Input")
                 // None first, then the inputs connected; one chosen before
                 // that is not connected now stays chosen, by its id.
                 readonly property var ids: {

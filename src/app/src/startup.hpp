@@ -2,6 +2,7 @@
 // What the app does after its window loads, from the command line.
 #pragma once
 
+#include "accessible_controls.hpp"
 #include "caret_editor.hpp"
 #include "document_set.hpp"
 #include "score_document.hpp"
@@ -119,6 +120,7 @@ private:
     void queueLayoutSettings();
     void queueLayoutMenu();
     void queueChosenKeys();
+    void queueTabOrder();
     void queueTunerFollowsTrack();
     void finish(bool ok, const QString& detail);
     /// What a measuring check does once the window is ready and before the
@@ -207,6 +209,8 @@ private:
     bool recoveryWritten_ = false;         ///< ScoreDocument::recoveryWritten() came
     std::optional<QTemporaryDir> scratch_; ///< where checks save, made once
     std::optional<bool> saved_;            ///< what ScoreDocument::saveFinished() last said
+    AccessibleControls controls_;          ///< the controls each step shows, held to ADR-0235
+    QString tabOrder_;                     ///< how the Tab key went round the window, once it did
 };
 
 } // namespace ghostnote::app

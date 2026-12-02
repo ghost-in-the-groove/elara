@@ -955,10 +955,11 @@ limits.
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of
           anything
-      - [ ] First, held by `app.smoke`: every control the window shows has an
+      - [x] First, held by `app.smoke`: every control the window shows has an
             accessible name and takes the keyboard's focus, and one that lacks
             either fails the test, so that new panels keep it from their first
-            pull request
+            pull request; the main window's tab order goes as it is read
+            (ADR-0235)
       - [ ] Then checked by hand with a screen reader on each platform, and the
             themes' contrast measured
   - [ ] 1.0, once every open task before Milestone 10 not marked "After 1.0" is

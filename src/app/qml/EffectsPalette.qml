@@ -85,7 +85,8 @@ Rectangle {
 
         implicitWidth: Theme.tool
         implicitHeight: root.tileHeight
-        focusPolicy: Qt.NoFocus
+        // Tab reaches it (ADR-0235); a click leaves the keyboard with the score.
+        focusPolicy: Qt.TabFocus
         hoverEnabled: true
         opacity: enabled ? 1.0 : 0.38
         Accessible.role: Accessible.CheckBox
@@ -96,8 +97,8 @@ Rectangle {
             radius: Theme.radiusSmall
             color: tile.pressed ? Theme.pressed : tile.active ? Theme.accentWash
                                                                : tile.hovered ? Theme.hover : "transparent"
-            border.width: tile.active ? 1 : 0
-            border.color: Qt.alpha(Theme.accentInk, 0.4)
+            border.width: tile.visualFocus ? 2 : tile.active ? 1 : 0
+            border.color: tile.visualFocus ? Theme.accentInk : Qt.alpha(Theme.accentInk, 0.4)
         }
 
         ToolTip.visible: hovered && tip.length > 0
@@ -193,10 +194,17 @@ Rectangle {
 
             width: parent.width
             height: 24
-            focusPolicy: Qt.NoFocus
+            focusPolicy: Qt.TabFocus
             hoverEnabled: true
             Accessible.name: group.title
             onClicked: group.open = !group.open
+
+            background: Rectangle {
+                radius: Theme.radiusSmall
+                color: "transparent"
+                border.width: heading.visualFocus ? 2 : 0
+                border.color: Theme.accentInk
+            }
 
             contentItem: Item {
                 Label {

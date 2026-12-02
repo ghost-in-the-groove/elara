@@ -203,7 +203,10 @@ if(TARGET ghostnote)
   # checks what the window shows; what the edits do to the song is checked in
   # the app.editing and app.caret editor tests (ADR-0181).
   # The groups of the command bar and of the tool row must each fit in the
-  # window beside the others of their bar.
+  # window beside the others of their bar. Every control each step shows, in
+  # this test and in all below, has a name and a role and takes the Tab key;
+  # here the Tab key goes round the window as it is read, and Shift+Tab back
+  # (ADR-0235).
   add_test(NAME app.smoke COMMAND ghostnote --smoke-test)
   # The same in the narrowest window, where the command bar and the tool row
   # give up what the menus also offer.

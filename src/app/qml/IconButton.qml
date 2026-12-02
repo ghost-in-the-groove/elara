@@ -18,16 +18,15 @@ ToolButton {
     property string keys
     /// On the command bar, which is dark in both themes.
     property bool nightBar: false
-    /// Whether a click takes the keyboard: off for the tools of the score,
-    /// which must leave it there.
-    property bool takesFocus: true
 
     readonly property color ink: nightBar ? Theme.pearl : Theme.ink
     readonly property color lit: nightBar ? Theme.lilac : Theme.accentInk
 
     display: AbstractButton.IconOnly
     hoverEnabled: true
-    focusPolicy: takesFocus ? Qt.TabFocus : Qt.NoFocus
+    // Tab reaches it (ADR-0235); a click leaves the keyboard where it was,
+    // with the score when it typed there.
+    focusPolicy: Qt.TabFocus
     implicitWidth: Theme.tool
     implicitHeight: Theme.tool
     padding: (Theme.tool - Theme.icon) / 2

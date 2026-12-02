@@ -16,6 +16,9 @@ MenuBar {
         id: barItem
 
         implicitHeight: 28
+        // Tab reaches each menu, and Space opens it (ADR-0235).
+        focusPolicy: Qt.TabFocus
+        Accessible.name: text.replace("&", "")
         leftPadding: 9
         rightPadding: 9
         topPadding: 0
