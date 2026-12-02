@@ -1579,6 +1579,16 @@ private:
             divisions_ = value > 0 ? value : 1;
             oneDivision_ = divisionsToWholes(1);
         }
+        // The notes after a new transposition sound by it, and so does the key
+        // written with it; the track is still written in its first (ADR-0278).
+        if (const pugi::xml_node transpose = attributes.child("transpose")) {
+            if (const Transposition changed = readTranspose(transpose);
+                changed != layout_.transposition) {
+                layout_.transposition = changed;
+                warn("notes after a transposition change written in the first transposition",
+                     index);
+            }
+        }
         if (header != nullptr) {
             if (const pugi::xml_node key = attributes.child("key")) {
                 readKey(key, index, *header);
@@ -1616,10 +1626,6 @@ private:
         }
         for (pugi::xml_node details : attributes.children("staff-details")) {
             readTuningChange(details, index, cursor);
-        }
-        if (const pugi::xml_node transpose = attributes.child("transpose");
-            transpose && readTranspose(transpose) != layout_.transposition) {
-            warn("transposition changes dropped", index);
         }
         for (pugi::xml_node style : attributes.children("measure-style")) {
             readMeasureRepeat(style, index);
