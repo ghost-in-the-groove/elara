@@ -787,7 +787,8 @@ Changes changesBetween(const core::Song& before, const core::Song& now,
 struct PageLayoutCache::State {
     struct System {
         Line line;
-        DisplayList list; // where layoutLine() put it, before stacking
+        DisplayList list;      // where layoutLine() put it, before stacking
+        std::size_t bytes = 0; // what list holds besides its object, counted once laid out
     };
 
     std::shared_ptr<const core::Song> song;
@@ -804,6 +805,24 @@ PageLayoutCache::~PageLayoutCache() = default;
 PageLayoutCache::Reuse PageLayoutCache::lastReuse() const {
     const std::scoped_lock lock(mutex_);
     return reuse_;
+}
+
+std::size_t PageLayoutCache::heldBytes() const {
+    const std::scoped_lock lock(mutex_);
+    if (!state_) {
+        return 0;
+    }
+    const State& state = *state_;
+    std::size_t bytes = sizeof(State) + (state.staves.capacity() * sizeof(StaffSelection)) +
+                        (state.widths.capacity() * sizeof(MeasureWidth)) +
+                        (state.systems.capacity() * sizeof(State::System));
+    for (const MeasureWidth& width : state.widths) {
+        bytes += width.springs.capacity() * sizeof(detail::Spring);
+    }
+    for (const State::System& system : state.systems) {
+        bytes += system.bytes;
+    }
+    return bytes;
 }
 
 std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Song> song,
@@ -917,6 +936,7 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
                     old.line.stretch == lines[s].stretch &&
                     !changes.any(first > 0 ? first - 1 : 0, last + 1) && sameContext(first)) {
                     system.list = std::move(old.list);
+                    system.bytes = old.bytes;
                     reused = true;
                 }
             }
@@ -930,6 +950,7 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
                        [&](std::size_t k) {
                            State::System& system = state->systems[fresh[k]];
                            system.list = layOutLine(now, staves, font, span, system.line, options);
+                           system.bytes = notation::heldBytes(system.list) - sizeof(DisplayList);
                        });
     reuse.systems = lines.size();
     reuse.laidOut = fresh.size();

@@ -1,6 +1,6 @@
 # 0175. A view shown before comes back as it was
 
-- Status: Accepted
+- Status: Accepted; the bound on the views kept, a count alone, joined by a budget of bytes in 0242
 - Date: 2026-11-28
 
 ## Context

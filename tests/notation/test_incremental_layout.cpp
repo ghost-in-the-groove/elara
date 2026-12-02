@@ -17,6 +17,7 @@
 #include <numeric>
 #include <optional>
 #include <random>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -181,6 +182,27 @@ TEST_CASE("An edit lays out again only the measures and systems around it",
     CHECK(cache.layout(longer, staves, bravura(), options) ==
           layoutPages(*longer, staves, bravura(), options));
     CHECK(cache.lastReuse().measured == 97);
+}
+
+TEST_CASE("The cache says how many bytes the systems it keeps hold",
+          "[notation][pages][incremental]") {
+    const std::vector<StaffSelection> staves = everyStaff(quarters(48));
+    PageLayoutOptions options;
+    PageLayoutCache cache;
+    CHECK(cache.heldBytes() == 0);
+
+    // The systems it keeps are copied into the pages it gives: they hold
+    // about as much, each page holding a few items more (title, page number).
+    const auto song = std::make_shared<const Song>(quarters(48));
+    const std::vector<DisplayList> pages = cache.layout(song, staves, bravura(), options);
+    const std::size_t pageBytes = ghostnote::notation::heldBytes(std::span(pages));
+    CHECK(cache.heldBytes() > pageBytes / 2);
+    CHECK(cache.heldBytes() < pageBytes * 2);
+
+    // A layout that fails keeps nothing.
+    options.firstMeasure = 48;
+    CHECK_THROWS(cache.layout(song, staves, bravura(), options));
+    CHECK(cache.heldBytes() == 0);
 }
 
 TEST_CASE("A repeat start after a double barline measures the measure before it again",
