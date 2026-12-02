@@ -1,0 +1,153 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "no time signature written: taken from the rhythm line (measure 1)",
+  "Electric Guitar: rhythm guessed from the spacing (measure 3)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Three Beats"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {
+    "timeSignature": "3/4"
+   },
+   {
+    "timeSignature": "3/4"
+   },
+   {
+    "timeSignature": "3/4"
+   }
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D3",
+            "string": 4,
+            "fret": 0
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E3",
+            "string": 4,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F3",
+            "string": 4,
+            "fret": 3
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G3",
+            "string": 4,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4.",
+          "notes": [
+           {
+            "pitch": "F3",
+            "string": 4,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "E3",
+            "string": 4,
+            "fret": 2
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D3",
+            "string": 4,
+            "fret": 0
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E3",
+            "string": 4,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F3",
+            "string": 4,
+            "fret": 3
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 4.5,
+ "issues": []
+}
