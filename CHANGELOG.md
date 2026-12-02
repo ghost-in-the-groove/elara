@@ -93,5 +93,7 @@ writes songs.
   sections and issues asked for, with where they are.
   `ghostnote-cli edit --help` lists the steps by section, and
   `edit --changes` replies with what the steps changed instead of the song.
+  `ghostnote-cli app-commands` says which steps do each of the app's
+  commands, and which need the window.
 - Installers for Windows (MSI) and Linux (AppImage), a disk image for macOS,
   and portable archives, with MuseScore General and a guitar SFZ instrument.
