@@ -4,8 +4,10 @@
 #include <ghostnote/notation/smufl.hpp>
 
 #include "common.hpp"
+#include "names.hpp"
 #include <CLI/CLI.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -27,6 +29,7 @@ using notation::Glyph;
 struct FontOptions {
     std::string metadata;
     std::string glyph;
+    bool glyphs = false; // list the glyphs' names
 };
 
 std::string number(double value) {
@@ -144,7 +147,37 @@ int printFont(bool json, const EngravingFont& font, const std::filesystem::path&
     return kExitOk;
 }
 
+// The SMuFL name of every glyph Ghostnote draws, in the engine's order.
+std::vector<std::string> glyphNames() {
+    std::vector<std::string> names;
+    names.reserve(notation::kGlyphCount);
+    for (std::size_t i = 0; i < notation::kGlyphCount; ++i) {
+        names.emplace_back(notation::glyphName(static_cast<Glyph>(i)));
+    }
+    return names;
+}
+
+int printGlyphNames(bool json) {
+    if (!json) {
+        for (const std::string& name : glyphNames()) {
+            std::cout << name << '\n';
+        }
+        return kExitOk;
+    }
+    JsonWriter out;
+    out.beginObject().key("glyphs").beginArray();
+    for (const std::string& name : glyphNames()) {
+        out.value(name);
+    }
+    out.endArray().endObject();
+    std::cout << out.text() << '\n';
+    return kExitOk;
+}
+
 int runFont(bool json, const FontOptions& options) {
+    if (options.glyphs) {
+        return printGlyphNames(json);
+    }
     const std::filesystem::path path =
         options.metadata.empty() ? defaultFontMetadata() : std::filesystem::path(options.metadata);
     const auto font = EngravingFont::fromMetadataFile(path);
@@ -156,9 +189,12 @@ int runFont(bool json, const FontOptions& options) {
     }
     const auto glyph = notation::glyphNamed(options.glyph);
     if (!glyph) {
-        return usageError(std::format("unknown glyph \"{}\" (use a SMuFL name such as "
-                                      "noteheadBlack)",
-                                      options.glyph));
+        const std::vector<std::string> names = glyphNames();
+        return usageError(Failure{.message = std::format("unknown glyph \"{}\"", options.glyph),
+                                  .hint =
+                                      "a glyph is named as SMuFL names it, such as noteheadBlack; "
+                                      "ghostnote-cli font --glyphs lists them",
+                                  .valid = nearestNames(options.glyph, names)});
     }
     return printGlyph(json, *font, *glyph);
 }
@@ -173,6 +209,7 @@ void addFontCommands(CLI::App& app, Context& context) {
     font->add_option("--metadata", options->metadata,
                      "SMuFL metadata file (default: fonts/Bravura.json next to ghostnote-cli)");
     font->add_option("--glyph", options->glyph, "Show one glyph by its SMuFL name");
+    font->add_flag("--glyphs", options->glyphs, "List the SMuFL names of the glyphs it draws");
     font->callback([&context, options] { context.exitCode = runFont(context.json, *options); });
 }
 

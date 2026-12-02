@@ -140,14 +140,15 @@ int printFailure(const Failure& failure, int exitCode) {
 
 Failure unknownTuning(std::string_view text) {
     return {.message = std::format("unknown tuning: {}", text),
-            .hint = "a tuning is a preset, or the open strings from the lowest, such as "
-                    "\"D2 A2 D3 G3 B3 E4\"",
+            .hint = "a tuning is a preset (ghostnote-cli tunings lists them), or the open "
+                    "strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\"",
             .valid = tuningPresetIds()};
 }
 
 Failure unknownKey(std::string_view text) {
     return {.message = std::format("not a key: {}", text),
-            .hint = "a key is a tonic and major or minor, such as \"D major\" or \"Bb minor\"",
+            .hint = "a key is a tonic and major or minor, such as \"D major\" or \"Bb minor\"; "
+                    "ghostnote-cli keys lists them",
             .valid = keyNames()};
 }
 
