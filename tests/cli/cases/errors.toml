@@ -9,7 +9,7 @@
 name = 'error_json_unknown_preset'
 run = '--json new {out}/error-preset.ghost --track guitar'
 exit = 2
-json_has = '{"error":{"message":"unknown instrument preset: guitar","hint":"--track takes an instrument preset"}}'
+json_has = '{"error":{"message":"unknown instrument preset: guitar","hint":"--track takes an instrument preset; ghostnote-cli instruments lists them"}}'
 stdout = '"valid":\[[^]]*"electric-guitar"[^]]*"drum-kit"'
 absent = 'error: '
 
@@ -18,7 +18,7 @@ absent = 'error: '
 name = 'error_text_unknown_preset'
 run = 'new {out}/error-preset-text.ghost --track guitar'
 exit = 2
-stderr = 'error: unknown instrument preset: guitar[\r\n]+hint: --track takes an instrument preset[\r\n]+valid: electric-guitar, distortion-guitar, '
+stderr = 'error: unknown instrument preset: guitar[\r\n]+hint: --track takes an instrument preset; ghostnote-cli instruments lists them[\r\n]+valid: electric-guitar, distortion-guitar, '
 
 # A failure that is not a bad argument keeps its exit code: 1.
 [[case]]
@@ -48,7 +48,7 @@ name = 'error_json_step_tuning'
 run = '--json edit "add-track electric-guitar" "tuning 0 lute"'
 exit = 2
 json_has = '{"error":{"message":"step 2 (tuning 0 lute): not a tuning: lute"}}'
-stdout = ['"hint":"tuning <track> \[<preset>\|<notes>\|none\][^"]*; a preset, or the open strings from the lowest, such as D2 A2 D3 G3 B3 E4"', '"valid":\[[^]]*"guitar-drop-d"']
+stdout = ['"hint":"tuning <track> \[<preset>\|<notes>\|none\][^"]*; a preset \(ghostnote-cli tunings lists them\), or the open strings from the lowest, such as D2 A2 D3 G3 B3 E4"', '"valid":\[[^]]*"guitar-drop-d"']
 
 # A key not known: every key.
 [[case]]
@@ -70,7 +70,7 @@ stdout = '"valid":\["fret"'
 name = 'error_json_unknown_tuning'
 run = '--json fret --string 1 --fret 0 --tuning lute'
 exit = 2
-json_has = '{"error":{"message":"unknown tuning: lute","hint":"a tuning is a preset, or the open strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\""}}'
+json_has = '{"error":{"message":"unknown tuning: lute","hint":"a tuning is a preset (ghostnote-cli tunings lists them), or the open strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\""}}'
 stdout = '"valid":\["guitar",'
 
 [[case]]
@@ -133,3 +133,49 @@ makes = 'error-loops.ghost'
 name = 'error_json_help_is_help'
 run = '--json key --help'
 stdout = 'Show a key signature'
+
+# Every name a command takes listed by a command (ADR-0230): the instrument
+# presets beside the tunings, the drum kit's pieces, the keys, the glyphs.
+[[case]]
+name = 'list_instruments'
+run = '--json instruments'
+json_has = [
+  '{"id":"electric-guitar","name":"Electric Guitar","kind":"fretted","program":27,"staves":1,"tuning":"guitar"}',
+  '{"id":"piano","kind":"keyboard","staves":2,"tuning":null}',
+]
+stdout = '"id":"drum-kit",[^}]*"drums":\[{"key":49,"name":"Crash cymbal"},'
+
+[[case]]
+name = 'list_instruments_text'
+run = 'instruments'
+stdout = ['electric-guitar +Electric Guitar, fretted, program 27, tuning guitar', 'piano +Piano, keyboard, program 0, two staves', '  drum 36 +Bass drum']
+
+[[case]]
+name = 'list_keys'
+run = '--json keys'
+stdout = '{"keys":\[{"name":"Cb major","fifths":-7},.*{"name":"C major","fifths":0},.*{"name":"A# minor","fifths":7}\]}'
+
+[[case]]
+name = 'list_keys_text'
+run = 'keys'
+stdout = 'Cb major +-7[\r\n]+Gb major +-6'
+
+[[case]]
+name = 'list_glyphs'
+run = '--json font --glyphs'
+stdout = '{"glyphs":\[[^]]*"noteheadBlack"'
+
+[[case]]
+name = 'error_json_unknown_glyph'
+run = '--json font --glyph noteheadBlak'
+exit = 2
+json = '{"error":{"message":"unknown glyph \"noteheadBlak\"","hint":"a glyph is named as SMuFL names it, such as noteheadBlack; ghostnote-cli font --glyphs lists them"}}'
+stdout = '"valid":\["noteheadBlack"'
+
+# A key no drum lane plays: the keys there are, and where the pieces are listed.
+[[case]]
+name = 'error_json_drum_key'
+run = '--json edit "add-track drum-kit" "append-measures 1" "drum 56"'
+exit = 2
+json_has = '{"error":{"message":"step 3 (drum 56): drum: no lane for key 56"}}'
+stdout = ['"hint":"drum \[key\]; ghostnote-cli instruments lists the drum kit.s pieces"', '"valid":\["49","42",']
