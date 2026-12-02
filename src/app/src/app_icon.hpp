@@ -2,8 +2,8 @@
 #pragma once
 
 // The app icon (ADR-0064): drawn from icons/ghostnote.svg, and from
-// icons/ghostnote-16.svg at the smallest size, at build time and packed as the
-// icon of the window, the Windows executable and the macOS bundle.
+// icons/ghostnote-small.svg at the smallest sizes (ADR-0227), at build time and
+// packed as the icon of the window, the Windows executable and the macOS bundle.
 
 #include <QByteArray>
 #include <QImage>
@@ -18,8 +18,14 @@ namespace ghostnote::app {
 inline constexpr std::array<int, 9> kIconSizes{16, 24, 32, 48, 64, 128, 256, 512, 1024};
 
 /// The sizes up to this one are drawn from the icon's small drawing, which keeps
-/// only what still reads at so few pixels (ADR-0226).
-inline constexpr int kSmallIconLargest = 16;
+/// only what still reads at so few pixels: the eyes without the parentheses
+/// (ADR-0227).
+inline constexpr int kSmallIconLargest = 24;
+
+/// Whether the icon `size` pixels wide is drawn from the small drawing.
+[[nodiscard]] constexpr bool drawnSmall(int size) {
+    return size <= kSmallIconLargest;
+}
 
 /// Draws an SVG image as a square icon `size` pixels wide, on a transparent
 /// ground; a null image when `svg` is not an SVG image.
