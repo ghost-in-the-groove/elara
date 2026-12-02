@@ -542,7 +542,9 @@ int runAppCommands(bool json) {
     const auto commands = appCommands();
     std::size_t bySteps = 0;
     for (const AppCommand& command : commands) {
-        bySteps += command.steps.empty() ? 0 : 1;
+        if (!command.steps.empty()) {
+            ++bySteps;
+        }
     }
     if (json) {
         JsonWriter out;
