@@ -97,6 +97,8 @@ together.
   tests and its figures; 15 to 18 wait for what their sections name; 19 is
   rejected. Candidate 2 is unchanged: no member of the caret's measure was
   added, and the range guard is still written 14 times.
+- **Stopped (2026-12-02):** at the owner's request the pass ended once 8 to
+  14 were done; 15 to 18 are not started.
 
 ### Noted for other tasks
 
@@ -1144,9 +1146,26 @@ steps declare; the copies brought up to date.
 
 **Decision.** Now.
 
+**Done (2026-12-02).** Three checks, each red on the copies as they were
+(ADR-0264). `cli.readme_names_what_is_declared` (`tests/cli/readme_names.py`)
+wants every subcommand in the CLI's synopsis with every option it takes, and
+every form `edit --help` lists written out in backticks: it found six options
+and 20 forms missing. A test in `tests/app/test_command_line.cpp` wants every
+option `declareOptions()` declares in the summary of the app's command line:
+13 were missing, `--hold-still` now has its line. The steps column of
+`app-commands` is fitted to the forms, not only its verbs: a word among a
+value's choices, a value of its own whose choices are among them, a group left
+out or kept, never `...`; four steps of `edit.measure` were written as `...`.
+The three steps the review called wrong (`pitch`, `insert-measures`,
+`mix-change`) fit their forms with some values given, as the table means
+them. The copy of the 98
+forms in `test_edit_steps.cpp` is gone, the README holding their words. Tests
+only: the README check takes 3.0 s (46 runs of the CLI), the table's 111 steps
+13 ms; `app-commands` grew 42 bytes.
+
 ## 15. Paged replies in one module
 
-**Strength:** Later · **Dependencies:** in-process
+**Strength:** Later · **Dependencies:** in-process · **Status:** not started
 
 The steps of a reply cut into pages (ADR-0234) are written three times
 (`read_commands.cpp:113-143` and `:441-483`, `edit_commands.cpp:310-419`),
@@ -1156,7 +1175,7 @@ code. **Decision:** when a fourth paged reply comes.
 
 ## 16. The app's CTest cases through one function
 
-**Strength:** Later · **Dependencies:** local-substitutable
+**Strength:** Later · **Dependencies:** local-substitutable · **Status:** not started
 
 44 `app.*` cases are written as `add_test`, with the offscreen environment
 repeated 11 times and a list of 23 names that a new smoke case joins by hand.
@@ -1165,7 +1184,7 @@ Only 5 cases were added in 46 commits, and the list holds `app.smoke_mix`.
 
 ## 17. The start-up scenarios, each with its own state
 
-**Strength:** Later · **Dependencies:** in-process
+**Strength:** Later · **Dependencies:** in-process · **Status:** not started
 
 `Startup` (3840 lines) queues 142 steps from 32 `queue*` functions that share
 66 members, about 40 of them used by one scenario; its tests read 29 printed
@@ -1177,7 +1196,7 @@ the audio export, SoundFont, SFZ and track-row scenarios of other tasks.
 
 ## 18. One module for the music font
 
-**Strength:** Later · **Dependencies:** in-process
+**Strength:** Later · **Dependencies:** in-process · **Status:** not started
 
 `Bravura.otf` is read twice (`score_document.cpp:155`, `score_painter.cpp:268`)
 and `ScoreDocument::painter()` is on the document's interface for
