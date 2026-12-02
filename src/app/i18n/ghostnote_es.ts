@@ -1107,6 +1107,10 @@
         <translation>Pegar como compases nuevos</translation>
     </message>
     <message>
+        <source>Paste tablature</source>
+        <translation>Pegar tablatura</translation>
+    </message>
+    <message>
         <source>Select every measure</source>
         <translation>Seleccionar todos los compases</translation>
     </message>
@@ -3131,8 +3135,20 @@
 <context>
     <name>ghostnote::app::DocumentSet</name>
     <message>
+        <source>Pasted tablature</source>
+        <translation>Tablatura pegada</translation>
+    </message>
+    <message>
         <source>Untitled</source>
         <translation>Sin título</translation>
+    </message>
+    <message>
+        <source>The clipboard holds no text.</source>
+        <translation>El portapapeles no tiene texto.</translation>
+    </message>
+    <message>
+        <source>Pasted text: %1</source>
+        <translation>Texto pegado: %1</translation>
     </message>
     <message>
         <source>%1: %2</source>
@@ -4275,6 +4291,10 @@
     <message>
         <source>Ghostnote (*.ghost)</source>
         <translation>Ghostnote (*.ghost)</translation>
+    </message>
+    <message>
+        <source>Text tablature (*.txt)</source>
+        <translation>Tablatura de texto (*.txt)</translation>
     </message>
     <message>
         <source>All files (*)</source>
