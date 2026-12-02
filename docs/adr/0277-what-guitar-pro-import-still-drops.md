@@ -45,8 +45,8 @@ Each warning stays. It says what was dropped or changed.
 | volume swells dropped | 13 | Task: volume swells. |
 | trills to an unusual note dropped | 8 | Kept. In every file, the trill is to the note itself, which has nothing to alternate with. |
 | bends from grace notes dropped | 5 | Task: grace notes bent into their note. |
-| wah dropped | 4 | Task already on the roadmap (Milestone 9, wah marks). Guitar Pro 5 mix tables that open or close the wah now warn too. |
-| notes without a pitch dropped | 1 | Kept. The note is on a string the track does not have. |
+| wah dropped | 7 | Task already on the roadmap (Milestone 9, wah marks). Guitar Pro 5 mix tables that open or close the wah now warn too. |
+| notes without a pitch dropped | 1 | Kept. The note is a dead note written without a fret, so it has no pitch to keep. |
 | ties after a rest played as new notes | 2 | Kept (ADR-0010). |
 | lyrics after the last note dropped | 2 | Kept (ADR-0084). |
 | gradual tempo changes written as sudden ones | 1 | Task: Guitar Pro 3 to 5 tempo transitions read as gradual tempo changes, as volume and pan already are (ADR-0194). |
