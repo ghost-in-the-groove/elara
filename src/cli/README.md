@@ -658,6 +658,13 @@ Run it with `python scripts/ghostnote.py cli -- <args>`. Conventions:
   A command builds one as a `Failure` (`src/common.hpp`), a step as a
   `StepSyntaxError` carrying the names; the names come from where they are
   read (`src/names.hpp`, `core::EnumNames`), never from a list of their own.
+- A subcommand that reads a song declares its file with `addSongFile()` and
+  opens it with `openSong()` (`src/common.hpp`): a `.ghost` file or any file
+  `import` reads. A failure names the file, and gives the extensions read
+  when it has another; what opening it could not keep (what a newer
+  Ghostnote added, ADR-0139, or what the format imported holds and a song
+  does not) goes to stderr as `warning: <file>: ...`, which leaves `--json`'s
+  output alone.
 - Arguments, file paths and output are UTF-8 on every platform. On Windows an
   application manifest (`ghostnote-cli.manifest`) makes UTF-8 the process code page,
   so paths such as `canción-曲.gp` reach the commands intact.

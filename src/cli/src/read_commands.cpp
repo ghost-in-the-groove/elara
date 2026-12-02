@@ -83,7 +83,7 @@ std::expected<ReadRange, Failure> rangeOf(const core::Song& song, const RangeOpt
 }
 
 void addRangeOptions(CLI::App& command, RangeOptions& options, std::string_view items) {
-    command.add_option("file", options.file, "A .ghost file, or any file import reads")->required();
+    addSongFile(command, options.file);
     command.add_option("--measures", options.measures, "The first and last measure, from 0")
         ->expected(2);
     command.add_option("--tracks", options.tracks, "The tracks, from 0 (default: every track)");
