@@ -976,7 +976,7 @@ limits.
       - [x] Test sources found by their names, and our sources given the
             project's warnings from their targets, `document_set.cpp` among
             them (candidate 8)
-      - [ ] The app's command line read in one module that tests reach, its
+      - [x] The app's command line read in one module that tests reach, its
             rules between options in one place (candidate 9)
       - [ ] The layout job run by `LayoutMemories`, its rules of reuse tested
             without the window (candidate 10)

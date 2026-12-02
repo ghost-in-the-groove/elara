@@ -7,6 +7,7 @@ qt_standard_project_setup(REQUIRES 6.12
 # Painting of display lists and the list models the views show, in a library
 # of their own so that tests link them without the QML application.
 add_library(ghostnote_app_view STATIC
+  src/command_line.cpp
   src/command_search.cpp
   src/general_midi.cpp
   src/included_sound.cpp
