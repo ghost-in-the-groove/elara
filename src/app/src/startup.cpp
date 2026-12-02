@@ -502,7 +502,7 @@ void Startup::queueLayoutSettings() {
     };
     steps_.emplace_back([this, check, onPaper] {
         check(onPaper(210.0, 297.0), "a new song is not on A4");
-        auto* dialog = window_->findChild<QObject*>(QStringLiteral("layoutSettingsDialog"));
+        auto* dialog = made(QStringLiteral("layoutSettingsDialog"));
         check(dialog != nullptr, "there is none");
         if (dialog == nullptr) {
             return false;
@@ -859,7 +859,7 @@ void Startup::queueChosenKeys() {
     });
     steps_.emplace_back([this, check, keyMap] {
         KeyMap* keys = keyMap();
-        auto* dialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
+        auto* dialog = made(QStringLiteral("keysDialog"));
         if (keys == nullptr || dialog == nullptr) {
             check(false, QStringLiteral("no Keys dialog"));
             return false;
@@ -903,15 +903,14 @@ void Startup::queueChosenKeys() {
             again_ = true;
             return false;
         }
+        // F1 opens the keyboard guide (ADR-0205), made as it first opens:
+        // every line of it, the note effects among them.
+        pressKey(Qt::Key_F1);
         auto* guide = window_->findChild<QObject*>(QStringLiteral("keyboardGuide"));
-        auto* keysDialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
-        if (guide == nullptr || keysDialog == nullptr) {
-            check(false, QStringLiteral("no keyboard guide"));
+        if (guide == nullptr) {
+            check(false, QStringLiteral("F1 made no keyboard guide"));
             return false;
         }
-        // F1 opens the keyboard guide (ADR-0205): every line of it, the note
-        // effects among them.
-        pressKey(Qt::Key_F1);
         std::size_t lines = CaretEditor::kEffectCount;
         for (const GuideSection& section : keyboardGuide()) {
             lines += section.lines.size();
@@ -921,9 +920,13 @@ void Startup::queueChosenKeys() {
               QStringLiteral("F1 showed a guide of %1 lines, not %2").arg(rows).arg(lines));
         // Its button shows the Keys dialog in its place.
         QMetaObject::invokeMethod(guide, "chooseKeys");
-        check(!guide->property("opened").toBool() && keysDialog->property("visible").toBool(),
+        auto* keysDialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
+        check(!guide->property("opened").toBool() && keysDialog != nullptr &&
+                  keysDialog->property("visible").toBool(),
               QStringLiteral("Choose keys did not take the guide to the Keys dialog"));
-        QMetaObject::invokeMethod(keysDialog, "close");
+        if (keysDialog != nullptr) {
+            QMetaObject::invokeMethod(keysDialog, "close");
+        }
         return false;
     });
 }
@@ -1619,7 +1622,10 @@ void Startup::queueTuningFields() {
 // then kept (START-1, ADR-0247): none of it is there before the first song.
 void Startup::queueMadeOnFirstUse() {
     steps_.emplace_back([this] {
-        static constexpr std::array kMadeOnFirstUse{"songPane", "commandPalette"};
+        static constexpr std::array kMadeOnFirstUse{
+            "songPane",       "commandPalette",       "pedalDialog",
+            "recoveryDialog", "layoutSettingsDialog", "keysDialog",
+            "keyboardGuide",  "updatesDialog"};
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {
@@ -1629,6 +1635,15 @@ void Startup::queueMadeOnFirstUse() {
         }
         return false;
     });
+}
+
+// The item `name` made now, as its first use would: its loader is named after
+// it (START-1).
+QObject* Startup::made(const QString& name) const {
+    if (auto* loader = window_->findChild<QObject*>(name + QStringLiteral("Loader"))) {
+        loader->setProperty("active", true);
+    }
+    return window_->findChild<QObject*>(name);
 }
 
 // A row of the song panel (ADR-0039): a mix change, and its undo, change the

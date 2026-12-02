@@ -134,7 +134,9 @@ ApplicationWindow {
         } else if (rememberSettings) {
             audio.restoreSound();
         }
-        recoveryDialog.offer(documents.recoverable());
+        const recoverable = documents.recoverable();
+        if (recoverable.length > 0)
+            made(recoveryDialogLoader).offer(recoverable);
     }
 
     onClosing: close => {
@@ -183,6 +185,15 @@ ApplicationWindow {
     /// Shows the song in the previous tab, from the first round to the last.
     function previousSong() {
         documents.showPrevious();
+    }
+
+    /// The update check, for what cannot name it by its id.
+    property alias updateCheck: updates
+
+    /// What `loader` makes, made now if it has not been yet (START-1).
+    function made(loader: Loader) {
+        loader.active = true;
+        return loader.item;
     }
 
     /// Shows the command palette with `text` typed, made now if it has not
@@ -514,11 +525,11 @@ ApplicationWindow {
         id: updates
 
         onChecked: {
-            if (updates.tell() && !updatesDialog.visible)
+            if (updates.tell() && !(updatesDialogLoader.item?.visible ?? false))
                 toast.offer(updates.status === "new-release"
                             ? qsTr("Ghostnote %1 is out.").arg(updates.newVersion)
                             : qsTr("Main has %n change(s) this build lacks.", "", updates.changes),
-                            qsTr("Details"), () => updatesDialog.open());
+                            qsTr("Details"), () => window.made(updatesDialogLoader).open());
         }
     }
     Timer {
@@ -531,7 +542,7 @@ ApplicationWindow {
     /// Asks GitHub whether a newer Ghostnote is out and shows the answer.
     function checkForUpdates() {
         updates.check();
-        updatesDialog.open();
+        made(updatesDialogLoader).open();
     }
 
     // Where the window was, its panels, zoom, page and view, for the next
@@ -570,12 +581,20 @@ ApplicationWindow {
             scoreView.turnPage(-1);
     }
 
-    PedalDialog {
-        id: pedalDialog
+    // The dialogs the welcome pane does not show are made the first time
+    // they open, then kept (START-1, ADR-0247). Each is parented to the
+    // window's content, as it is when declared in the window.
+    Loader {
+        id: pedalDialogLoader
 
-        anchors.centerIn: parent
-        modal: true
-        pedal: footPedal
+        objectName: "pedalDialogLoader"
+        active: false
+        sourceComponent: PedalDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            modal: true
+            pedal: footPedal
+        }
     }
 
     AudioController {
@@ -618,7 +637,7 @@ ApplicationWindow {
             }
             if (window.showLayoutSettings) {
                 window.showLayoutSettings = false;
-                layoutSettingsDialog.open();
+                window.made(layoutSettingsDialogLoader).open();
             }
             if (window.showEffects) {
                 window.showEffects = false;
@@ -970,13 +989,18 @@ ApplicationWindow {
         }
     }
 
-    RecoveryDialog {
-        id: recoveryDialog
+    Loader {
+        id: recoveryDialogLoader
 
-        objectName: "recoveryDialog"
-        // Each copy recovered opens in a tab of its own.
-        onRecoverRequested: file => documents.recover(file)
-        onDiscardRequested: file => documents.discardRecovery(file)
+        objectName: "recoveryDialogLoader"
+        active: false
+        sourceComponent: RecoveryDialog {
+            objectName: "recoveryDialog"
+            parent: window.contentItem
+            // Each copy recovered opens in a tab of its own.
+            onRecoverRequested: file => documents.recover(file)
+            onDiscardRequested: file => documents.discardRecovery(file)
+        }
     }
 
     AppDialog {
@@ -1012,28 +1036,43 @@ ApplicationWindow {
         }
     }
 
-    LayoutSettingsDialog {
-        id: layoutSettingsDialog
+    Loader {
+        id: layoutSettingsDialogLoader
 
-        anchors.centerIn: parent
-        document: score
+        objectName: "layoutSettingsDialogLoader"
+        active: false
+        sourceComponent: LayoutSettingsDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            document: score
+        }
     }
 
-    KeysDialog {
-        id: keysDialog
+    Loader {
+        id: keysDialogLoader
 
-        anchors.centerIn: parent
-        menus: menuBar
+        objectName: "keysDialogLoader"
+        active: false
+        sourceComponent: KeysDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            menus: menuBar
+        }
     }
 
-    KeyboardGuide {
-        id: keyboardGuide
+    Loader {
+        id: keyboardGuideLoader
 
-        anchors.centerIn: parent
-        editor: caretEditor
-        onChooseKeys: {
-            close();
-            keysDialog.open();
+        objectName: "keyboardGuideLoader"
+        active: false
+        sourceComponent: KeyboardGuide {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            editor: caretEditor
+            onChooseKeys: {
+                close();
+                window.made(keysDialogLoader).open();
+            }
         }
     }
 
@@ -1095,11 +1134,17 @@ ApplicationWindow {
         }
     }
 
-    UpdatesDialog {
-        id: updatesDialog
+    Loader {
+        id: updatesDialogLoader
 
-        anchors.centerIn: parent
-        updates: updates
+        objectName: "updatesDialogLoader"
+        active: false
+        sourceComponent: UpdatesDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            // Named through the window: here `updates` is the dialog's own.
+            updates: window.updateCheck
+        }
     }
     // The command bar with the menus and the transport, the song string along
     // its lower edge, and the tool row under it while a score is open.
@@ -1372,7 +1417,7 @@ ApplicationWindow {
                         objectName: "keysItem"
                         command: "edit.keys"
                         text: qsTr("Keys…")
-                        onTriggered: keysDialog.open()
+                        onTriggered: window.made(keysDialogLoader).open()
                     }
                 }
 
@@ -1600,7 +1645,7 @@ ApplicationWindow {
                         command: "layout.settings"
                         text: qsTr("Layout settings…")
                         enabled: window.hasScore
-                        onTriggered: layoutSettingsDialog.open()
+                        onTriggered: window.made(layoutSettingsDialogLoader).open()
                     }
                 }
 
@@ -1707,7 +1752,7 @@ ApplicationWindow {
                         command: "sound.pedal"
                         text: footPedal.listening ? qsTr("MIDI pedal: %1").arg(footPedal.inputName)
                                               : qsTr("MIDI pedal…")
-                        onTriggered: pedalDialog.open()
+                        onTriggered: window.made(pedalDialogLoader).open()
                     }
                     AppMenuItem {
                         objectName: "trainerItem"
@@ -1883,7 +1928,7 @@ ApplicationWindow {
                         // The score's keys and the commands' (ADR-0205).
                         objectName: "keyboardGuideItem"
                         text: qsTr("Keyboard guide…")
-                        onTriggered: keyboardGuide.open()
+                        onTriggered: window.made(keyboardGuideLoader).open()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
