@@ -2824,9 +2824,19 @@ void ScoreDocument::exportMusicXml(const QUrl& file) {
                });
 }
 
-void ScoreDocument::exportMidi(const QUrl& file) {
+void ScoreDocument::exportMidi(const QUrl& file, bool stringChannels) {
     const QString local = exportPath(file, {QLatin1StringView(".mid"), QLatin1StringView(".midi")});
-    exportSong(local, tr("MIDI"), io::exportMidiFile);
+    if (stringChannels) {
+        exportSong(local, tr("MIDI"),
+                   [](const core::Song& song, const std::filesystem::path& path) {
+                       return io::exportMidiFile(song, path, {.stringChannels = true});
+                   });
+    } else {
+        exportSong(local, tr("MIDI"),
+                   [](const core::Song& song, const std::filesystem::path& path) {
+                       return io::exportMidiFile(song, path);
+                   });
+    }
 }
 
 void ScoreDocument::exportSong(const QString& local, const QString& format,

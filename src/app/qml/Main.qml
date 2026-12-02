@@ -420,8 +420,11 @@ ApplicationWindow {
         musicXmlDialog.open();
     }
 
-    /// Asks where to export the song as a MIDI file, as it plays.
-    function exportMidi() {
+    /// Asks where to export the song as a MIDI file, as it plays: with
+    /// `stringChannels`, each guitar's strings on a channel of their own, as
+    /// MIDI guitars send them (ADR-0258).
+    function exportMidi(stringChannels) {
+        midiDialog.stringChannels = stringChannels;
         midiDialog.selectedFile = score.exportFile("mid");
         midiDialog.open();
     }
@@ -757,11 +760,14 @@ ApplicationWindow {
     FileDialog {
         id: midiDialog
 
-        title: qsTr("Export the song as MIDI")
+        property bool stringChannels: false
+
+        title: stringChannels ? qsTr("Export the song as MIDI, a channel a string")
+                              : qsTr("Export the song as MIDI")
         fileMode: FileDialog.SaveFile
         nameFilters: [qsTr("MIDI files (*.mid *.midi)")]
         defaultSuffix: "mid"
-        onAccepted: score.exportMidi(selectedFile)
+        onAccepted: score.exportMidi(selectedFile, stringChannels)
     }
 
     FileDialog {
@@ -1391,7 +1397,15 @@ ApplicationWindow {
                         command: "file.exportMidi"
                         text: qsTr("Export as MIDI…")
                         enabled: window.hasScore
-                        onTriggered: window.exportMidi()
+                        onTriggered: window.exportMidi(false)
+                    }
+                    AppMenuItem {
+                        command: "file.exportMidiStrings"
+                        // Each guitar's strings on a channel of their own,
+                        // bends and slides as pitch bend (ADR-0258).
+                        text: qsTr("Export as MIDI, a channel a string…")
+                        enabled: window.hasScore
+                        onTriggered: window.exportMidi(true)
                     }
                     AppMenuItem {
                         command: "file.exportAudioNow"

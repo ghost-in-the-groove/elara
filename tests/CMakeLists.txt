@@ -23,6 +23,7 @@ ghostnote_add_unit_tests(core
     core/test_fraction.cpp
     core/test_duration.cpp
     core/test_pitch.cpp
+    core/test_pitch_line.cpp
     core/test_tuning.cpp
     core/test_measure.cpp
     core/test_song.cpp
@@ -94,7 +95,7 @@ ghostnote_add_unit_tests(io
   SOURCES io/test_native_format.cpp io/test_musicxml.cpp io/test_musicxml_export.cpp
           io/test_musicxml_marks.cpp io/test_midi.cpp io/test_guitar_pro.cpp
           io/test_guitar_pro_binary.cpp io/test_guitar_pro_gpx.cpp io/test_open.cpp
-          io/test_text_tab.cpp
+          io/test_text_tab.cpp io/test_temporary_path.cpp
   LIBRARIES ghostnote::io miniz::miniz pugixml::pugixml)
 target_compile_definitions(ghostnote_io_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 # The MusicXML marks test walks the tables both directions share (musicxml_shared.hpp).

@@ -1,0 +1,194 @@
+{
+ "format": "midi",
+ "out": null,
+ "warnings": [
+  "pitch bends dropped (4 times)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Named Strings"
+  },
+  "tempo": {
+   "bpm": 90
+  },
+  "measures": [
+   {},
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Overdrive",
+    "instrument": {
+     "name": "Overdriven Guitar",
+     "kind": "fretted",
+     "midiProgram": 29,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "D2 A2 D3 G3 B3 E4",
+      "capo": 2,
+      "tunings": [
+       {
+        "measure": 2,
+        "tuning": "E2 A2 D3 G3 B3 E4"
+       }
+      ],
+      "measures": [
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "F#3",
+            "string": 4,
+            "fret": 2,
+            "effects": {
+             "dynamic": "f"
+            }
+           },
+           {
+            "pitch": "C#3",
+            "string": 5,
+            "fret": 2,
+            "effects": {
+             "dynamic": "f"
+            }
+           },
+           {
+            "pitch": "E2",
+            "string": 6,
+            "fret": 0,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "F#3",
+            "string": 4,
+            "fret": 2,
+            "effects": {
+             "dynamic": "f"
+            }
+           },
+           {
+            "pitch": "C#3",
+            "string": 5,
+            "fret": 2,
+            "effects": {
+             "dynamic": "f"
+            }
+           },
+           {
+            "pitch": "E2",
+            "string": 6,
+            "fret": 0,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B3",
+            "string": 3,
+            "fret": 2,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 2,
+            "fret": 3,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 1,
+            "fret": 0,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "D3",
+            "string": 5,
+            "fret": 3,
+            "effects": {
+             "dynamic": "f"
+            }
+           },
+           {
+            "pitch": "F#2",
+            "string": 6,
+            "fret": 0,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "B3",
+            "string": 4,
+            "fret": 7,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 8,
+ "issues": []
+}

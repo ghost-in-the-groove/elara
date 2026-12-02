@@ -6,6 +6,7 @@
 #include <ghostnote/io/musicxml.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "../temporary_path.hpp"
 #include "bench_songs.hpp"
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -135,7 +136,8 @@ TEST_CASE("MusicXML import benchmarks", "[benchmark][io]") {
 
     // A file is parsed part by part, each part's tree freed once read (ADR-0239).
     const std::filesystem::path file =
-        std::filesystem::temp_directory_path() / "ghostnote-bench-large.musicxml";
+        ghostnote::testing::temporaryPath("ghostnote-bench-large.musicxml");
+    const ghostnote::testing::RemovedAfter removed(file);
     std::ofstream(file, std::ios::binary) << xml;
     REQUIRE(ghostnote::io::importMusicXmlFile(file)->song == imported->song);
     BENCHMARK("import the large song from a MusicXML file") {
@@ -170,6 +172,29 @@ TEST_CASE("MusicXML export benchmarks", "[benchmark][io]") {
 
 namespace {
 
+// The large song's notes on two guitars, whose strings fit in MIDI's channels:
+// 2 guitars x 5000 measures, 160 000 notes. In each measure the first beat
+// bends a whole tone, the fourth shakes with wide vibrato and the seventh
+// slides off the strings, all written as pitch bend a channel a string.
+ghostnote::core::Song twoGuitars() {
+    ghostnote::core::Song song = ghostnote::bench::largeSong(2, 5000);
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        for (std::size_t m = 0; m < song.measureCount(); ++m) {
+            auto& beats = song.track(t).staff(0).measure(m).voices[0].beats;
+            for (auto& note : beats[0].notes) {
+                note.effects.bend = ghostnote::core::BendCurve::bend(200);
+            }
+            for (auto& note : beats[3].notes) {
+                note.effects.vibrato = ghostnote::core::Vibrato::Wide;
+            }
+            for (auto& note : beats[6].notes) {
+                note.effects.slideOut = ghostnote::core::SlideOut::Downwards;
+            }
+        }
+    }
+    return song;
+}
+
 // (track, start, length, key, velocity) of every note, sorted: what a song plays.
 std::vector<std::tuple<std::size_t, ghostnote::core::Fraction, ghostnote::core::Fraction, int, int>>
 playedNotes(const ghostnote::core::Song& song) {
@@ -184,6 +209,36 @@ playedNotes(const ghostnote::core::Song& song) {
 }
 
 } // namespace
+
+TEST_CASE("MIDI benchmarks, a channel a string", "[benchmark][io]") {
+    const ghostnote::core::Song song = twoGuitars();
+    const ghostnote::io::MidiOptions strings{.stringChannels = true};
+    const ghostnote::io::ExportResult plain = ghostnote::io::exportMidi(song);
+    const ghostnote::io::ExportResult strung = ghostnote::io::exportMidi(song, strings);
+    const std::vector<std::uint8_t> plainBytes(plain.data.begin(), plain.data.end());
+    const std::vector<std::uint8_t> bytes(strung.data.begin(), strung.data.end());
+    const auto back = ghostnote::io::importMidi(bytes);
+    REQUIRE(back.has_value());
+    REQUIRE(back->song.trackCount() == 2);
+    std::printf("two guitars as MIDI: %zu bytes; a channel a string: %zu bytes\n",
+                plain.data.size(), strung.data.size());
+
+    BENCHMARK("export two guitars as MIDI") {
+        return ghostnote::io::exportMidi(song).data.size();
+    };
+    BENCHMARK("export two guitars as MIDI, a channel a string") {
+        return ghostnote::io::exportMidi(song, strings).data.size();
+    };
+    BENCHMARK("export two guitars as MIDI, a channel a string, on one thread") {
+        return ghostnote::io::exportMidi(song, {.threads = 1, .stringChannels = true}).data.size();
+    };
+    BENCHMARK("import two guitars from MIDI") {
+        return ghostnote::io::importMidi(plainBytes)->song.measureCount();
+    };
+    BENCHMARK("import two guitars from MIDI, a channel a string") {
+        return ghostnote::io::importMidi(bytes)->song.measureCount();
+    };
+}
 
 TEST_CASE("MIDI benchmarks", "[benchmark][io]") {
     const ghostnote::core::Song song = ghostnote::bench::largeSong();
@@ -200,6 +255,11 @@ TEST_CASE("MIDI benchmarks", "[benchmark][io]") {
     };
     BENCHMARK("export the large song as MIDI on one thread") {
         return ghostnote::io::exportMidi(song, {.threads = 1}).data.size();
+    };
+    // Twenty guitars are more than MIDI's channels hold a string each: each
+    // keeps one channel (ADR-0258).
+    BENCHMARK("export the large song as MIDI, a channel a string") {
+        return ghostnote::io::exportMidi(song, {.stringChannels = true}).data.size();
     };
     BENCHMARK("import the large song from MIDI") {
         return ghostnote::io::importMidi(bytes)->song.measureCount();
