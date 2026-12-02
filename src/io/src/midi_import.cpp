@@ -11,14 +11,19 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <functional>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <optional>
+#include <span>
 #include <string_view>
+#include <system_error>
 #include <tuple>
 #include <utility>
 
@@ -47,7 +52,8 @@ struct RawNote {
     std::int64_t start = 0;
     std::int64_t end = 0;
     int key = 0;
-    int velocity = 0;
+    std::int16_t velocity = 0;
+    std::int8_t string = 0; // the string it is played on, 0 for none (ADR-0257)
 };
 
 // A syllable on the note it starts with (ADR-0084): where the note starts and
@@ -73,7 +79,9 @@ struct MixControl {
     int value = 0;
 };
 
-// The notes of one channel of one MIDI track: one Ghostnote track.
+// The notes of one channel of one MIDI track: one Ghostnote track. Or the
+// notes of a guitar's channels, one a string, with its strings' tuning
+// (ADR-0257).
 struct Source {
     int channel = 0;
     std::string trackName{};
@@ -82,9 +90,12 @@ struct Source {
     std::optional<int> volume{}; // controller 7 before the first note
     std::optional<int> pan{};    // controller 10 before the first note
     std::vector<RawNote> notes{};
-    std::vector<SungSyllable> lyrics{}; // by start
-    std::vector<Pedalling> pedals{};    // by tick
-    std::vector<MixControl> mix{};      // later volume, pan and program, by tick
+    std::vector<SungSyllable> lyrics{};   // by start
+    std::vector<Pedalling> pedals{};      // by tick
+    std::vector<MixControl> mix{};        // later volume, pan and program, by tick
+    std::optional<core::Tuning> tuning{}; // a guitar's channels, one a string
+    int capo = 0;
+    std::vector<std::pair<std::int64_t, core::Tuning>> retunings{}; // by tick
 };
 
 // A controller's value as TrackMix holds it: volume / 127; pan with 64 the
@@ -224,6 +235,307 @@ void readKaraoke(Gathered& out) {
     }
 }
 
+// ---- A channel a string (ADR-0257) --------------------------------------------
+
+// A tuning a text event names, as Ghostnote's MIDI export writes it:
+// "tuning: E2 A2 D3 G3 B3 E4", perhaps with ", capo 2".
+struct NamedTuning {
+    core::Tuning tuning = core::Tuning::standardGuitar();
+    int capo = 0;
+};
+
+std::optional<NamedTuning> readTuningText(std::string_view text) {
+    constexpr std::string_view kWord = "tuning:";
+    if (text.size() < kWord.size() ||
+        !std::ranges::equal(text.substr(0, kWord.size()), kWord, {}, [](char c) {
+            return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        })) {
+        return std::nullopt;
+    }
+    text.remove_prefix(kWord.size());
+    int capo = 0;
+    if (const std::size_t comma = text.find(','); comma != std::string_view::npos) {
+        std::string_view rest = text.substr(comma + 1);
+        while (!rest.empty() && rest.front() == ' ') {
+            rest.remove_prefix(1);
+        }
+        constexpr std::string_view kCapo = "capo ";
+        if (!rest.starts_with(kCapo)) {
+            return std::nullopt;
+        }
+        rest.remove_prefix(kCapo.size());
+        const char* end = rest.data() + rest.size();
+        const auto [stop, error] = std::from_chars(rest.data(), end, capo);
+        if (error != std::errc{} || stop != end || capo < 0 || capo > core::Tuning::kMaxFret) {
+            return std::nullopt;
+        }
+        text = text.substr(0, comma);
+    }
+    const std::optional<core::Tuning> tuning = core::Tuning::parse(text);
+    if (!tuning) {
+        return std::nullopt;
+    }
+    return NamedTuning{.tuning = *tuning, .capo = capo};
+}
+
+// The channel after `channel` among those that are no drums'.
+constexpr int nextPitchedChannel(int channel) {
+    return channel + 1 == detail::kPercussionChannel ? channel + 2 : channel + 1;
+}
+
+constexpr bool isBassProgram(int program) {
+    return program >= 32 && program <= 39;
+}
+
+// The tunings strings may be in, in the order they are tried: the basses' for
+// a bass's program, the guitars' for any other.
+const std::vector<core::Tuning>& tuningsToTry(bool bass) {
+    static const auto tunings = [] {
+        std::array<std::vector<core::Tuning>, 2> found;
+        for (const std::string_view name : core::Tuning::presetNames()) {
+            const bool basses = name.starts_with("bass");
+            if (basses || name.starts_with("guitar")) {
+                found[basses ? 1 : 0].push_back(*core::Tuning::preset(name));
+            }
+        }
+        return found;
+    }();
+    return tunings[bass ? 1 : 0];
+}
+
+// The frets a guitar's notes are looked for on: a 24-fret neck.
+constexpr int kFretsToFit = 24;
+
+// Whether a channel's notes, sorted by start, sound one at a time, as a
+// string's do: each note but the last may last into the next by a 32nd note.
+bool soundsAlone(const std::vector<RawNote>& notes, int division) {
+    const std::int64_t leeway = std::max(1, division / 8);
+    std::int64_t heard = 0; // until where the notes so far sound
+    for (const RawNote& note : notes) {
+        if (heard - note.start > leeway) {
+            return false;
+        }
+        heard = std::max(heard, note.end);
+    }
+    return true;
+}
+
+// The strings the channels of `run` are, in channel order: string `first + 1`
+// for the first channel. None when they are no strings.
+struct Strung {
+    core::Tuning tuning;
+    int first = 0;
+};
+
+// Finds the tuning in which every channel's notes lie on its string, the
+// first channel string 1 or a lower one: of those that fit, the one whose
+// strings' lowest notes are played lowest on the neck, the first tried of
+// equals. A run is strings only with enough channels of notes, each
+// sounding one note at a time.
+std::optional<Strung> strungAs(const std::vector<Source>& sources, std::span<const std::size_t> run,
+                               int division) {
+    std::optional<int> program;
+    for (const std::size_t s : run) {
+        if (sources[s].program) {
+            program = sources[s].program;
+        }
+    }
+    if (program && (*program < 24 || *program > 39)) {
+        return std::nullopt; // no guitar's or bass's program
+    }
+    struct Range {
+        int low = 128;
+        int high = -1;
+    };
+    std::vector<Range> ranges(run.size());
+    std::size_t played = 0;
+    for (std::size_t i = 0; i < run.size(); ++i) {
+        const std::vector<RawNote>& notes = sources[run[i]].notes;
+        if (notes.empty()) {
+            continue;
+        }
+        if (!soundsAlone(notes, division)) {
+            return std::nullopt;
+        }
+        ++played;
+        for (const RawNote& note : notes) {
+            ranges[i].low = std::min(ranges[i].low, note.key);
+            ranges[i].high = std::max(ranges[i].high, note.key);
+        }
+    }
+    // Without a program, four channels could be a choir's voices.
+    if (played < (program ? 3U : 5U)) {
+        return std::nullopt;
+    }
+    std::optional<Strung> best;
+    int bestLowest = std::numeric_limits<int>::max();
+    for (const core::Tuning& tuning : tuningsToTry(program && isBassProgram(*program))) {
+        const int strings = tuning.stringCount();
+        for (int first = 0; first + std::ssize(run) <= strings; ++first) {
+            int lowest = 0; // the frets of each string's lowest note, added up
+            bool fits = true;
+            for (std::size_t i = 0; i < run.size() && fits; ++i) {
+                if (ranges[i].high < 0) {
+                    continue;
+                }
+                const int open = tuning.openString(first + static_cast<int>(i) + 1).midiNumber();
+                fits = ranges[i].low >= open && ranges[i].high <= open + kFretsToFit;
+                lowest += ranges[i].low - open;
+            }
+            if (fits && lowest < bestLowest) {
+                best = Strung{.tuning = tuning, .first = first};
+                bestLowest = lowest;
+            }
+        }
+    }
+    return best;
+}
+
+// One source of the channels of `run`, each note on its channel's string
+// (string `strung.first + 1` for the first channel). A string sounds one note
+// at a time: a note still sounding when the next on its string starts ends
+// there.
+Source joinStrings(std::vector<Source>& sources, std::span<const std::size_t> run,
+                   const Strung& strung) {
+    Source joined{.channel = sources[run.front()].channel, .tuning = strung.tuning};
+    std::size_t notes = 0;
+    for (const std::size_t s : run) {
+        notes += sources[s].notes.size();
+    }
+    joined.notes.reserve(notes);
+    for (std::size_t i = 0; i < run.size(); ++i) {
+        Source& source = sources[run[i]];
+        const auto string = static_cast<std::int8_t>(strung.first + static_cast<int>(i) + 1);
+        for (RawNote note : source.notes) {
+            note.string = string;
+            joined.notes.push_back(note);
+        }
+        if (!joined.program) {
+            joined.program = source.program;
+        }
+        if (!joined.volume) {
+            joined.volume = source.volume;
+        }
+        if (!joined.pan) {
+            joined.pan = source.pan;
+        }
+        std::ranges::move(source.lyrics, std::back_inserter(joined.lyrics));
+        std::ranges::move(source.pedals, std::back_inserter(joined.pedals));
+        std::ranges::move(source.mix, std::back_inserter(joined.mix));
+    }
+    std::ranges::stable_sort(joined.notes, [](const RawNote& a, const RawNote& b) {
+        return std::tie(a.start, a.key) < std::tie(b.start, b.key);
+    });
+    std::array<RawNote*, core::Tuning::kMaxStrings + 1> sounding{};
+    for (RawNote& note : joined.notes) {
+        RawNote*& before = sounding[static_cast<std::size_t>(note.string)];
+        if (before != nullptr && before->start < note.start && before->end > note.start) {
+            before->end = note.start;
+        }
+        before = &note;
+    }
+    std::ranges::stable_sort(joined.lyrics, {}, &SungSyllable::start);
+    std::ranges::stable_sort(joined.mix, {}, &MixControl::tick);
+    // The pedal is down while any string's channel holds it.
+    std::ranges::sort(joined.pedals, {}, &Pedalling::down);
+    std::vector<Pedalling> pedals;
+    for (const Pedalling& pedalling : joined.pedals) {
+        if (!pedals.empty() && pedalling.down <= pedals.back().up) {
+            pedals.back().up = std::max(pedals.back().up, pedalling.up);
+        } else {
+            pedals.push_back(pedalling);
+        }
+    }
+    joined.pedals = std::move(pedals);
+    return joined;
+}
+
+// Reads the channels of one MIDI track, sources [first, end), that are a
+// guitar's strings as one source (ADR-0257). A track with tuning texts is a
+// guitar written by Ghostnote: its channels are the named tuning's strings,
+// in order. Without them, runs of channels side by side (the drums' channel
+// is passed over) with one guitar's or bass's program, or none, are strings
+// when a tuning fits their notes.
+void readStrings(std::vector<Source>& sources, std::size_t first,
+                 const std::vector<Timed<NamedTuning>>& named, int division) {
+    std::vector<std::size_t> pitched;
+    for (std::size_t s = first; s < sources.size(); ++s) {
+        if (sources[s].channel != detail::kPercussionChannel) {
+            pitched.push_back(s);
+        }
+    }
+    std::ranges::sort(pitched, {}, [&sources](std::size_t s) { return sources[s].channel; });
+    // Runs of channels side by side, each with at most one program.
+    std::vector<std::span<const std::size_t>> runs;
+    std::size_t start = 0;
+    std::optional<int> program;
+    for (std::size_t i = 0; i < pitched.size(); ++i) {
+        const Source& source = sources[pitched[i]];
+        const bool apart =
+            i > start &&
+            (source.channel != nextPitchedChannel(sources[pitched[i - 1]].channel) ||
+             (named.empty() && program && source.program && *source.program != *program));
+        if (apart) {
+            runs.emplace_back(pitched.data() + start, i - start);
+            start = i;
+            program.reset();
+        }
+        if (source.program) {
+            program = source.program;
+        }
+    }
+    if (start < pitched.size()) {
+        runs.emplace_back(pitched.data() + start, pitched.size() - start);
+    }
+
+    std::vector<std::pair<std::span<const std::size_t>, Strung>> guitars;
+    if (!named.empty()) {
+        const NamedTuning& tuning = named.front().value;
+        if (runs.size() == 1 && std::ssize(runs.front()) <= tuning.tuning.stringCount()) {
+            guitars.emplace_back(runs.front(), Strung{.tuning = tuning.tuning});
+        }
+    } else {
+        for (const std::span<const std::size_t> run : runs) {
+            if (run.size() < 3) {
+                continue;
+            }
+            if (const std::optional<Strung> strung = strungAs(sources, run, division)) {
+                guitars.emplace_back(run, *strung);
+            }
+        }
+    }
+    if (guitars.empty()) {
+        return;
+    }
+    // Each guitar where the first of its channels was; the rest go.
+    std::vector<std::optional<std::size_t>> guitarOf(sources.size() - first);
+    for (std::size_t g = 0; g < guitars.size(); ++g) {
+        for (const std::size_t s : guitars[g].first) {
+            guitarOf[s - first] = g;
+        }
+    }
+    std::vector<Source> kept;
+    std::vector<bool> placed(guitars.size());
+    for (std::size_t s = first; s < sources.size(); ++s) {
+        const std::optional<std::size_t> g = guitarOf[s - first];
+        if (!g) {
+            kept.push_back(std::move(sources[s]));
+        } else if (!placed[*g]) {
+            placed[*g] = true;
+            kept.push_back(joinStrings(sources, guitars[*g].first, guitars[*g].second));
+            if (!named.empty()) {
+                Source& guitar = kept.back();
+                guitar.capo = named.front().value.capo;
+                for (std::size_t n = 1; n < named.size(); ++n) {
+                    guitar.retunings.emplace_back(named[n].tick, named[n].value.tuning);
+                }
+            }
+        }
+    }
+    sources.resize(first);
+    std::ranges::move(kept, std::back_inserter(sources));
+}
+
 Gathered gather(const MidiFile& file, Warnings& warnings) {
     Gathered out;
     for (std::size_t t = 0; t < file.tracks.size(); ++t) {
@@ -273,10 +585,11 @@ Gathered gather(const MidiFile& file, Warnings& warnings) {
                 queue.emplace_back(event.tick, event.data[1]);
             } else if (kind == detail::kNoteOff || kind == detail::kNoteOn) {
                 if (!queue.empty()) {
-                    source(channel).notes.push_back(RawNote{.start = queue.front().first,
-                                                            .end = event.tick,
-                                                            .key = key,
-                                                            .velocity = queue.front().second});
+                    source(channel).notes.push_back(
+                        RawNote{.start = queue.front().first,
+                                .end = event.tick,
+                                .key = key,
+                                .velocity = static_cast<std::int16_t>(queue.front().second)});
                     queue.erase(queue.begin());
                 }
             } else if (kind == detail::kProgramChange) {
@@ -334,10 +647,11 @@ Gathered gather(const MidiFile& file, Warnings& warnings) {
             for (int key = 0; key < 128; ++key) {
                 for (const auto& [start, velocity] :
                      sounding[static_cast<std::size_t>(channel * 128 + key)]) {
-                    source(channel).notes.push_back(RawNote{.start = start,
-                                                            .end = std::max(track.end, start),
-                                                            .key = key,
-                                                            .velocity = velocity});
+                    source(channel).notes.push_back(
+                        RawNote{.start = start,
+                                .end = std::max(track.end, start),
+                                .key = key,
+                                .velocity = static_cast<std::int16_t>(velocity)});
                     unterminated = true;
                 }
             }
@@ -345,6 +659,21 @@ Gathered gather(const MidiFile& file, Warnings& warnings) {
         if (unterminated) {
             warnings.add("", "notes without a note-off end with their track");
         }
+        for (std::size_t s = firstSource; s < out.sources.size(); ++s) {
+            std::ranges::stable_sort(out.sources[s].notes, [](const RawNote& a, const RawNote& b) {
+                return std::tie(a.start, a.key) < std::tie(b.start, b.key);
+            });
+        }
+        // A guitar's channels, one a string, become one source (ADR-0257).
+        std::vector<Timed<NamedTuning>> tunings;
+        std::erase_if(texts, [&tunings](const Timed<std::string>& text) {
+            const std::optional<NamedTuning> named = readTuningText(text.value);
+            if (named) {
+                tunings.push_back({.tick = text.tick, .value = *named});
+            }
+            return named.has_value();
+        });
+        readStrings(out.sources, firstSource, tunings, file.division);
         // The first track of a format 1 file without channel events is the
         // conductor track: its name is the title. In format 0 too.
         const bool conductor =
@@ -370,10 +699,7 @@ Gathered gather(const MidiFile& file, Warnings& warnings) {
         }
     }
     readKaraoke(out);
-    for (Source& source : out.sources) {
-        std::ranges::stable_sort(source.notes, [](const RawNote& a, const RawNote& b) {
-            return std::tie(a.start, a.key) < std::tie(b.start, b.key);
-        });
+    for (const Source& source : out.sources) {
         for (const RawNote& note : source.notes) {
             out.end = std::max(out.end, note.end);
             out.lastStart = std::max(out.lastStart, note.start);
@@ -1099,13 +1425,21 @@ struct PlacedNote {
     Fraction start{};
     Fraction end{};
     int key = 0;
-    int velocity = 0;
+    std::int16_t velocity = 0;
+    std::int8_t string = 0; // 0 for none
+};
+
+// A note of a chord: its key, how hard it is struck and its string (0 for none).
+struct Struck {
+    int key = 0;
+    std::int16_t velocity = 0;
+    std::int8_t string = 0;
 };
 
 struct Chord {
     Fraction start{};
     Fraction end{};
-    std::vector<std::pair<int, int>> notes{}; // key, velocity; highest first
+    std::vector<Struck> notes{}; // highest first
 };
 
 using Voices = std::array<std::vector<Chord>, core::Measure::kMaxVoices>;
@@ -1123,14 +1457,17 @@ Voices assignVoices(std::vector<PlacedNote> notes, bool& shortened) {
         bool joined = false;
         for (auto c = chords.rbegin(); c != chords.rend() && c->start == note.start; ++c) {
             if (c->end == note.end) {
-                c->notes.emplace_back(note.key, note.velocity);
+                c->notes.push_back(
+                    {.key = note.key, .velocity = note.velocity, .string = note.string});
                 joined = true;
                 break;
             }
         }
         if (!joined) {
-            chords.push_back(
-                Chord{.start = note.start, .end = note.end, .notes = {{note.key, note.velocity}}});
+            chords.push_back(Chord{
+                .start = note.start,
+                .end = note.end,
+                .notes = {{.key = note.key, .velocity = note.velocity, .string = note.string}}});
         }
     }
     Voices voices;
@@ -1273,12 +1610,21 @@ Loudness loudnessOf(int velocity, const StaffLoudness& staff, std::size_t m) {
 
 // Writes one voice's chords into the staff's measures, with rests between them
 // and ties where a chord is cut by a barline or a beat.
+// Writes a voice's chords into `staff`, each note on its string where it has
+// one and the fret there lies on the neck (`offStrings` tells of one that
+// does not).
 void writeVoice(const std::vector<Chord>& chords, std::size_t voiceIndex, bool percussion,
                 const std::vector<MeasureInfo>& measures, const Grids& grids,
-                const StaffLoudness& loudness, core::Staff& staff) {
+                const StaffLoudness& loudness, core::Staff& staff, bool& offStrings) {
     std::size_t next = 0;
+    // The tuning in force, followed measure by measure (staff.tuningAt() would
+    // look back from each).
+    const core::Tuning* tuning = staff.tuning() ? &*staff.tuning() : nullptr;
     for (std::size_t m = 0; m < measures.size(); ++m) {
         const MeasureInfo& measure = measures[m];
+        if (const auto& change = std::as_const(staff).measure(m).tuning; change && tuning) {
+            tuning = &*change;
+        }
         while (next < chords.size() && chords[next].end <= measure.start) {
             ++next;
         }
@@ -1312,8 +1658,20 @@ void writeVoice(const std::vector<Chord>& chords, std::size_t voiceIndex, bool p
             for (const Duration& d : spellRhythm(measure, subdivisions, start - measure.start,
                                                  end - measure.start, false)) {
                 Beat beat{.duration = d};
-                for (const auto& [key, velocity] : chord.notes) {
+                for (const auto& [key, velocity, string] : chord.notes) {
                     Note note{.pitch = percussion ? Pitch::fromMidi(key) : measure.key.spell(key)};
+                    if (string > 0 && tuning != nullptr) {
+                        const int fret =
+                            string <= tuning->stringCount()
+                                ? key - tuning->openString(string).midiNumber() - staff.capo()
+                                : -1;
+                        if (fret >= 0 && fret + staff.capo() <= core::Tuning::kMaxFret) {
+                            note.position = core::FretPosition{
+                                .string = string, .fret = static_cast<std::int8_t>(fret)};
+                        } else {
+                            offStrings = true;
+                        }
+                    }
                     note.effects.tiedFromPrevious = tied;
                     const Loudness heard = loudnessOf(velocity, loudness, struck);
                     note.effects.dynamic = heard.dynamic;
@@ -1388,9 +1746,19 @@ std::vector<PlacedNote> drumHits(std::vector<PlacedNote> hits,
 // The track a source becomes, without notes: name, instrument and staves.
 core::Track trackFor(const Source& source) {
     const bool percussion = source.channel == detail::kPercussionChannel;
-    const int program = source.program.value_or(0);
-    const core::InstrumentKind kind = detail::kindForProgram(program, percussion);
-    const core::InstrumentPreset& preset = presetFor(kind, program);
+    // A guitar's strings make a fretted track (ADR-0257); without a program,
+    // an electric guitar's or bass's, by its highest string (a bass's is C3
+    // or lower).
+    const core::InstrumentPreset* strung = nullptr;
+    if (source.tuning && !source.program) {
+        constexpr int kHighestBassString = 48; // C3
+        const bool bass = source.tuning->openString(1).midiNumber() <= kHighestBassString;
+        strung = core::findInstrumentPreset(bass ? "electric-bass" : "electric-guitar");
+    }
+    const int program = strung != nullptr ? strung->midiProgram : source.program.value_or(0);
+    const core::InstrumentKind kind =
+        source.tuning ? core::InstrumentKind::Fretted : detail::kindForProgram(program, percussion);
+    const core::InstrumentPreset& preset = strung != nullptr ? *strung : presetFor(kind, program);
 
     std::string instrumentName = source.instrumentName;
     if (instrumentName.empty()) {
@@ -1420,6 +1788,11 @@ core::Track trackFor(const Source& source) {
         const bool low =
             !source.notes.empty() && sum < 60LL * static_cast<long long>(source.notes.size());
         staves = {core::Staff(low ? core::Clef::Bass : core::Clef::Treble)};
+    }
+    if (source.tuning) {
+        for (core::Staff& staff : staves) {
+            staff.setTuning(source.tuning, source.capo);
+        }
     }
     core::Track track(name, instrument, std::move(staves));
     core::TrackMix mix;
@@ -1595,6 +1968,21 @@ void writeNotes(core::Track& result, const Source& source, const std::vector<Mea
     }
     std::vector<std::vector<PlacedPedalling>> pedals(staffCount);
     bool shortened = false;
+    bool offStrings = false;
+    // A guitar's later tunings, from the measure each falls in (ADR-0257).
+    for (const auto& [tick, tuning] : source.retunings) {
+        const Fraction at(tick, 4 * std::int64_t{division});
+        if (at >= songEnd) {
+            continue;
+        }
+        const std::size_t m = measureAt(measures, at);
+        for (std::size_t s = 0; s < staffCount; ++s) {
+            core::Staff& staff = result.staff(s);
+            if (staff.isFretted() && *staff.tuningAt(m) != tuning) {
+                staff.measure(m).tuning = core::SharedOptional<core::Tuning>(tuning);
+            }
+        }
+    }
     for (std::size_t s = 0; s < staffCount; ++s) {
         Grids grids(measures, division);
         for (const RawNote& note : raws[s]) {
@@ -1623,15 +2011,18 @@ void writeNotes(core::Track& result, const Source& source, const std::vector<Mea
             for (std::size_t v = 0; v < hands.size(); ++v) {
                 const Voices placed =
                     assignVoices(drumHits(std::move(hands[v]), measures), shortened);
-                writeVoice(placed[0], v, true, measures, grids, loudness, result.staff(s));
+                writeVoice(placed[0], v, true, measures, grids, loudness, result.staff(s),
+                           offStrings);
             }
             continue;
         }
         std::vector<PlacedNote> notes;
         notes.reserve(raws[s].size());
         for (const RawNote& raw : raws[s]) {
-            PlacedNote note{
-                .start = grids.snap(raw.start), .key = raw.key, .velocity = raw.velocity};
+            PlacedNote note{.start = grids.snap(raw.start),
+                            .key = raw.key,
+                            .velocity = raw.velocity,
+                            .string = raw.string};
             if (note.start >= songEnd) {
                 continue;
             }
@@ -1649,7 +2040,7 @@ void writeNotes(core::Track& result, const Source& source, const std::vector<Mea
         const StaffLoudness loudness = staffLoudness(strikes, measures);
         const Voices placed = assignVoices(std::move(notes), shortened);
         for (std::size_t v = 0; v < placed.size(); ++v) {
-            writeVoice(placed[v], v, false, measures, grids, loudness, result.staff(s));
+            writeVoice(placed[v], v, false, measures, grids, loudness, result.staff(s), offStrings);
         }
         placeLyrics(result.staff(s), lyrics[s], grids, measures, name, warnings);
         pedals[s].reserve(source.pedals.size());
@@ -1663,6 +2054,9 @@ void writeNotes(core::Track& result, const Source& source, const std::vector<Mea
     }
     if (shortened) {
         warnings.add(name, "notes overlapping more than four voices shortened");
+    }
+    if (offStrings) {
+        warnings.add(name, "notes off the neck of their strings left without a fret");
     }
 }
 

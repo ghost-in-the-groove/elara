@@ -318,6 +318,7 @@ void Startup::queueSteps() {
         }
         // Without a file the smoke test edits a new song.
         if (options_.smokeTest) {
+            queueMadeOnFirstUse();
             steps_.emplace_back([this] {
                 score_->newSong(QStringLiteral("electric-guitar"));
                 return true;
@@ -528,7 +529,7 @@ void Startup::queueLayoutSettings() {
     };
     steps_.emplace_back([this, check, onPaper] {
         check(onPaper(210.0, 297.0), "a new song is not on A4");
-        auto* dialog = window_->findChild<QObject*>(QStringLiteral("layoutSettingsDialog"));
+        auto* dialog = made(QStringLiteral("layoutSettingsDialog"));
         check(dialog != nullptr, "there is none");
         if (dialog == nullptr) {
             return false;
@@ -784,14 +785,18 @@ void Startup::queueLayoutMenu() {
     });
     steps_.emplace_back([this, check] {
         auto* item = window_->findChild<QObject*>(QStringLiteral("clearLayoutItem"));
-        auto* dialog = window_->findChild<QObject*>(QStringLiteral("clearLayoutDialog"));
-        auto* text = window_->findChild<QObject*>(QStringLiteral("clearLayoutCount"));
-        check(item != nullptr && dialog != nullptr && text != nullptr,
-              QStringLiteral("no clear dialog"));
-        if (item == nullptr || dialog == nullptr || text == nullptr) {
+        check(item != nullptr, QStringLiteral("no clear item"));
+        if (item == nullptr) {
             return false;
         }
+        // The menu item makes the dialog the first time (START-1).
         QMetaObject::invokeMethod(item, "triggered");
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("clearLayoutDialog"));
+        auto* text = window_->findChild<QObject*>(QStringLiteral("clearLayoutCount"));
+        check(dialog != nullptr && text != nullptr, QStringLiteral("no clear dialog"));
+        if (dialog == nullptr || text == nullptr) {
+            return false;
+        }
         check(dialog->property("visible").toBool(),
               QStringLiteral("the clear dialog did not open"));
         // The spacing left on one measure, said in the dialog's text, a number
@@ -885,7 +890,7 @@ void Startup::queueChosenKeys() {
     });
     steps_.emplace_back([this, check, keyMap] {
         KeyMap* keys = keyMap();
-        auto* dialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
+        auto* dialog = made(QStringLiteral("keysDialog"));
         if (keys == nullptr || dialog == nullptr) {
             check(false, QStringLiteral("no Keys dialog"));
             return false;
@@ -929,15 +934,14 @@ void Startup::queueChosenKeys() {
             again_ = true;
             return false;
         }
+        // F1 opens the keyboard guide (ADR-0205), made as it first opens:
+        // every line of it, the note effects among them.
+        pressKey(Qt::Key_F1);
         auto* guide = window_->findChild<QObject*>(QStringLiteral("keyboardGuide"));
-        auto* keysDialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
-        if (guide == nullptr || keysDialog == nullptr) {
-            check(false, QStringLiteral("no keyboard guide"));
+        if (guide == nullptr) {
+            check(false, QStringLiteral("F1 made no keyboard guide"));
             return false;
         }
-        // F1 opens the keyboard guide (ADR-0205): every line of it, the note
-        // effects among them.
-        pressKey(Qt::Key_F1);
         std::size_t lines = CaretEditor::kEffectCount;
         for (const GuideSection& section : keyboardGuide()) {
             lines += section.lines.size();
@@ -947,9 +951,13 @@ void Startup::queueChosenKeys() {
               QStringLiteral("F1 showed a guide of %1 lines, not %2").arg(rows).arg(lines));
         // Its button shows the Keys dialog in its place.
         QMetaObject::invokeMethod(guide, "chooseKeys");
-        check(!guide->property("opened").toBool() && keysDialog->property("visible").toBool(),
+        auto* keysDialog = window_->findChild<QObject*>(QStringLiteral("keysDialog"));
+        check(!guide->property("opened").toBool() && keysDialog != nullptr &&
+                  keysDialog->property("visible").toBool(),
               QStringLiteral("Choose keys did not take the guide to the Keys dialog"));
-        QMetaObject::invokeMethod(keysDialog, "close");
+        if (keysDialog != nullptr) {
+            QMetaObject::invokeMethod(keysDialog, "close");
+        }
         return false;
     });
 }
@@ -986,14 +994,14 @@ void Startup::queueTabOrder() {
         auto* score = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
         auto* palette = window_->findChild<QQuickItem*>(QStringLiteral("effectsPanel"));
         auto* songPane = window_->findChild<QQuickItem*>(QStringLiteral("songPane"));
-        if (score == nullptr || palette == nullptr || songPane == nullptr ||
-            songPane->parentItem() == nullptr) {
+        auto* dock = window_->findChild<QQuickItem*>(QStringLiteral("rightDock"));
+        if (score == nullptr || palette == nullptr || songPane == nullptr || dock == nullptr) {
             check(false, QStringLiteral("no score, note effects or song panel"));
             return false;
         }
         // Once both have slid in.
         if (palette->width() < palette->property("fullWidth").toDouble() ||
-            songPane->parentItem()->width() < songPane->width()) {
+            dock->width() < songPane->width()) {
             again_ = true;
             return false;
         }
@@ -1208,7 +1216,7 @@ void Startup::queueSave() {
             return false;
         }
         const auto* unsaved = window_->findChild<QObject*>(QStringLiteral("unsavedDialog"));
-        check(unsaved != nullptr && !unsaved->property("visible").toBool(),
+        check(unsaved == nullptr || !unsaved->property("visible").toBool(),
               "a song saved while a new one opened was asked to be saved");
         check(songs_->count() == 2 && songs_->current() != score_ &&
                   songs_->current()->song() != nullptr && !songs_->current()->modified(),
@@ -1696,6 +1704,37 @@ void Startup::queueTuningFields() {
     });
 }
 
+// What the welcome pane does not show is made the first time it is needed,
+// then kept (START-1, ADR-0247): none of it is there before the first song.
+void Startup::queueMadeOnFirstUse() {
+    steps_.emplace_back([this] {
+        static constexpr std::array kMadeOnFirstUse{
+            "songPane",         "pedalDialog",        "recoveryDialog", "layoutSettingsDialog",
+            "keysDialog",       "keyboardGuide",      "updatesDialog",  "measurePopup",
+            "symbolCard",       "chordPopup",         "textPopup",      "gripCard",
+            "mixPopup",         "lyricsPopup",        "detailsDialog",  "measureIssuesDialog",
+            "saveLoopDialog",   "layoutIssuesDialog", "unsavedDialog",  "aboutDialog",
+            "clearLayoutDialog"};
+        for (const char* name : kMadeOnFirstUse) {
+            if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
+                editProblem_.isEmpty()) {
+                editProblem_ = QStringLiteral("the welcome pane made %1, which it does not show")
+                                   .arg(QLatin1StringView(name));
+            }
+        }
+        return false;
+    });
+}
+
+// The item `name` made now, as its first use would: its loader is named after
+// it (START-1).
+QObject* Startup::made(const QString& name) const {
+    if (auto* loader = window_->findChild<QObject*>(name + QStringLiteral("Loader"))) {
+        loader->setProperty("active", true);
+    }
+    return window_->findChild<QObject*>(name);
+}
+
 // A row of the song panel (ADR-0039): a mix change, and its undo, change the
 // rows but must not make them again; a name typed in a row, as a double click
 // on it starts, goes to its track. The mix itself is checked in
@@ -1707,7 +1746,19 @@ void Startup::queueTrackRow() {
                 QStringLiteral("track row check failed: %1").arg(QLatin1StringView(what));
         }
     };
+    // The song panel is made as it first opens, and kept once it closes; it
+    // is left open or closed as it was.
     steps_.emplace_back([this, check] {
+        const bool shown = window_->property("showSongPane").toBool();
+        window_->setProperty("showSongPane", true);
+        check(window_->findChild<QObject*>(QStringLiteral("songPane")) != nullptr,
+              "the song panel is not made as it opens");
+        window_->setProperty("showSongPane", shown);
+        return false;
+    });
+    steps_.emplace_back([this, check] {
+        check(window_->findChild<QObject*>(QStringLiteral("songPane")) != nullptr,
+              "the song panel is not kept once it closes");
         trackRow_ = findItem(window_->contentItem(), QStringLiteral("trackRow"));
         check(trackRow_ != nullptr, "the song panel lists no track");
         score_->setTrackMix(0, 0.25, -0.5, false, true);
@@ -2174,7 +2225,7 @@ void Startup::queueLyricsPopup() {
         const int verse = editor_->caretVerseCount();
         check(editor_->setVerse(verse, score_->caretMeasure(), QStringLiteral("la_")) == 0,
               "the verse did not go on whole");
-        auto* popup = window_->findChild<QObject*>(QStringLiteral("lyricsPopup"));
+        auto* popup = made(QStringLiteral("lyricsPopup"));
         check(popup != nullptr, "there is none");
         if (popup != nullptr) {
             popup->setProperty("verse", verse);
