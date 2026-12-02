@@ -12,7 +12,6 @@
 #include <QtGlobal>
 
 #include <array>
-#include <utility>
 
 struct QMetaObject;
 
@@ -82,7 +81,12 @@ private:
     [[nodiscard]] QVariant accessible(const QObject* attached, int Type::* property);
 
     QHash<const QMetaObject*, Type> types_;
-    std::array<std::pair<const QMetaObject*, Type>, 64> recent_{};
+    /// A type met lately, kept where its address points to.
+    struct Recent {
+        const QMetaObject* meta = nullptr;
+        Type type;
+    };
+    std::array<Recent, 64> recent_;
     /// The controls found lacking, not described again while they live.
     QHash<const QQuickItem*, QPointer<QQuickItem>> reported_;
     QStringList problems_;

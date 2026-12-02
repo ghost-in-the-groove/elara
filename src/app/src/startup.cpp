@@ -40,6 +40,7 @@
 #include <QSizeF>
 #include <QSslSocket>
 #include <QStringList>
+#include <QStyleHints>
 #include <QTemporaryDir>
 #include <QVariantList>
 #include <QVariantMap>
@@ -929,8 +930,14 @@ void Startup::queueChosenKeys() {
 // The Tab key goes round the controls the window shows, each once, in the
 // order a person reads them (ADR-0235): the command bar, the song string, the
 // tool row, the note effects, the score, the song panel and the status bar,
-// then the score again. Shift+Tab goes round the other way.
+// then the score again. Shift+Tab goes round the other way. Where the system's
+// Tab reaches only text (macOS, until its keyboard navigation is turned on),
+// there is no round to go.
 void Startup::queueTabOrder() {
+    if (QGuiApplication::styleHints()->tabFocusBehavior() != Qt::TabFocusAllControls) {
+        tabOrder_ = QStringLiteral("tab order: not checked, Tab reaches only text here");
+        return;
+    }
     const auto check = [this](bool ok, const QString& what) {
         if (!ok && editProblem_.isEmpty()) {
             editProblem_ = QStringLiteral("tab order check failed: %1").arg(what);

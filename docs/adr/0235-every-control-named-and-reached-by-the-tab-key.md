@@ -105,6 +105,11 @@ once a reader is active. So the test reads what the QML declares.
   step opens is not held at all.
 - The tab order is held in the main window only. A popup or a dialog keeps Tab
   inside itself.
+- On macOS, Tab reaches only text fields until the person turns on keyboard
+  navigation in the system settings, and Qt follows the system. There the
+  tab-order step is skipped and the log says so; the walk still holds every
+  control to the Tab key. The test packages for macOS show this skip, and the
+  offscreen tests check the order on every platform.
 - The smoke test cannot hear what a reader says, so these are still checked by
   hand on each platform (the next item on the roadmap):
   - a control's value (the song string's place in the song);

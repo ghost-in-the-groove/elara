@@ -144,12 +144,13 @@ bool inPopup(const QQuickItem* item) {
 AccessibleControls::Type AccessibleControls::typeOf(const QMetaObject* meta) {
     // The types met last, before the table: a walk meets a few types again
     // and again.
-    auto& recent = recent_[(reinterpret_cast<quintptr>(meta) >> 4) % recent_.size()];
-    if (recent.first == meta) {
-        return recent.second;
+    Recent& recent = recent_[(reinterpret_cast<quintptr>(meta) >> 4) % recent_.size()];
+    if (recent.meta == meta) {
+        return recent.type;
     }
     if (const auto known = types_.constFind(meta); known != types_.cend()) {
-        recent = {meta, *known};
+        recent.meta = meta;
+        recent.type = *known;
         return *known;
     }
     Type type;
@@ -180,7 +181,8 @@ AccessibleControls::Type AccessibleControls::typeOf(const QMetaObject* meta) {
     type.role = meta->indexOfProperty("role");
     type.ignored = meta->indexOfProperty("ignored");
     types_.insert(meta, type);
-    recent = {meta, type};
+    recent.meta = meta;
+    recent.type = type;
     return type;
 }
 
