@@ -13,6 +13,7 @@
 #include "caret_editor.hpp"
 #include "key_map.hpp"
 #include "keyboard_guide.hpp"
+#include "measuring.hpp"
 #include "quit_as_crash.hpp"
 #include "recent_scores.hpp"
 #include "score_page.hpp"
@@ -69,6 +70,8 @@ constexpr qint64 kStepTimeoutMilliseconds = 30000;
 // How long a screenshot waits for animations once the window is ready.
 constexpr qint64 kSettleMilliseconds = 900;
 constexpr int kTickMilliseconds = 30;
+// How often `--type-notes` types a note: a quick hand on the digits.
+constexpr int kNotePaceMilliseconds = 200;
 // The title of the song app.smoke_recovery_crash leaves a copy of.
 constexpr char kCrashedTitle[] = "Left by a crash";
 
@@ -205,7 +208,8 @@ void Startup::start() {
 }
 
 bool Startup::checking() const {
-    return options_.smokeTest || !options_.screenshot.isEmpty() || options_.hold.has_value();
+    return options_.smokeTest || !options_.screenshot.isEmpty() || options_.hold.has_value() ||
+           options_.typeNotes > 0 || options_.cycles > 0;
 }
 
 void Startup::queueSteps() {
@@ -2287,15 +2291,30 @@ void Startup::tick() {
         finish(false, overlap);
         return;
     }
+    if (measureFirst()) {
+        return;
+    }
     // `--hold`: the window stays open with the check's timer stopped, so
-    // that only the app's own work runs, then the check ends as usual.
+    // that only the app's own work runs, then the check ends as usual. Over
+    // its second half, once opening has settled, the app counts the wake-ups
+    // of its event loop and the frames it shows.
     if (options_.hold && !held_) {
         held_ = true;
         timer_.stop();
         std::printf("hold: %g s\n", *options_.hold);
         std::fflush(stdout);
-        QTimer::singleShot(static_cast<int>(std::lround(*options_.hold * 1000.0)), this,
-                           [this] { timer_.start(); });
+        const double counted = *options_.hold / 2.0;
+        const int half = static_cast<int>(std::lround(counted * 1000.0));
+        QTimer::singleShot(half, this, [this, counted, half] {
+            auto* activity = new ActivityCount(window_);
+            QTimer::singleShot(half, this, [this, activity, counted] {
+                std::printf("held: %g s, %d wake-ups, %d frames\n", counted, activity->wakeUps(),
+                            activity->frames());
+                std::fflush(stdout);
+                delete activity;
+                timer_.start();
+            });
+        });
         return;
     }
     QString detail;
@@ -2320,6 +2339,56 @@ void Startup::tick() {
         }
         std::fflush(stdout);
     }
+}
+
+bool Startup::measureFirst() {
+    if (options_.stopAfter && !stopped_) {
+        stopped_ = true;
+        timer_.stop();
+        QTimer::singleShot(
+            static_cast<int>(std::lround(*options_.stopAfter * 1000.0)), this, [this] {
+                auto* audio = window_ != nullptr ? window_->findChild<AudioController*>() : nullptr;
+                if (audio != nullptr && audio->playingSong()) {
+                    audio->togglePlayback();
+                }
+                timer_.start();
+            });
+        return true;
+    }
+    if (options_.typeNotes > 0 && !typed_) {
+        typed_ = true;
+        timer_.stop();
+        auto* keys =
+            new KeyTimes(window_, songs_ != nullptr ? songs_->current() : score_.data(),
+                         options_.typeNotes, kNotePaceMilliseconds, [this](const QString& line) {
+                             std::printf("%s\n", qPrintable(line));
+                             std::fflush(stdout);
+                             timer_.start();
+                         });
+        keys->start();
+        return true;
+    }
+    if (options_.cycles > 0 && !cycled_) {
+        cycled_ = true;
+        timer_.stop();
+        auto* cycles = new UseCycles(window_, songs_, options_.cycleFiles, options_.cycles,
+                                     [this](bool ok, const QString& detail) {
+                                         if (!ok) {
+                                             finish(false, detail);
+                                             return;
+                                         }
+                                         std::printf("cycles: %s\n", qPrintable(detail));
+                                         std::fflush(stdout);
+                                         timer_.start();
+                                     });
+        cycles->start();
+        return true;
+    }
+    if (options_.minimised && !minimised_ && window_ != nullptr) {
+        minimised_ = true;
+        window_->showMinimized();
+    }
+    return false;
 }
 
 // Nothing may cover the score where the pointer goes, as a popup open at the
