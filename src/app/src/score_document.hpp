@@ -698,10 +698,12 @@ public:
     /// editFailed() why it could not be written, then exportFinished().
     Q_INVOKABLE void exportMusicXml(const QUrl& file);
     /// Writes the song as a Standard MIDI File to `file` (".mid" is added when
-    /// it ends in neither ".mid" nor ".midi"), as it plays. On the export
-    /// queue as exportMusicXml(): report() tells what MIDI left out, or
-    /// editFailed() why it could not be written, then exportFinished().
-    Q_INVOKABLE void exportMidi(const QUrl& file);
+    /// it ends in neither ".mid" nor ".midi"), as it plays; with
+    /// `stringChannels`, each fretted track's strings on a channel of their
+    /// own, as MIDI guitars send them (ADR-0258). On the export queue as
+    /// exportMusicXml(): report() tells what MIDI left out, or editFailed()
+    /// why it could not be written, then exportFinished().
+    Q_INVOKABLE void exportMidi(const QUrl& file, bool stringChannels = false);
     /// The file an export suggests for `extension` ("pdf", "musicxml",
     /// "mid"): the song's file with that extension, or the song's title (or
     /// "Untitled") in the documents folder for a song without a file.

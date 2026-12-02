@@ -256,6 +256,7 @@ struct ExportOptions {
     std::string file;
     std::string out;
     bool force = false;
+    bool stringChannels = false; // MIDI: a channel a string (ADR-0258)
 };
 
 int runExport(bool json, const ExportOptions& options) {
@@ -268,6 +269,11 @@ int runExport(bool json, const ExportOptions& options) {
             std::format("cannot export to {}: supported files are {}", options.out, kExportTypes));
     }
     const bool midi = *format == Foreign::Midi;
+    if (options.stringChannels && !midi) {
+        return usageError(std::format("cannot export {} a channel a string: --string-channels "
+                                      "writes MIDI (.mid, .midi)",
+                                      options.out));
+    }
     const auto song = io::loadNative(options.file);
     if (!song) {
         return fail(std::format("{}: {}", options.file, song.error().message));
@@ -277,7 +283,9 @@ int runExport(bool json, const ExportOptions& options) {
     }
     std::vector<std::string> warnings;
     try {
-        warnings = midi ? io::exportMidiFile(*song, out) : io::exportMusicXmlFile(*song, out);
+        warnings = midi ? io::exportMidiFile(
+                              *song, out, io::MidiOptions{.stringChannels = options.stringChannels})
+                        : io::exportMusicXmlFile(*song, out);
     } catch (const std::exception& error) {
         return fail(error.what());
     }
@@ -355,6 +363,9 @@ void addFileCommands(CLI::App& app, Context& context) {
     exportCommand->add_option("file", exported->file, "A .ghost file")->required();
     exportCommand->add_option("out", exported->out, "File to write")->required();
     exportCommand->add_flag("--force", exported->force, "Replace the file if it exists");
+    exportCommand->add_flag("--string-channels", exported->stringChannels,
+                            "MIDI: each guitar's strings on a channel of their own, with their "
+                            "frets, tuning and capo, and bends, slides and vibrato as pitch bend");
     exportCommand->callback(
         [&context, exported] { context.exitCode = runExport(context.json, *exported); });
 }

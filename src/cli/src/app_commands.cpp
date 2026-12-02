@@ -36,6 +36,7 @@ constexpr auto kCommands = std::to_array<AppCommand>({
     inWindow("file.exportPdf", "files", "render --pdf"),
     inWindow("file.exportMusicXml", "files", "export"),
     inWindow("file.exportMidi", "files", "export"),
+    inWindow("file.exportMidiStrings", "files", "export --string-channels"),
     inWindow("file.quit", "files"),
     byStep("edit.undo", "undo"),
     byStep("edit.redo", "redo"),

@@ -306,6 +306,18 @@ TEST_CASE("exporting: MusicXML and MIDI hold the song as it was asked for, while
     REQUIRE(midDone.written == true);
     CHECK(read(mid) == QByteArray::fromStdString(ghostnote::io::exportMidi(asked).data));
     score.undo();
+
+    // A channel a string (ADR-0258).
+    const QString strings = folder.filePath(QStringLiteral("band-strings.mid"));
+    const Finished stringsDone = exported(score, [&] {
+        score.exportMidi(QUrl::fromLocalFile(strings), true);
+        score.setTempoFrom(0, 77);
+    });
+    REQUIRE(stringsDone.written == true);
+    CHECK(read(strings) == QByteArray::fromStdString(
+                               ghostnote::io::exportMidi(asked, {.stringChannels = true}).data));
+    CHECK(read(strings) != read(mid));
+    score.undo();
     REQUIRE(song.laidOut());
     CHECK(*score.song() == asked);
 }
