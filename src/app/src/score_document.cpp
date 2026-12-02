@@ -17,6 +17,7 @@
 #include <ghostnote/io/musicxml.hpp>
 #include <ghostnote/io/native_format.hpp>
 #include <ghostnote/io/open.hpp>
+#include <ghostnote/io/text_tab.hpp>
 #include <ghostnote/notation/caret.hpp>
 #include <ghostnote/notation/cursor.hpp>
 #include <ghostnote/notation/font_outlines.hpp>
@@ -51,6 +52,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -318,15 +320,14 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
     return result;
 }
 
-// Opens `file` and lays out its first track: as notation and tablature when it
-// is fretted. Runs on a worker thread and never throws.
-ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, bool continuous,
-                          LayoutMemories& memories) {
+// Lays out the first track of a song just read from `source` (empty for text
+// pasted): as notation and tablature when it is fretted. Runs on a worker
+// thread and never throws.
+ScoreLayout layOutRead(std::expected<io::ImportResult, io::FormatError> opened, const QUrl& source,
+                       audio::SequenceOptions practice, bool continuous, LayoutMemories& memories) {
     ScoreLayout result;
-    result.source = file;
+    result.source = source;
     try {
-        const QString local = file.isLocalFile() ? file.toLocalFile() : file.toString();
-        auto opened = io::openFile(std::filesystem::path(local.toStdU16String()));
         if (!opened) {
             result.error = qstring(opened.error().message);
             return result;
@@ -342,7 +343,7 @@ ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, boo
         auto sequence = std::make_shared<const audio::Sequence>(*song, practice);
         memories.clear(); // the views of the song shown before
         result = layOut(std::move(song), 0, view, continuous, memories);
-        result.source = file;
+        result.source = source;
         result.opened = true;
         result.sequence = std::move(sequence);
         for (const std::string& warning : opened->warnings) {
@@ -352,6 +353,21 @@ ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, boo
         result.error = qstring(error.what());
     }
     return result;
+}
+
+// Opens `file` and lays out its first track (layOutRead()).
+ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, bool continuous,
+                          LayoutMemories& memories) {
+    try {
+        const QString local = file.isLocalFile() ? file.toLocalFile() : file.toString();
+        return layOutRead(io::openFile(std::filesystem::path(local.toStdU16String())), file,
+                          practice, continuous, memories);
+    } catch (const std::exception& error) {
+        ScoreLayout result;
+        result.source = file;
+        result.error = qstring(error.what());
+        return result;
+    }
 }
 
 constexpr char kContext[] = "ghostnote::app::ScoreDocument";
@@ -796,11 +812,34 @@ QStringList ScoreDocument::nameFilters() {
             tr("MusicXML (*.musicxml *.xml *.mxl)"),
             tr("MIDI (*.mid *.midi *.smf *.kar)"),
             tr("Ghostnote (*.ghost)"),
+            tr("Text tablature (*.txt)"),
             tr("All files (*)")};
 }
 
 void ScoreDocument::open(const QUrl& file) {
     load(file, std::nullopt);
+}
+
+void ScoreDocument::openText(const QString& text) {
+    status_ = Status::Loading;
+    errorMessage_.clear();
+    emit statusChanged();
+    layouts_->request(
+        [text = text.toStdString(), practice = practice_, continuous = continuous_,
+         memories = layoutMemories_] {
+            return layOutRead(io::importTextTab(text), QUrl(), practice, continuous, *memories);
+        },
+        [this](const ScoreLayout& result) {
+            if (!result.error.isEmpty()) {
+                fail(result.error);
+                return;
+            }
+            apply(result, false);
+            // No file holds the song: it is unsaved until it is saved as one.
+            document_->markUnsaved();
+            emit historyChanged();
+            writeRecovery();
+        });
 }
 
 void ScoreDocument::load(const QUrl& file, std::optional<RecoveryStore::Copy> recovered) {

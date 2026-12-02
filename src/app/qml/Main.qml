@@ -1240,6 +1240,13 @@ ApplicationWindow {
                         onTriggered: window.edit(() => score.paste(true))
                     }
                     AppMenuItem {
+                        command: "edit.pasteTablature"
+                        // Text tablature from another program, read as a song of its
+                        // own (ADR-0209, ADR-0255).
+                        text: qsTr("Paste tablature")
+                        onTriggered: documents.pasteTablature()
+                    }
+                    AppMenuItem {
                         command: "edit.selectAll"
                         text: qsTr("Select every measure")
                         enabled: window.hasScore
