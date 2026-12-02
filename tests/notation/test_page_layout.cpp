@@ -558,8 +558,8 @@ TEST_CASE("Page layout: the bytes a display list holds, its vectors by capacity"
 
     // A text too long for the string's own room holds it besides; a short
     // one holds nothing more. So do a measure's onsets and a polygon's points.
-    list.texts.push_back(TextItem{.text = "5"});
-    list.texts.push_back(TextItem{.text = std::string(100, 'x')});
+    list.texts.emplace_back().text = "5";
+    list.texts.emplace_back().text = std::string(100, 'x');
     expected += list.texts.capacity() * sizeof(TextItem) + list.texts.back().text.capacity() + 1;
     CHECK(heldBytes(list) == expected);
     list.measures.push_back(MeasureBox{.onsets = {{.at = 0.0, .x = 1.0}, {.at = 0.5, .x = 2.0}}});
