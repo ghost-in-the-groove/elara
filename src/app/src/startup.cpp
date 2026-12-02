@@ -1228,7 +1228,9 @@ void Startup::queueSave() {
 
 // Exports the song as audio through the window's sound (ADR-0250): the status
 // bar shows how far it got and a button that stops it, both walked as the
-// export starts (ADR-0235). Stopped by that button, it leaves no file.
+// export starts (ADR-0235). Stopped by that button, it leaves no file. The
+// new song is a few measures, rendered before a click could stop it: it is
+// made an hour long for the export, and put back after.
 void Startup::queueAudioExport() {
     const auto check = [this](bool ok, const char* what) {
         if (!ok && editProblem_.isEmpty()) {
@@ -1245,6 +1247,7 @@ void Startup::queueAudioExport() {
             failure_ = QStringLiteral("no audio controller");
             return false;
         }
+        score_->setMeasureCount(2000);
         audio->exportAudio(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("song.wav"))));
         // The worker's answer comes from the event loop, after this step:
         // the status bar shows the export now.
@@ -1258,7 +1261,7 @@ void Startup::queueAudioExport() {
         if (stop != nullptr) {
             QMetaObject::invokeMethod(stop, "clicked");
         }
-        return false;
+        return true; // the hour
     });
     steps_.emplace_back([this, check] {
         if (score_->audioExporting()) {
@@ -1273,7 +1276,8 @@ void Startup::queueAudioExport() {
                   .entryList({QStringLiteral("song.wav*")}, QDir::Files | QDir::Hidden)
                   .isEmpty(),
               "an audio export stopped from the status bar left a file");
-        return false;
+        score_->undo(); // the hour
+        return true;
     });
 }
 
