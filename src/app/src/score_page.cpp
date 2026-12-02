@@ -4,14 +4,17 @@
 #include "when_done.hpp"
 #include <QFuture>
 #include <QQuickWindow>
+#include <QRectF>
 #include <QSGImageNode>
 #include <QSGTexture>
+#include <QSize>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 namespace ghostnote::app {
 
@@ -107,11 +110,40 @@ void ScorePage::setIndex(int index) {
     repaint();
 }
 
+void ScorePage::setBand(int band) {
+    if (band == band_) {
+        return;
+    }
+    band_ = band;
+    emit bandChanged();
+    repaint();
+}
+
+std::shared_ptr<const notation::DisplayList> ScorePage::shownList() {
+    if (band_ < 0) {
+        cut_.reset();
+        return document_->page(index_);
+    }
+    cut_ = document_->bands(index_);
+    if (!cut_ || std::cmp_greater_equal(band_, cut_->bands.size())) {
+        return nullptr;
+    }
+    return cut_->bands[static_cast<std::size_t>(band_)].list;
+}
+
 void ScorePage::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() != oldGeometry.size()) {
         schedule();
     }
+}
+
+// Made by QML, it paints once its properties are all set: set one by one,
+// each would start a paint of its own, the first of the whole page before its
+// band is set.
+void ScorePage::componentComplete() {
+    QQuickItem::componentComplete();
+    repaint();
 }
 
 void ScorePage::itemChange(ItemChange change, const ItemChangeData& value) {
@@ -137,10 +169,11 @@ void ScorePage::repaint() {
     // A page out of any window shows nothing: when the page count changes the
     // old pages leave the scene before they are deleted, and they still hear
     // the relayout. One that comes into a window paints then (itemChange()).
-    if (document_ == nullptr || window() == nullptr || width() <= 0.0 || height() <= 0.0) {
+    if (!isComponentComplete() || document_ == nullptr || window() == nullptr || width() <= 0.0 ||
+        height() <= 0.0) {
         return;
     }
-    auto page = document_->page(index_);
+    auto page = shownList();
     if (!page || page->width <= 0.0) {
         return;
     }
@@ -149,9 +182,10 @@ void ScorePage::repaint() {
     const double side = std::max(page->width, page->bottom - page->top) * scale * ratio;
     const double pixels = page->width * (page->bottom - page->top) * scale * scale * ratio * ratio;
     scale *= std::min({1.0, kMaxSide / side, std::sqrt(kMaxPixels / pixels)});
-    // The texture already shows this page at this size: an edit elsewhere in
-    // the song hands back the same page (ADR-0244), or one laid out again the
-    // same, which costs a comparison here, not a paint.
+    // The texture already shows this page or band at this size: an edit
+    // elsewhere in the song hands back the same page (ADR-0244) and its bands,
+    // or one laid out again the same, which costs a comparison here, not a
+    // paint; so does a band that only moved down the page.
     if (shown_ && scale == shownScale_ && ratio == shownRatio_ && colours_ == shownColours_ &&
         (page == shown_ || *page == *shown_)) {
         shown_ = std::move(page); // lets the previous layout go
@@ -205,7 +239,12 @@ QSGNode* ScorePage::updatePaintNode(QSGNode* old, UpdatePaintNodeData* /*data*/)
         image_ = QImage();
     }
     if (node != nullptr) {
-        node->setRect(boundingRect());
+        // The texture keeps the shape it was painted in: while a band that
+        // grew or shrank waits for its new paint, the old one is not
+        // stretched. Zooming changes both sides alike, so it fills the item.
+        const QSize size = node->texture()->textureSize();
+        node->setRect(QRectF(0.0, 0.0, width(),
+                             size.width() > 0 ? width() * size.height() / size.width() : height()));
     }
     return node;
 }

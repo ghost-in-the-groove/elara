@@ -267,6 +267,8 @@ reached only at a zoom far above reading size, so the 250 to 750 MiB of the
 first reading is a ceiling, not a usual state. Impact lowered from medium to
 low; what remains is a missing measurement at a large window and a high zoom.
 
+Done on 2026-12-02 with PAINT-1 (ADR-0248): the textures held are those of the bands within the view's height above or below the view, so their total follows the window, not the pages; see `app-painting-and-idle.md`.
+
 ### DESIGN-3 · Qt's global pool and `WorkerPool` can run together
 
 Where: `src/app/src/job_lane.hpp:48` and `:90`, `src/core/src/parallel.cpp:27`, `src/app/src/score_page.cpp:153`.

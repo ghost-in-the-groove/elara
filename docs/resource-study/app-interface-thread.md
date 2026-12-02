@@ -125,6 +125,8 @@ How to measure it: `ScorePage::paintCount()` and `keptCount()` exist; add millis
 
 Second reading: the code is as quoted, and `image_` is let go right after the upload (`:188`). The first reading said the paint is not recorded: it is, in the 2026-11-23 rows quoted above, and they agree with its estimate of 5 to 15 ms. Pages unchanged by the edit keep their texture (`:142`), and a paint whose page changed again is dropped by ticket. The cost is on a worker, about one page per edit, and reaches a person as one or two frames of delay. The suggestion to cap page paints with their own pool is dropped: no measurement shows them starving the layout. Impact lowered from medium to low.
 
+Done on 2026-12-02 with PAINT-2 (ADR-0248): an edit paints and uploads the band of the system it changed, about a seventh of an A4 page of one track; see `app-painting-and-idle.md`.
+
 ### UI-3 · One `songChanged` and one `caretChanged` notify every bound property on every edit
 
 Where: `src/app/src/score_document.cpp:2780`; `src/app/src/score_document.hpp:78`, `:83`, `:149`; `src/app/qml/Main.qml:1603` to `:1634`, `:1922` to `:1926`.
