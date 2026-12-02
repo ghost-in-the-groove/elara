@@ -406,8 +406,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         --no-master --normalize peak|loudness --target`; normalising the
         large song costs 1.0 s more than its plain 2.8 s, with no second
         render and at the same 71 MiB (ADR-0252)
-  - [ ] Stems rendered side by side instead of one after another (20 stems of
-        a minute take 3.2 s)
+  - [x] Stems rendered side by side instead of one after another (20 stems of
+        a minute take 3.2 s): a stem on each thread, each making only its own
+        track's sound and events, the same bytes; 0.33 s instead of 1.53 s
+        (five minutes 1.18 s instead of 6.87 s), at 81 MiB instead of 71
+        (ADR-0253)
   - [ ] Tested: a render matches playback's output for the same song,
         sample by sample, with the built-in synthesizer (it matches the
         offline render held in memory today)
