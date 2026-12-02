@@ -316,16 +316,18 @@ TEST_CASE("exporting: an export that cannot be written says why, then that it fi
     SongToEdit song("new");
     ScoreDocument& score = song.score;
     // A folder that does not exist.
-    const QString missing = folder.filePath(QStringLiteral("missing/song"));
-    for (const auto& start : std::vector<std::function<void()>>{
-             [&] { score.exportMusicXml(QUrl::fromLocalFile(missing + QStringLiteral(".mxl"))); },
-             [&] { score.exportMusicXml(QUrl::fromLocalFile(missing)); },
-             [&] { score.exportMidi(QUrl::fromLocalFile(missing)); },
-             [&] { score.exportPdf(QUrl::fromLocalFile(missing)); }}) {
+    const QUrl missing = QUrl::fromLocalFile(folder.filePath(QStringLiteral("missing/song")));
+    const QUrl missingMxl =
+        QUrl::fromLocalFile(folder.filePath(QStringLiteral("missing/song.mxl")));
+    const auto failsThenFinishes = [&score](const std::function<void()>& start) {
         const Finished done = exported(score, start);
         CHECK(done.told == QStringList{QStringLiteral("failed"), QStringLiteral("finished")});
         CHECK(done.written == false);
-    }
+    };
+    failsThenFinishes([&] { score.exportMusicXml(missingMxl); });
+    failsThenFinishes([&] { score.exportMusicXml(missing); });
+    failsThenFinishes([&] { score.exportMidi(missing); });
+    failsThenFinishes([&] { score.exportPdf(missing); });
     CHECK(QDir(folder.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
     CHECK(song.unchanged());
 }
@@ -335,15 +337,15 @@ TEST_CASE("exporting: without a song, an export says so once the call has return
     REQUIRE(folder.isValid());
     ScoreDocument score;
     REQUIRE(score.song() == nullptr);
-    const QString file = folder.filePath(QStringLiteral("nothing"));
-    for (const auto& start : std::vector<std::function<void()>>{
-             [&] { score.exportMusicXml(QUrl::fromLocalFile(file)); },
-             [&] { score.exportMidi(QUrl::fromLocalFile(file)); },
-             [&] { score.exportPdf(QUrl::fromLocalFile(file)); }}) {
+    const QUrl file = QUrl::fromLocalFile(folder.filePath(QStringLiteral("nothing")));
+    const auto failsThenFinishes = [&score](const std::function<void()>& start) {
         const Finished done = exported(score, start);
         CHECK(done.told == QStringList{QStringLiteral("failed"), QStringLiteral("finished")});
         CHECK(done.written == false);
-    }
+    };
+    failsThenFinishes([&] { score.exportMusicXml(file); });
+    failsThenFinishes([&] { score.exportMidi(file); });
+    failsThenFinishes([&] { score.exportPdf(file); });
     CHECK(QDir(folder.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
 }
 
