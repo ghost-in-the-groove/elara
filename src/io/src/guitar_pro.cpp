@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -679,6 +680,68 @@ std::optional<Finger> fingerOf(std::string_view text) {
     return found->second;
 }
 
+/// Whether two names have the same letters, in whatever case.
+bool sameLetters(std::string_view text, std::string_view name) noexcept {
+    return std::ranges::equal(text, name, [](unsigned char a, unsigned char b) {
+        return std::tolower(a) == std::tolower(b);
+    });
+}
+
+/// The harmonic a note's <HType> names, in whatever case; nullopt for none
+/// the model has.
+std::optional<HarmonicKind> harmonicNamed(std::string_view kind) noexcept {
+    static constexpr std::array<std::pair<std::string_view, HarmonicKind>, 5> kKinds{{
+        {"Natural", HarmonicKind::Natural},
+        {"Artificial", HarmonicKind::Artificial},
+        {"Pinch", HarmonicKind::Pinch},
+        {"Tap", HarmonicKind::Tapped},
+        {"Semi", HarmonicKind::Semi},
+    }};
+    for (const auto& [name, value] : kKinds) {
+        if (sameLetters(kind, name)) {
+            return value;
+        }
+    }
+    return std::nullopt;
+}
+
+/// The pitch of a Guitar Pro 6 note without strings, which names its pitch
+/// class (`Tone`, 0 to 11 from C) and its octave (`Octave`, counted from MIDI
+/// 0) rather than a MIDI number. It is spelled with the accidental the note is
+/// written with, "Flat", "Sharp" or "Natural" to a white key; else, or for a
+/// natural that is not one, in the key. Nullopt for a pitch it does not name.
+std::optional<Pitch> tonePitchOf(pugi::xml_node tone, pugi::xml_node octave,
+                                 std::string_view accidental, const KeySignature& key) {
+    const auto pitchClass = intOf(textOf(tone.child("Step")));
+    const auto number = intOf(textOf(octave.child("Number")));
+    if (!pitchClass || !number || *pitchClass < 0 || *pitchClass > 11) {
+        return std::nullopt;
+    }
+    const int midi = 12 * *number + *pitchClass;
+    if (midi < 0 || midi > 127) {
+        return std::nullopt;
+    }
+    static constexpr std::array<std::pair<std::string_view, int>, 5> kAlters{{
+        {"DoubleFlat", -2},
+        {"Flat", -1},
+        {"Natural", 0},
+        {"Sharp", 1},
+        {"DoubleSharp", 2},
+    }};
+    // The white key each pitch class is, as a step from C; -1 for a black key.
+    static constexpr std::array<int, 12> kSteps{0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
+    const auto found =
+        std::ranges::find(kAlters, accidental, &std::pair<std::string_view, int>::first);
+    if (found != kAlters.end()) {
+        const int natural = midi - found->second; // the white key it alters
+        if (natural >= 0 && kSteps[static_cast<std::size_t>(natural % 12)] >= 0) {
+            return Pitch(static_cast<Step>(kSteps[static_cast<std::size_t>(natural % 12)]),
+                         found->second, natural / 12 - 1);
+        }
+    }
+    return key.spell(midi);
+}
+
 /// The fermata a Guitar Pro 7-8 <Fermata> names by its <Type> (ADR-0276).
 std::optional<Fermata> fermataNamed(std::string_view type) {
     if (type == "Short") {
@@ -712,7 +775,7 @@ std::optional<Fraction> quartersOf(std::string_view text) {
 /// one over its properties rather than a search for each.
 struct BeatFields {
     pugi::xml_node graceNotes, rhythm, dynamic, notes, tremolo, pickStroke, brush, arpeggio,
-        hairpin, chord, freeText, lyrics, ottava, whammy, barVibrato;
+        hairpin, chord, freeText, lyrics, ottava, legato, whammy, barVibrato;
     CurveNumbers whammyBarNumbers; // Guitar Pro 6's, behind a WhammyBar property
     bool fading = false, wah = false, whammyBar = false, slapped = false, popped = false;
 
@@ -743,6 +806,8 @@ struct BeatFields {
                 lyrics = child;
             } else if (name == "Ottavia") {
                 ottava = child;
+            } else if (name == "Legato") {
+                legato = child;
             } else if (name == "Whammy") {
                 whammy = child;
             } else {
@@ -777,6 +842,7 @@ struct NoteFields {
     pugi::xml_node tie, vibrato, accent, articulation;
     pugi::xml_node string, fret, midi, concertPitch, slide, harmonicType, harmonicFret;
     pugi::xml_node trill, ornament, element, variation, leftFingering, rightFingering;
+    pugi::xml_node tone, octave, accidental;
     CurveNumbers bend;
     bool letRing = false, ghost = false;
     bool palmMuted = false, muted = false, hopoDestination = false, bended = false, tapped = false;
@@ -802,6 +868,8 @@ struct NoteFields {
                 leftFingering = child;
             } else if (name == "RightFingering") {
                 rightFingering = child;
+            } else if (name == "Accidental") {
+                accidental = child;
             } else {
                 letRing = letRing || name == "LetRing";
                 ghost = ghost || name == "AntiAccent";
@@ -831,6 +899,10 @@ private:
                 element = node;
             } else if (name == "Variation") {
                 variation = node;
+            } else if (name == "Tone") {
+                tone = node;
+            } else if (name == "Octave") {
+                octave = node;
             } else if (!bend.read("Bend", name, node)) {
                 palmMuted = palmMuted || name == "PalmMuted";
                 muted = muted || name == "Muted";
@@ -1138,6 +1210,10 @@ private:
         } else if (fields.whammyBar) {
             effects.whammyBar = fields.whammyBarNumbers.curve();
         }
+        // <Legato origin="true" destination="false"/>: a slur starts or goes
+        // on from the beat (origin) or ends on it (destination). The model
+        // slurs a beat to the next one (ADR-0086).
+        effects.slur = fields.legato.attribute("origin").as_bool(false);
         if (fields.slapped) {
             effects.bassTechnique = core::BassTechnique::Slap;
         } else if (fields.popped) {
@@ -1223,15 +1299,20 @@ private:
                     }
                 }
             }
-            const auto concert = pitchOf(fields.concertPitch.child("Pitch"));
-            if (!midi && concert) {
-                midi = concert->midiNumber();
+            auto written = pitchOf(fields.concertPitch.child("Pitch"));
+            if (!midi && !written && fields.tone) {
+                // Guitar Pro 6 names a note without strings by its pitch class.
+                written = tonePitchOf(fields.tone, fields.octave,
+                                      trimmed(textOf(fields.accidental)), key);
+            }
+            if (!midi && written) {
+                midi = written->midiNumber();
             }
             if (!midi || *midi < 0 || *midi > 127) {
                 warnings_.add(who, "notes without a pitch dropped", m);
                 return std::nullopt;
             }
-            note.pitch = concert && concert->midiNumber() == *midi ? *concert : key.spell(*midi);
+            note.pitch = written && written->midiNumber() == *midi ? *written : key.spell(*midi);
             note.position = position;
         }
         readNoteEffects(fields, note.effects, who, m);
@@ -1297,18 +1378,14 @@ private:
             const double fret = fields.harmonicFret.child("HFret").text().as_double(12.0);
             const auto tenths =
                 static_cast<std::int16_t>(std::clamp(std::lround(fret * 10.0), 0L, 300L));
-            if (kind == "Natural") {
-                effects.harmonic = {.kind = HarmonicKind::Natural, .fretTenths = tenths};
-            } else if (kind == "Artificial") {
-                effects.harmonic = {.kind = HarmonicKind::Artificial, .fretTenths = tenths};
-            } else if (kind == "Pinch") {
-                effects.harmonic = {.kind = HarmonicKind::Pinch, .fretTenths = tenths};
-            } else if (kind == "Tap") {
-                effects.harmonic = {.kind = HarmonicKind::Tapped, .fretTenths = tenths};
-            } else if (kind == "Semi") {
-                effects.harmonic = {.kind = HarmonicKind::Semi, .fretTenths = tenths};
-            } else if (!kind.empty() && kind != "NoHarmonic") {
+            // Guitar Pro writes the kind capitalised, but files from other
+            // programs write it in lower case.
+            if (const auto known = harmonicNamed(kind)) {
+                effects.harmonic = {.kind = *known, .fretTenths = tenths};
+            } else if (sameLetters(kind, "Feedback")) {
                 warnings_.add(who, "feedback harmonics dropped", m);
+            } else if (!kind.empty() && !sameLetters(kind, "NoHarmonic")) {
+                warnings_.add(who, "unknown harmonics dropped", m);
             }
         }
         // The fingers of the fretting and the plucking hand (ADR-0093).

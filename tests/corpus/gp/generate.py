@@ -597,6 +597,38 @@ def duet() -> bytes:
                       ("PartConfiguration", parts)]))
 
 
+# ---- pitched-v6.gpx ---------------------------------------------------------------
+
+def pitched_v6() -> bytes:
+    """Guitar Pro 6 notes of an instrument without strings, a flute: each names
+    its pitch class (Tone, 0 to 11 from C) and octave (Octave, counted from MIDI
+    0) with the accidental it is written with, and no MIDI number or concert
+    pitch. C major: C, E flat, F sharp, A. F major: B flat written as natural to
+    the key, C flat, B sharp, and a G with no accidental."""
+    flute = Gp6Track("Flute", program=73, channel=0)
+
+    def note(tone: int, octave: int, accidental: str | None = "Natural") -> Note:
+        elements = [f"<Accidental>{accidental}</Accidental>"] if accidental else []
+        return Note(props=[prop("Tone", f"<Step>{tone}</Step>"),
+                           prop("Octave", f"<Number>{octave}</Number>")], elements=elements)
+
+    bar1 = [[Beat("Quarter", [note(0, 6)]), Beat("Quarter", [note(3, 6, "Flat")]),
+             Beat("Quarter", [note(6, 6, "Sharp")]), Beat("Quarter", [note(9, 5)])]]
+    bar2 = [[Beat("Quarter", [note(10, 5)]), Beat("Quarter", [note(11, 5, "Flat")]),
+             Beat("Quarter", [note(0, 6, "Sharp")]), Beat("Quarter", [note(7, 5, None)])]]
+    gpif = score(
+        info={"Title": "Corpus Pitched 6", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0"},
+        tempos=[(0, 0, "90", False)], tracks=[flute],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar1)]},
+                     {"time": "4/4", "key": (-1, "Major"), "bars": [("G2", bar2)]}],
+        header="<GPRevision>0</GPRevision>")
+    misc = b'<?xml version="1.0" encoding="utf-8"?>\n<Misc></Misc>\n'
+    parts = bytes([0, 0, 0, 1, 0, 0, 0, 0])  # neutral part settings
+    return bcfz(bcfs([("misc.xml", misc), ("score.gpif", gpif.encode("utf-8")),
+                      ("PartConfiguration", parts)]))
+
+
 # ---- double-coda.gp ---------------------------------------------------------------
 
 def double_coda() -> str:
@@ -673,6 +705,64 @@ def fermatas() -> str:
              "extra": held(fermata("Short", "0/1", 0), fermata("Medium", "1/1"),
                            fermata("Long", "9/2"))},
         ])
+
+
+# ---- slurs.gp ---------------------------------------------------------------------
+
+def slurs() -> str:
+    """Slurs as Guitar Pro 7-8 write them, a beat's <Legato>: origin on the
+    beats a slur leaves, destination on those it reaches. Bar 1: a slur over
+    three quarters, then one not slurred. Bar 2: two halves slurred."""
+    flute = Track("Flute", set_type="flute", set_name="Flute", program=73,
+                  staves=[{}])
+
+    def legato(origin: bool, destination: bool) -> str:
+        return (f'<Legato origin="{str(origin).lower()}" '
+                f'destination="{str(destination).lower()}" />')
+
+    def note(midi: int) -> Note:
+        return Note(midi=midi)
+
+    bar1 = [[Beat("Quarter", [note(72)], elements=[legato(True, False)]),
+             Beat("Quarter", [note(74)], elements=[legato(True, True)]),
+             Beat("Quarter", [note(76)], elements=[legato(False, True)]),
+             Beat("Quarter", [note(77)])]]
+    bar2 = [[Beat("Half", [note(79)], elements=[legato(True, False)]),
+             Beat("Half", [note(77)], elements=[legato(False, True)])]]
+    return score(
+        info={"Title": "Corpus Slurs", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "80 2", False)], tracks=[flute],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
+# ---- harmonic-case.gp ------------------------------------------------------------
+
+def harmonic_case() -> str:
+    """Harmonic kinds in whatever case, as programs other than Guitar Pro write
+    them: natural, ARTIFICIAL, pinch and tap, then semi, a feedback harmonic
+    the model has no kind for, a kind no program writes, and a plain note."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def harmonic(string: int, fret: int, kind: str, at: float) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret,
+                    props=[prop("HarmonicType", f"<HType>{kind}</HType>"),
+                           prop("HarmonicFret", f"<HFret>{at}</HFret>")])
+
+    bar1 = [[Beat("Quarter", [harmonic(5, 12, "natural", 12)]),
+             Beat("Quarter", [harmonic(4, 5, "ARTIFICIAL", 17)]),
+             Beat("Quarter", [harmonic(3, 7, "pinch", 19)]),
+             Beat("Quarter", [harmonic(2, 2, "tap", 14)])]]
+    bar2 = [[Beat("Quarter", [harmonic(5, 3, "semi", 15)]),
+             Beat("Quarter", [harmonic(4, 7, "Feedback", 12)]),
+             Beat("Quarter", [harmonic(3, 5, "squeal", 12)]),
+             Beat("Quarter", [Note(string=2, fret=4, midi=GUITAR[2] + 4)])]]
+    return score(
+        info={"Title": "Corpus Harmonic Case", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "100 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
 
 
 # ---- simile.gp --------------------------------------------------------------------
@@ -907,9 +997,12 @@ FILES = {
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
     "fermatas.gp": lambda: gp_file(fermatas()),
+    "slurs.gp": lambda: gp_file(slurs()),
+    "harmonic-case.gp": lambda: gp_file(harmonic_case()),
     "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,
+    "pitched-v6.gpx": pitched_v6,
 }
 
 
