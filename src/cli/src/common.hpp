@@ -7,6 +7,7 @@
 
 #include "json_writer.hpp"
 #include "reply_pages.hpp"
+#include "values.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -44,20 +45,6 @@ struct Context {
 /// The SMuFL metadata of the music font shipped next to ghostnote-cli.
 [[nodiscard]] std::filesystem::path defaultFontMetadata();
 
-/// A --tuning value: a preset name ("guitar", "bass-5") or open strings
-/// ("D2 A2 D3 G3 B3 E4"); std::nullopt for neither.
-[[nodiscard]] std::optional<core::Tuning> tuningFromOption(std::string_view text);
-
-/// What a command that failed says, so that the call can be put right
-/// (ADR-0230): what went wrong, how the call is written ("--tuning takes a
-/// preset or open strings..."), and the names allowed where it gave another
-/// (or, where they are many, the nearest of them).
-struct Failure {
-    std::string message;
-    std::string hint{};
-    std::vector<std::string> valid{};
-};
-
 /// Whether failures are printed as JSON on stdout (--json) rather than as text
 /// on stderr; main() sets it as soon as it reads --json.
 void printFailuresAsJson(bool json) noexcept;
@@ -67,12 +54,6 @@ void printFailuresAsJson(bool json) noexcept;
 /// there are none), else "error: <message>", then "hint: ..." and
 /// "valid: a, b, c" when there are, on stderr.
 int printFailure(const Failure& failure, int exitCode);
-
-/// A tuning that is neither a preset nor open strings: the presets allowed.
-[[nodiscard]] Failure unknownTuning(std::string_view text);
-
-/// A key that is none: every key there is.
-[[nodiscard]] Failure unknownKey(std::string_view text);
 
 /// Declares the song file a subcommand reads, `file`, with the same help in
 /// every subcommand.

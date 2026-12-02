@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "common.hpp"
 
-#include "names.hpp"
-
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -76,13 +74,6 @@ std::filesystem::path defaultFontMetadata() {
     return executableDirectory() / "fonts" / "Bravura.json";
 }
 
-std::optional<core::Tuning> tuningFromOption(std::string_view text) {
-    if (auto preset = core::Tuning::preset(text)) {
-        return preset;
-    }
-    return core::Tuning::parse(text);
-}
-
 namespace {
 
 bool failuresAsJson = false;
@@ -130,20 +121,6 @@ int printFailure(const Failure& failure, int exitCode) {
         std::cerr << '\n';
     }
     return exitCode;
-}
-
-Failure unknownTuning(std::string_view text) {
-    return {.message = std::format("unknown tuning: {}", text),
-            .hint = "a tuning is a preset (ghostnote-cli tunings lists them), or the open "
-                    "strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\"",
-            .valid = tuningPresetIds()};
-}
-
-Failure unknownKey(std::string_view text) {
-    return {.message = std::format("not a key: {}", text),
-            .hint = "a key is a tonic and major or minor, such as \"D major\" or \"Bb minor\"; "
-                    "ghostnote-cli keys lists them",
-            .valid = keyNames()};
 }
 
 std::optional<Failure> pageFailure(const PageOptions& options, std::size_t count,

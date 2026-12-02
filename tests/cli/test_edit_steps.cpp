@@ -198,8 +198,9 @@ TEST_CASE("Edit steps: a malformed step says how it is written and the words all
     const auto tuning = syntaxErrorOf(run, "tuning 0 lute");
     REQUIRE(tuning);
     CHECK(tuning->hint().starts_with("tuning <track> [<preset>|<notes>|none]"));
-    CHECK(tuning->hint().ends_with("; a preset (ghostnote-cli tunings lists them), or the open "
-                                   "strings from the lowest, such as D2 A2 D3 G3 B3 E4"));
+    CHECK(tuning->hint().ends_with("; a tuning is a preset (ghostnote-cli tunings lists them), or "
+                                   "the open strings from the lowest, such as \"D2 A2 D3 G3 B3 "
+                                   "E4\""));
     CHECK(holds(tuning->valid(), "guitar-drop-d"));
 
     const auto preset = syntaxErrorOf(run, "add-track guitar");

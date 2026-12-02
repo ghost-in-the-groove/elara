@@ -1259,20 +1259,20 @@ std::string signedCents(double cents) {
 
 // The tuner's reading of a recording: the median pitch of the windows, half a
 // window apart, where the detector hears one clearly.
-// The tuner's --tuning: none when empty. False for text that names no tuning.
-bool tunerTuning(const std::string& text, std::optional<core::Tuning>& tuning) {
+// The tuner's --tuning: none when empty.
+std::expected<std::optional<core::Tuning>, Failure> tunerTuning(const std::string& text) {
     if (text.empty()) {
-        return true;
+        return std::nullopt;
     }
-    tuning = tuningFromOption(text);
-    return tuning.has_value();
+    return readTuning(text);
 }
 
 int runTune(bool json, const TuneOptions& options) {
-    std::optional<core::Tuning> tuning;
-    if (!tunerTuning(options.tuning, tuning)) {
-        return usageError(unknownTuning(options.tuning));
+    const auto chosen = tunerTuning(options.tuning);
+    if (!chosen) {
+        return usageError(chosen.error());
     }
+    const std::optional<core::Tuning>& tuning = *chosen;
     const auto wav = audio::readAudioFile(options.file);
     if (!wav) {
         return fail(std::format("{}: {}", options.file, wav.error()));
@@ -1370,10 +1370,11 @@ void writeReading(JsonWriter& json, double time, const std::optional<audio::Tune
 // Listens to the default input for a while and reports each change of the
 // tuner's reading as it happens.
 int runListen(bool json, const ListenOptions& options) {
-    std::optional<core::Tuning> tuning;
-    if (!tunerTuning(options.tuning, tuning)) {
-        return usageError(unknownTuning(options.tuning));
+    const auto chosen = tunerTuning(options.tuning);
+    if (!chosen) {
+        return usageError(chosen.error());
     }
+    const std::optional<core::Tuning>& tuning = *chosen;
     audio::MicrophoneInput input;
     if (auto opened = input.open(); !opened) {
         return fail(opened.error());

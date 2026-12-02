@@ -48,7 +48,7 @@ name = 'error_json_step_tuning'
 run = '--json edit "add-track electric-guitar" "tuning 0 lute"'
 exit = 2
 json_has = '{"error":{"message":"step 2 (tuning 0 lute): not a tuning: lute"}}'
-stdout = ['"hint":"tuning <track> \[<preset>\|<notes>\|none\][^"]*; a preset \(ghostnote-cli tunings lists them\), or the open strings from the lowest, such as D2 A2 D3 G3 B3 E4"', '"valid":\[[^]]*"guitar-drop-d"']
+stdout = ['"hint":"tuning <track> \[<preset>\|<notes>\|none\][^"]*; a tuning is a preset \(ghostnote-cli tunings lists them\), or the open strings from the lowest, such as \\"D2 A2 D3 G3 B3 E4\\""', '"valid":\[[^]]*"guitar-drop-d"']
 
 # A key not known: every key.
 [[case]]
@@ -70,7 +70,7 @@ stdout = '"valid":\["fret"'
 name = 'error_json_unknown_tuning'
 run = '--json fret --string 1 --fret 0 --tuning lute'
 exit = 2
-json_has = '{"error":{"message":"unknown tuning: lute","hint":"a tuning is a preset (ghostnote-cli tunings lists them), or the open strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\""}}'
+json_has = '{"error":{"message":"not a tuning: lute","hint":"a tuning is a preset (ghostnote-cli tunings lists them), or the open strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\""}}'
 stdout = '"valid":\["guitar",'
 
 [[case]]
@@ -179,3 +179,24 @@ run = '--json edit "add-track drum-kit" "append-measures 1" "drum 56"'
 exit = 2
 json_has = '{"error":{"message":"step 3 (drum 56): drum: no lane for key 56"}}'
 stdout = ['"hint":"drum \[key\]; ghostnote-cli instruments lists the drum kit.s pieces"', '"valid":\["49","42",']
+
+# A time signature not known, given to a command or to a step: one failure,
+# saying how a time signature is written (candidate 13 of the architecture
+# review).
+[[case]]
+name = 'error_json_unknown_time'
+run = '--json meter 6/7'
+exit = 2
+json = '{"error":{"message":"not a time signature: 6/7","hint":"a time signature is beats and their note value, such as 4/4 or 6/8"}}'
+
+[[case]]
+name = 'error_json_step_time'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "time 0 6/7"'
+exit = 2
+stdout = '"hint":"time <m> <N/D>; a time signature is beats and their note value, such as 4/4 or 6/8"'
+
+[[case]]
+name = 'error_unknown_duration'
+run = 'rests 4/4 4 3'
+exit = 2
+stderr = ['error: not a duration: 3\n', 'hint: a duration is 1, 2, 4, 8, 16, 32, 64 or breve']

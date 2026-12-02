@@ -1103,6 +1103,26 @@ does.
 
 **Decision.** Now, after candidate 12.
 
+**Done (2026-12-02).** `src/cli/src/values.hpp`, in the steps library, reads
+a time signature, a tuning, a key and a duration from words, and the range of
+`--measures`, each giving the value or a `Failure`, which moved there from
+`common.hpp`; a step throws it as a `StepSyntaxError` (a new constructor), a
+command prints it (ADR-0263). The five readings of a time signature, the
+three of a tuning, the three of a key and the two of a duration are one each;
+`tuningFromOption()`, `unknownTuning()`, `unknownKey()` and the steps' two
+hints are gone. The failures read alike ("unknown tuning: lute" in a command
+became "not a tuning: lute", as the step said; `meter`, `rests` and the `time`
+step gained the hint). `fretting --measures` is FIRST LAST, from 0, as `read`
+and `find` take it. Eight CLI cases failed on the binary before the
+change (three new failures, the fretting range, the texts that changed);
+`tests/cli/test_values.cpp` reaches the readers without the executable.
+Release build: reading a tuning by its strings takes 169 ns against 161 ns
+parsed inline as before, a time signature 17 ns, a key 28 ns, a duration
+18 ns, and a tuning that is none 643 ns with the presets listed. Left as they
+are, for their owners: `render-audio --measures` counts from 1 (audio
+export), and the steps `transpose`, `fretting` and `copy` take `<m> <n>` as
+the first measure and how many, as their forms say.
+
 ## 14. The READMEs checked against what the code declares
 
 **Strength:** Worth doing · **Dependencies:** local-substitutable

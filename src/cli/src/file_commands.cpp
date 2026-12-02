@@ -42,15 +42,13 @@ struct NewOptions {
 };
 
 int runNew(bool json, const NewOptions& options) {
-    const auto time = core::TimeSignature::parse(options.time);
+    const auto time = readTimeSignature(options.time);
     if (!time) {
-        return usageError(Failure{.message = std::format("not a time signature: {}", options.time),
-                                  .hint = "--time takes beats and their note value, such as 4/4 "
-                                          "or 6/8"});
+        return usageError(time.error());
     }
-    const auto key = core::KeySignature::parse(options.key);
+    const auto key = readKey(options.key);
     if (!key) {
-        return usageError(unknownKey(options.key));
+        return usageError(key.error());
     }
     core::Song song;
     song.info().title = options.title;
@@ -223,19 +221,18 @@ int runImport(bool json, const ImportOptions& options) {
     }
     io::TextTabOptions chosen{.beatColumns = options.beatColumns};
     for (const std::string& text : options.tunings) {
-        const auto tuning = tuningFromOption(text);
+        const auto tuning = readTuning(text);
         if (!tuning) {
-            return usageError(unknownTuning(text));
+            return usageError(tuning.error());
         }
         chosen.tunings.push_back(*tuning);
     }
     if (!options.time.empty()) {
-        chosen.time = core::TimeSignature::parse(options.time);
-        if (!chosen.time) {
-            return usageError(
-                Failure{.message = std::format("not a time signature: {}", options.time),
-                        .hint = "--time takes beats and their note value, such as 4/4 or 6/8"});
+        const auto time = readTimeSignature(options.time);
+        if (!time) {
+            return usageError(time.error());
         }
+        chosen.time = *time;
     }
     const auto imported = *format == Foreign::Midi        ? io::importMidiFile(path)
                           : *format == Foreign::GuitarPro ? io::importGuitarProFile(path)
