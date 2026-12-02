@@ -295,24 +295,16 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.hasTablature = notation::hasTablature(*song, tracks);
         const auto staves = notation::selectTracks(*song, tracks, trackView(view));
         const auto start = std::chrono::steady_clock::now();
-        const core::LayoutSettings& settings = song->layoutSettings();
-        notation::PageLayoutOptions rest = notation::pageOptions(settings);
-        if (continuous) {
-            rest.height = 0.0;
-        }
-        notation::FittedPages fitted =
-            memory.layout.layout(song, staves, *font, notation::paperFit(settings), rest);
-        result.staffSpace = fitted.staffSpace;
-        const notation::PageLayoutOptions page = pageOptions(settings, result.staffSpace);
-        std::vector<notation::DisplayList> pages = std::move(fitted.pages);
-        if (continuous) {
-            pages = notation::cutIntoStrips(pages.front(), page.height);
-        }
+        notation::FittedPages laidOut = memory.layout.layout(
+            song, staves, *font, song->layoutSettings(),
+            {.flow = continuous ? notation::Flow::Strips : notation::Flow::Pages});
+        result.staffSpace = laidOut.staffSpace;
         const auto elapsed = std::chrono::steady_clock::now() - start;
         result.milliseconds = static_cast<int>(
             std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
-        result.pages = std::make_shared<const std::vector<notation::DisplayList>>(std::move(pages));
-        findIssues(result, *font, page, memory);
+        result.pages =
+            std::make_shared<const std::vector<notation::DisplayList>>(std::move(laidOut.pages));
+        findIssues(result, *font, laidOut.options, memory);
         findMeasureIssues(result, song, tracks, memory);
         memory.staffSpace = result.staffSpace;
         memory.hasTablature = result.hasTablature;
@@ -2688,10 +2680,8 @@ void ScoreDocument::exportPdf(const QUrl& file) {
                      std::string pdf;
                      try {
                          const auto staves = notation::selectTracks(*song, tracks, view);
-                         const core::LayoutSettings& settings = song->layoutSettings();
-                         const notation::FittedPages fitted = notation::layoutFitted(
-                             *song, staves, *font, notation::paperFit(settings),
-                             notation::pageOptions(settings));
+                         const notation::FittedPages fitted =
+                             notation::layoutView(*song, staves, *font, song->layoutSettings());
                          pdf = notation::toPdf(fitted.pages, *outlines,
                                                {.staffSpace = fitted.staffSpace * 72.0 / 25.4,
                                                 .title = song->info().title,

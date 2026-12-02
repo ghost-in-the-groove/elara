@@ -56,7 +56,11 @@ together.
 - Each other candidate when what its section names comes, written in
   `docs/roadmap.md` as the first step of that task: 3 and 4, folded into one,
   and 6 with volume and pan in the lower panel (the first task that touches
-  mix changes); 5 with LAYOUT-3. 2 has no task: it waits until a measure
+  mix changes). 5 is done, before LAYOUT-3: `layoutView()` and
+  `ViewLayout::layout()` take the song's layout settings and a
+  `ViewOptions`, and the app's view, its PDF export, `render` and
+  `edit lock-breaks` lay out through them (ADR-0243); `lock-breaks` did lay
+  out without the fit, as section 5 deduced. 2 has no task: it waits until a measure
   header attribute is added or QML is to receive named values. 7 is done:
   moved to the foundations of the roadmap's order of work, since the piano
   roll's gestures and the effects' steps build on it as well as the chat.

@@ -120,7 +120,7 @@ TEST_CASE("layout memories: a memory holds the systems its layout keeps and its 
     const std::size_t empty = memory.heldBytes();
     CHECK(empty == sizeof(LayoutMemory));
     ghostnote::notation::FittedPages fitted =
-        memory.layout.layout(shared, staves, *loaded, ghostnote::notation::PaperFit{});
+        memory.layout.layout(shared, staves, *loaded, ghostnote::core::LayoutSettings{});
     memory.pages = std::make_shared<const std::vector<DisplayList>>(std::move(fitted.pages));
     CHECK(memory.layout.heldBytes() > 0);
     CHECK(memory.heldBytes() == empty + memory.layout.heldBytes() +

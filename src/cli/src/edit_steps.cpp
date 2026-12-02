@@ -20,6 +20,7 @@
 #include <ghostnote/notation/page_layout.hpp>
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 
 #include "names.hpp"
 
@@ -998,8 +999,10 @@ std::unique_ptr<Command> lockBreaksStep(const Song& song, const Step& step, Step
     }
     const std::vector<notation::StaffSelection> staves =
         notation::selectTracks(song, tracks, notation::TrackView::Both);
+    // The systems the view of these tracks shows, at the staff space it fits
+    // them to (ADR-0171, ADR-0243).
     const std::vector<notation::DisplayList> pages =
-        notation::layoutPages(song, staves, *font, notation::pageOptions(song.layoutSettings()));
+        notation::layoutView(song, staves, *font, song.layoutSettings()).pages;
     const MeasureLayouts& current = song.measureLayouts(scope);
     const auto breaks = notation::lockedBreaks(
         pages, first, last + 1, current ? std::span(*current) : std::span<const MeasureLayout>{});
