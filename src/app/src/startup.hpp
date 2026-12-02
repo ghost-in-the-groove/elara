@@ -106,6 +106,7 @@ private:
     void queueTuningFields();
     void queueLyricsPopup();
     void queueEffectsPalette();
+    void queueMadeOnFirstUse();
     void queueTrackRow();
     void queueSymbols();
     void queueSymbolClick();

@@ -317,6 +317,7 @@ void Startup::queueSteps() {
         }
         // Without a file the smoke test edits a new song.
         if (options_.smokeTest) {
+            queueMadeOnFirstUse();
             steps_.emplace_back([this] {
                 score_->newSong(QStringLiteral("electric-guitar"));
                 return true;
@@ -959,14 +960,14 @@ void Startup::queueTabOrder() {
         auto* score = window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
         auto* palette = window_->findChild<QQuickItem*>(QStringLiteral("effectsPanel"));
         auto* songPane = window_->findChild<QQuickItem*>(QStringLiteral("songPane"));
-        if (score == nullptr || palette == nullptr || songPane == nullptr ||
-            songPane->parentItem() == nullptr) {
+        auto* dock = window_->findChild<QQuickItem*>(QStringLiteral("rightDock"));
+        if (score == nullptr || palette == nullptr || songPane == nullptr || dock == nullptr) {
             check(false, QStringLiteral("no score, note effects or song panel"));
             return false;
         }
         // Once both have slid in.
         if (palette->width() < palette->property("fullWidth").toDouble() ||
-            songPane->parentItem()->width() < songPane->width()) {
+            dock->width() < songPane->width()) {
             again_ = true;
             return false;
         }
@@ -1614,6 +1615,22 @@ void Startup::queueTuningFields() {
     });
 }
 
+// What the welcome pane does not show is made the first time it is needed,
+// then kept (START-1, ADR-0247): none of it is there before the first song.
+void Startup::queueMadeOnFirstUse() {
+    steps_.emplace_back([this] {
+        static constexpr std::array kMadeOnFirstUse{"songPane"};
+        for (const char* name : kMadeOnFirstUse) {
+            if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
+                editProblem_.isEmpty()) {
+                editProblem_ = QStringLiteral("the welcome pane made %1, which it does not show")
+                                   .arg(QLatin1StringView(name));
+            }
+        }
+        return false;
+    });
+}
+
 // A row of the song panel (ADR-0039): a mix change, and its undo, change the
 // rows but must not make them again; a name typed in a row, as a double click
 // on it starts, goes to its track. The mix itself is checked in
@@ -1625,7 +1642,19 @@ void Startup::queueTrackRow() {
                 QStringLiteral("track row check failed: %1").arg(QLatin1StringView(what));
         }
     };
+    // The song panel is made as it first opens, and kept once it closes; it
+    // is left open or closed as it was.
     steps_.emplace_back([this, check] {
+        const bool shown = window_->property("showSongPane").toBool();
+        window_->setProperty("showSongPane", true);
+        check(window_->findChild<QObject*>(QStringLiteral("songPane")) != nullptr,
+              "the song panel is not made as it opens");
+        window_->setProperty("showSongPane", shown);
+        return false;
+    });
+    steps_.emplace_back([this, check] {
+        check(window_->findChild<QObject*>(QStringLiteral("songPane")) != nullptr,
+              "the song panel is not kept once it closes");
         trackRow_ = findItem(window_->contentItem(), QStringLiteral("trackRow"));
         check(trackRow_ != nullptr, "the song panel lists no track");
         score_->setTrackMix(0, 0.25, -0.5, false, true);

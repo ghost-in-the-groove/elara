@@ -79,7 +79,7 @@ ApplicationWindow {
         if (hasScore && showTuning) {
             showTuning = false;
             showSongPane = true;
-            songPane.openTuning(0);
+            window.songPane().openTuning(0);
         }
         keepOneSide(true);
     }
@@ -183,6 +183,12 @@ ApplicationWindow {
     /// Shows the song in the previous tab, from the first round to the last.
     function previousSong() {
         documents.showPrevious();
+    }
+
+    /// The song panel, made now if it has not been yet (START-1).
+    function songPane(): SongPane {
+        songPaneLoader.active = true;
+        return songPaneLoader.item as SongPane;
     }
 
     function toggleTuner() {
@@ -2132,22 +2138,30 @@ ApplicationWindow {
         Item {
             id: rightDock
 
+            objectName: "rightDock"
             /// The panel it shows: "song", "tuner" or none.
             readonly property string panel: window.showTuner ? "tuner"
                                             : window.showSongPane && window.hasScore ? "song" : ""
             /// The one it showed last, which stays in it while it closes.
             property string held
 
+            /// Both panels are this wide once in.
+            readonly property real fullWidth: 320
+
             onPanelChanged: {
                 if (panel.length > 0)
                     held = panel;
+            }
+            onHeldChanged: {
+                if (held === "song")
+                    songPaneLoader.active = true;
             }
             Component.onCompleted: held = panel
 
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            width: panel.length > 0 ? songPane.fullWidth : 0
+            width: panel.length > 0 ? fullWidth : 0
             visible: width > 0
             clip: true
 
@@ -2158,18 +2172,23 @@ ApplicationWindow {
                 }
             }
 
-            SongPane {
-                id: songPane
+            // Made the first time it shows, then kept: the welcome pane
+            // never shows it (START-1, ADR-0247).
+            Loader {
+                id: songPaneLoader
 
-                objectName: "songPane"
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                width: fullWidth
+                active: false
                 visible: rightDock.held === "song"
-                document: score
-                onCloseRequested: window.showSongPane = false
-                onMixRequested: scoreView.openMixPopupAtCaret()
+                sourceComponent: SongPane {
+                    objectName: "songPane"
+                    width: fullWidth
+                    document: score
+                    onCloseRequested: window.showSongPane = false
+                    onMixRequested: scoreView.openMixPopupAtCaret()
+                }
             }
 
             TunerPane {
