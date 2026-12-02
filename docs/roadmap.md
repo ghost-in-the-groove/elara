@@ -1371,10 +1371,10 @@ servers of tools, at the two protocols and at what keeps the tokens down
         table; with no section, the sections named first; `edit --json` able
         to reply with what changed alone (the measures, the issues raised or
         cleared, the undo step's name) (`edit --changes`; ADR-0232)
-  - [ ] Every command of the app reached by a step of `ghostnote-cli edit` or
+  - [x] Every command of the app reached by a step of `ghostnote-cli edit` or
         named in a list of those that need the window (playing, the view,
         files), held by a test, so that a panel's new command comes with its
-        step
+        step (`ghostnote-cli app-commands`; ADR-0233)
   - [ ] The bytes of `read`, `find`, `edit`'s reply and the help held by the
         tests under the limits of "Few tokens"; a change that raises them
         says why
