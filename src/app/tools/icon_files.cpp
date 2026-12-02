@@ -59,7 +59,7 @@ int main(int argc, char* argv[]) {
 
     std::vector<QImage> images;
     for (const int size : ghostnote::app::kIconSizes) {
-        const bool small = size <= ghostnote::app::kSmallIconLargest;
+        const bool small = ghostnote::app::drawnSmall(size);
         QImage image = ghostnote::app::renderIcon(small ? smallSvg : svg, size);
         if (image.isNull()) {
             std::fprintf(stderr, "ghostnote-icon-files: %s is not an SVG image\n",
