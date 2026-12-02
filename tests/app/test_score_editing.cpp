@@ -646,14 +646,22 @@ TEST_CASE("editing: a page's bands are cut once and kept while shown, others let
     CHECK(score.bands(0) == first);
 
     // An edit on the last page: it is cut again, the first page left as it
-    // was keeps its cut, and the cut no band holds goes with the layout.
-    const std::weak_ptr<const PageBands> third = score.bands(2);
+    // was keeps its cut, and the cut of the second, left as it was but no
+    // longer held, goes with the layout. Held across a turn of the events,
+    // so that only the layout's call can let it go.
+    auto held = score.bands(1);
+    QCoreApplication::processEvents();
+    const std::weak_ptr<const PageBands> third = held;
+    const auto secondPage = held->page;
+    held.reset();
+    REQUIRE_FALSE(third.expired());
     const auto before = score.page(last);
     editing.move(Move::NextMeasure, 499);
     REQUIRE(score.caret().measure == 499);
     editing.fret(3);
     REQUIRE(settle([&] { return !score.busy() && score.page(last) != before; }));
-    CHECK(third.expired());
+    REQUIRE(score.page(1) == secondPage);
+    CHECK(settle([&] { return third.expired(); }));
     const auto again = score.bands(last);
     REQUIRE(again);
     CHECK(again != lastCut);
