@@ -426,7 +426,10 @@ public:
     /// trackTuning() names them "fretted", "notes", "preset" and "capo") and,
     /// for a track whose volume or pan changes during the song, "mixLane"
     /// (mixLanes(), ADR-0193).
+    /// Built once for each state of the song, however many read it.
     [[nodiscard]] QVariantList tracks() const;
+    /// How many times tracks() was built so far: once per state of the song.
+    [[nodiscard]] int trackListBuilds() const noexcept { return trackListBuilds_; }
     /// tracks() as a model the song panel keeps its rows in: what changes
     /// changes only its rows. Follows songChanged.
     [[nodiscard]] QAbstractItemModel* trackList() { return &trackList_; }
@@ -1026,6 +1029,9 @@ private:
     audio::SequenceOptions practice_;                 ///< speed() and metronome()
     std::vector<core::TrackMix> previewMixes_;        // previewTrackMix()
     TrackList trackList_{this};                       ///< tracks(), kept up to date
+    mutable QVariantList tracks_;                     ///< tracks() of tracksOf_
+    mutable std::weak_ptr<const core::Song> tracksOf_; ///< the song tracks_ was built for
+    mutable int trackListBuilds_ = 0;                 ///< trackListBuilds()
     std::optional<core::Document> document_;          ///< the song being edited
     std::shared_ptr<const std::vector<notation::DisplayList>> pages_;
     std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
