@@ -50,9 +50,7 @@ TEST_CASE("Painting benchmarks", "[!benchmark][app][.]") {
     const auto bands = ghostnote::app::pageBands(page, *metrics);
     REQUIRE(bands.size() > 2);
     const ghostnote::app::PageBand& band = bands[bands.size() / 2];
-    std::printf("in %zu bands, the middle one %.1f of the page's %.1f staff spaces
-                ",
-                bands.size(),
+    std::printf("in %zu bands, the middle one %.1f of the page's %.1f staff spaces\n", bands.size(),
                 band.bottom - band.top, page.bottom - page.top);
     BENCHMARK("paint the band of one system of it at 200 % on a high-density screen") {
         return painter.render(*band.list, 13.2, 2.0);

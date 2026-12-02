@@ -616,10 +616,10 @@ TEST_CASE("editing: a page's bands are cut once and kept while shown, others let
     using ghostnote::app::PageBands;
     Editing editing;
     ScoreDocument& score = editing.score;
-    score.setMeasureCount(200);
+    score.setMeasureCount(500);
     REQUIRE(settle(
-        [&] { return !score.busy() && score.pageCount() >= 5 && editing.measures() == 200; }));
-    // A band of the first two pages shown: their cuts are held.
+        [&] { return !score.busy() && score.pageCount() >= 5 && editing.measures() == 500; }));
+    // A band of the first and the last page shown: their cuts are held.
     const auto first = score.bands(0);
     REQUIRE(first);
     CHECK(first->page == score.page(0));
@@ -630,29 +630,32 @@ TEST_CASE("editing: a page's bands are cut once and kept while shown, others let
     for (qsizetype e = 1; e < edges.size(); ++e) {
         CHECK(edges[e - 1] <= edges[e]);
     }
-    const auto second = score.bands(1);
-    REQUIRE(second);
+    const int last = score.pageCount() - 1;
+    const auto lastCut = score.bands(last);
+    REQUIRE(lastCut);
     CHECK(score.bands(99) == nullptr);
 
     // A cut no band holds goes when another page is cut.
-    const std::weak_ptr<const PageBands> third = score.bands(2);
-    CHECK_FALSE(third.expired());
-    (void)score.bands(3);
-    CHECK(third.expired());
+    const std::weak_ptr<const PageBands> second = score.bands(1);
+    CHECK_FALSE(second.expired());
+    (void)score.bands(2);
+    CHECK(second.expired());
 
-    // An edit on the first page: it is cut again, the second page left as it
+    // An edit on the last page: it is cut again, the first page left as it
     // was keeps its cut, and the cut no band holds goes with the layout.
-    const std::weak_ptr<const PageBands> fourth = score.bands(3);
-    const auto before = score.page(0);
+    const std::weak_ptr<const PageBands> third = score.bands(2);
+    const auto before = score.page(last);
+    editing.move(Move::NextMeasure, 499);
+    REQUIRE(score.caret().measure == 499);
     editing.fret(3);
-    REQUIRE(settle([&] { return !score.busy() && score.page(0) != before; }));
-    CHECK(fourth.expired());
-    const auto again = score.bands(0);
+    REQUIRE(settle([&] { return !score.busy() && score.page(last) != before; }));
+    CHECK(third.expired());
+    const auto again = score.bands(last);
     REQUIRE(again);
-    CHECK(again != first);
-    CHECK(again->page == score.page(0));
-    REQUIRE(score.page(1) == second->page);
-    CHECK(score.bands(1) == second);
+    CHECK(again != lastCut);
+    CHECK(again->page == score.page(last));
+    REQUIRE(score.page(0) == first->page);
+    CHECK(score.bands(0) == first);
 }
 
 TEST_CASE("editing: the song's tempo keeps the beat it counts in") {
