@@ -1077,6 +1077,27 @@ TEST_CASE("MusicXML: transposing parts keep sounding pitch, concert key and writ
     CHECK(hasWarning(result, "pickup", "measure 1"));
 }
 
+TEST_CASE("MusicXML: notes after a transposition change sound by it", "[musicxml]") {
+    // ADR-0278: an E-flat clarinet, then a B-flat one, then the E-flat one
+    // again, all in concert B-flat major: each note and key is read with the
+    // transposition written before it, and the track stays written for the first.
+    const ImportResult result = load("transposition-change.musicxml");
+    const core::Song& song = result.song;
+    REQUIRE(song.measureCount() == 4);
+    for (std::size_t measure = 0; measure < 4; ++measure) {
+        CHECK(song.measureHeader(measure).keySignature ==
+              core::KeySignature(-2, core::KeyMode::Major));
+    }
+    CHECK(song.track(0).instrument().writtenOffset == -3);
+    CHECK(summary(voiceOf(song, 0, 0, 0)) == "4=Eb5 4=F5 4=G5 4=A5");
+    CHECK(summary(voiceOf(song, 0, 0, 1)) == "4=C5 4=D5 4=Eb5 4=F5");
+    CHECK(summary(voiceOf(song, 0, 0, 2)) == "1=Bb4");
+    CHECK(summary(voiceOf(song, 0, 0, 3)) == "1=Bb4");
+    CHECK(result.warnings ==
+          std::vector<std::string>{"Clarinet: notes after a transposition change written in the "
+                                   "first transposition (2 times, first in measure 2)"});
+}
+
 TEST_CASE("MusicXML: every corpus file imports to a valid song that the native format keeps",
           "[musicxml]") {
     int files = 0;

@@ -909,6 +909,14 @@ target's sources.
 **Decision.** Now (ADR-0260). The lists of `audio` and `app` stay as they are
 until #417, #421 and #425, which add to them, have landed.
 
+**Done (2026-12-02, ADR-0260).** `ghostnote_add_unit_tests(<module> LIBRARIES ...)`
+finds `<module>/test_*.cpp` itself; core, io, notation, cli and update lost
+their lists. `ghostnote_own_source_warnings(<target>)` gives the warnings to a
+target's own `.cpp` files, so `document_set.cpp` is now built by the app with
+them, with no warning to fix. The build checks 39 globs before each build where
+it checked 34, in 83 to 91 ms; a build with nothing to do and the tests (2180)
+are as before (`docs/performance.md`).
+
 ## 9. The app's command line read in one module
 
 **Strength:** Strong · **Dependencies:** in-process
@@ -942,6 +950,24 @@ menus the smoke test closes come from the same list `--menu` accepts.
 **Decision.** Now (ADR-0261), with tests of every rule in
 `ghostnote_app_tests`.
 
+**Done (2026-12-02, ADR-0261).** `src/app/src/command_line.hpp` declares the
+options from one table and reads them into a `CommandLine` or the error to
+print; `main()` went from 568 lines to 178 and acts on `checking()`,
+`drivesWindow()` and `windowProperties()`. The smoke test's own checks are
+resolved once into `SmokeCheck`, which `Startup` switches on. 13 test cases in
+`tests/app/test_command_line.cpp` reach every rule and all 16 errors; the
+error texts the CTest cases expect are unchanged, and the help reads as
+before in both languages (lupdate found no new string). Now refused, where they were taken and
+left without a word: `--stop-after` or `--minimised` without a check;
+`--hold-still`, `--follow`, `--updates-from` or `--crash-after-recovery-copy`
+without `--smoke-test`, or with a file; two checks of the smoke test's own at
+once; `--crash-after-recovery-copy` without `--recovery-folder`.
+`--screenshot=shot.png` now renders on the GUI thread as `--screenshot
+shot.png` did. The smoke test closes the layout menu too (`--smoke-test --menu
+layout` passed before and passes now). The start is as fast: from the
+application made to the engine made, 43.6 ms before and 43.1 ms after (median
+of 15, `docs/performance.md`).
+
 ## 10. The layout job behind `LayoutMemories`
 
 **Strength:** Worth doing · **Dependencies:** in-process
@@ -964,6 +990,22 @@ gives the pages, their issues, the staff space and whether the pages were
 kept, with no Qt type; `ScoreDocument` only turns errors into its text.
 
 **Decision.** Now, after candidate 9.
+
+**Done (2026-12-02).** `LayoutMemories::layOut(song, view, font)` runs the job
+and gives a `ViewLaidOut` (pages, their issues, the measure issues, the staff
+space, whether the pages were kept) or the error, with no Qt type;
+`ScoreDocument`'s `layOut()` went from 52 lines and two helpers to 30 lines
+that add the music font and turn the error into its text. `shownTracks()`
+moved with it, and `kAllTracks` is checked against `ScoreDocument`'s. Three
+new tests reach the rules of reuse without the window: a view shown again
+gives the same pages and lists; after an edit to the last measure the first
+page and its list of issues (non-empty, from a measure wider than the page)
+are the same objects, the measure issues a new list, and an edit that leaves
+every voice as long gives the same list again; a layout that fails says why
+and keeps nothing. Making the first page's issues be found again fails the
+second test. The job's figures, release build: 74 ns for a view shown again,
+34.6 us for an edit to the last of 120 measures, 1.15 ms for a first layout
+(`docs/performance.md`). No ADR: nothing is decided anew.
 
 ## 11. A text tab's reading options, a module of their own
 
