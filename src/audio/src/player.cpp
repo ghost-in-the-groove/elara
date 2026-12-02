@@ -38,10 +38,11 @@ struct Player::KeptSound {
 
     /// Whether a track of `other` that plays `played`, whose sounds come from
     /// `from`, sounds as this one: the same kind and programs, whatever its
-    /// name, from the same sources.
+    /// name, from the same sources. A track with nothing to play keeps no
+    /// sound, which fits none.
     [[nodiscard]] bool fits(const core::Instrument& other, const std::vector<int>& played,
                             const std::vector<const void*>& from) const noexcept {
-        return other.kind == instrument.kind && played == programs && from == sources;
+        return sound && other.kind == instrument.kind && played == programs && from == sources;
     }
 };
 
@@ -58,6 +59,9 @@ struct Player::Loaded {
     };
 
     struct Track {
+        // Its place in the song, which its fader has, also after tracks with
+        // nothing to play; the song's track count for the metronome.
+        std::size_t index = 0;
         std::shared_ptr<TrackSound> sound; // shared with the next load when kept
         std::vector<detail::FrameEvent> events{};
         std::size_t next = 0;
@@ -110,8 +114,9 @@ struct Player::Loaded {
 
     std::size_t songTracks = 0;
     double sampleRate = 48000.0;
-    std::vector<Track> tracks{}; // the song's, then the metronome's if any
-    Synth countIn;               // the clicks before playback starts
+    // The song's tracks with something to play, then the metronome's if any.
+    std::vector<Track> tracks{};
+    Synth countIn; // the clicks before playback starts
     std::vector<float> countInBuffer{};
     std::vector<float> left{};
     std::vector<float> right{};
@@ -135,28 +140,28 @@ struct Player::Loaded {
         faders[t].audible.store(audible, std::memory_order_relaxed);
     }
 
-    // Track t's fader as it stands; the metronome has none.
-    [[nodiscard]] Heard heard(std::size_t t) const noexcept {
-        if (t >= songTracks) {
+    // A track's fader as it stands; the metronome has none.
+    [[nodiscard]] Heard heard(const Track& track) const noexcept {
+        if (track.index >= songTracks) {
             return {};
         }
-        const Fader& fader = faders[t];
+        const Fader& fader = faders[track.index];
         return {.volume = fader.volume.load(std::memory_order_relaxed),
                 .pan = fader.pan.load(std::memory_order_relaxed),
-                .audible = tracks[t].audible};
+                .audible = track.audible};
     }
 
-    // Track t's level at the song's `frame` with its fader at `fader`, moved
+    // A track's level at the song's `frame` with its fader at `fader`, moved
     // by its mix changes (ADR-0191), as the offline render computes it; the
     // metronome's is fixed.
-    [[nodiscard]] detail::TrackLevel level(std::size_t t, const Heard& fader,
+    [[nodiscard]] detail::TrackLevel level(const Track& track, const Heard& fader,
                                            std::int64_t frame) const noexcept {
-        if (t >= songTracks) {
+        if (track.index >= songTracks) {
             return detail::kMetronomeLevel;
         }
-        return tracks[t].curve.levelAt(static_cast<double>(frame) / sampleRate,
-                                       {.volume = fader.volume, .pan = fader.pan}, fader.audible,
-                                       headroom);
+        return track.curve.levelAt(static_cast<double>(frame) / sampleRate,
+                                   {.volume = fader.volume, .pan = fader.pan}, fader.audible,
+                                   headroom);
     }
 
     // Reads whether each song track is heard in the block about to play
@@ -165,9 +170,11 @@ struct Player::Loaded {
     // strikes the notes it holds and plays on from there.
     void settleSilence() noexcept {
         constexpr detail::TrackLevel kSilence{.left = 0.0f, .right = 0.0f};
-        for (std::size_t t = 0; t < songTracks; ++t) {
-            Track& track = tracks[t];
-            track.audible = faders[t].audible.load(std::memory_order_relaxed);
+        for (Track& track : tracks) {
+            if (track.index >= songTracks) {
+                continue; // the metronome, never kept quiet
+            }
+            track.audible = faders[track.index].audible.load(std::memory_order_relaxed);
             const bool silent = !track.audible && track.applied == kSilence;
             if (silent != track.silent) {
                 track.silent = silent;
@@ -273,33 +280,39 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
     loaded->left.assign(maxBlockFrames, 0.0f);
     loaded->right.assign(maxBlockFrames, 0.0f);
     loaded->tracks.reserve(tracks);
-    std::vector<Player::KeptSound> kept;
-    kept.reserve(tracks);
+    // Each song track's, empty for one with nothing to play.
+    std::vector<Player::KeptSound> kept(tracks);
     for (std::size_t t = 0; t < tracks; ++t) {
+        loaded->setFader(t, song.track(t).mix(), song.audible(t));
+        if (events[t].empty()) {
+            // Its sound is made once it has something to play: a SoundFont
+            // preset or SFZ instrument nothing plays is not loaded.
+            continue;
+        }
         const core::Instrument& instrument = song.track(t).instrument();
         const std::span<const MixPoint> changes =
             sequence.mixPoints(t, core::MixParameter::Program);
         std::vector<int> programs = detail::programsOf(instrument, changes);
         std::vector<const void*> sources = detail::sourcesOf(*bank, instrument, programs);
         if (t < keptBefore.size() && keptBefore[t].fits(instrument, programs, sources)) {
-            kept.push_back(keptBefore[t]);
-            kept.back().bank = bank; // lets the bank before go
+            kept[t] = keptBefore[t];
+            kept[t].bank = bank; // lets the bank before go
         } else {
             std::shared_ptr<TrackSound> sound =
                 detail::soundFor(*bank, instrument, programs, sampleRate);
-            kept.push_back({.instrument = instrument,
-                            .sound = std::move(sound),
-                            .bank = bank,
-                            .programs = std::move(programs),
-                            .sources = std::move(sources)});
+            kept[t] = {.instrument = instrument,
+                       .sound = std::move(sound),
+                       .bank = bank,
+                       .programs = std::move(programs),
+                       .sources = std::move(sources)};
         }
-        loaded->setFader(t, song.track(t).mix(), song.audible(t));
         detail::MixCurve curve = detail::MixCurve::of(sequence, t);
         const detail::TrackLevel level =
             curve.levelAt(0.0, song.track(t).mix(), song.audible(t), loaded->headroom);
         // A stereo sound renders its right channel apart (ADR-0207).
-        const bool stereo = kept.back().sound->stereo();
-        loaded->tracks.push_back({.sound = kept.back().sound,
+        const bool stereo = kept[t].sound->stereo();
+        loaded->tracks.push_back({.index = t,
+                                  .sound = kept[t].sound,
                                   .events = std::move(events[t]),
                                   .buffer = std::vector<float>(maxBlockFrames, 0.0f),
                                   .right = std::vector<float>(stereo ? maxBlockFrames : 0, 0.0f),
@@ -322,7 +335,8 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
     }
     if (clicks) {
         loaded->tracks.push_back(
-            {.sound = builtinBank()->sound({.kind = core::InstrumentKind::Percussion}, sampleRate),
+            {.index = tracks,
+             .sound = builtinBank()->sound({.kind = core::InstrumentKind::Percussion}, sampleRate),
              .events = std::move(events[tracks]),
              .buffer = std::vector<float>(maxBlockFrames, 0.0f),
              .applied = detail::kMetronomeLevel});
@@ -735,13 +749,12 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
     const std::span<float> mixRight(current_->right.data(), n);
     std::ranges::fill(mixLeft, 0.0f);
     std::ranges::fill(mixRight, 0.0f);
-    for (std::size_t t = 0; t < current_->tracks.size(); ++t) {
-        Loaded::Track& track = current_->tracks[t];
+    for (Loaded::Track& track : current_->tracks) {
         if (track.silent) {
             continue; // mixed at silence, and staying there
         }
-        const Loaded::Heard heard = current_->heard(t);
-        const detail::TrackLevel target = current_->level(t, heard, frame_);
+        const Loaded::Heard heard = current_->heard(track);
+        const detail::TrackLevel target = current_->level(track, heard, frame_);
         if (heard != track.heard || !pieced || track.curve.empty()) {
             // A fader moved: over the block, so that nothing clicks. A level
             // that holds still mixes the same either way.
@@ -750,7 +763,7 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
         } else {
             // Along its mix changes as the offline render mixes them.
             const auto levelAt = [&](std::int64_t frame) {
-                return current_->level(t, heard, frame);
+                return current_->level(track, heard, frame);
             };
             for (const Piece& piece : std::span(pieces).first(pieceCount)) {
                 detail::mixAlong(levelAt, slice(track.buffer, piece.at, piece.count),

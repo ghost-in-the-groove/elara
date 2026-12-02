@@ -124,8 +124,7 @@ private:
     std::int64_t frames_ = 0;
     std::int64_t start_ = 0;
     std::int64_t position_ = 0;
-    std::int64_t held_ = 0;     // where playback pauses or stops: the mix holds from there
-    std::vector<float> levels_; // each track's left and right level (ADR-0020)
+    std::int64_t held_ = 0; // where playback pauses or stops: the mix holds from there
     std::vector<Timbre> timbres_;
     std::vector<std::string> sounds_;
     std::vector<TrackPlayer> players_;

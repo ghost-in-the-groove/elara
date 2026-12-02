@@ -219,7 +219,7 @@ ApplicationWindow {
             secondDigit = windowState.secondDigit;
             scoreView.fit = windowState.zoomFit;
             if (windowState.zoomFit.length === 0)
-                scoreView.setZoom(windowState.zoom);
+                scoreView.putZoom(windowState.zoom);
         }
         windowState.effects = Qt.binding(() => palette.opened);
         windowState.songPane = Qt.binding(() => window.showSongPane);
