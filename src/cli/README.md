@@ -506,9 +506,20 @@ or pull-off), or the `cents` and `glide` seconds of a pitch change.
 
 Run it with `python scripts/ghostnote.py cli -- <args>`. Conventions:
 
-- `--json` prints exactly one JSON object on stdout; human text otherwise.
+- `--json` prints exactly one JSON object on stdout, a failure too; human text
+  otherwise.
 - Exit code 0 on success (and `--help`), 1 on a runtime error, 2 on bad arguments.
-- Errors go to stderr as `error: <message>`.
+- A failure says how to put the call right (ADR-0230). With `--json` it is
+  `{"error": {"message", "hint", "valid"}}` on stdout: `hint` says how the
+  call is written (a step's forms, then what else puts it right; the command
+  whose `--help` shows a call the parser refused), `valid` the names allowed
+  where the call gave another (every instrument preset, tuning preset, key,
+  or word a step takes there; the nearest steps to a verb not known), each
+  null when there is none. Without `--json` it goes to stderr as
+  `error: <message>`, then `hint: ...` and `valid: a, b, c` when there are.
+  A command builds one as a `Failure` (`src/common.hpp`), a step as a
+  `StepSyntaxError` carrying the names; the names come from where they are
+  read (`src/names.hpp`, `core::EnumNames`), never from a list of their own.
 - Arguments, file paths and output are UTF-8 on every platform. On Windows an
   application manifest (`ghostnote-cli.manifest`) makes UTF-8 the process code page,
   so paths such as `canción-曲.gp` reach the commands intact.

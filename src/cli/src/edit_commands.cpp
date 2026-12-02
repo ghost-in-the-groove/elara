@@ -218,7 +218,10 @@ int runEdit(bool json, const EditOptions& options) {
         try {
             runStep(doc, steps[i], state);
         } catch (const StepSyntaxError& error) {
-            return usageError(std::format("step {} ({}): {}", i + 1, steps[i], error.what()));
+            return usageError(
+                Failure{.message = std::format("step {} ({}): {}", i + 1, steps[i], error.what()),
+                        .hint = error.hint(),
+                        .valid = error.valid()});
         } catch (const std::exception& error) {
             return fail(std::format("step {} ({}): {}", i + 1, steps[i], error.what()));
         }
