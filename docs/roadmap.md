@@ -119,15 +119,15 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] MusicXML export (text and `.mxl`) with `ghostnote-cli export`, tested by round trip
 - [x] MIDI import/export with `ghostnote-cli import`/`export`, tested by round trip
   - [x] Played velocities as a dynamic per measure, accents and ghost notes (ADR-0045)
-- [ ] MIDI guitars, one channel per string, as they send it and Guitar Pro's
+- [x] MIDI guitars, one channel per string, as they send it and Guitar Pro's
       MIDI capture takes it (`docs/piano-roll-study.md`)
   - [x] Import: a guitar spread over one channel a string read as one track,
         each note on its channel's string, instead of a track per channel
         (ADR-0257)
-  - [ ] Export as MIDI with one channel per string, in the app and
+  - [x] Export as MIDI with one channel per string, in the app and
         `ghostnote-cli export`: the strings and frets kept, and bends, slides and
         vibrato written as each string's pitch bend instead of dropped; as many
-        guitars as MIDI's sixteen channels hold, the rest told
+        guitars as MIDI's sixteen channels hold, the rest told (ADR-0258)
 - [ ] Export as MIDI as it sounds, an option beside the export as written (which
       stays the one read back the same, ADR-0009), in the app and
       `ghostnote-cli export`: what playback plays, for a DAW; its time and memory
@@ -142,7 +142,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         keyswitches of the SFZ library chosen for the track (ADR-0068, ADR-0070)
         or General MIDI's muted guitar and harmonics programs; what neither
         carries told
-- [ ] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
+- [x] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
       file opened or text pasted into the app (Edit ▸ Paste tablature) becomes
       a song; `ghostnote-cli import` reads it, with snapshot tests and a fuzz test
       as the other importers have, on files of a self-made corpus
@@ -150,8 +150,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] `ghostnote-cli import` reads `.txt` files, with a self-made corpus, its
         snapshots and a fuzz test (ADR-0209)
   - [x] As light as reading a text: one pass over the lines, the time and
-        memory of a long file recorded in `docs/performance.md` (debug build;
-        the release figure still to take)
+        memory of a long file recorded in `docs/performance.md` (release
+        build: 20,000 measures in 0.17 s and 38 MiB)
   - [x] Staves found among the prose: blocks of four to eight lines of dashes
         and frets, bar lines, the tuning from the letters at their start (or
         standard tuning, said), the capo and a tuning written above them; chord
@@ -953,7 +953,7 @@ limits.
             ADR-0240)
       - [x] What the welcome pane does not show made on first use, a step at a
             time, each kept only if the start-up split shows it (START-1)
-      - [ ] Page textures bounded by the window, a page painted and loaded in
+      - [x] Page textures bounded by the window, a page painted and loaded in
             bands, only if the measurement at 200 % on a high-density screen
             asks for it (PAINT-1, PAINT-2, UI-6, DESIGN-2)
       - [ ] The findings of low impact, each with its measurement first: UI-3

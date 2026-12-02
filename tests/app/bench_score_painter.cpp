@@ -5,6 +5,7 @@
 #include <ghostnote/notation/staff_layout.hpp>
 
 #include "../bench/bench_songs.hpp"
+#include "page_bands.hpp"
 #include "score_painter.hpp"
 #include <QString>
 #include <catch2/benchmark/catch_benchmark.hpp>
@@ -42,6 +43,20 @@ TEST_CASE("Painting benchmarks", "[!benchmark][app][.]") {
     };
     BENCHMARK("the same at 200 % on a high-density screen") {
         return painter.render(page, 13.2, 2.0);
+    };
+
+    // The page in bands (ADR-0248): what an edit in one system paints, and
+    // what cutting the page costs the interface thread once it is laid out.
+    const auto bands = ghostnote::app::pageBands(page, *metrics);
+    REQUIRE(bands.size() > 2);
+    const ghostnote::app::PageBand& band = bands[bands.size() / 2];
+    std::printf("in %zu bands, the middle one %.1f of the page's %.1f staff spaces\n", bands.size(),
+                band.bottom - band.top, page.bottom - page.top);
+    BENCHMARK("paint the band of one system of it at 200 % on a high-density screen") {
+        return painter.render(*band.list, 13.2, 2.0);
+    };
+    BENCHMARK("cut the page into its bands") {
+        return ghostnote::app::pageBands(page, *metrics);
     };
 
     std::vector<std::size_t> all;

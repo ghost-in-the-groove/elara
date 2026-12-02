@@ -10,6 +10,7 @@
 #include <ghostnote/audio/wav_writer.hpp>
 #include <ghostnote/core/song.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -94,9 +95,13 @@ Song band(std::size_t measures, Dynamic dynamic) {
     return s;
 }
 
-// A folder of this test's own, emptied first.
+// A folder of this test's own, emptied first, in one of this process's gone
+// when the tests end (CONTRIBUTING, rule 5).
 std::filesystem::path folder(const char* name) {
-    auto path = std::filesystem::temp_directory_path() / "ghostnote-export-choices" / name;
+    static const std::filesystem::path in =
+        ghostnote::testing::temporaryPath("ghostnote-export-choices");
+    static const ghostnote::testing::RemovedAfter removed(in);
+    auto path = in / name;
     std::filesystem::remove_all(path);
     std::filesystem::create_directories(path);
     return path;
@@ -161,7 +166,7 @@ TEST_CASE("export choices: without the master's chain the mix is its tracks summ
             REQUIRE(limited[i] == summed[i]);
         } else {
             REQUIRE(std::abs(limited[i]) <= std::abs(summed[i]));
-            bent += std::abs(limited[i]) < std::abs(summed[i]) ? 1 : 0;
+            bent += std::abs(limited[i]) < std::abs(summed[i]) ? 1U : 0U;
         }
     }
     CHECK(bent > 0);

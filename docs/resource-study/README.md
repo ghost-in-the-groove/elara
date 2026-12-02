@@ -36,6 +36,11 @@ before 1.0".
   first frame, warm and cold, and as a person starts it. It is in
   [startup-and-footprint.md](startup-and-footprint.md) and in
   `docs/performance.md`.
+- **Painting at a high zoom on a dense screen**, on 2026-12-02: the large
+  song held and typed into at 100, 200 and 400 % on pixel ratios of 1, 1.5
+  and 2.25, before and after PAINT-1 and PAINT-2. It is in
+  [app-painting-and-idle.md](app-painting-and-idle.md) and in
+  `docs/performance.md`.
 
 ## What the measurement shows
 

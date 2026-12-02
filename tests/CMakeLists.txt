@@ -23,6 +23,7 @@ ghostnote_add_unit_tests(core
     core/test_fraction.cpp
     core/test_duration.cpp
     core/test_pitch.cpp
+    core/test_pitch_line.cpp
     core/test_tuning.cpp
     core/test_measure.cpp
     core/test_song.cpp
@@ -94,7 +95,7 @@ ghostnote_add_unit_tests(io
   SOURCES io/test_native_format.cpp io/test_musicxml.cpp io/test_musicxml_export.cpp
           io/test_musicxml_marks.cpp io/test_midi.cpp io/test_guitar_pro.cpp
           io/test_guitar_pro_binary.cpp io/test_guitar_pro_gpx.cpp io/test_open.cpp
-          io/test_text_tab.cpp
+          io/test_text_tab.cpp io/test_temporary_path.cpp
   LIBRARIES ghostnote::io miniz::miniz pugixml::pugixml)
 target_compile_definitions(ghostnote_io_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 # The MusicXML marks test walks the tables both directions share (musicxml_shared.hpp).
@@ -154,7 +155,7 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
-    app/test_layout_memories.cpp
+    app/test_layout_memories.cpp app/test_page_bands.cpp
     app/test_start_times.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
@@ -176,6 +177,8 @@ if(TARGET ghostnote)
     app/test_layout_settings.cpp
     app/test_layout_adjustments.cpp
     app/test_short_measures.cpp app/test_insert_mode.cpp app/test_fretting.cpp
+    app/test_accessible_controls.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/src/accessible_controls.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/score_document.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"

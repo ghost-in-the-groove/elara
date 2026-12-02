@@ -200,6 +200,7 @@ one that replaces them.
 | [0245](0245-strips-are-stacked-straight.md) | Strips are stacked straight, each from its own top | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
 | [0247](0247-what-the-welcome-pane-does-not-show-is-made-on-first-use.md) | What the welcome pane does not show is made on first use | Accepted |
+| [0248](0248-a-page-is-painted-in-bands-loaded-near-the-view.md) | A page is painted in bands, loaded near the view | Accepted |
 | [0250](0250-audio-exported-from-the-window-on-the-export-queue.md) | Audio exported from the window on the export queue | Accepted |
 | [0251](0251-audio-files-encoded-and-decoded-through-libsndfile.md) | Audio files encoded and decoded through libsndfile | Accepted |
 | [0252](0252-audio-export-one-click-for-the-song-the-rest-on-demand.md) | Audio export: one click for the song, the rest on demand | Accepted |
@@ -208,6 +209,7 @@ one that replaces them.
 | [0255](0255-tablature-pasted-into-the-app.md) | Tablature pasted into the app | Accepted |
 | [0256](0256-reading-options-for-text-tablature.md) | Reading options for text tablature | Accepted |
 | [0257](0257-a-midi-guitar-read-a-channel-a-string.md) | A MIDI guitar read a channel a string | Accepted |
+| [0258](0258-midi-export-a-channel-a-string.md) | MIDI export a channel a string | Accepted |
 
 ## Template
 
