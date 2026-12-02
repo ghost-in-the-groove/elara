@@ -602,7 +602,7 @@ TEST_CASE("MusicXML: pedal marks put the beats under them under the sustain peda
 }
 
 TEST_CASE("MusicXML: marks the model has no place for are reported", "[musicxml]") {
-    // ADR-0278: sforzandos and forte-pianos, a mute and an open string are
+    // ADR-0279: sforzandos and forte-pianos, a mute and an open string are
     // dropped with a warning each; the levels, the words a dashed line extends
     // and the bow stay, and comments among the marks are not marks.
     const ImportResult result = load("unread-marks.musicxml");

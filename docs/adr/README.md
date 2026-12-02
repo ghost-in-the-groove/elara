@@ -215,6 +215,7 @@ one that replaces them.
 | [0276](0276-guitar-pro-7-and-8-fermatas.md) | The fermatas of Guitar Pro 7 and 8 files | Accepted |
 | [0277](0277-what-guitar-pro-import-still-drops.md) | What Guitar Pro import still drops, and why | Accepted |
 | [0278](0278-musicxml-transposition-changes.md) | MusicXML transposition changes | Accepted |
+| [0279](0279-what-musicxml-import-still-drops.md) | What MusicXML import still drops, and why | Accepted |
 
 ## Template
 

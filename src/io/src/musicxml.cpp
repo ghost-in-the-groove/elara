@@ -1925,7 +1925,7 @@ private:
                 } else if (mark.type() == pugi::node_element && name != "dashes" &&
                            name != "bracket") {
                     // Dashes and brackets only draw how far the words before
-                    // them go (ADR-0278).
+                    // them go (ADR-0279).
                     warn("directions other than words, dynamics, tempos, hairpins, octave lines, "
                          "pedals, rehearsal marks and signs dropped",
                          index);
@@ -2427,7 +2427,7 @@ private:
     }
 
     /// The level a <dynamics> sets, if any. Its accents (sf, sfz, fp...) and
-    /// words have no place in the model and are reported (ADR-0278).
+    /// words have no place in the model and are reported (ADR-0279).
     std::optional<Dynamic> readDynamics(pugi::xml_node dynamics, std::size_t index) {
         std::optional<Dynamic> level;
         for (pugi::xml_node mark : dynamics.children()) {
