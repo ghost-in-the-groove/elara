@@ -34,7 +34,8 @@ ghostnote-cli [--json] find <FILE> [--notes N] [--technique T] [--section NAME] 
                        [--issues] [--measures FIRST LAST] [--tracks T...]
 ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
 ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
-ghostnote-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
+ghostnote-cli [--json] edit [--in FILE] [--out FILE] [--changes] <STEP>...   # undoable edits
+ghostnote-cli [--json] edit --help [SECTION]       # the steps by section, or one section's forms
 ghostnote-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
                                  # strings and frets that keep the hand from jumping
 ghostnote-cli [--json] font [--metadata FILE] [--glyph NAME | --glyphs]  # the notation font
@@ -276,6 +277,33 @@ validation issues and the undo/redo state:
 
 ```text
 ghostnote-cli --json edit "add-track electric-guitar" "append-measures 4" \n    "time 2 6/8" "note 0 0 6 3 4" "fill 0 0" undo redo save
+```
+
+`edit --help` names the sections of the steps (ADR-0232), each with what its
+steps do and their verbs: `song`, `measures`, `layout`, `notes`, `caret`,
+`techniques`, `history`, and `notation`, the measure `write` takes;
+`edit --help SECTION` prints a section's forms, one a line, and how its steps
+count, and a step's verb shows its section (`edit --help tempo-from`). With
+`--json`: `{"sections": [{"name", "about", "verbs"}]}` and `{"section",
+"about", "forms", "notes"}`.
+
+`--changes` replies with what the steps changed in place of the song:
+`{"changed": {"measures": [[1, 1], [3, 3]], "tracks": [], "song":
+["credits"]}, "issues": {"raised": [...], "cleared": [...]}`, then the caret,
+the input duration, the history and the reports below, as the whole reply
+ends. `measures` are spans of the song after whose header or staves differ;
+`measureCount` and `trackCount`, `[before, after]`, are there when they
+changed; `tracks` are those whose name, instrument, mix, mix changes, staves,
+clefs, tunings or capos changed, or that are new; `song` names the `credits`,
+`tempo`, `loops` and `layout` when they changed; the issues are validation's,
+raised in the song after and cleared from the one before. Without `--json`:
+
+```text
+changed: measures 1, 3; credits
+raised: voice-incomplete (track 0, staff 0, measure 3, voice 0): 1/2 short, rests 2
+cleared: voice-incomplete (track 0, staff 0, measure 1, voice 0): 3/4 short, rests 4 2
+caret: track 0, staff 0, measure 0, voice 0, beat 0, string 1; input 4
+undo: Edit song info (3 step(s)), redo: - (0 step(s)), modified
 ```
 
 Steps: `add-track <preset> [at]`, `remove-track <i>`, `rename-track <i> [name]`
