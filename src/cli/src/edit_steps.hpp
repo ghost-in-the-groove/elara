@@ -15,16 +15,36 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace ghostnote::cli {
 
 /// A step that is not well formed (as opposed to one the song rejects): the
 /// edit subcommand exits with 2 for it and with 1 for any other exception.
+/// It says how to put the step right (ADR-0230): the words allowed where it
+/// has another, and the step's forms.
 class StepSyntaxError : public std::invalid_argument {
 public:
-    using std::invalid_argument::invalid_argument;
+    explicit StepSyntaxError(const std::string& message, std::vector<std::string> valid = {},
+                             std::string hint = {})
+        : std::invalid_argument(message), valid_(std::move(valid)), hint_(std::move(hint)) {}
+
+    /// The words allowed where the step has another, or, where they are many
+    /// (the verbs), the nearest of them; empty when no word was wrong.
+    [[nodiscard]] const std::vector<std::string>& valid() const noexcept { return valid_; }
+
+    /// How the step is written: its forms as the help lists them, then what
+    /// else would put it right ("<notes> are open strings..."); runStep() puts
+    /// the forms first.
+    [[nodiscard]] const std::string& hint() const noexcept { return hint_; }
+    void setHint(std::string hint) { hint_ = std::move(hint); }
+
+private:
+    std::vector<std::string> valid_;
+    std::string hint_;
 };
 
 /// What a run of steps carries from one step to the next.
@@ -65,9 +85,14 @@ struct StepState {
 /// takes ("time <m> <N/D>"). A step whose verb no form starts with is unknown.
 [[nodiscard]] std::span<const std::string_view> stepForms() noexcept;
 
+/// Every verb runStep() knows, in the order of the declarations.
+[[nodiscard]] std::span<const std::string_view> stepVerbs() noexcept;
+
 /// Runs one step, its words separated by spaces ("repeat 1 end 3"), on `doc`,
 /// then brings the caret back into the song. Throws StepSyntaxError for a
-/// malformed step, and what the song's edits throw for one it rejects.
+/// malformed step, its hint the step's forms (or, for an unknown verb, where
+/// the steps are listed, its valid() the nearest verbs), and what the song's
+/// edits throw for one it rejects.
 void runStep(core::Document& doc, std::string_view text, StepState& state);
 
 } // namespace ghostnote::cli
