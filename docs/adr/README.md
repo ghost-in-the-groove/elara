@@ -212,6 +212,7 @@ one that replaces them.
 | [0260](0260-test-sources-found-by-name-warnings-from-targets.md) | Test sources are found by their names, our sources' warnings from their targets | Accepted |
 | [0261](0261-the-apps-command-line-read-in-one-module.md) | The app's command line is read in one module | Accepted |
 | [0275](0275-guitar-pro-6-to-8-whammy-bar.md) | The whammy bar of Guitar Pro 6 to 8 files | Accepted |
+| [0276](0276-guitar-pro-7-and-8-fermatas.md) | The fermatas of Guitar Pro 7 and 8 files | Accepted |
 | [0278](0278-musicxml-transposition-changes.md) | MusicXML transposition changes | Accepted |
 
 ## Template
