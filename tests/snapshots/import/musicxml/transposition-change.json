@@ -1,0 +1,148 @@
+{
+ "format": "musicxml",
+ "out": null,
+ "warnings": [
+  "Clarinet: notes after a transposition change written in the first transposition (2 times, first in measure 2)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Transposition Change"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {
+    "keySignature": "Bb major"
+   },
+   {
+    "keySignature": "Bb major"
+   },
+   {
+    "keySignature": "Bb major"
+   },
+   {
+    "keySignature": "Bb major"
+   }
+  ],
+  "tracks": [
+   {
+    "name": "Clarinet",
+    "instrument": {
+     "name": "Clarinet",
+     "kind": "pitched",
+     "midiProgram": 71,
+     "writtenOffset": -3
+    },
+    "staves": [
+     {
+      "clef": "treble",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "Eb5"
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F5"
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G5"
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A5"
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C5"
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D5"
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "Eb5"
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F5"
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "1",
+          "notes": [
+           {
+            "pitch": "Bb4"
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "1",
+          "notes": [
+           {
+            "pitch": "Bb4"
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 8,
+ "issues": []
+}
