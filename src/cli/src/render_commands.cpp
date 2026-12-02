@@ -926,9 +926,8 @@ void addRenderCommands(CLI::App& app, Context& context) {
                      "Staff space in mm (default: the song's, 1.75 unless set)")
         ->check(CLI::Range(0.5, 10.0));
     render->add_flag("--fit-staves", options->fitStaves,
-                     "Make the staff space smaller when the staves shown would not leave two "
-                     "systems a page, or a measure would not fit the page's width, as the app "
-                     "does");
+                     "Shrink the staff space, as the app does, to fit two systems a page and "
+                     "each measure in the page's width");
     render
         ->add_option("--margin", options->margin,
                      "Page margins in mm (default: the song's, 15 unless set)")
@@ -955,35 +954,31 @@ void addRenderCommands(CLI::App& app, Context& context) {
         ->expected(3);
     render
         ->add_option("--symbol-at", options->symbolAt,
-                     "Report the symbol drawn at PAGE X Y that is edited where it is drawn: a "
-                     "clef, a key or time signature, a tempo mark, a section, a chord symbol or "
-                     "a beat's text")
+                     "Report the symbol at PAGE X Y that is edited where it is drawn (a clef, "
+                     "key, time, tempo, section, chord or beat's text)")
         ->expected(3);
     render
         ->add_option("--note-at", options->noteAt,
-                     "Report the note a click at PAGE X Y puts on a standard staff: where it is "
-                     "written, its measure and beat, and the centre of its notehead")
+                     "Report the note a click at PAGE X Y puts on a standard staff: its place, "
+                     "measure, beat and notehead")
         ->expected(3);
     render->add_flag("--no-credits", options->noCredits,
                      "Leave out the title, credits and page numbers");
     render->add_flag("--issues", options->issues,
-                     "Report what the layout could not keep: noteheads, accidentals, fret "
-                     "numbers, syllables or chord names whose ink overlaps, and measures wider "
+                     "Report what the layout could not keep: ink that overlaps, measures wider "
                      "than the page");
     render->add_flag("--marks", options->marks,
-                     "Report where the layout is adjusted, as an editor marks it over the pages: "
-                     "room before a beat, a measure's spacing, a system or page break, a measure "
-                     "kept with the one before");
+                     "Report where the layout is adjusted (room, spacing, breaks, measures "
+                     "kept together), as an editor marks it");
     render->add_flag("--gaps", options->gaps,
-                     "Report where the short voices of the tracks shown leave a gap, as an "
-                     "editor marks it over the pages: from after the last beat to the end of "
-                     "the measure");
+                     "Report the gaps short voices leave after their last beat, as an editor "
+                     "marks them");
     render->add_option("--svg", options->svg,
                        "Also write SVG; with --layout page or strips and several pages or "
                        "strips, one file each (name-1.svg, ...)");
     render->add_option("--pdf", options->pdf,
-                       "Also write a PDF document of every page (or of the line), the glyphs "
-                       "drawn from the music font next to the metadata (Bravura.otf)");
+                       "Also write a PDF of every page (or of the line), in the music font next "
+                       "to the metadata (Bravura.otf)");
     render->add_option("--metadata", options->metadata,
                        "SMuFL metadata file (default: fonts/Bravura.json next to ghostnote-cli)");
     render->callback([&context, options] { context.exitCode = runRender(context.json, *options); });

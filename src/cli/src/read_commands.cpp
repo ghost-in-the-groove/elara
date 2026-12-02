@@ -31,6 +31,7 @@ struct RangeOptions {
     std::string file;
     std::vector<std::size_t> measures; // FIRST LAST
     std::vector<std::size_t> tracks;
+    PageOptions page;
 };
 
 struct FindOptions {
@@ -81,11 +82,17 @@ std::expected<ReadRange, Failure> rangeOf(const core::Song& song, const RangeOpt
     return range;
 }
 
-void addRangeOptions(CLI::App& command, RangeOptions& options) {
+void addRangeOptions(CLI::App& command, RangeOptions& options, std::string_view items) {
     command.add_option("file", options.file, "A .ghost file, or any file import reads")->required();
     command.add_option("--measures", options.measures, "The first and last measure, from 0")
         ->expected(2);
     command.add_option("--tracks", options.tracks, "The tracks, from 0 (default: every track)");
+    command.add_option("--max-bytes", options.page.maxBytes,
+                       std::format("The bytes the reply may take, {} to {} (default: {}); the "
+                                   "line more: says how many {} are left",
+                                   kLeastReplyBytes, kMostReplyBytes, kReplyBytes, items));
+    command.add_option("--from", options.page.from,
+                       std::format("The first of the {} to print, from 0, as more: says", items));
 }
 
 int runRead(bool json, const RangeOptions& options) {
@@ -99,7 +106,18 @@ int runRead(bool json, const RangeOptions& options) {
     }
     const std::vector<std::string> lines =
         song->measureCount() == 0 ? std::vector<std::string>{} : readLines(*song, *range);
-    if (json) {
+    if (const auto failure = pageFailure(options.page, lines.size(), "lines")) {
+        return usageError(*failure);
+    }
+    // The reply with the lines from..end, and how many more there are.
+    const auto reply = [&](const ReplyPage& page) {
+        if (!json) {
+            std::string text;
+            for (std::size_t i = page.from; i < page.end; ++i) {
+                (text += lines[i]) += '\n';
+            }
+            return page.more == 0 ? text : text + moreText(page, "lines");
+        }
         JsonWriter out;
         out.beginObject()
             .field("measures", song->measureCount())
@@ -107,16 +125,22 @@ int runRead(bool json, const RangeOptions& options) {
             .field("last", range->last)
             .key("lines")
             .beginArray();
-        for (const std::string& line : lines) {
-            out.value(line);
+        for (std::size_t i = page.from; i < page.end; ++i) {
+            out.value(lines[i]);
         }
-        out.endArray().endObject();
-        std::cout << out.text() << '\n';
-        return kExitOk;
-    }
+        out.endArray();
+        writeMore(out, page);
+        out.endObject();
+        return out.text() + '\n';
+    };
+    // The bytes of each line: with its end, or as a JSON string with a comma.
+    std::vector<std::size_t> sizes;
+    sizes.reserve(lines.size());
     for (const std::string& line : lines) {
-        std::cout << line << '\n';
+        sizes.push_back((json ? JsonWriter().value(line).text().size() : line.size()) + 1);
     }
+    const std::size_t fixed = reply(ReplyPage{}).size();
+    std::cout << reply(replyPage(sizes, options.page.from, options.page.maxBytes, fixed));
     return kExitOk;
 }
 
@@ -297,31 +321,36 @@ int runFind(bool json, const FindOptions& options) {
         range->last = std::min(range->last, section->last);
     }
 
-    JsonWriter out;
-    out.beginObject();
-    std::size_t count = 0;
-    std::vector<std::string> lines;
+    // The matches, each as the reply prints it (a line, or a JSON object),
+    // with the array of the JSON reply it goes in.
+    enum class Array : std::uint8_t { Sections, Beats, Issues };
+    struct Match {
+        Array array = Array::Sections;
+        std::string item;
+    };
+    std::vector<Match> matches;
     const bool listSections = options.sections || (!options.section.empty() && !notes &&
                                                    options.technique.empty() && !options.issues);
+    const bool listBeats = notes || !options.technique.empty();
     if (listSections) {
-        out.key("sections").beginArray();
         for (const Section& section : sections) {
             if (!options.section.empty() && section.name != options.section) {
                 continue;
             }
-            lines.push_back(std::format("section {} {}: measures {} to {}", section.first,
-                                        section.name, section.first, section.last));
-            out.beginObject()
-                .field("name", section.name)
-                .field("first", section.first)
-                .field("last", section.last)
-                .endObject();
-            ++count;
+            matches.push_back(
+                {.array = Array::Sections,
+                 .item = json ? JsonWriter()
+                                    .beginObject()
+                                    .field("name", section.name)
+                                    .field("first", section.first)
+                                    .field("last", section.last)
+                                    .endObject()
+                                    .text()
+                              : std::format("section {} {}: measures {} to {}", section.first,
+                                            section.name, section.first, section.last)});
         }
-        out.endArray();
     }
-    if (notes || !options.technique.empty()) {
-        out.key("beats").beginArray();
+    if (listBeats) {
         for (std::size_t m = range->first; m <= range->last && m < song->measureCount(); ++m) {
             for (const std::size_t t : range->tracks) {
                 const core::Track& track = song->track(t);
@@ -350,35 +379,42 @@ int runFind(bool json, const FindOptions& options) {
                             }
                             const std::string text = beatText(
                                 *song, StaffMeasure{.track = t, .staff = s, .measure = m}, v, b);
-                            lines.push_back(std::format("{}: {}", placeText(t, s, m, b, v), text));
-                            out.beginObject()
-                                .field("track", t)
-                                .field("staff", s)
-                                .field("measure", m)
-                                .field("voice", v + 1)
-                                .field("beat", b)
-                                .field("text", text)
-                                .endObject();
-                            ++count;
+                            matches.push_back(
+                                {.array = Array::Beats,
+                                 .item =
+                                     json ? JsonWriter()
+                                                .beginObject()
+                                                .field("track", t)
+                                                .field("staff", s)
+                                                .field("measure", m)
+                                                .field("voice", v + 1)
+                                                .field("beat", b)
+                                                .field("text", text)
+                                                .endObject()
+                                                .text()
+                                          : std::format("{}: {}", placeText(t, s, m, b, v), text)});
                         }
                     }
                 }
             }
         }
-        out.endArray();
     }
     if (options.issues) {
-        out.key("issues").beginArray();
         for (const core::Issue& issue : core::validate(*song)) {
             if (issue.measure < range->first || issue.measure > range->last ||
                 std::ranges::find(range->tracks, issue.track) == range->tracks.end()) {
                 continue;
             }
-            const std::string detail = issueDetail(*song, issue);
-            lines.push_back(std::format(
-                "{}: {}{}",
-                placeText(issue.track, issue.staff, issue.measure, issue.beat, issue.voice),
-                core::issueName(issue.kind), detail));
+            if (!json) {
+                matches.push_back(
+                    {.array = Array::Issues,
+                     .item = std::format("{}: {}{}",
+                                         placeText(issue.track, issue.staff, issue.measure,
+                                                   issue.beat, issue.voice),
+                                         core::issueName(issue.kind), issueDetail(*song, issue))});
+                continue;
+            }
+            JsonWriter out;
             out.beginObject()
                 .field("kind", core::issueName(issue.kind))
                 .field("track", issue.track)
@@ -392,19 +428,59 @@ int runFind(bool json, const FindOptions& options) {
                 out.field("note", *issue.note);
             }
             out.endObject();
-            ++count;
+            matches.push_back({.array = Array::Issues, .item = out.text()});
         }
-        out.endArray();
     }
-    out.field("count", count).endObject();
-    if (json) {
-        std::cout << out.text() << '\n';
-        return kExitOk;
+    if (const auto failure = pageFailure(options.range.page, matches.size(), "matches")) {
+        return usageError(*failure);
     }
-    for (const std::string& line : lines) {
-        std::cout << line << '\n';
+
+    // The reply with the matches from..end: the lines, how many matches in
+    // all and how many more after these; or the JSON arrays, the count and
+    // "more".
+    const auto reply = [&](const ReplyPage& page) {
+        if (!json) {
+            std::string text;
+            for (std::size_t i = page.from; i < page.end; ++i) {
+                (text += matches[i].item) += '\n';
+            }
+            text += matches.size() == 1 ? std::string("1 match\n")
+                                        : std::format("{} matches\n", matches.size());
+            return page.more == 0 ? text : text + moreText(page, "matches");
+        }
+        JsonWriter out;
+        out.beginObject();
+        const auto array = [&](Array which, std::string_view name) {
+            out.key(name).beginArray();
+            for (std::size_t i = page.from; i < page.end; ++i) {
+                if (matches[i].array == which) {
+                    out.raw(matches[i].item);
+                }
+            }
+            out.endArray();
+        };
+        if (listSections) {
+            array(Array::Sections, "sections");
+        }
+        if (listBeats) {
+            array(Array::Beats, "beats");
+        }
+        if (options.issues) {
+            array(Array::Issues, "issues");
+        }
+        out.field("count", matches.size());
+        writeMore(out, page);
+        out.endObject();
+        return out.text() + '\n';
+    };
+    std::vector<std::size_t> sizes;
+    sizes.reserve(matches.size());
+    for (const Match& match : matches) {
+        sizes.push_back(match.item.size() + 1); // a line's end, or a comma
     }
-    std::cout << (count == 1 ? std::string("1 match\n") : std::format("{} matches\n", count));
+    const std::size_t fixed = reply(ReplyPage{}).size();
+    std::cout << reply(
+        replyPage(sizes, options.range.page.from, options.range.page.maxBytes, fixed));
     return kExitOk;
 }
 
@@ -415,14 +491,14 @@ void addReadCommands(CLI::App& app, Context& context) {
     auto* readCommand = app.add_subcommand(
         "read", "Print measures in the compact notation (ADR-0231): one line per measure and "
                 "staff, each an edit step that writes it back");
-    addRangeOptions(*readCommand, *read);
+    addRangeOptions(*readCommand, *read, "lines");
     readCommand->callback([&context, read] { context.exitCode = runRead(context.json, *read); });
 
     auto find = std::make_shared<FindOptions>();
     auto* findCommand = app.add_subcommand(
         "find", "Print the beats with a note or a technique, the sections and the issues of a "
                 "song: the matches only, in the notation read prints");
-    addRangeOptions(*findCommand, find->range);
+    addRangeOptions(*findCommand, find->range, "matches");
     findCommand->add_option("--notes", find->notes,
                             "Beats with this note: a pitch (E4), a pitch in any octave (E), a "
                             "string and fret (6:3) or a drum's key (d38)");

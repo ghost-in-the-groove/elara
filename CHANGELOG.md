@@ -94,6 +94,8 @@ writes songs.
   `ghostnote-cli edit --help` lists the steps by section, and
   `edit --changes` replies with what the steps changed instead of the song.
   `ghostnote-cli app-commands` says which steps do each of the app's
-  commands, and which need the window.
+  commands, and which need the window. `read`, `find` and
+  `edit --changes` reply in pages of 4 KB that say how much more there is
+  and where it starts (`--from`); `--max-bytes` asks for up to 32 KB.
 - Installers for Windows (MSI) and Linux (AppImage), a disk image for macOS,
   and portable archives, with MuseScore General and a guitar SFZ instrument.

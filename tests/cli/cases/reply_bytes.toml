@@ -1,0 +1,77 @@
+# The replies an agent reads held to their bytes (ADR-0234): read, find and
+# edit --changes cut into pages of 4096 bytes unless more is asked for, the
+# pages followed by their cursor, and the help of edit, of its sections and of
+# the commands under 4096 bytes, at the figures of tests/cli/reply_bytes.json.
+[[case]]
+name = 'reply_bytes_held'
+script = 'reply_bytes.py {build} {out}'
+stdout = ['^read \(all pages\): \d+\n', '\nedit --help: \d+\n', '\n\d+ commands. help under 4096 bytes\n$']
+absent = 'FAIL'
+
+# A page of read: the lines that fit, then how many more and the cursor.
+[[case]]
+name = 'read_page'
+run = 'read {corpus}/gp/techniques.gp5 --max-bytes 512'
+stdout = ['^tuning 0 E2 A2 D3 G3 B3 E4 capo 2\n', '\nending 2 1\nmore: 5 lines, 232 bytes: --from 14\n$']
+
+[[case]]
+name = 'read_page_from'
+run = 'read {corpus}/gp/techniques.gp5 --max-bytes 512 --from 14'
+stdout = '^write 0 2 4\. f .*\nwrite 0 3 2 f [^\n]*\n$'
+absent = 'more:'
+
+[[case]]
+name = 'read_page_json'
+run = '--json read {corpus}/gp/band.gp --max-bytes 512'
+json = '{"measures":2,"first":0,"last":1,"more":{"count":5,"bytes":174,"from":10}}'
+
+# The whole of it when it fits: no more.
+[[case]]
+name = 'read_page_all'
+run = '--json read {corpus}/gp/band.gp --from 10'
+json = '{"lines":["write 0 1 2 4:1 3:3","write 1 1 4 F4+A4+C5[strum=up] Bb4 2 A4 | 1 F5","write 1.1 1 1 F2+C3","write 2 1 8 d42+d36 d42 d42+d38 d42 d42+d36 d42 d42+d38 d42","write 3 1 2 F5 r"]}'
+absent = '"more"'
+
+[[case]]
+name = 'read_page_past_the_end'
+run = '--json read {corpus}/gp/band.gp --from 99'
+exit = 2
+json = '{"error":{"message":"--from 99: the reply has 15 lines","hint":"--from counts the lines from 0, as the line more: says"}}'
+
+[[case]]
+name = 'read_page_too_large'
+run = '--json read {corpus}/gp/band.gp --max-bytes 100000'
+exit = 2
+json = '{"error":{"message":"--max-bytes 100000: a reply takes 512 to 32768 bytes","hint":"4096 when --max-bytes is not given"}}'
+
+# find: the matches of the page in their arrays, the count of them all.
+[[case]]
+name = 'find_page_json'
+run = '--json find {corpus}/gp/band.gp --notes d42 --max-bytes 512'
+json = '{"count":16,"more":{"count":11,"bytes":768,"from":5}}'
+
+[[case]]
+name = 'find_page_from'
+run = '--json find {corpus}/gp/band.gp --notes d42 --max-bytes 512 --from 7'
+json_has = '{"track":2,"staff":0,"measure":0,"voice":1,"beat":7,"text":"8 d42"}'
+stdout = '"count":16,"more":\{"count":\d+,"bytes":\d+,"from":\d+\}\}'
+
+[[case]]
+name = 'find_page_past_the_end'
+run = 'find {corpus}/gp/band.gp --notes d42 --from 16'
+exit = 2
+stderr = '^error: --from 16: the reply has 16 matches\n'
+
+# edit: --max-bytes cuts the issues of --changes alone.
+[[case]]
+name = 'edit_max_bytes_needs_changes'
+run = '--json edit --max-bytes 1000 "add-track piano"'
+exit = 2
+json = '{"error":{"message":"--max-bytes requires --changes"}}'
+
+# The list of commands gives each the first part of its description.
+[[case]]
+name = 'help_commands_short'
+run = '--help'
+stdout = ['\n  sequence      Play a song through the sequencer without sound\n', '\n  read          Print measures in the compact notation \(ADR-0231\)\n']
+absent = 'its notes and note events'
