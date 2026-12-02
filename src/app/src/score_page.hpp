@@ -2,6 +2,7 @@
 // One page of a score in the scene graph (ADR-0015).
 #pragma once
 
+#include "page_bands.hpp"
 #include "score_document.hpp"
 #include "score_painter.hpp"
 #include <QColor>
@@ -16,11 +17,12 @@
 
 namespace ghostnote::app {
 
-/// Shows page `index` of `document` as a texture. The page is painted on a
-/// worker thread at the item's size in device pixels; while the item is
-/// resized (zooming) the last texture is stretched and painted again once the
-/// size settles, so zooming stays smooth. A relayout that leaves the page as
-/// it was (an edit on another page) keeps the texture instead of painting it
+/// Shows page `index` of `document`, or one band of it (ADR-0248), as a
+/// texture. It is painted on a worker thread at the item's size in device
+/// pixels; while the item is resized (zooming) the last texture is stretched
+/// and painted again once the size settles, so zooming stays smooth. A
+/// relayout that leaves what it shows as it was (an edit on another page, or
+/// in another system of the page) keeps the texture instead of painting it
 /// again.
 class ScorePage : public QQuickItem {
     Q_OBJECT
@@ -28,6 +30,9 @@ class ScorePage : public QQuickItem {
     Q_PROPERTY(ghostnote::app::ScoreDocument* document READ document WRITE setDocument NOTIFY
                    documentChanged)
     Q_PROPERTY(int index READ index WRITE setIndex NOTIFY indexChanged)
+    /// Which of the page's bands it shows (ScoreDocument::bands()), from 0;
+    /// -1, the default, shows the whole page.
+    Q_PROPERTY(int band READ band WRITE setBand NOTIFY bandChanged)
     Q_PROPERTY(bool painted READ painted NOTIFY paintedChanged)
     /// What the page is painted in (ADR-0114): black on white unless set.
     Q_PROPERTY(QColor paper READ paper WRITE setPaper NOTIFY coloursChanged)
@@ -47,6 +52,8 @@ public:
     void setDocument(ScoreDocument* document);
     [[nodiscard]] int index() const { return index_; }
     void setIndex(int index);
+    [[nodiscard]] int band() const { return band_; }
+    void setBand(int band);
     /// Whether the page has been painted at least once.
     [[nodiscard]] bool painted() const { return painted_; }
     [[nodiscard]] QColor paper() const { return colours_.paper; }
@@ -56,19 +63,21 @@ public:
     [[nodiscard]] QColor staff() const { return colours_.staff; }
     void setStaff(const QColor& staff);
 
-    /// Pages painted since the program started (for `ghostnote --smoke-test`).
+    /// Pages and bands of pages painted since the program started (for
+    /// `ghostnote --smoke-test`).
     [[nodiscard]] static int paintCount();
-    /// Relayouts that left a page as it was, so that its texture was kept
-    /// instead of painted again (for `ghostnote --smoke-test`).
+    /// Relayouts that left a page or a band as it was, so that its texture was
+    /// kept instead of painted again (for `ghostnote --smoke-test`).
     [[nodiscard]] static int keptCount();
-    /// Pages being painted on a worker now: once none is, the next frame
-    /// shows every page as the last layout left it (for the checks that time
-    /// an edit to the frame showing it, scripts/usage.py).
+    /// Pages and bands being painted on a worker now: once none is, the next
+    /// frame shows every page as the last layout left it (for the checks that
+    /// time an edit to the frame showing it, scripts/usage.py).
     [[nodiscard]] static int paintingCount();
 
 signals:
     void documentChanged();
     void indexChanged();
+    void bandChanged();
     void paintedChanged();
     void coloursChanged();
 
@@ -76,19 +85,27 @@ protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData* data) override;
     void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
+    void componentComplete() override;
 
 private:
     void schedule();
     void repaint();
+    /// What it shows as the document has it now: its band, or the page.
+    [[nodiscard]] std::shared_ptr<const notation::DisplayList> shownList();
 
     QPointer<ScoreDocument> document_;
     int index_ = -1;
+    int band_ = -1;
     QTimer settle_;
     std::uint64_t ticket_ = 0;
     int painting_ = 0; ///< paints of this page still on a worker
-    /// The page last sent to the painter, and the scale and pixel ratio it was
-    /// painted at: what the texture shows, or soon will.
+    /// The page or band last sent to the painter, and the scale and pixel
+    /// ratio it was painted at: what the texture shows, or soon will.
     std::shared_ptr<const notation::DisplayList> shown_;
+    /// The cut its band is from, held while it shows one, so that the
+    /// document keeps the cuts of the pages shown and lets the others go
+    /// (ScoreDocument::bands()).
+    std::shared_ptr<const PageBands> cut_;
     double shownScale_ = 0.0;
     double shownRatio_ = 0.0;
     ScoreColours shownColours_;
