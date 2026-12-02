@@ -424,6 +424,7 @@ void Startup::queueSteps() {
         queueMeasurePopup();
         queueTrackRow();
         queueTuningFields();
+        queueReadingOptions();
         queueSymbols();
         queueLyricsPopup();
         queueEffectsPalette();
@@ -1653,6 +1654,64 @@ void Startup::queueMeasurePopup() {
     });
 }
 
+// Text tablature opened (ADR-0256): the reading options dialog shows what it
+// was read with, a beat of four columns chosen there reads it again as one
+// undo step ("Reading options"), and undo gives back the reading before. What
+// each option does to the song is checked in tests/io/test_text_tab.cpp and
+// tests/app/test_document_set.cpp.
+void Startup::queueReadingOptions() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && failure_.isEmpty()) {
+            failure_ = QStringLiteral("reading options: %1").arg(QLatin1StringView(what));
+        }
+    };
+    const auto columns = [this] {
+        return score_->readingOptions().value(QStringLiteral("beatColumns")).toInt();
+    };
+    steps_.emplace_back([this, check, columns] {
+        if (!score_->readable()) {
+            return false;
+        }
+        auto* dialog = made(QStringLiteral("readingOptionsDialog"));
+        check(dialog != nullptr, "there is no dialog");
+        if (dialog == nullptr) {
+            return false;
+        }
+        QMetaObject::invokeMethod(dialog, "open");
+        check(dialog->property("visible").toBool(), "it did not open");
+        check(columns() == 0, "the text was not read with its rhythm guessed");
+        QMetaObject::invokeMethod(dialog, "chooseBeatColumns", Q_ARG(int, 4));
+        return true;
+    });
+    steps_.emplace_back([this, check, columns] {
+        if (!score_->readable()) {
+            return false;
+        }
+        if (score_->busy() || !score_->canUndo()) {
+            again_ = true;
+            return false;
+        }
+        if (score_->undoName() != ScoreDocument::tr("Reading options") && failure_.isEmpty()) {
+            failure_ =
+                QStringLiteral("reading options: the undo step is \"%1\"").arg(score_->undoName());
+        }
+        check(columns() == 4, "the beat chosen did not take");
+        score_->undo();
+        return true;
+    });
+    steps_.emplace_back([this, check, columns] {
+        if (!score_->readable()) {
+            return false;
+        }
+        check(columns() == 0, "undo did not give back the reading before");
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("readingOptionsDialog"));
+        if (dialog != nullptr) {
+            QMetaObject::invokeMethod(dialog, "close");
+        }
+        return false;
+    });
+}
+
 // The song panel open on a track's tuning (`--tuning`, ADR-0046) shows it as
 // it changes: a capo a fret higher shows in its fields, and goes on undo. The
 // tunings themselves are the document's, checked in
@@ -1709,12 +1768,12 @@ void Startup::queueTuningFields() {
 void Startup::queueMadeOnFirstUse() {
     steps_.emplace_back([this] {
         static constexpr std::array kMadeOnFirstUse{
-            "songPane",         "pedalDialog",        "recoveryDialog", "layoutSettingsDialog",
-            "keysDialog",       "keyboardGuide",      "updatesDialog",  "measurePopup",
-            "symbolCard",       "chordPopup",         "textPopup",      "gripCard",
-            "mixPopup",         "lyricsPopup",        "detailsDialog",  "measureIssuesDialog",
-            "saveLoopDialog",   "layoutIssuesDialog", "unsavedDialog",  "aboutDialog",
-            "clearLayoutDialog"};
+            "songPane",          "pedalDialog",         "recoveryDialog", "layoutSettingsDialog",
+            "keysDialog",        "keyboardGuide",       "updatesDialog",  "measurePopup",
+            "symbolCard",        "chordPopup",          "textPopup",      "gripCard",
+            "mixPopup",          "lyricsPopup",         "detailsDialog",  "measureIssuesDialog",
+            "saveLoopDialog",    "layoutIssuesDialog",  "unsavedDialog",  "aboutDialog",
+            "clearLayoutDialog", "readingOptionsDialog"};
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {

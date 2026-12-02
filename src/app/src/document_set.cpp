@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "document_set.hpp"
 
+#include <QClipboard>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QQmlEngine>
 
 #include <algorithm>
@@ -47,6 +49,9 @@ QVariant DocumentSet::data(const QModelIndex& index, int role) const {
         // A song on its way has no title yet: its file's name stands for it.
         if (!document->song() && !entry.opening.isEmpty()) {
             return QFileInfo(entry.opening.toLocalFile()).completeBaseName();
+        }
+        if (!document->song() && entry.pasting) {
+            return tr("Pasted tablature");
         }
         const QString title = document->title();
         return title.isEmpty() ? tr("Untitled") : title;
@@ -136,6 +141,24 @@ void DocumentSet::newSong(const QString& presetId) {
     ScoreDocument* document = emptyOrNew();
     document->newSong(presetId);
     setCurrentIndex(indexOf(document));
+}
+
+void DocumentSet::pasteTablature() {
+    const QString text = QGuiApplication::clipboard()->text();
+    if (text.trimmed().isEmpty()) {
+        emit failed(tr("The clipboard holds no text."));
+        return;
+    }
+    openTablature(text);
+}
+
+void DocumentSet::openTablature(const QString& text) {
+    ScoreDocument* document = emptyOrNew();
+    const int index = indexOf(document);
+    entries_[static_cast<std::size_t>(index)].pasting = true;
+    document->openText(text);
+    rowChanged(document, {TitleRole, BusyRole});
+    setCurrentIndex(index);
 }
 
 QVariantList DocumentSet::recoverable() {
@@ -242,7 +265,7 @@ ScoreDocument* DocumentSet::add() {
     });
     const int row = count();
     beginInsertRows({}, row, row);
-    entries_.push_back(Entry{.document = document, .opening = {}});
+    entries_.push_back(Entry{.document = document, .opening = {}, .pasting = false});
     endInsertRows();
     emit countChanged();
     return document;
@@ -275,17 +298,19 @@ void DocumentSet::statusChanged(ScoreDocument* document) {
         return;
     }
     const QUrl opening = std::exchange(entry.opening, QUrl());
+    const bool pasting = std::exchange(entry.pasting, false);
     if (status != ScoreDocument::Status::Error) {
         rowChanged(document, {TitleRole, BusyRole});
         return;
     }
-    if (opening.isEmpty() || document->song()) {
+    if ((opening.isEmpty() && !pasting) || document->song()) {
         emit failed(document->errorMessage());
         return;
     }
-    // A file that did not open: its song goes again.
-    emit failed(
-        tr("%1: %2").arg(QFileInfo(opening.toLocalFile()).fileName(), document->errorMessage()));
+    // A file that did not open, or text without tablature: its song goes again.
+    emit failed(pasting ? tr("Pasted text: %1").arg(document->errorMessage())
+                        : tr("%1: %2").arg(QFileInfo(opening.toLocalFile()).fileName(),
+                                           document->errorMessage()));
     close(row);
 }
 

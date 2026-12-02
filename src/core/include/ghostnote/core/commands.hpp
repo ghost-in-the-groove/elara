@@ -341,6 +341,22 @@ private:
     LayoutSettings settings_;
 };
 
+/// Puts another song in the song's place, as reading text tablature again
+/// with other reading options does (ADR-0256): one undo step that holds the
+/// song it replaced. `name` says why, e.g. "Reading options".
+class ReplaceSong final : public Command {
+public:
+    ReplaceSong(Song song, std::string name) : held_(std::move(song)), name_(std::move(name)) {}
+    void apply(Song& song) override;
+    void revert(Song& song) override;
+    [[nodiscard]] std::string_view name() const noexcept override { return name_; }
+    [[nodiscard]] std::size_t heldBytes() const noexcept override;
+
+private:
+    Song held_; // the song not in place: the new one, then the one it replaced
+    std::string name_;
+};
+
 /// Several commands as one undo step, applied in order and reverted in reverse.
 /// If one fails, the ones already applied are reverted and the error propagates.
 class CommandGroup final : public Command {
