@@ -1004,7 +1004,7 @@ limits.
             rules between options in one place (candidate 9)
       - [x] The layout job run by `LayoutMemories`, its rules of reuse tested
             without the window (candidate 10)
-      - [ ] A text tab's reading options in a module of their own, a change
+      - [x] A text tab's reading options in a module of their own, a change
             made while a read runs no longer lost (candidate 11)
       - [ ] The CLI's song file declared and opened one way, its warnings
             kept (candidate 12)
