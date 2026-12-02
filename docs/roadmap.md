@@ -892,8 +892,10 @@ limits.
             written on the export queue as PDF is, under 1 ms left on the
             interface thread (UI-1, IO-1: 0.07 ms at most, from 100 to 389 ms
             on the large song; ADR-0238)
-      - [ ] The track list built once for an edit, not once more for every row
-            of the song panel, and the tuning presets parsed once (UI-2)
+      - [x] The track list built once for an edit, not once more for every row
+            of the song panel, and the tuning presets parsed once (UI-2: 23
+            builds an edit down to 1, the change signal 4.3 to 5.9 ms down to
+            0.65 to 0.93 ms on the large song)
       - [x] A muted or soloed-out track costs nothing while it stays silent: a
             note held when it comes back still heard, the offline render the
             same byte for byte (AUDIO-1); a track with no voice sounding

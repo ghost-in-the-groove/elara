@@ -1058,3 +1058,39 @@ TEST_CASE(
     CHECK_FALSE(score.tracks().front().toMap().value(QStringLiteral("solo")).toBool());
     CHECK(song.unchanged());
 }
+
+TEST_CASE("editing: the track list is built once for each state of the song, however many read "
+          "it") {
+    // The song panel's model, each of its rows, the sound menus and every
+    // property bound to tracks() read it after an edit: one edit builds it
+    // once, its undo once more, and reading it again builds nothing.
+    const char* source = GENERATE(from_range(kSongsToEdit));
+    INFO(source);
+    SongToEdit song(source);
+    ScoreDocument& score = song.score;
+    const auto volume = [&score] {
+        return score.tracks().front().toMap().value(QStringLiteral("volume")).toDouble();
+    };
+    const double opened = volume();
+    const int built = score.trackListBuilds();
+    const auto readByEveryRow = [&score] {
+        for (int row = 0; row < 21; ++row) {
+            CHECK_FALSE(score.tracks().isEmpty());
+        }
+    };
+    readByEveryRow();
+    CHECK(score.trackListBuilds() == built);
+
+    score.setTrackMix(0, 0.25, -0.5, false, false);
+    readByEveryRow();
+    CHECK(score.trackListBuilds() == built + 1);
+    CHECK(volume() == 0.25);
+
+    score.undo();
+    readByEveryRow();
+    CHECK(score.trackListBuilds() == built + 2);
+    CHECK(volume() == opened);
+    REQUIRE(song.laidOut());
+    CHECK(score.trackListBuilds() == built + 2);
+    CHECK(song.unchanged());
+}
