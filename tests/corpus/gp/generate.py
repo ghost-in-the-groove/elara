@@ -765,6 +765,27 @@ def harmonic_case() -> str:
         master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
 
 
+# ---- rasgueado.gp -----------------------------------------------------------------
+
+def rasgueado() -> str:
+    """A rasgueado, which the model has no place for (ADR-0277): a chord strummed
+    finger by finger, then the same chord plain."""
+    guitar = Track("Guitar", set_type="classicalGuitar", set_name="Nylon Guitar",
+                   program=24, transpose=(0, -1), staves=[{"tuning": GUITAR}])
+    chord = [(1, 3), (2, 2), (3, 0), (4, 1)]
+
+    def notes() -> list[Note]:
+        return [Note(string=s, fret=f, midi=GUITAR[s] + f) for s, f in chord]
+
+    bar = [[Beat("Half", notes(), props=[prop("Rasgueado", "<Rasgueado>ii_1</Rasgueado>")]),
+            Beat("Half", notes())]]
+    return score(
+        info={"Title": "Corpus Rasgueado", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "90 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]}])
+
+
 # ---- simile.gp --------------------------------------------------------------------
 
 def simile() -> str:
@@ -996,6 +1017,7 @@ FILES = {
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
+    "rasgueado.gp": lambda: gp_file(rasgueado()),
     "fermatas.gp": lambda: gp_file(fermatas()),
     "slurs.gp": lambda: gp_file(slurs()),
     "harmonic-case.gp": lambda: gp_file(harmonic_case()),
