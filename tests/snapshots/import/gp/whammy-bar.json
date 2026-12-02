@@ -1,0 +1,207 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Whammy Bar",
+   "artist": "Ghost in the Groove",
+   "copyright": "CC0 1.0",
+   "transcriber": "Ghostnote contributors"
+  },
+  "tempo": {
+   "bpm": 100
+  },
+  "measures": [
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.795
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ],
+          "effects": {
+           "whammyBar": [
+            [
+             0,
+             0
+            ],
+            [
+             50,
+             -200
+            ],
+            [
+             100,
+             0
+            ]
+           ]
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ],
+          "effects": {
+           "whammyBar": [
+            [
+             0,
+             0
+            ],
+            [
+             35,
+             -500
+            ],
+            [
+             100,
+             -1000
+            ]
+           ]
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ],
+          "effects": {
+           "whammyBar": [
+            [
+             0,
+             -200
+            ],
+            [
+             50,
+             -200
+            ],
+            [
+             100,
+             0
+            ]
+           ]
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ],
+          "effects": {
+           "whammyBar": [
+            [
+             0,
+             0
+            ],
+            [
+             30,
+             100
+            ],
+            [
+             60,
+             100
+            ],
+            [
+             100,
+             0
+            ]
+           ]
+          }
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "B3",
+            "string": 4,
+            "fret": 9,
+            "effects": {
+             "vibrato": "wide"
+            }
+           },
+           {
+            "pitch": "E4",
+            "string": 3,
+            "fret": 9,
+            "effects": {
+             "vibrato": "wide"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 2,
+            "fret": 10,
+            "effects": {
+             "vibrato": "wide"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 2,
+            "fret": 12
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 4.8,
+ "issues": []
+}
