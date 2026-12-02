@@ -57,6 +57,10 @@ struct WidthOverflow {
 [[nodiscard]] WidthOverflow widthOverflow(std::span<const DisplayList> pages,
                                           const PageLayoutOptions& options);
 
+/// The same for pages a layout shares (ADR-0244).
+[[nodiscard]] WidthOverflow widthOverflow(std::span<const std::shared_ptr<const DisplayList>> pages,
+                                          const PageLayoutOptions& options);
+
 /// The staff space, in millimetres, at which a system fits `paper` between
 /// margins of `margin` mm when it ran `overflow` staff spaces past the right
 /// margin of pages laid out with staff spaces `laidOut` mm apart (ADR-0176):
@@ -146,26 +150,39 @@ struct ViewOptions {
                                      const core::LayoutSettings& settings,
                                      const ViewOptions& view = {});
 
+/// What a view layout gives: like FittedPages, but the pages are shared with
+/// the layout, which keeps them for the next one (ADR-0244), so that a page an
+/// edit left alone comes back as the same page.
+struct ViewPages {
+    SharedPages pages;
+    double staffSpace = 0.0;   ///< mm the pages have
+    PageLayoutOptions options; ///< they were laid out with
+};
+
 /// Lays out the versions of a song in one view, each like layoutView(),
 /// through a PageLayoutCache, so that an edit lays out again only what it
-/// changed (ADR-0052). The staff space a measure wider than the page needed is
-/// kept while that measure is as it was, so that an edit elsewhere costs one
+/// changed (ADR-0052) and hands back the pages it left alone as they were
+/// (ADR-0244). The staff space a measure wider than the page needed is kept
+/// while that measure is as it was, so that an edit elsewhere costs one
 /// layout; an edit of that measure, other staves or another fit start again
 /// from the staves' staff space (ADR-0176). One call at a time.
 class ViewLayout {
 public:
     /// Throws like layoutView(); the next layout then starts again.
-    [[nodiscard]] FittedPages layout(std::shared_ptr<const core::Song> song,
-                                     std::span<const StaffSelection> staves,
-                                     const EngravingFont& font,
-                                     const core::LayoutSettings& settings,
-                                     const ViewOptions& view = {});
+    [[nodiscard]] ViewPages layout(std::shared_ptr<const core::Song> song,
+                                   std::span<const StaffSelection> staves,
+                                   const EngravingFont& font, const core::LayoutSettings& settings,
+                                   const ViewOptions& view = {});
 
     /// What the last layout of the cache reused.
     [[nodiscard]] PageLayoutCache::Reuse lastReuse() const { return cache_.lastReuse(); }
 
-    /// The bytes kept for the next layout, as PageLayoutCache::heldBytes() says.
-    [[nodiscard]] std::size_t heldBytes() const { return cache_.heldBytes(); }
+    /// The bytes kept for the next layout and those of `shown` besides, as
+    /// PageLayoutCache::heldBytes() says.
+    [[nodiscard]] std::size_t
+    heldBytes(std::span<const std::shared_ptr<const DisplayList>> shown = {}) const {
+        return cache_.heldBytes(shown);
+    }
 
 private:
     PageLayoutCache cache_;

@@ -196,6 +196,7 @@ one that replaces them.
 | [0240](0240-the-soundfonts-voices-counted-its-settings-kept.md) | The SoundFont's voices counted, its settings kept | Accepted |
 | [0242](0242-the-views-kept-laid-out-are-bounded-by-their-bytes.md) | The views kept laid out are bounded by their bytes | Accepted |
 | [0243](0243-one-entry-lays-out-a-view-on-pages-or-strips.md) | One entry lays out a view on pages or strips | Accepted |
+| [0244](0244-a-views-geometry-is-held-once-its-pages-shared.md) | A view's geometry is held once, its pages shared and told apart by address | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
 
 ## Template

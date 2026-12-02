@@ -917,6 +917,12 @@ limits.
               staff space as the view does (`layoutView()`, ADR-0243;
               `lock-breaks` laid out unfitted and now locks the systems the
               view shows)
+        - [x] The geometry held once and the pages an edit left alone handed
+              back as the same pages, told apart by address (LAYOUT-1,
+              LAYOUT-4; ADR-0244): the six views of every track keep 335.6
+              MB instead of 468.6, laying the 20 staves out again after a
+              one-note edit takes 1.4 ms instead of 4.5 to 4.8, and telling
+              their pages apart 10 to 17 µs instead of 2.1 to 2.4 ms
       - [x] Importing MusicXML frees each part's tree once the part is read,
             the 412 MiB recorded for the huge song taken again (IO-4: 413 to
             181 MiB, ADR-0239); `.mxl` export reserves what compact text needs
