@@ -729,8 +729,95 @@ def reported_losses() -> str:
         ])
 
 
+# ---- whammy-bar.gp, whammy-bar-v6.gpx ------------------------------------------------
+
+def whammy(origin: float, middle: float, destination: float,
+           offsets: tuple[float, float, float, float] = (0, 50, 50, 100)) -> str:
+    """A Guitar Pro 7-8 <Whammy>: values in hundredths of a tone (-100 a whole
+    tone down), offsets in percent of the beat; every attribute written."""
+    first, middle1, middle2, last = offsets
+    return (f'<Whammy originValue="{origin:.6f}" middleValue="{middle:.6f}" '
+            f'destinationValue="{destination:.6f}" originOffset="{first:.6f}" '
+            f'middleOffset1="{middle1:.6f}" middleOffset2="{middle2:.6f}" '
+            f'destinationOffset="{last:.6f}" />')
+
+
+def bar_vibrato(strength: str) -> str:
+    """Vibrato played with the whammy bar over a whole beat."""
+    return prop("VibratoWTremBar", f"<Strength>{strength}</Strength>")
+
+
+def whammy_bar() -> str:
+    """Guitar Pro 7-8 whammy bar (ADR-0060) as a beat's <Whammy>: a dip, a dive,
+    a pre-dive released and a raise held; then vibrato with the bar over a chord,
+    over a note that has a vibrato of its own, and a beat without."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def note(string: int, fret: int, **kwargs) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret, **kwargs)
+
+    bar1 = [[Beat("Quarter", [note(3, 7)], elements=[whammy(0, -100, 0)]),
+             Beat("Quarter", [note(3, 7)], elements=[whammy(0, -250, -500, (0, 35, 35, 100))]),
+             Beat("Quarter", [note(3, 7)], elements=[whammy(-100, -100, 0)]),
+             Beat("Quarter", [note(3, 7)], elements=[whammy(0, 50, 0, (0, 30, 60, 100))])]]
+    bar2 = [[Beat("Half", [note(2, 9), note(3, 9)], props=[bar_vibrato("Wide")]),
+             Beat("Quarter", [note(4, 10, elements=["<Vibrato>Wide</Vibrato>"])],
+                  props=[bar_vibrato("Slight")]),
+             Beat("Quarter", [note(4, 12)])]]
+    return score(
+        info={"Title": "Corpus Whammy Bar", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "100 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
+def whammy_bar_v6() -> bytes:
+    """Guitar Pro 6 whammy bar as a beat's properties, offsets left out where
+    Guitar Pro leaves them at their defaults: a dip with no offsets, a pre-dive
+    released with middle offsets but no middle value, and a dive and return
+    with every offset; a bend with a middle value and no offsets; vibrato with
+    the bar."""
+    guitar = Gp6Track("Guitar", program=29, channel=0, tuning=GUITAR)
+
+    def note(string: int, fret: int, **kwargs) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret, **kwargs)
+
+    def bar(**values: float) -> list[str]:
+        names = {"origin": "OriginValue", "middle": "MiddleValue",
+                 "destination": "DestinationValue", "origin_at": "OriginOffset",
+                 "middle1": "MiddleOffset1", "middle2": "MiddleOffset2",
+                 "destination_at": "DestinationOffset"}
+        return [prop("WhammyBar")] + [prop("WhammyBar" + names[key], f"<Float>{value}</Float>")
+                                      for key, value in values.items()]
+
+    bend = [prop("Bended"), prop("BendOriginValue", "<Float>0</Float>"),
+            prop("BendMiddleValue", "<Float>100</Float>"),
+            prop("BendDestinationValue", "<Float>50</Float>")]
+    bar1 = [[Beat("Quarter", [note(3, 7)], props=bar(origin=0, middle=-100, destination=0)),
+             Beat("Quarter", [note(3, 7)],
+                  props=bar(origin=-100, destination=0, middle1=25, middle2=25)),
+             Beat("Quarter", [note(3, 7)],
+                  props=bar(origin=-100, middle=-300, destination=0, middle1=25, middle2=51,
+                            destination_at=75)),
+             Beat("Quarter", [note(3, 7, props=bend)])]]
+    bar2 = [[Beat("Whole", [note(4, 10)], props=[bar_vibrato("Wide")])]]
+    gpif = score(
+        info={"Title": "Corpus Whammy Bar 6", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0"},
+        tempos=[(0, 0, "100", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)],
+        header="<GPRevision>0</GPRevision>")
+    misc = b'<?xml version="1.0" encoding="utf-8"?>\n<Misc></Misc>\n'
+    parts = bytes([0, 0, 0, 1, 0, 0, 0, 0])  # neutral part settings
+    return bcfz(bcfs([("misc.xml", misc), ("score.gpif", gpif.encode("utf-8")),
+                      ("PartConfiguration", parts)]))
+
+
 FILES = {
     "guitar-techniques.gp": lambda: gp_file(guitar_techniques()),
+    "whammy-bar.gp": lambda: gp_file(whammy_bar()),
+    "whammy-bar-v6.gpx": whammy_bar_v6,
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
