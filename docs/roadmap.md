@@ -908,11 +908,13 @@ limits.
             back as they are, so they are told apart by address (LAYOUT-1,
             LAYOUT-4); the continuous view's relayout recorded, then stacked
             straight into strips if it shows (LAYOUT-3)
-        - [ ] Before the strips change, one entry to lay out a view on pages
+        - [x] Before the strips change, one entry to lay out a view on pages
               or strips, shared by the app, the PDF export and `ghostnote-cli`, so
               LAYOUT-3 changes one place (`docs/architecture-review.md`,
               candidate 5); checked on the way: `edit lock-breaks` fitting the
-              staff space as the view does
+              staff space as the view does (`layoutView()`, ADR-0243;
+              `lock-breaks` laid out unfitted and now locks the systems the
+              view shows)
       - [ ] Importing MusicXML frees each part's tree once the part is read,
             the 412 MiB recorded for the huge song taken again (IO-4); `.mxl`
             export reserves what compact text needs (IO-2)

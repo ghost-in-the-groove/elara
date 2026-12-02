@@ -157,6 +157,39 @@ bool sameMeasure(const core::Song& before, const core::Song& now,
     });
 }
 
+// The paper and the page options of `settings` for `view`: one endless page
+// for strips and a scroll, as wide as asked.
+std::pair<PaperFit, PageLayoutOptions> viewPaper(const core::LayoutSettings& settings,
+                                                 const ViewOptions& view) {
+    PaperFit fit = paperFit(settings);
+    fit.fit = view.fit;
+    PageLayoutOptions rest = pageOptions(settings);
+    rest.firstMeasure = view.firstMeasure;
+    rest.measureCount = view.measureCount;
+    rest.measuresPerSystem = view.measuresPerSystem;
+    rest.credits = view.credits;
+    rest.threads = view.threads;
+    if (view.flow != Flow::Pages) {
+        rest.height = 0.0;
+        if (view.width > 0.0) {
+            fit.paper.width = view.width * settings.staffSpace;
+        }
+    }
+    return {fit, rest};
+}
+
+// `laidOut` as `view` flows: for strips, its one endless page cut into strips
+// as high as a page at the staff space laid out, or as asked.
+FittedPages flowed(FittedPages laidOut, const PaperFit& fit, const ViewOptions& view) {
+    if (view.flow == Flow::Strips) {
+        const double height = view.stripHeight > 0.0
+                                  ? view.stripHeight
+                                  : pageOptions(fit.paper, laidOut.staffSpace, fit.margin).height;
+        laidOut.pages = cutIntoStrips(laidOut.pages.front(), height);
+    }
+    return laidOut;
+}
+
 } // namespace
 
 PaperFit paperFit(const core::LayoutSettings& settings) {
@@ -175,9 +208,17 @@ FittedPages layoutFitted(const core::Song& song, std::span<const StaffSelection>
         fit, rest, staffSpaceOf(song, staves, fit), narrowedBy);
 }
 
+FittedPages layoutView(const core::Song& song, std::span<const StaffSelection> staves,
+                       const EngravingFont& font, const core::LayoutSettings& settings,
+                       const ViewOptions& view) {
+    const auto [fit, rest] = viewPaper(settings, view);
+    return flowed(layoutFitted(song, staves, font, fit, rest), fit, view);
+}
+
 FittedPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
                                std::span<const StaffSelection> staves, const EngravingFont& font,
-                               const PaperFit& fit, const PageLayoutOptions& rest) {
+                               const core::LayoutSettings& settings, const ViewOptions& view) {
+    const auto [fit, rest] = viewPaper(settings, view);
     // Until this layout is done nothing is kept: one that throws starts again.
     const std::shared_ptr<const core::Song> before = std::move(song_);
     song_.reset();
@@ -196,7 +237,7 @@ FittedPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
     staves_.assign(staves.begin(), staves.end());
     fit_ = fit;
     song_ = std::move(song);
-    return result;
+    return flowed(std::move(result), fit, view);
 }
 
 } // namespace ghostnote::notation
