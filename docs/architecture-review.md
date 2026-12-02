@@ -950,6 +950,24 @@ menus the smoke test closes come from the same list `--menu` accepts.
 **Decision.** Now (ADR-0261), with tests of every rule in
 `ghostnote_app_tests`.
 
+**Done (2026-12-02, ADR-0261).** `src/app/src/command_line.hpp` declares the
+options from one table and reads them into a `CommandLine` or the error to
+print; `main()` went from 568 lines to 178 and acts on `checking()`,
+`drivesWindow()` and `windowProperties()`. The smoke test's own checks are
+resolved once into `SmokeCheck`, which `Startup` switches on. 13 test cases in
+`tests/app/test_command_line.cpp` reach every rule and all 16 errors; the
+error texts the CTest cases expect are unchanged, and the help reads as
+before in both languages (lupdate found no new string). Now refused, where they were taken and
+left without a word: `--stop-after` or `--minimised` without a check;
+`--hold-still`, `--follow`, `--updates-from` or `--crash-after-recovery-copy`
+without `--smoke-test`, or with a file; two checks of the smoke test's own at
+once; `--crash-after-recovery-copy` without `--recovery-folder`.
+`--screenshot=shot.png` now renders on the GUI thread as `--screenshot
+shot.png` did. The smoke test closes the layout menu too (`--smoke-test --menu
+layout` passed before and passes now). The start is as fast: from the
+application made to the engine made, 43.6 ms before and 43.1 ms after (median
+of 15, `docs/performance.md`).
+
 ## 10. The layout job behind `LayoutMemories`
 
 **Strength:** Worth doing · **Dependencies:** in-process
