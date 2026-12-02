@@ -763,16 +763,15 @@ average, with peaks of 66 %.
 | held: private bytes, a person's cold start and the checks' | 134.6 MiB, 124.1 MiB |
 
 What the numbers point at next:
-- **Loading the window, two thirds to three quarters of the start**: START-1,
-  building less of the window before its first frame.
-- **The SoundFont a person's start reads while the window loads.** Cold, the
-  window took 94 ms longer to load than the checks' start's in this pass,
-  183 ms in a second pass, and no longer in three passes where the
-  SoundFont was in the cache. Opening it once the first song opens or plays
-  (START-2's second half) could gain part of that, and about 10 MiB until
-  then; the settings and the window's state, read at the same time, are not
-  separated from it.
-- **A cold start loses 115 to 145 ms before main**, loading the program and
+- **Loading the window, 63 % to 74 % of the start**: START-1, building less
+  of the window before its first frame.
+- **A person's cold start loads its window 94 ms more slowly than the
+  checks' start**, not yet explained: the SoundFont it restores is asked for
+  only at the end of the load and read 23 ms after it, so the settings it
+  reads and writes are what is left to look at. Opening the SoundFont later
+  (START-2's second half) would gain no time to the first frame on this
+  evidence, only about 10 MiB until a song is played.
+- **A cold start loses 114 to 145 ms before main**, loading the program and
   its libraries from a copy just written.
 
 ## Amp captures

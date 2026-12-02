@@ -26,8 +26,9 @@ depend on them.
    load the window, the window loaded, its first frame swapped, and the
    SoundFont the start restores read, stamped on its worker when it is ready
    rather than when the interface hears of it, which is only after the first
-   frame. Every run stamps all but the first frame, which is stamped under
-   `--hold`. `--hold` prints them as `start:` lines,
+   frame. Every run stamps the first four and the first SoundFont it
+   reads; the first frame is stamped under `--hold`. `--hold` prints them as
+   `start:` lines,
    in milliseconds from the process's creation, which the system tells on
    Windows, Linux (to its 10 ms clock tick) and macOS; elsewhere they count
    from main. The time before main is the loading of the program and its
@@ -52,8 +53,9 @@ depend on them.
 
 - START-5 has its split and START-2 its measured start; changes to the start,
   START-1 first, are judged against them.
-- A stamp costs every run a read of the clock, five times in all. The
-  lines are printed only under `--hold`.
+- A stamp costs a read of the clock: four in every run, one more for each
+  SoundFont opened and one for the first frame under `--hold`. The lines are
+  printed only under `--hold`.
 - The cold start is the first start of a freshly written copy. It cannot drop
   what the system keeps of its own libraries (the graphics stack's, for one),
   and what the system's malware scanner does with new files is part of it:

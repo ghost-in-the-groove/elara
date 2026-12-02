@@ -191,13 +191,15 @@ Milliseconds from the creation of the process:
 | the checks', cold | 133 | 178 | 205 | 705 | 793 | - |
 | the checks', warm (welcome pane held) | 19 | 48 | 57 | 438 | 516 | - |
 
-- **Loading the window is most of the start.** From the engine to the window loaded takes 380 to 594 ms: two thirds to three quarters of the time to the first frame. That is START-1's ground.
-- **A cold start costs about 115 to 145 ms before main** (133 and 164 ms against 19 and 20 ms warm), the program and its libraries loaded from a copy just written: reading them from disk and the system's scan of new files, which this measurement does not separate. **Cold, loading the window takes 120 to 140 ms longer** (500 against 380 ms for the checks' start, 594 against 455 ms for a person's).
+- **Loading the window is most of the start.** From the engine to the window loaded takes 380 to 594 ms: 63 % to 74 % of the time to the first frame. That is START-1's ground.
+- **A cold start costs about 114 to 145 ms before main** (133 and 164 ms against 19 and 20 ms warm), the program and its libraries loaded from a copy just written: reading them from disk and the system's scan of new files, which this measurement does not separate. **Cold, loading the window takes 120 to 140 ms longer** (500 against 380 ms for the checks' start, 594 against 455 ms for a person's).
 - **From main to the engine: 38 to 90 ms**, the application made in 29 to 48 of them.
 - **The first frame comes 78 to 88 ms after the window loads.**
-- **The sound of the last session is read while the window loads.** Its worker had read the SoundFont 14 ms after the window loaded warm and 23 ms after cold, before the first frame both times.
-- **A person's start loads its window more slowly than the checks' start.** Cold, in the same part of the pass, it took 94 ms longer from the engine to the window loaded (594 against 500 ms), and its first frame came 133 ms later (926 against 793 ms). The person's start also reads settings and restores the window's state, so this does not split the cost between them. It does point at the SoundFont read from disk at the same time:
-  - A second pass at 02:25 UTC, under heavier load (35 % on average, peaks of 100 %), gave 183 ms more from the engine to the window loaded.
-  - In three passes earlier that night, the build before this one gave a person's cold start the warm runs' settings. Its SoundFont was then the one the cache held, and the difference was 3, -56 and 4 ms.
+- **The sound of the last session is read between the window loaded and its first frame.** The window asks for it last as it completes, and the worker had read the SoundFont 14 ms after the window loaded warm and 23 ms after cold.
+- **A person's cold start loaded its window more slowly than the checks' start, and these stamps do not say why.** In the same part of the pass it took 94 ms longer from the engine to the window loaded (594 against 500 ms), and its first frame came 133 ms later (926 against 793 ms).
+  - It is not the SoundFont: that is asked for only at the end of the load.
+  - The person's start also reads and writes its settings, new for each cold run here, which the checks' start does not.
+  - A second pass at 02:25 UTC gave 183 ms more, but under heavier load (48 % on average, with stretches near 100 %), which the two scenarios did not share evenly.
+  - Three passes earlier that night, on the build before this one, gave a person's cold start the warm runs' settings instead of new ones, and the difference was 3, -56 and 4 ms.
 - **A person's start keeps about 10 MiB more.** Held, 133.1 MiB private warm and 134.6 MiB cold, against the checks' 123.8 and 124.1 MiB.
 - **These times move with the machine's load.** Over five passes that night, the warm person's first frame came between 593 and 1203 ms, and the checks' cold first frame between 726 and 929 ms. Compare only within one pass.

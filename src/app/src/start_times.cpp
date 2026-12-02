@@ -55,6 +55,10 @@ std::size_t indexOf(StartPoint point) noexcept {
     return static_cast<std::size_t>(point);
 }
 
+bool stamped(StartPoint point) noexcept {
+    return reached[indexOf(point)].load() != 0;
+}
+
 double milliseconds(Clock::rep ticks) {
     return std::chrono::duration<double, std::milli>(Clock::duration(ticks)).count();
 }
@@ -200,7 +204,11 @@ void reportStartTimes(QQuickWindow* window) {
                 return;
             }
             QObject::disconnect(*sound);
-            print({StartPoint::SoundRestored});
+            // Loading counts the SFZ instruments too: a start that restores
+            // only those reads no SoundFont, and has no moment to print.
+            if (stamped(StartPoint::SoundRestored)) {
+                print({StartPoint::SoundRestored});
+            }
         });
 }
 
