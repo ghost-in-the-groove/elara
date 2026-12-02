@@ -69,7 +69,8 @@ Qt Quick / QML user interface.
 | `qml/Theme.qml` | The theme, one object every QML file shares (`docs/interface.md`): the colours of the command bar, the surfaces, text, accent and states in the light and in the dark theme, a hue per track, the sizes of tools, icons and controls, the corner radii, the type sizes and the timings. The window sets its `dark` from the Material theme. |
 | `qml/Icons.qml` | The interface's icons, one family of line drawings on a 24 x 24 grid, each an SVG path that `Icon.qml` draws at one size and one width. |
 | `qml/Scroll.qml` | The scroll bar of the panels and the lists: slim, shown whenever there is more than fits. |
-| `qml/Logo.qml` | The Ghostnote logo, drawn as shapes (ADR-0226): two quarter rests, the eyes of the Ghost in the Groove ghost, between the parentheses of a ghost note, the app icon's drawing without its tile. `color` paints the eyes and the name, `bracketColor` the parentheses; `named: false` leaves out the name, which otherwise follows the mark in the text font. |
+| `qml/Logo.qml` | The Ghostnote logo, drawn as shapes (ADR-0227): two quarter rests, the eyes of the Ghost in the Groove ghost, between the engraved parentheses of a ghost note, the app icon's drawing without its tile. `color` paints the eyes and the name, `bracketColor` the parentheses, drawn thinner when they are light; `named: false` leaves out the name, which otherwise follows the mark with its letters drawn from the Fraunces typeface. |
+| `qml/PublisherLogo.qml` | The ghost of Ghost in the Groove, the publisher, in one `color`, its eyes the logo's two quarter rests cut out of it (ADR-0227); the About dialog shows it beside the copyright. |
 | `qml/Elevation.qml` | The shadow under what floats over the score (menus, popups, errors). |
 | `qml/IconButton.qml` | A square tool button with soft corners showing an icon (`Icon.qml`), with a tooltip that ends with its `keys` when it has some; checked, it shows in the accent; `nightBar` gives it the command bar's colours; the Tab key reaches it, and a click leaves the keyboard where it was. |
 | `qml/SignatureFields.qml` | Time signature, key signature and mode fields, shared by the song panel, the measure popup and the card of a symbol, which shows the one it is for (`showTime`, `showKey`). |
@@ -87,7 +88,7 @@ Qt Quick / QML user interface.
 | `qml/PedalDialog.qml` | Sound ▸ MIDI pedal…: the input (none, or one connected), and for each action the press that asks for it, Learn (press the pedal once) and Clear. |
 | `Info.plist.in` | The macOS bundle's Info.plist, with the reason the system shows when it asks for the microphone. |
 | `src/app_icon.hpp` | The app icon (ADR-0064): `renderIcon()` draws an SVG image at a size, `icoFile()` and `icnsFile()` pack images as the icon files of Windows and macOS. Built as the `ghostnote_app_icon` library, which the build tool and the tests link. |
-| `tools/icon_files.cpp` | `ghostnote-icon-files`: draws `icons/ghostnote.svg`, and `icons/ghostnote-16.svg` at 16 pixels (ADR-0226), at build time as the window's PNG images (built into the app under `:/icons`), `ghostnote.ico` (compiled into `ghostnote.exe` by `ghostnote.rc.in`) and `ghostnote.icns` (the macOS bundle's icon). |
+| `tools/icon_files.cpp` | `ghostnote-icon-files`: draws `icons/ghostnote.svg`, and `icons/ghostnote-small.svg` (the eyes alone) up to 24 pixels (ADR-0227), at build time as the window's PNG images (built into the app under `:/icons`), `ghostnote.ico` (compiled into `ghostnote.exe` by `ghostnote.rc.in`) and `ghostnote.icns` (the macOS bundle's icon). |
 | `ghostnote.desktop` | The Linux desktop entry, installed with the icon as `io.github.ghost_in_the_groove.Ghostnote`. |
 
 ## Translations (ADR-0030)

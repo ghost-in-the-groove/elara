@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- The Ghostnote app icon at 16 pixels: the two quarter-rest eyes alone,
-     drawn heavier, since the parentheses only add noise at that size. -->
+<!-- The Ghostnote app icon up to 24 pixels (ADR-0227): the two quarter-rest eyes
+     alone, drawn heavier, since the parentheses only blur at those sizes. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <rect width="256" height="256" rx="58" fill="#1e1940"/>
   <g transform="scale(2.56)">
