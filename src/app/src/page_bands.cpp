@@ -128,8 +128,8 @@ void moveUp(PolygonItem& item, double top) {
 struct Region {
     double top = 0.0;
     double bottom = 0.0;
-    Extent ink;
-    DisplayList list;
+    Extent ink{};
+    DisplayList list{};
 };
 
 // The stretches of `page`: one for each system, from kBandMargin above its
