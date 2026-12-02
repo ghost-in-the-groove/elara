@@ -1,0 +1,343 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "Electric Guitar: rhythm guessed from the spacing (6 times, first in measure 1)",
+  "no time signature written: 4/4 assumed"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Across the Bar"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {},
+   {},
+   {},
+   {},
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7,
+            "effects": {
+             "legatoFromPrevious": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5,
+            "effects": {
+             "legatoFromPrevious": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7,
+            "effects": {
+             "slideOut": "legato"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C#5",
+            "string": 1,
+            "fret": 9
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ],
+             "tiedFromPrevious": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7,
+            "effects": {
+             "legatoFromPrevious": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 1,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "B4",
+            "string": 1,
+            "fret": 7
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 12,
+ "issues": []
+}

@@ -3,6 +3,7 @@
 // column in one pass over the lines.
 #include <ghostnote/core/chord_name.hpp>
 #include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/lyrics.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/core/tempo.hpp>
 #include <ghostnote/io/text_tab.hpp>
@@ -34,6 +35,7 @@ constexpr std::size_t kMinStrings = 4;
 constexpr std::size_t kMaxStrings = 8;
 constexpr std::size_t kMaxTextBytes = std::size_t{64} << 20U;
 constexpr std::size_t kNone = static_cast<std::size_t>(-1);
+constexpr std::size_t kBarColumn = kNone - 1; // a column of a bar line, in eventsOf
 
 bool isDigit(char c) noexcept {
     return c >= '0' && c <= '9';
@@ -491,13 +493,47 @@ struct Span {
 // A note read from a string line, before the rhythm puts it on a beat.
 struct Event {
     std::size_t column = 0;
-    std::size_t width = 1; // columns its fret takes, with an opening bracket
+    std::size_t width = 1;   // columns its fret takes, with an opening bracket
+    std::size_t segment = 0; // the measure of the block it is in
     int string = 1;
     int fret = 0;
     core::NoteEffects effects{};
     bool tap = false;
-    enum class Bend : std::uint8_t { None, Bend, BendRelease } bend = Bend::None;
+    enum class Bend : std::uint8_t {
+        None,
+        Bend,
+        BendRelease,
+        PreBend,
+        PreBendRelease
+    } bend = Bend::None;
     int bendTarget = -1;
+    bool bendGuessed = false; // no higher fret after the bend: a full step
+};
+
+// What is written over and under a run of staves: a rhythm line, palm mutes
+// and let ring, chord names, how many times to play, and lines of words that
+// may be lyrics.
+struct Annotations {
+    std::vector<Token> rhythm{};
+    std::vector<Token> chords{};
+    std::vector<Span> spans{};
+    std::vector<Token> times{};
+    std::vector<std::string_view> words{};
+};
+
+// The staves a run of lines is read as, one after the other: the tracks they
+// went to (each staff of a run is another part sounding with the first), and
+// the measure the first one starts at.
+struct Run {
+    std::vector<std::size_t> tracks{};
+    std::size_t start = 0;
+};
+
+// A beat with notes, and the column of its first note.
+struct NoteBeat {
+    std::size_t measure = 0;
+    std::size_t beat = 0;
+    std::size_t column = 0;
 };
 
 // The marks a bar line carries.
@@ -535,10 +571,15 @@ public:
 private:
     void splitLines(std::string_view text);
     void readProse(std::string_view line);
-    void readBlock(std::size_t first, std::size_t count);
-    TrackData& trackFor(const std::vector<StringLine>& strings, std::size_t first);
-    std::vector<Event> eventsOf(std::size_t string, std::size_t from, std::size_t to,
-                                TrackData& track, std::size_t measure);
+    void readRun(std::size_t first, std::size_t count);
+    std::vector<std::size_t> partsOf(std::size_t first, std::size_t count) const;
+    Annotations annotationsOf(std::size_t first, std::size_t end) const;
+    void readBlock(std::size_t first, std::size_t count, const Annotations& notes, Run& run);
+    TrackData& trackFor(const std::vector<StringLine>& strings, std::size_t first, Run& run);
+    std::vector<Event> eventsOf(std::size_t string, std::span<const std::size_t> segmentOf,
+                                std::vector<std::uint8_t>& unknown);
+    void sing(TrackData& track, std::span<const std::string_view> words,
+              std::span<const NoteBeat> beats, std::size_t measure);
     char at(std::size_t string, std::size_t column) const;
 
     std::vector<std::string_view> lines_;
@@ -553,6 +594,7 @@ private:
     std::optional<double> tempo_{};
     std::optional<core::TimeSignature> time_{};
     bool timeWritten_ = false;
+    bool timeAssumed_ = false; // a measure read before any time signature
     std::optional<std::vector<Letter>> writtenTuning_{};
     int capo_ = 0;
     detail::Warnings warnings_;
@@ -610,7 +652,10 @@ char Reader::at(std::size_t string, std::size_t column) const {
     return index < music.size() ? music[index] : ' ';
 }
 
-TrackData& Reader::trackFor(const std::vector<StringLine>& strings, std::size_t first) {
+// The track of a staff: the first with its tuning that no staff of the same
+// run went to, or a new one. A staff beside another in a run starts where that
+// one does; any other new track starts at the first measure, said.
+TrackData& Reader::trackFor(const std::vector<StringLine>& strings, std::size_t first, Run& run) {
     std::optional<core::Tuning> tuning;
     std::vector<Letter> letters;
     for (const StringLine& line : strings) {
@@ -632,9 +677,10 @@ TrackData& Reader::trackFor(const std::vector<StringLine>& strings, std::size_t 
         tuning = standardTuning(strings.size());
         assumed = true;
     }
-    for (TrackData& track : tracks_) {
-        if (track.tuning == *tuning) {
-            return track;
+    for (std::size_t t = 0; t < tracks_.size(); ++t) {
+        if (tracks_[t].tuning == *tuning && std::ranges::find(run.tracks, t) == run.tracks.end()) {
+            run.tracks.push_back(t);
+            return tracks_[t];
         }
     }
     const core::InstrumentPreset& preset = presetFor(strings.size());
@@ -656,17 +702,28 @@ TrackData& Reader::trackFor(const std::vector<StringLine>& strings, std::size_t 
     if (assumed) {
         warnings_.add(name, "no tuning written: standard tuning assumed");
     }
-    if (!tracks_.empty()) {
+    if (!tracks_.empty() && run.tracks.empty()) {
         warnings_.add(name, std::format("staves with another tuning read as another track, from "
                                         "measure 1 (line {})",
                                         first + 1));
     }
+    run.tracks.push_back(tracks_.size());
     tracks_.push_back(std::move(track));
     return tracks_.back();
 }
 
-std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::size_t to,
-                                    TrackData& track, std::size_t measure) {
+// The notes of one string of the block, read in one pass over its columns.
+// `segmentOf` gives each column's measure, kBarColumn for a bar line's and
+// kNone for columns outside every measure (not read). A technique written
+// against a bar line carries over it: "5h|7", "7/|9", "5|h7", and "7b|9",
+// whose target after the bar line is the bent note held into the measure.
+// `unknown` marks the measures with marks not understood.
+std::vector<Event> Reader::eventsOf(std::size_t string, std::span<const std::size_t> segmentOf,
+                                    std::vector<std::uint8_t>& unknown) {
+    const std::size_t end = origin_ + segmentOf.size();
+    const auto segmentAt = [&](std::size_t column) {
+        return column >= origin_ && column < end ? segmentOf[column - origin_] : kNone;
+    };
     std::vector<Event> events;
     std::size_t last = kNone;     // the string's last note in `events`
     std::size_t chainEnd = kNone; // the column after it and its techniques
@@ -677,7 +734,6 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
     char slide = '/';
     enum class Bracket : std::uint8_t { None, Natural, Artificial, Ghost } bracket = Bracket::None;
     std::size_t bracketColumn = kNone;
-    std::size_t unknown = 0;
 
     const auto settle = [&] {
         if (await == Await::Slide && last != kNone) {
@@ -691,17 +747,34 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
         return last != kNone && column == chainEnd;
     };
 
-    for (std::size_t c = from; c < to; ++c) {
+    for (std::size_t c = origin_; c < end; ++c) {
+        const std::size_t segment = segmentOf[c - origin_];
+        if (segment == kNone) {
+            settle();
+            continue;
+        }
         const char ch = at(string, c);
+        if (segment == kBarColumn) {
+            if ((ch == '|' || ch == ':' || ch == '*') && adjacent(c)) {
+                chainEnd = c + 1;
+            } else {
+                settle();
+            }
+            continue;
+        }
+        // The next column, when it is in the same measure.
+        const auto next = [&] {
+            return segmentAt(c + 1) == segment ? at(string, c + 1) : ' ';
+        };
         if (isDigit(ch) || ch == 'x' || ch == 'X') {
             int value = 0;
             std::size_t length = 1;
             const bool dead = !isDigit(ch);
             if (!dead) {
                 value = ch - '0';
-                const char next = c + 1 < to ? at(string, c + 1) : ' ';
-                if (isDigit(next) && value * 10 + (next - '0') <= core::Tuning::kMaxFret) {
-                    value = value * 10 + (next - '0');
+                const char second = next();
+                if (isDigit(second) && value * 10 + (second - '0') <= core::Tuning::kMaxFret) {
+                    value = value * 10 + (second - '0');
                     length = 2;
                 }
             }
@@ -709,6 +782,18 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
                 adjacent(c)) {
                 if (await == Await::BendTarget) {
                     events[last].bendTarget = value;
+                    if (events[last].segment != segment) {
+                        Event held{.column = c,
+                                   .width = length,
+                                   .segment = segment,
+                                   .string = events[last].string,
+                                   .fret = events[last].fret,
+                                   .bend = Event::Bend::PreBend,
+                                   .bendTarget = value};
+                        held.effects.tiedFromPrevious = true;
+                        events.push_back(held);
+                        last = events.size() - 1;
+                    }
                 }
                 chainEnd = c + length;
                 await = Await::None;
@@ -717,6 +802,7 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
             }
             Event event{.column =
                             bracket != Bracket::None && bracketColumn + 1 == c ? bracketColumn : c,
+                        .segment = segment,
                         .string = static_cast<int>(string) + 1,
                         .fret = value,
                         .tap = tapNext};
@@ -756,25 +842,36 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
                 legato = true;
                 chainEnd = c + 1;
             } else {
-                ++unknown;
+                unknown[segment] = 1;
             }
             break;
         case 'b':
             if (adjacent(c)) {
-                events[last].bend = Event::Bend::Bend;
+                Event& event = events[last];
+                // "(7)b9": the fret in brackets is bent before it is struck.
+                if (event.effects.ghost && at(string, c - 1) == ')') {
+                    event.effects.ghost = false;
+                    event.bend = Event::Bend::PreBend;
+                } else {
+                    event.bend = Event::Bend::Bend;
+                }
                 await = Await::BendTarget;
                 chainEnd = c + 1;
             } else {
-                ++unknown;
+                unknown[segment] = 1;
             }
             break;
         case 'r':
             if (adjacent(c) && events[last].bend != Event::Bend::None) {
-                events[last].bend = Event::Bend::BendRelease;
+                Event& event = events[last];
+                event.bend =
+                    event.bend == Event::Bend::PreBend || event.bend == Event::Bend::PreBendRelease
+                        ? Event::Bend::PreBendRelease
+                        : Event::Bend::BendRelease;
                 await = Await::ReleaseTarget;
                 chainEnd = c + 1;
             } else {
-                ++unknown;
+                unknown[segment] = 1;
             }
             break;
         case '/':
@@ -784,10 +881,10 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
                 await = Await::Slide;
                 slide = ch == 's' ? '\\' : ch;
                 chainEnd = c + 1;
-            } else if (c + 1 < to && isDigit(at(string, c + 1))) {
+            } else if (isDigit(next())) {
                 slideIn = ch == '\\' ? core::SlideIn::FromAbove : core::SlideIn::FromBelow;
             } else {
-                ++unknown;
+                unknown[segment] = 1;
             }
             break;
         case '~':
@@ -798,13 +895,13 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
             }
             break;
         case 't':
-            if (c + 1 < to && isDigit(at(string, c + 1))) {
+            if (isDigit(next())) {
                 tapNext = true;
             } else if (adjacent(c)) {
                 events[last].tap = true;
                 chainEnd = c + 1;
             } else {
-                ++unknown;
+                unknown[segment] = 1;
             }
             break;
         case '<':
@@ -835,38 +932,101 @@ std::vector<Event> Reader::eventsOf(std::size_t string, std::size_t from, std::s
             break;
         default:
             settle();
-            ++unknown;
+            unknown[segment] = 1;
             break;
         }
     }
     settle();
-    if (unknown > 0) {
-        warnings_.add(track.name, "marks not understood ignored", measure);
-    }
     for (Event& event : events) {
         if (event.bend == Event::Bend::None) {
             continue;
         }
         int cents = (event.bendTarget - event.fret) * 100;
         if (event.bendTarget < 0 || cents <= 0) {
-            warnings_.add(track.name, "bend without a higher fret after it: a full step assumed",
-                          measure);
+            event.bendGuessed = true;
             cents = 200;
         }
         cents = std::min(cents, core::BendCurve::kMaxCents);
-        event.effects.bend = event.bend == Event::Bend::Bend ? core::BendCurve::bend(cents)
-                                                             : core::BendCurve::bendRelease(cents);
+        switch (event.bend) {
+        case Event::Bend::Bend:
+            event.effects.bend = core::BendCurve::bend(cents);
+            break;
+        case Event::Bend::BendRelease:
+            event.effects.bend = core::BendCurve::bendRelease(cents);
+            break;
+        case Event::Bend::PreBend:
+            event.effects.bend = core::BendCurve::preBend(cents);
+            break;
+        case Event::Bend::PreBendRelease:
+            event.effects.bend = core::BendCurve::preBendRelease(cents);
+            break;
+        case Event::Bend::None:
+            break;
+        }
     }
     return events;
 }
 
 // Where the notes of a measure fall: the slots of a grid, from the spacing of
 // their columns. `columns` are the onsets in order, the measure spans [from, to).
+// On a grid of triplets (a third of a plain value) every three slots from the
+// start are a group: what lies inside one is a triplet, what spans whole
+// groups a plain value.
 struct Placement {
     core::Fraction grid{};
     std::vector<std::int64_t> slots{};
     std::int64_t count = 0; // slots in the measure
+    bool triplets = false;
 };
+
+// The durations of slots [from, to) of a placement.
+std::vector<core::Duration> spanOf(const Placement& placement, std::int64_t from, std::int64_t to) {
+    if (!placement.triplets) {
+        return durationsOf(placement.grid * core::Fraction(to - from));
+    }
+    std::vector<core::Duration> durations;
+    while (from < to) {
+        const std::int64_t group = (from / 3 + 1) * 3; // where the group of `from` ends
+        if (from % 3 == 0 && to >= group) {
+            const std::int64_t whole = (to - from) / 3 * 3;
+            for (const core::Duration duration :
+                 durationsOf(placement.grid * core::Fraction(whole))) {
+                durations.push_back(duration);
+            }
+            from += whole;
+            continue;
+        }
+        const std::int64_t until = std::min(to, group);
+        // A triplet is written as the value half as long again as it sounds.
+        const core::Fraction written =
+            placement.grid * core::Fraction(until - from) * core::Fraction(3, 2);
+        core::NoteValue value = core::NoteValue::Eighth;
+        for (int v = static_cast<int>(core::NoteValue::Whole);
+             v <= static_cast<int>(core::NoteValue::HundredTwentyEighth); ++v) {
+            if (core::Duration(static_cast<core::NoteValue>(v)).length() == written) {
+                value = static_cast<core::NoteValue>(v);
+            }
+        }
+        durations.emplace_back(value, 0, core::Tuplet(3, 2));
+        from = until;
+    }
+    return durations;
+}
+
+// Whether every note of a placement on triplets lies inside a group or over
+// whole groups (rests are split as they fall).
+bool fitsTriplets(const Placement& placement) {
+    for (std::size_t k = 0; k < placement.slots.size(); ++k) {
+        const std::int64_t from = placement.slots[k];
+        const std::int64_t to =
+            k + 1 < placement.slots.size() ? placement.slots[k + 1] : placement.count;
+        const bool whole = from % 3 == 0 && to % 3 == 0;
+        if (!whole && from / 3 != (to - 1) / 3) {
+            return false;
+        }
+    }
+    return true;
+}
 
 // The fallback: each column the same time, the coarsest grid that puts every
 // note within a column of where it is written, or the finest.
@@ -982,6 +1142,27 @@ Placement placeBySpacing(const std::vector<std::size_t>& columns, std::size_t fr
     }
     const std::int64_t total =
         rest + inner + std::max<std::int64_t>(1, std::lround(static_cast<double>(trail) / perUnit));
+    // Triplets: when no plain grid has as many slots as there are units and a
+    // grid of triplets has, the notes go on that one if they fit its groups.
+    if (std::ranges::none_of(grids,
+                             [&](const core::Fraction& grid) { return slotsOf(grid) == total; })) {
+        for (const std::int64_t denominator : {6, 12, 24, 48}) {
+            const core::Fraction count = length / core::Fraction(1, denominator);
+            if (count.denominator() != 1 || count.numerator() != total || total % 3 != 0) {
+                continue;
+            }
+            Placement placement{.grid = core::Fraction(1, denominator),
+                                .slots = {rest},
+                                .count = total,
+                                .triplets = true};
+            for (const std::int64_t u : units) {
+                placement.slots.push_back(placement.slots.back() + u);
+            }
+            if (fitsTriplets(placement)) {
+                return placement;
+            }
+        }
+    }
     std::optional<core::Fraction> chosen;
     for (const core::Fraction& grid : grids) {
         const std::int64_t count = slotsOf(grid);
@@ -1002,7 +1183,132 @@ Placement placeBySpacing(const std::vector<std::size_t>& columns, std::size_t fr
     return placement;
 }
 
-void Reader::readBlock(std::size_t first, std::size_t count) {
+// A letter of a word: ASCII letters, and any byte of a UTF-8 sequence.
+bool wordLetter(char c) noexcept {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           static_cast<unsigned char>(c) >= 0x80;
+}
+
+// Whether a line's words may be sung: no digits, no label ending in ":", a
+// word of two letters or more, letters at least half the marks, and not only
+// chord names. "x2" is how many times to play, not a word.
+bool wordsToSing(std::span<const Token> tokens) {
+    std::size_t letters = 0;
+    std::size_t others = 0;
+    bool word = false;
+    bool chords = true;
+    for (const Token& token : tokens) {
+        if (timesOf(token.text)) {
+            continue;
+        }
+        if (token.text.back() == ':') {
+            return false;
+        }
+        chords = chords && chordName(token.text);
+        std::size_t run = 0;
+        for (const char c : token.text) {
+            if (isDigit(c)) {
+                return false;
+            }
+            if (wordLetter(c)) {
+                ++letters;
+                ++run;
+                word = word || run >= 2;
+            } else {
+                ++others;
+                run = 0;
+            }
+        }
+    }
+    return word && !chords && letters >= others;
+}
+
+// What is written over a run of staves (up to three lines, up to a blank or
+// another staff) and under it (likewise): see Annotations.
+Annotations Reader::annotationsOf(std::size_t first, std::size_t end) const {
+    Annotations notes;
+    const auto annotate = [&notes](std::string_view line, bool above) {
+        const std::vector<Token> tokens = tokensOf(line);
+        if (tokens.empty()) {
+            return;
+        }
+        const bool rhythmLine =
+            std::ranges::all_of(tokens,
+                                [](const Token& t) { return rhythmLetter(t.text).has_value(); }) &&
+            std::ranges::any_of(tokens, [](const Token& t) { return t.text != "E"; });
+        if (rhythmLine) {
+            notes.rhythm = tokens;
+            return;
+        }
+        if (above &&
+            std::ranges::all_of(tokens, [](const Token& t) { return chordName(t.text); })) {
+            notes.chords = tokens;
+            return;
+        }
+        const std::string text = lowercase(line);
+        const std::size_t spans = notes.spans.size();
+        for (const std::string_view mark : {"p.m.", "pm", "let ring", "l.r."}) {
+            for (std::size_t at = text.find(mark); at != std::string::npos;
+                 at = text.find(mark, at + mark.size())) {
+                const auto letter = [&text](std::size_t i) {
+                    return i < text.size() && text[i] >= 'a' && text[i] <= 'z';
+                };
+                if ((at > 0 && letter(at - 1)) || letter(at + mark.size())) {
+                    continue; // "bpm", "pmd": a word, not the mark
+                }
+                Span span{.first = at, .last = at + mark.size() - 1};
+                span.letRing = mark.front() == 'l';
+                for (std::size_t i = at + mark.size(); i < text.size(); ++i) {
+                    if (text[i] == '-' || text[i] == '.' || text[i] == '_' || text[i] == '|' ||
+                        text[i] == '=') {
+                        span.last = i;
+                    } else if (text[i] != ' ' || (i + 1 < text.size() && text[i + 1] == ' ')) {
+                        break;
+                    }
+                }
+                notes.spans.push_back(span);
+            }
+        }
+        for (const Token& token : tokens) {
+            if (timesOf(token.text)) {
+                notes.times.push_back(token);
+            }
+        }
+        if (!above && notes.spans.size() == spans && wordsToSing(tokens)) {
+            notes.words.push_back(line);
+        }
+    };
+    for (std::size_t i = first, n = 0; i-- > 0 && n < 3; ++n) {
+        if (blank(lines_[i]) || stringLine(lines_[i])) {
+            break;
+        }
+        annotate(lines_[i], true);
+    }
+    for (std::size_t i = end; i < lines_.size() && i < end + 3; ++i) {
+        if (blank(lines_[i]) || stringLine(lines_[i])) {
+            break;
+        }
+        annotate(lines_[i], false);
+    }
+    return notes;
+}
+
+// The time signature a measure's rhythm letters fill: x/4, else x/8 or x/16.
+std::optional<core::TimeSignature> meterOf(const core::Fraction& length) {
+    if (length <= core::Fraction(0)) {
+        return std::nullopt;
+    }
+    for (const std::int64_t denominator : {4, 8, 16}) {
+        const core::Fraction beats = length * core::Fraction(denominator);
+        if (beats.denominator() == 1 && beats.numerator() <= core::TimeSignature::kMaxNumerator) {
+            return core::TimeSignature(static_cast<int>(beats.numerator()),
+                                       static_cast<int>(denominator));
+        }
+    }
+    return std::nullopt;
+}
+
+void Reader::readBlock(std::size_t first, std::size_t count, const Annotations& notes, Run& run) {
     strings_.clear();
     music_.clear();
     std::size_t body = 0;
@@ -1019,7 +1325,13 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
         music_.push_back(lines_[first + s].substr(line.body, line.end - line.body));
         end = std::max(end, body + music_.back().size());
     }
-    TrackData& track = trackFor(strings_, first);
+    const bool top = run.tracks.empty();
+    TrackData& track = trackFor(strings_, first, run);
+    if (top) {
+        run.start = track.measures.size();
+    } else if (track.measures.size() < run.start) {
+        track.measures.resize(run.start); // measure rests until the staff beside it starts
+    }
     const std::string_view who = track.name;
 
     // What each column holds, counted once over the strings.
@@ -1106,69 +1418,26 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
         }
     }
 
-    // What is written over the staff (and a line under it): a rhythm line,
-    // palm mutes and let ring, chord names, how many times to play.
-    std::vector<Token> rhythm;
-    std::vector<Token> chords;
-    std::vector<Span> spans;
-    std::vector<Token> times;
-    const auto annotate = [&](std::string_view line, bool above) {
-        const std::vector<Token> tokens = tokensOf(line);
-        if (tokens.empty()) {
-            return;
-        }
-        const bool rhythmLine =
-            std::ranges::all_of(tokens,
-                                [](const Token& t) { return rhythmLetter(t.text).has_value(); }) &&
-            std::ranges::any_of(tokens, [](const Token& t) { return t.text != "E"; });
-        if (rhythmLine) {
-            rhythm = tokens;
-            return;
-        }
-        if (above &&
-            std::ranges::all_of(tokens, [](const Token& t) { return chordName(t.text); })) {
-            chords = tokens;
-            return;
-        }
-        const std::string text = lowercase(line);
-        for (const std::string_view mark : {"p.m.", "pm", "let ring", "l.r."}) {
-            for (std::size_t at = text.find(mark); at != std::string::npos;
-                 at = text.find(mark, at + mark.size())) {
-                const auto letter = [&text](std::size_t i) {
-                    return i < text.size() && text[i] >= 'a' && text[i] <= 'z';
-                };
-                if ((at > 0 && letter(at - 1)) || letter(at + mark.size())) {
-                    continue; // "bpm", "pmd": a word, not the mark
-                }
-                Span span{.first = at, .last = at + mark.size() - 1};
-                span.letRing = mark.front() == 'l';
-                for (std::size_t i = at + mark.size(); i < text.size(); ++i) {
-                    if (text[i] == '-' || text[i] == '.' || text[i] == '_' || text[i] == '|' ||
-                        text[i] == '=') {
-                        span.last = i;
-                    } else if (text[i] != ' ' || (i + 1 < text.size() && text[i + 1] == ' ')) {
-                        break;
-                    }
-                }
-                spans.push_back(span);
-            }
-        }
-        for (const Token& token : tokens) {
-            if (timesOf(token.text)) {
-                times.push_back(token);
-            }
-        }
-    };
-    for (std::size_t i = first, n = 0; i-- > 0 && n < 3; ++n) {
-        if (blank(lines_[i]) || stringLine(lines_[i])) {
-            break;
-        }
-        annotate(lines_[i], true);
+    // Each column's measure, or a bar line's, or neither; then the notes of
+    // every string, read once across the whole staff.
+    std::vector<std::size_t> segmentOf(end - body, kNone);
+    for (const BarLine& bar : bars) {
+        std::fill(segmentOf.begin() + static_cast<std::ptrdiff_t>(bar.first - body),
+                  segmentOf.begin() + static_cast<std::ptrdiff_t>(bar.last + 1 - body), kBarColumn);
     }
-    if (first + count < lines_.size() && !blank(lines_[first + count]) &&
-        !stringLine(lines_[first + count])) {
-        annotate(lines_[first + count], false);
+    for (std::size_t k = 0; k < segments.size(); ++k) {
+        std::fill(segmentOf.begin() + static_cast<std::ptrdiff_t>(segments[k].from - body),
+                  segmentOf.begin() + static_cast<std::ptrdiff_t>(segments[k].to - body), k);
     }
+    std::vector<std::vector<Event>> eventsByString;
+    std::vector<std::vector<std::uint8_t>> unknownByString;
+    for (std::size_t s = 0; s < strings_.size(); ++s) {
+        unknownByString.emplace_back(segments.size(), std::uint8_t{0});
+        eventsByString.push_back(eventsOf(s, segmentOf, unknownByString.back()));
+    }
+    std::vector<std::size_t> cursors(strings_.size(), 0);
+
+    std::vector<Token> times = notes.times;
     for (std::size_t s = 0; s < strings_.size(); ++s) {
         const std::string_view line = lines_[first + s];
         const std::string_view tail = line.substr(strings_[s].end);
@@ -1180,17 +1449,42 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
         }
     }
 
-    const core::TimeSignature time = time_.value_or(core::TimeSignature{});
-    const core::Fraction length = time.measureLength();
     const std::size_t firstMeasure = track.measures.size();
+    std::vector<NoteBeat> noteBeats;
 
-    for (const Segment& segment : segments) {
+    for (std::size_t k = 0; k < segments.size(); ++k) {
+        const Segment& segment = segments[k];
         const std::size_t m = track.measures.size();
         if (headers_.size() <= m) {
             headers_.resize(m + 1);
         }
+
+        // The rhythm letters over the measure; with no time signature
+        // written, the meter they fill is the measure's.
+        std::vector<Token> letters;
+        core::Fraction filled;
+        for (const Token& token : notes.rhythm) {
+            if (token.column >= segment.from && token.column < segment.to) {
+                letters.push_back(token);
+                filled = filled + rhythmLetter(token.text)->length();
+            }
+        }
+        bool meterFromLetters = false;
+        if (!timeWritten_ && !letters.empty()) {
+            if (const auto meter = meterOf(filled)) {
+                if (time_ != meter) {
+                    warnings_.add({}, "no time signature written: taken from the rhythm line", m);
+                }
+                time_ = meter;
+                meterFromLetters = true;
+            }
+        }
+        timeAssumed_ = timeAssumed_ || !time_;
+        const core::TimeSignature time = time_.value_or(core::TimeSignature{});
+        const core::Fraction length = time.measureLength();
+
         HeaderMarks& header = headers_[m];
-        if (!header.time || m == firstMeasure) {
+        if (!header.time || m == firstMeasure || meterFromLetters) {
             header.time = time;
         }
         if (segment.barBefore != kNone && bars[segment.barBefore].repeatStart) {
@@ -1214,12 +1508,22 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
         // The notes of every string, then the beats they start together.
         std::vector<Event> events;
         for (std::size_t s = 0; s < strings_.size(); ++s) {
-            std::vector<Event> found = eventsOf(s, segment.from, segment.to, track, m);
-            events.insert(events.end(), found.begin(), found.end());
+            if (unknownByString[s][k] != 0) {
+                warnings_.add(who, "marks not understood ignored", m);
+            }
+            const std::vector<Event>& found = eventsByString[s];
+            std::size_t& cursor = cursors[s];
+            for (; cursor < found.size() && found[cursor].segment == k; ++cursor) {
+                if (found[cursor].bendGuessed) {
+                    warnings_.add(who, "bend without a higher fret after it: a full step assumed",
+                                  m);
+                }
+                events.push_back(found[cursor]);
+            }
         }
         std::ranges::stable_sort(events, {}, &Event::column);
         for (Event& event : events) {
-            for (const Span& span : spans) {
+            for (const Span& span : notes.spans) {
                 if (event.column >= span.first && event.column <= span.last) {
                     if (span.letRing) {
                         event.effects.letRing = true;
@@ -1257,19 +1561,11 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
             std::size_t column = kNone;
         };
         std::vector<Planned> planned;
-        std::vector<Token> letters;
-        for (const Token& token : rhythm) {
-            if (token.column >= segment.from && token.column < segment.to) {
-                letters.push_back(token);
-            }
-        }
         if (!letters.empty()) {
-            core::Fraction sum;
             for (const Token& letter : letters) {
                 planned.push_back(Planned{*rhythmLetter(letter.text), {}, letter.column});
-                sum = sum + planned.back().duration.length();
             }
-            if (sum == length) {
+            if (filled == length) {
                 for (const Cluster& cluster : clusters) {
                     std::size_t beat = 0;
                     for (std::size_t l = 0; l < letters.size(); ++l) {
@@ -1313,21 +1609,19 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
                 warnings_.add(who, "rhythm guessed from the spacing", m);
             }
             if (placement.slots.front() > 0) {
-                for (const core::Duration rest :
-                     durationsOf(placement.grid * core::Fraction(placement.slots.front()))) {
+                for (const core::Duration rest : spanOf(placement, 0, placement.slots.front())) {
                     planned.push_back(Planned{rest});
                 }
             }
-            for (std::size_t k = 0; k < clusters.size(); ++k) {
+            for (std::size_t c = 0; c < clusters.size(); ++c) {
                 const std::int64_t endSlot =
-                    k + 1 < clusters.size() ? placement.slots[k + 1] : placement.count;
-                const auto parts =
-                    durationsOf(placement.grid * core::Fraction(endSlot - placement.slots[k]));
+                    c + 1 < clusters.size() ? placement.slots[c + 1] : placement.count;
+                const auto parts = spanOf(placement, placement.slots[c], endSlot);
                 for (std::size_t p = 0; p < parts.size(); ++p) {
                     planned.push_back(Planned{parts[p]});
                     if (p == 0) {
-                        planned.back().events = clusters[k].events;
-                        planned.back().column = clusters[k].column;
+                        planned.back().events = clusters[c].events;
+                        planned.back().column = clusters[c].column;
                     }
                 }
             }
@@ -1353,11 +1647,18 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
             std::ranges::sort(beat.notes, {}, [](const core::Note& note) {
                 return note.position ? note.position->string : 0;
             });
+            const bool sung =
+                plan.column != kNone && std::ranges::any_of(beat.notes, [](const core::Note& n) {
+                    return !n.effects.tiedFromPrevious;
+                });
+            if (sung) {
+                noteBeats.push_back(NoteBeat{m, voice.beats.size(), plan.column});
+            }
             voice.beats.push_back(std::move(beat));
         }
 
         // Chord names over the measure go on the beat under them.
-        for (const Token& chord : chords) {
+        for (const Token& chord : notes.chords) {
             if (chord.column + 1 < segment.from || chord.column >= segment.to) {
                 continue;
             }
@@ -1407,6 +1708,197 @@ void Reader::readBlock(std::size_t first, std::size_t count) {
                           m);
         }
     }
+
+    if (!notes.words.empty() && !noteBeats.empty()) {
+        sing(track, notes.words, noteBeats, firstMeasure);
+    }
+}
+
+// Lines of words under a staff that start no further left than its first note
+// are verses, one per line: each syllable on the last beat with notes that
+// starts at or before it, and never on or before the syllable before it (so
+// "lit-tle" written as one word takes two notes). A hyphen parts the syllables
+// of a word and joins them, an underscore after one holds it, [words] in
+// brackets are comments.
+void Reader::sing(TrackData& track, std::span<const std::string_view> words,
+                  std::span<const NoteBeat> beats, std::size_t measure) {
+    struct Sung {
+        std::size_t column = 0;
+        core::Syllable syllable{};
+    };
+    std::size_t verse = 0;
+    std::size_t dropped = 0;
+    for (const std::string_view line : words) {
+        const std::vector<Token> tokens = tokensOf(line);
+        if (tokens.empty() || tokens.front().column + 1 < beats.front().column ||
+            verse >= core::kMaxVerses) {
+            continue;
+        }
+        std::vector<Sung> sung;
+        for (const Token& token : tokens) {
+            const std::string_view text = token.text;
+            if (timesOf(text) || text.front() == '[' || text.back() == ']') {
+                continue;
+            }
+            for (std::size_t at = 0;;) {
+                const std::size_t dash = text.find('-', at);
+                std::string_view part = text.substr(
+                    at, dash == std::string_view::npos ? std::string_view::npos : dash - at);
+                bool extend = false;
+                while (!part.empty() && part.back() == '_') {
+                    part.remove_suffix(1);
+                    extend = true;
+                }
+                if (!part.empty()) {
+                    sung.push_back(Sung{token.column + at,
+                                        core::Syllable{.text = std::string(part),
+                                                       .hyphen = dash != std::string_view::npos,
+                                                       .extend = extend}});
+                } else if (!sung.empty()) {
+                    // "-lo", "__": the syllable before goes on, or is held.
+                    sung.back().syllable.hyphen =
+                        sung.back().syllable.hyphen || dash != std::string_view::npos;
+                    sung.back().syllable.extend = sung.back().syllable.extend || extend;
+                }
+                if (dash == std::string_view::npos) {
+                    break;
+                }
+                at = dash + 1;
+            }
+        }
+        std::size_t free = 0;  // the first beat this verse has not sung on
+        std::size_t under = 0; // the last beat at or before the syllable
+        for (const Sung& syllable : sung) {
+            while (under + 1 < beats.size() && beats[under + 1].column <= syllable.column + 1) {
+                ++under;
+            }
+            const std::size_t target =
+                beats[under].column <= syllable.column + 1 ? std::max(under, free) : free;
+            if (target >= beats.size()) {
+                ++dropped;
+                continue;
+            }
+            const NoteBeat& at = beats[target];
+            core::Beat& beat = track.measures[at.measure].voices.front().beats[at.beat];
+            std::vector<core::Syllable> verses =
+                beat.lyrics ? *beat.lyrics : std::vector<core::Syllable>{};
+            if (verses.size() <= verse) {
+                verses.resize(verse + 1);
+            }
+            verses[verse] = syllable.syllable;
+            beat.lyrics = core::SharedOptional<std::vector<core::Syllable>>(std::move(verses));
+            free = target + 1;
+        }
+        ++verse;
+    }
+    if (verse > 0) {
+        warnings_.add(track.name, "words under the staff read as lyrics", measure);
+    }
+    if (dropped > 0) {
+        warnings_.add(track.name, "syllables with no note above them dropped", measure);
+    }
+}
+
+// The pitch classes of the open strings of the tunings tabs are written in,
+// from the lowest string, to tell where the staves of a run part.
+bool knownTuning(std::span<const int> classes) {
+    static const std::vector<std::vector<int>> kKnown = [] {
+        std::vector<std::vector<int>> known;
+        for (const std::string_view name : core::Tuning::presetNames()) {
+            const core::Tuning tuning = *core::Tuning::preset(name);
+            std::vector<int> open;
+            for (int string = tuning.stringCount(); string >= 1; --string) {
+                open.push_back(tuning.openString(string).midiNumber() % 12);
+            }
+            known.push_back(std::move(open));
+        }
+        return known;
+    }();
+    return std::ranges::any_of(
+        kKnown, [&](const std::vector<int>& open) { return std::ranges::equal(open, classes); });
+}
+
+// How a run of more lines than a staff has parts into staves of four to eight
+// lines: the sizes whose letters spell known tunings, else six lines (a
+// guitar) and four (a bass) before the others, and a shorter staff after a
+// longer one when that is all that decides.
+std::vector<std::size_t> Reader::partsOf(std::size_t first, std::size_t count) const {
+    // The pitch class of each line's letter, -1 without one.
+    std::vector<int> labels;
+    for (std::size_t i = first; i < first + count; ++i) {
+        const auto label = stringLine(lines_[i])->label;
+        constexpr std::array<int, 7> kSemitones{0, 2, 4, 5, 7, 9, 11};
+        labels.push_back(
+            label ? (kSemitones.at(static_cast<std::size_t>(label->step)) + label->alter + 12) % 12
+                  : -1);
+    }
+    std::vector<int> classes;
+    const auto score = [&labels, &classes](std::size_t from, std::size_t to) {
+        const std::size_t size = to - from;
+        int points = size == 6 ? 2 : (size == 4 ? 1 : 0);
+        classes.clear();
+        for (std::size_t i = to; i-- > from && labels[i] >= 0;) {
+            classes.push_back(labels[i]);
+        }
+        if (classes.size() == size && knownTuning(classes)) {
+            points += 4;
+        }
+        return points;
+    };
+    // best[i]: the best score of the first i lines (-1: they cannot be parted).
+    std::vector<int> best(count + 1, -1);
+    std::vector<std::size_t> size(count + 1, 0);
+    best[0] = 0;
+    for (std::size_t i = kMinStrings; i <= count; ++i) {
+        for (std::size_t n = kMinStrings; n <= kMaxStrings && n <= i; ++n) {
+            if (best[i - n] < 0) {
+                continue;
+            }
+            const int points = best[i - n] + score(i - n, i);
+            if (points > best[i]) {
+                best[i] = points;
+                size[i] = n;
+            }
+        }
+    }
+    std::vector<std::size_t> parts;
+    for (std::size_t i = count; i > 0 && size[i] > 0; i -= size[i]) {
+        parts.push_back(size[i]);
+    }
+    std::ranges::reverse(parts);
+    return parts;
+}
+
+// A run of string lines: one staff, or several written with no blank line
+// between (a guitar over a bass), each a part sounding with the first. The
+// first gets what is written over and under the run, the others its rhythm
+// line.
+void Reader::readRun(std::size_t first, std::size_t count) {
+    const Annotations notes = annotationsOf(first, first + count);
+    Run run;
+    if (count <= kMaxStrings) {
+        readBlock(first, count, notes, run);
+        return;
+    }
+    const std::vector<std::size_t> parts = partsOf(first, count);
+    std::string sizes;
+    for (std::size_t p = 0; p < parts.size(); ++p) {
+        sizes +=
+            std::format("{}{}", p == 0 ? "" : (p + 1 == parts.size() ? " and " : ", "), parts[p]);
+    }
+    const Annotations rhythm{.rhythm = notes.rhythm};
+    std::size_t line = first;
+    for (const std::size_t part : parts) {
+        readBlock(line, part, line == first ? notes : rhythm, run);
+        if (line == first) {
+            warnings_.add({},
+                          std::format("{} lines with no blank line between read as staves of {} "
+                                      "lines",
+                                      count, sizes),
+                          run.start);
+        }
+        line += part;
+    }
 }
 
 std::expected<ImportResult, FormatError> Reader::read() {
@@ -1422,8 +1914,8 @@ std::expected<ImportResult, FormatError> Reader::read() {
         while (i + count < lines_.size() && stringLine(lines_[i + count])) {
             ++count;
         }
-        if (count >= kMinStrings && count <= kMaxStrings) {
-            readBlock(i, count);
+        if (count >= kMinStrings) {
+            readRun(i, count);
             ++staves;
         } else if (count >= 2) {
             warnings_.add({},
@@ -1454,7 +1946,7 @@ std::expected<ImportResult, FormatError> Reader::read() {
         header.repeatTimes = static_cast<std::uint8_t>(marks.repeatTimes);
         header.doubleBar = marks.doubleBar && marks.repeatTimes < 2;
     }
-    if (!timeWritten_) {
+    if (timeAssumed_) {
         warnings_.add({}, "no time signature written: 4/4 assumed");
     }
     for (TrackData& data : tracks_) {

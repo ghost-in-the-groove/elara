@@ -292,6 +292,220 @@ TEST_CASE("Text tab: another tuning is another track", "[io][texttab]") {
     CHECK(warned(result, "Electric Bass: staves with another tuning read as another track"));
 }
 
+namespace {
+
+// The syllables verse `verse` sings in a measure, on its beats with notes:
+// "-" after one joined to the next, "_" after a held one, "." for none.
+std::string sung(const ImportResult& result, std::size_t measure, std::size_t verse = 0) {
+    std::string text;
+    for (const core::Beat& beat :
+         result.song.track(0).staff(0).measure(measure).voices.front().beats) {
+        if (beat.notes.empty()) {
+            continue;
+        }
+        if (!text.empty()) {
+            text += ' ';
+        }
+        if (!beat.lyrics || (*beat.lyrics).size() <= verse || (*beat.lyrics)[verse].text.empty()) {
+            text += '.';
+            continue;
+        }
+        const core::Syllable& syllable = (*beat.lyrics)[verse];
+        text += syllable.text + (syllable.hyphen ? "-" : "") + (syllable.extend ? "_" : "");
+    }
+    return text;
+}
+
+const core::Note& firstNote(const ImportResult& result, std::size_t measure) {
+    const core::Note* found = nullptr;
+    for (const core::Beat& beat :
+         result.song.track(0).staff(0).measure(measure).voices.front().beats) {
+        if (!beat.notes.empty() && found == nullptr) {
+            found = &beat.notes.front();
+        }
+    }
+    REQUIRE(found != nullptr);
+    return *found;
+}
+
+const core::Note& lastNote(const ImportResult& result, std::size_t measure) {
+    const core::Note* found = nullptr;
+    for (const core::Beat& beat :
+         result.song.track(0).staff(0).measure(measure).voices.front().beats) {
+        if (!beat.notes.empty()) {
+            found = &beat.notes.front();
+        }
+    }
+    REQUIRE(found != nullptr);
+    return *found;
+}
+
+ImportResult corpusFile(std::string_view name) {
+    auto result = importTextTabFile(corpusDir() / name);
+    if (!result) {
+        FAIL(result.error().message);
+    }
+    CHECK(core::validate(result->song).empty());
+    return std::move(*result);
+}
+
+} // namespace
+
+TEST_CASE("Text tab: words under a staff are lyrics on the notes above them", "[io][texttab]") {
+    const ImportResult result = corpusFile("lyrics.txt");
+    REQUIRE(result.song.measureCount() == 4);
+    // "lit-tle" written as one word: the second syllable takes the next note.
+    CHECK(sung(result, 0) == "Hush, lit- tle");
+    CHECK(sung(result, 1) == "ghost, sleep_");
+    CHECK(sung(result, 2) == "dream of the");
+    CHECK(sung(result, 3) == "dark");
+    // A second line under the staff is the second verse; "[Again]" is a comment.
+    CHECK(sung(result, 2, 1) == ". far a-");
+    CHECK(sung(result, 3, 1) == "way");
+    CHECK(warned(result, "Electric Guitar: words under the staff read as lyrics (2 times, first in "
+                         "measure 1)"));
+    // The prose after a blank line is not sung.
+    CHECK_FALSE(warned(result, "syllables"));
+
+    SECTION("words that start left of the music are prose") {
+        const ImportResult prose = parse("e|--0---2---|\nB|-----------|\nG|-----------|\n"
+                                         "D|-----------|\nA|-----------|\nE|-----------|\n"
+                                         "Play it slowly\n");
+        CHECK(sung(prose, 0) == ". .");
+        CHECK_FALSE(warned(prose, "lyrics"));
+    }
+    SECTION("more syllables than notes: the rest dropped, said") {
+        const ImportResult crowded = parse("e|--0---2---|\nB|-----------|\nG|-----------|\n"
+                                           "D|-----------|\nA|-----------|\nE|-----------|\n"
+                                           "    one two three four\n");
+        CHECK(sung(crowded, 0) == "one two");
+        CHECK(warned(crowded, "syllables with no note above them dropped"));
+    }
+}
+
+TEST_CASE("Text tab: notes spaced in threes are triplets", "[io][texttab]") {
+    const ImportResult result = corpusFile("triplets.txt");
+    REQUIRE(result.song.measureCount() == 3);
+    CHECK(measureOf(result, 0) == "8*3:2=3/5 8*3:2=3/7 8*3:2=3/9 8*3:2=3/5 8*3:2=3/7 8*3:2=3/9 "
+                                  "8*3:2=3/5 8*3:2=3/7 8*3:2=3/9 8*3:2=3/5 8*3:2=3/7 8*3:2=3/9");
+    CHECK(measureOf(result, 1) == "4=3/7 4=3/5 8*3:2=3/3 8*3:2=3/5 8*3:2=3/7 4=3/9");
+    // Spacing that fits a plain grid stays plain.
+    CHECK(measureOf(result, 2) == "4=3/5 4=3/7 4=3/5 4=3/7");
+
+    SECTION("a quarter and a triplet eighth in one group of three") {
+        const ImportResult mixed = parse("Time: 2/4\n"
+                                         "|--0---2-3-----|\n|-------------|\n|-------------|\n"
+                                         "|-------------|\n");
+        CHECK(measureOf(mixed, 0) == "4*3:2=1/0 8*3:2=1/2 4=1/3");
+        CHECK(core::validate(mixed.song).empty());
+    }
+}
+
+TEST_CASE("Text tab: a rhythm line gives the time signature when none is written",
+          "[io][texttab]") {
+    const ImportResult result = corpusFile("rhythm-meter.txt");
+    REQUIRE(result.song.measureCount() == 3);
+    for (std::size_t m = 0; m < 3; ++m) {
+        CHECK(result.song.measureHeader(m).timeSignature == core::TimeSignature(3, 4));
+    }
+    CHECK(measureOf(result, 0) == "4=4/0 4=4/2 4=4/3");
+    CHECK(measureOf(result, 1) == "4=4/5 4.=4/3 8=4/2");
+    // The staff without letters keeps the meter, its rhythm from the spacing.
+    CHECK(measureOf(result, 2) == "4=4/0 4=4/2 4=4/3");
+    CHECK(warned(result, "no time signature written: taken from the rhythm line (measure 1)"));
+    CHECK_FALSE(warned(result, "4/4 assumed"));
+
+    SECTION("six eighths make 3/4, a change of letters a change of meter") {
+        const ImportResult changes = parse("   E E E E E E    Q Q\n"
+                                           "|--0-0-0-0-0-0--|-0-0-|\n|---------------|-----|\n"
+                                           "|---------------|-----|\n|---------------|-----|\n");
+        CHECK(changes.song.measureHeader(0).timeSignature == core::TimeSignature(3, 4));
+        CHECK(changes.song.measureHeader(1).timeSignature == core::TimeSignature(2, 4));
+        CHECK(core::validate(changes.song).empty());
+    }
+    SECTION("a written time signature wins over the letters") {
+        const ImportResult written = parse("Time: 4/4\n"
+                                           "   Q   Q\n"
+                                           "|--0---2---|\n|-----------|\n|-----------|\n"
+                                           "|-----------|\n");
+        CHECK(written.song.measureHeader(0).timeSignature == core::TimeSignature(4, 4));
+        CHECK(warned(written, "rhythm line does not fill the measure"));
+    }
+}
+
+TEST_CASE("Text tab: a fret in brackets bent to another is a pre-bend", "[io][texttab]") {
+    const ImportResult result = corpusFile("pre-bends.txt");
+    const core::Note& preBend = noteAt(result, 0, 0);
+    CHECK(preBend.position->fret == 7);
+    CHECK_FALSE(preBend.effects.ghost);
+    CHECK(core::bendForm(preBend.effects.bend) == core::BendForm::PreBend);
+    CHECK(preBend.effects.bend.maxCents() == 200);
+    CHECK(core::bendForm(noteAt(result, 0, 1).effects.bend) == core::BendForm::PreBendRelease);
+    // A bend, a ghost note and a pre-bend released beside them.
+    CHECK(core::bendForm(noteAt(result, 1, 0).effects.bend) == core::BendForm::Bend);
+    CHECK(noteAt(result, 1, 1).effects.ghost);
+    CHECK(noteAt(result, 1, 1).effects.bend.isEmpty());
+    const core::Note& released = noteAt(result, 1, 2);
+    CHECK(core::bendForm(released.effects.bend) == core::BendForm::PreBendRelease);
+    CHECK_FALSE(released.effects.ghost);
+    CHECK_FALSE(warned(result, "bend without"));
+}
+
+TEST_CASE("Text tab: techniques across a bar line", "[io][texttab]") {
+    const ImportResult result = corpusFile("across-bars.txt");
+    REQUIRE(result.song.measureCount() == 6);
+    CHECK(firstNote(result, 1).effects.legatoFromPrevious);                // 5h|7
+    CHECK(firstNote(result, 2).effects.legatoFromPrevious);                // 7p|5
+    CHECK(lastNote(result, 2).effects.slideOut == core::SlideOut::Legato); // 7/|9
+    CHECK_FALSE(firstNote(result, 3).effects.legatoFromPrevious);
+    const core::Note& bent = lastNote(result, 3); // 7b|9
+    CHECK(core::bendForm(bent.effects.bend) == core::BendForm::Bend);
+    CHECK(bent.effects.bend.maxCents() == 200);
+    // The bend's target after the bar line is the bent note held into the measure.
+    const core::Note& held = firstNote(result, 4);
+    CHECK(held.position->fret == 7);
+    CHECK(held.effects.tiedFromPrevious);
+    CHECK(core::bendForm(held.effects.bend) == core::BendForm::PreBend);
+    CHECK(measureOf(result, 4) == "4=1/7 4=1/7 4=1/5 4=1/5");
+    CHECK(firstNote(result, 5).effects.legatoFromPrevious); // 5|h7
+    CHECK_FALSE(warned(result, "marks not understood"));
+    CHECK_FALSE(warned(result, "bend without"));
+}
+
+TEST_CASE("Text tab: a guitar and a bass written as one run of ten lines", "[io][texttab]") {
+    const ImportResult result = corpusFile("guitar-and-bass.txt");
+    REQUIRE(result.song.trackCount() == 2);
+    REQUIRE(result.song.measureCount() == 2);
+    CHECK(result.song.track(0).staff(0).tuning() == core::Tuning::standardGuitar());
+    CHECK(result.song.track(1).staff(0).tuning() == core::Tuning::standardBass());
+    CHECK(measureOf(result, 0) == "4=6/0 4=6/0 4=6/0 4=6/0");
+    CHECK(measureOf(result, 1, 1) == "2=4/3 2=4/3");
+    const auto& beats = result.song.track(0).staff(0).measure(0).voices.front().beats;
+    REQUIRE(beats.front().chord);
+    CHECK((*beats.front().chord).name == "Em");
+    CHECK(warned(result, "10 lines with no blank line between read as staves of 6 and 4 lines "
+                         "(measure 1)"));
+    // The bass sounds with the guitar, not after it.
+    CHECK_FALSE(warned(result, "read as another track"));
+
+    SECTION("twelve lines without letters: two guitars side by side, also later on") {
+        std::string text;
+        for (int system = 0; system < 2; ++system) {
+            for (int line = 0; line < 12; ++line) {
+                text += line == 5 || line == 11 ? "|--3---|\n" : "|-------|\n";
+            }
+            text += '\n';
+        }
+        const ImportResult two = parse(text);
+        REQUIRE(two.song.trackCount() == 2);
+        CHECK(two.song.track(1).name() == "Electric Guitar 2");
+        CHECK(two.song.measureCount() == 2);
+        CHECK(measureOf(two, 1, 1) == "1=6/3");
+        CHECK(warned(two, "12 lines with no blank line between read as staves of 6 and 6 lines "
+                          "(2 times, first in measure 1)"));
+    }
+}
+
 TEST_CASE("Text tab: text without a staff is an error with a reason", "[io][texttab]") {
     const auto result = importTextTab("Just words.\n--------------\nAnd a line.\n");
     REQUIRE_FALSE(result.has_value());
@@ -308,7 +522,7 @@ TEST_CASE("Text tab: the corpus files import to valid songs", "[io][texttab]") {
         CHECK(core::validate(result->song).empty());
         ++files;
     }
-    CHECK(files >= 3);
+    CHECK(files >= 9);
 }
 
 TEST_CASE("Text tab: damaged text never crashes and imports to loadable songs", "[io][texttab]") {

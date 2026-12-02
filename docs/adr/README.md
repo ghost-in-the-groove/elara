@@ -200,6 +200,7 @@ one that replaces them.
 | [0245](0245-strips-are-stacked-straight.md) | Strips are stacked straight, each from its own top | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
 | [0247](0247-what-the-welcome-pane-does-not-show-is-made-on-first-use.md) | What the welcome pane does not show is made on first use | Accepted |
+| [0254](0254-what-the-first-text-tab-reader-left.md) | What the first text tab reader left | Accepted |
 
 ## Template
 
