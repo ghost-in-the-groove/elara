@@ -117,9 +117,12 @@ ghostnote_add_unit_tests(notation
 target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
   GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 
-# The steps of `ghostnote-cli edit` against a song, without the executable.
+# The steps of `ghostnote-cli edit` against a song, without the executable; the
+# compact notation read back on the corpus files (ADR-0231).
 ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
-  LIBRARIES ghostnote_cli_steps ghostnote_cli_json)
+  cli/test_compact_notation.cpp
+  LIBRARIES ghostnote_cli_steps ghostnote_cli_json ghostnote::io)
+target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 
 # Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).
 ghostnote_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES ghostnote::update)
@@ -129,12 +132,12 @@ add_subdirectory(cli)
 
 # Benchmarks: built on demand (`python scripts/ghostnote.py bench`, release preset),
 # never part of CTest or the gate.
-add_executable(ghostnote_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_core.cpp
-  bench/bench_io.cpp bench/bench_notation.cpp)
+add_executable(ghostnote_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_cli.cpp
+  bench/bench_core.cpp bench/bench_io.cpp bench/bench_notation.cpp)
 # libsndfile encodes the sampler's and the FLAC decoder's input, as in the tests;
 # FluidSynth plays the SoundFont rows.
 target_link_libraries(ghostnote_benchmarks PRIVATE ghostnote::audio ghostnote::audio_fluid ghostnote::core ghostnote::io
-  ghostnote::notation SndFile::sndfile Catch2::Catch2WithMain)
+  ghostnote::notation ghostnote_cli_steps SndFile::sndfile Catch2::Catch2WithMain)
 target_compile_definitions(ghostnote_benchmarks PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 ghostnote_target_warnings(ghostnote_benchmarks)
 

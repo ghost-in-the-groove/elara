@@ -29,6 +29,9 @@ ghostnote-cli [--json] rests <N/D> <DURATION>...      # e.g. rests 6/8 8 -> 8 8 
 ghostnote-cli [--json] new <FILE> [--title T] [--track PRESET]... [--measures 4] [--time 4/4]
                        [--key "C major"] [--tempo 120] [--force]
 ghostnote-cli [--json] dump <FILE>                    # with --json: the whole model
+ghostnote-cli [--json] read <FILE> [--measures FIRST LAST] [--tracks T...]  # measures as edit steps
+ghostnote-cli [--json] find <FILE> [--notes N] [--technique T] [--section NAME] [--sections]
+                       [--issues] [--measures FIRST LAST] [--tracks T...]
 ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
 ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
 ghostnote-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
@@ -93,6 +96,68 @@ A foot pedal through MIDI (ADR-0199): `midi-inputs` lists `"inputs"`, each
 or heard from an input for `--listen` seconds, `{"message", "trigger",
 "action"}`: the trigger it presses (none for a release) and the action that
 asks for (a controller presses once until it goes below 64 again).
+
+`read` prints measures in a compact notation (ADR-0231), every line an edit
+step: a `tuning` for each fretted staff, `tempo` when the range starts the song
+at another tempo than 120 to the quarter, then for each measure what its
+header holds (`time` and `key` where they change and at the first measure read,
+`feel`, `tempo-from`, `repeat`, `ending`, `sign`, `jump`, `barline`,
+`section`, the `mix-change`s of the tracks read) and a `write` step for each
+staff. `--measures` counts from 0 and includes the last; `--tracks` keeps
+those tracks. Run by `edit` on the same song, the lines change nothing; on a
+song with the same tracks and as many measures, they give the measures back.
+With `--json`: `{"measures", "first", "last", "lines"}`. On the corpus it
+prints 0.07 to 0.32 of the bytes `dump --json` takes for the same measures:
+
+```text
+$ ghostnote-cli read tests/corpus/gp/guitar-techniques.gp --measures 0 1
+tuning 0 D2 A2 D3 G3 B3 E4 capo 2
+tempo 100
+key 0 G major
+repeat 0 start
+write 0 0 4 6:0/pm[chord="D5":000xxx] 8*3:2 5:0 5:2/h 4:0 4 3:2/b=0:0;60:200/v[cresc] 2:12/lr/hm=natural:12[cresc]
+tempo-from 1 80 at 1/2
+repeat 1 end 3
+ending 1 1 2
+write 0 1 2 f 1:3[chord="A":x02220@2] 4 1:3/t ff 6:0/x/ac
+```
+
+A measure is its clef, tuning and simile changes (`clef=bass`,
+`tuning=D2,A2,D3,G3,B3,E4`, `simile=one`), then its voices, separated by
+`|`. A duration (`4`, `8.`, `8*3:2`) holds until the next, a dynamic
+(`ppp` to `fff`) too, from `mf`; a beat is `r` or its notes joined by `+`:
+`string:fret` on a fretted staff (`=A#2` after it when the pitch is spelled
+otherwise than in the key), a pitch elsewhere (`C#4`), a drum's key on a drum
+kit (`d38`); its grace notes before it in braces (`{8,5:2}`, `{8,5:2,on}`).
+A note's marks follow it after `/`, a beat's in brackets:
+
+| Note's mark | | Beat's mark | |
+| --- | --- | --- | --- |
+| `t` | tied | `pick=down` | pick stroke |
+| `h` | hammer-on, pull-off | `strum=up` | strum |
+| `b=bend:200`, `b=0:0;60:200` | bend, its curve | `tremolo=16` | tremolo picking |
+| `sib` `sia` | slide in from below, above | `whammy=dive:200` | whammy bar |
+| `ss` `sl` `sod` `sou` | slide out | `bass=slap` | slap, pop |
+| `v` `vw` | vibrato, wide | `cresc` `dim` | hairpins |
+| `pm` `x` `g` `lr` | palm mute, dead, ghost, let ring | `fermata=long` | fermata |
+| `st` `sti` `ten` `ac` `mc` | articulations | `slur` | slur |
+| `turn`, `mordent`... | ornaments | `ottava=8va` | ottava |
+| `tr=2:16` | trill | `pedal=down` | sustain pedal |
+| `hm=natural:12` | harmonic | `breath=comma` | breath |
+| `fi=1`..`fi=5`, `pl=p` | fingering | `chord="Am7":x02010@5` | chord and diagram |
+| `ff` | its dynamic | `text="let ring"`, `lyrics="Hel"-;"Oh"_` | text, a syllable a verse |
+| | | `room=0.5` | room before it |
+
+`find` prints the beats that hold `--notes` (a pitch `E4`, a pitch in any
+octave `E`, a string and fret `6:3`, a drum's key `d38`) or `--technique` (a
+mark above, a dynamic or `grace`), `--sections` (each with its measures),
+`--issues` (validation's), within `--measures`, `--tracks` and `--section
+NAME`, then how many: each beat as `<track>[.<staff>] <measure> <beat>[ v<n>]:`
+and the beat in the notation, the beat counted from 0 as the `caret` step
+counts it. With `--json`: `{"sections", "beats": [{"track", "staff",
+"measure", "voice", "beat", "text"}], "issues", "count"}`. Asking for
+nothing, or a technique or section not in the song, fails with the names
+there are.
 
 `new` creates a `.ghost` song (ADR-0006) and refuses to replace a file without
 `--force`. `dump --json` prints `{"file", "warnings", "song", "durationSeconds",
@@ -225,10 +290,14 @@ pan -1 left to 1 right, ADR-0020), `mix-change <track> <m> <volume|pan|program>
 <value|none> [at <n/d>] [gradual]` (sets or removes a change of the volume or
 pan at that place, `at` whole notes into the measure, ADR-0191, or of the
 General MIDI program 0 to 127 the track plays from there, never gradual and
-not on drums, ADR-0208), `tempo <bpm>`, `tempo-from <m> <bpm>|none`
-(ADR-0042: on measure 0, as `tempo`, the tempo the first measure plays, in the beat the song counts in: a change at its very start when it has one, as Guitar Pro files do, otherwise the song's own; `edit --json` reports it as `"tempo"`), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
+not on drums, ADR-0208), `tempo <bpm> [beat <d>]`, `tempo-from <m> <bpm|none>
+[at <n/d>] [beat <d>] [gradual]` (ADR-0042: on measure 0 with neither `at`
+nor `beat`, as `tempo`, the tempo the first measure plays, in the beat the song counts in: a change at its very start when it has one, as Guitar Pro files do, otherwise the song's own; `edit --json` reports it as `"tempo"`; `at` whole notes into the measure, `beat` the duration it counts, by default the one before it, `gradual` moving on to the next, ADR-0231), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
 `title`, `subtitle`, `artist`, `album`, `words`, `music`, `copyright`,
 `transcriber` or `notes`; no text clears it, ADR-0059),
+`write <track>[.<staff>] <m> [<measure>]` (the staff's measure replaced by
+the one written in `read`'s notation, as one undo step "Write measure";
+nothing written empties it, ADR-0231),
 `note <track> <m> <string> <fret> <duration>`, `rest <track> <m> <duration>`,
 `fill <track> <m>`, `fill-rests <track> <first> [last]` (fills with rests every
 short voice of the track's staves in measures first to last, as one undo step

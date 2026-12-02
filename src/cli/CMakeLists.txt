@@ -3,8 +3,9 @@
 
 # The steps of `ghostnote-cli edit`, parsed and run against a document, in a library
 # of their own so that tests run them without the executable; with them, the
-# names the command line takes and the nearest of them to a word (ADR-0230).
-add_library(ghostnote_cli_steps STATIC src/edit_steps.cpp src/names.cpp)
+# names the command line takes and the nearest of them to a word (ADR-0230), and
+# the compact notation that read prints and the write step reads (ADR-0231).
+add_library(ghostnote_cli_steps STATIC src/edit_steps.cpp src/names.cpp src/compact_notation.cpp)
 target_include_directories(ghostnote_cli_steps PUBLIC src)
 target_link_libraries(ghostnote_cli_steps PUBLIC ghostnote::core ghostnote::notation)
 ghostnote_target_warnings(ghostnote_cli_steps)
@@ -22,6 +23,7 @@ add_executable(ghostnote-cli
   src/file_commands.cpp
   src/font_commands.cpp
   src/pedal_commands.cpp
+  src/read_commands.cpp
   src/render_commands.cpp
   src/song_report.cpp
   src/theory_commands.cpp

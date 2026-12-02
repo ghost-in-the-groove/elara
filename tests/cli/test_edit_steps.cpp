@@ -337,8 +337,8 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "key <m> <key>",
         "mix <track> <volume 0..1> <pan -1..1> [mute] [solo]",
         "mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]",
-        "tempo <bpm>",
-        "tempo-from <m> <bpm|none>",
+        "tempo <bpm> [beat <d>]",
+        "tempo-from <m> <bpm|none> [at <n/d>] [beat <d>] [gradual]",
         "tempo-gradual <m> <on|off>",
         "feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
         "scottish-sixteenth>",
@@ -365,6 +365,7 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
         "tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]",
         "note <track> <m> <string> <fret> <duration>",
+        "write <track>[.<staff>] <m> [<measure>]",
         "rest <track> <m> <duration>",
         "fill <track> <m>",
         "fill-rests <track> <first> [last]",
@@ -454,7 +455,7 @@ TEST_CASE("Edit steps: each verb with no words after it fails or runs as it alwa
     for (const std::string_view form : stepForms()) {
         verbs.insert(form.substr(0, form.find(' ')));
     }
-    CHECK(verbs.size() == 91);
+    CHECK(verbs.size() == 92);
     for (const std::string_view verb : verbs) {
         CAPTURE(verb);
         Run song = runSteps({"add-track electric-guitar", "append-measures 2", "caret 0 0 0"});
