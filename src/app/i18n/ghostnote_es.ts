@@ -978,6 +978,18 @@
         <translation>Audio WAV (*.wav)</translation>
     </message>
     <message>
+        <source>FLAC audio (*.flac)</source>
+        <translation>Audio FLAC (*.flac)</translation>
+    </message>
+    <message>
+        <source>MP3 audio (*.mp3)</source>
+        <translation>Audio MP3 (*.mp3)</translation>
+    </message>
+    <message>
+        <source>Ogg Vorbis audio (*.ogg)</source>
+        <translation>Audio Ogg Vorbis (*.ogg)</translation>
+    </message>
+    <message>
         <source>Measures that do not add up</source>
         <translation>Compases que no cuadran</translation>
     </message>

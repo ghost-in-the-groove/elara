@@ -4,32 +4,112 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <semaphore>
 #include <span>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 namespace ghostnote::audio {
 
+namespace {
+
+// Writes the blocks handed to it on a thread of its own, one at a time, while
+// the next block renders: an encoder (FLAC, MP3, Vorbis) costs about as much
+// as the render of every track does on every core (ADR-0251). The block
+// handed over is read by that thread until the next write() returns.
+class BlockWriter {
+public:
+    explicit BlockWriter(AudioSink& sink) : sink_(sink), thread_([this] { run(); }) {}
+    BlockWriter(const BlockWriter&) = delete;
+    BlockWriter& operator=(const BlockWriter&) = delete;
+    BlockWriter(BlockWriter&&) = delete;
+    BlockWriter& operator=(BlockWriter&&) = delete;
+    ~BlockWriter() { (void)close(); }
+
+    // Waits until the block before is written, then hands `samples` over: the
+    // error of a block before, if one could not be written.
+    [[nodiscard]] std::expected<void, std::string> write(std::span<const float> samples) {
+        written_.acquire();
+        if (!result_) {
+            written_.release();
+            return result_;
+        }
+        samples_ = samples;
+        handed_.release();
+        return {};
+    }
+
+    // Waits until the last block is written and lets the thread go.
+    [[nodiscard]] std::expected<void, std::string> close() {
+        if (thread_.joinable()) {
+            written_.acquire();
+            stopping_ = true;
+            handed_.release();
+            thread_.join();
+        }
+        return result_;
+    }
+
+private:
+    void run() {
+        for (;;) {
+            handed_.acquire();
+            if (stopping_) {
+                return;
+            }
+            result_ = sink_.write(samples_);
+            written_.release();
+        }
+    }
+
+    AudioSink& sink_;
+    std::binary_semaphore handed_{0};  // a block to write, or the stop
+    std::binary_semaphore written_{1}; // the block before is written
+    std::span<const float> samples_;
+    std::expected<void, std::string> result_;
+    bool stopping_ = false;
+    std::thread thread_; // last: started once the rest is made
+};
+
+} // namespace
+
 std::expected<RenderedAudio, std::string>
-renderInto(OfflineRenderer& renderer, WavFileWriter* writer, std::size_t blockFrames,
+renderInto(OfflineRenderer& renderer, AudioSink* writer, std::size_t blockFrames,
            const std::function<bool(std::int64_t)>& keepGoing) {
-    std::vector<float> block(2 * std::max<std::size_t>(blockFrames, 1));
+    const std::size_t samples = 2 * std::max<std::size_t>(blockFrames, 1);
+    // Two blocks when written: one rendered while the other is written.
+    std::vector<float> block(samples);
+    std::vector<float> other(writer != nullptr ? samples : 0);
+    std::optional<BlockWriter> background;
+    if (writer != nullptr) {
+        background.emplace(*writer);
+    }
     RenderedAudio rendered;
     double sumOfSquares = 0.0;
     while (const std::size_t frames = renderer.render(block)) {
-        const std::span<const float> samples(block.data(), 2 * frames);
-        for (const float sample : samples) {
+        const std::span<const float> made(block.data(), 2 * frames);
+        for (const float sample : made) {
             rendered.peak = std::max(rendered.peak, std::abs(sample));
             sumOfSquares += static_cast<double>(sample) * static_cast<double>(sample);
         }
         rendered.frames += static_cast<std::int64_t>(frames);
-        if (writer != nullptr) {
-            if (auto written = writer->write(samples); !written) {
-                return std::unexpected(written.error());
+        if (background) {
+            if (auto handed = background->write(made); !handed) {
+                return std::unexpected(handed.error());
             }
+            // The block before is written: the next renders into it.
+            std::swap(block, other);
         }
         if (keepGoing && !keepGoing(renderer.position())) {
             break;
+        }
+    }
+    if (background) {
+        if (auto closed = background->close(); !closed) {
+            return std::unexpected(closed.error());
         }
     }
     if (rendered.frames > 0) {

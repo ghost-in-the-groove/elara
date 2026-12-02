@@ -19,14 +19,16 @@ INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
 QT = re.compile(r"^(Q[A-Za-z]|Qt[A-Za-z]*/|qqml)")
 JUCE = re.compile(r"^juce_")
 FLUID = re.compile(r"^fluidsynth")
+SNDFILE = re.compile(r"^sndfile")
 
 # (path prefix relative to src/, allowed Ghostnote modules, forbidden third-party patterns)
 # The first matching prefix wins, so list sub-directories before their parents.
 RULES: list[tuple[str, set[str], list[tuple[str, re.Pattern[str]]]]] = [
     ("audio/backend_juce/", {"core", "audio"}, [("Qt", QT)]),
     ("audio/backend_fluid/", {"core", "audio"}, [("Qt", QT), ("JUCE", JUCE)]),
+    ("audio/backend_sndfile/", {"core", "audio"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID)]),
     ("core/", set(), [("Qt", QT), ("JUCE", JUCE)]),
-    ("audio/", {"core"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID)]),
+    ("audio/", {"core"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID), ("libsndfile", SNDFILE)]),
     ("io/", {"core"}, [("Qt", QT), ("JUCE", JUCE)]),
     ("notation/", {"core"}, [("Qt", QT), ("JUCE", JUCE)]),
     ("update/", {"core"}, [("Qt", QT), ("JUCE", JUCE), ("FluidSynth", FLUID)]),
@@ -38,6 +40,7 @@ RULES: list[tuple[str, set[str], list[tuple[str, re.Pattern[str]]]]] = [
 PUBLIC_HEADER_EXTRA = {
     "audio/backend_juce/include/": [("JUCE", JUCE)],
     "audio/backend_fluid/include/": [("FluidSynth", FLUID)],
+    "audio/backend_sndfile/include/": [("libsndfile", SNDFILE)],
 }
 
 

@@ -36,6 +36,9 @@ if(WIN32 AND DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
     string(APPEND _ghostnote_vcpkg_dir "/debug")
   endif()
   file(GLOB _ghostnote_vcpkg_dlls "${_ghostnote_vcpkg_dir}/bin/*.dll")
+  # Not what the program loads: the tools vcpkg built mpg123 and LAME with
+  # (yasm, pkgconf) and mpg123's player and synthesizer libraries (ADR-0251).
+  list(FILTER _ghostnote_vcpkg_dlls EXCLUDE REGEX "/(yasm|yasmstd|pkgconf-[0-9]+|out123|syn123)[.]dll$")
   install(FILES ${_ghostnote_vcpkg_dlls} DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
 

@@ -35,8 +35,9 @@ struct AudioExportProgress {
 
 /// Renders `song` as written, at its own tempo and without the metronome,
 /// with each track as its mix has it, through `bank` (the built-in
-/// synthesizer when null) into `path`: a 16-bit, 48 kHz stereo WAV file,
-/// dithered, a second at a time (renderInto()). Written under a temporary
+/// synthesizer when null) into `path`, at 48 kHz in stereo, a second at a
+/// time (renderInto()), in the format its extension names (ADR-0251): WAV
+/// or FLAC of 16 bits, dithered, MP3 or Ogg Vorbis; WAV for any other. Written under a temporary
 /// name beside `path`, then renamed over it, so that a stopped or failed
 /// export leaves no file behind. True when written, false when stopped, an
 /// error when it could not be.
