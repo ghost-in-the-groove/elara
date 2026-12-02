@@ -3,7 +3,9 @@
 
 #include "included_sound.hpp"
 #include "score_document.hpp"
+#include "start_times.hpp"
 #include "startup.hpp"
+#include "updates.hpp"
 #include <QByteArray>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -18,6 +20,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlError>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QSize>
 #include <QStandardPaths>
 #include <QString>
@@ -92,12 +95,14 @@ bool installTranslations(const std::optional<QString>& language, QTranslator& gh
 } // namespace
 
 int main(int argc, char* argv[]) {
+    ghostnote::app::stampStart(ghostnote::app::StartPoint::Main);
     // Checks and screenshots render on the GUI thread, so that animations
     // advance with every frame whether or not the window is on a screen.
     if (hasArgument(argc, argv, "--smoke-test") || hasArgument(argc, argv, "--screenshot")) {
         qputenv("QSG_RENDER_LOOP", QByteArrayLiteral("basic"));
     }
     QGuiApplication app(argc, argv);
+    ghostnote::app::stampStart(ghostnote::app::StartPoint::Application);
     QGuiApplication::setApplicationName(QStringLiteral("Ghostnote"));
     QGuiApplication::setOrganizationName(QStringLiteral("Ghost in the Groove"));
     QGuiApplication::setApplicationVersion(
@@ -181,6 +186,13 @@ int main(int argc, char* argv[]) {
         QStringLiteral("minimised"),
         QCoreApplication::translate("main",
                                     "Minimise the window once it is ready (for measuring)."));
+    const QCommandLineOption settingsOption(
+        QStringLiteral("settings"),
+        QCoreApplication::translate("main",
+                                    "Keep the settings in this folder instead of the system's, "
+                                    "also while checking, so that the app starts as a person's "
+                                    "does and restores the sound (for measuring)."),
+        QStringLiteral("folder"));
     const QCommandLineOption tunerOption(
         QStringLiteral("tuner"), QCoreApplication::translate("main", "Open the tuner at start."));
     const QCommandLineOption songPaneOption(
@@ -303,8 +315,18 @@ int main(int argc, char* argv[]) {
     parser.addOption(holdStillOption);
     parser.addOption(followOption);
     parser.addOption(updatesFromOption);
-    parser.addOptions({stopAfterOption, typeNotesOption, cyclesOption, minimisedOption});
+    parser.addOptions(
+        {stopAfterOption, typeNotesOption, cyclesOption, minimisedOption, settingsOption});
     parser.process(app);
+
+    // Settings of their own, read and written as a person's are: before
+    // anything reads them.
+    const bool ownSettings = parser.isSet(settingsOption);
+    if (ownSettings) {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
+                           QDir::current().absoluteFilePath(parser.value(settingsOption)));
+    }
 
     ghostnote::app::StartupOptions options;
     for (const QString& file : parser.positionalArguments()) {
@@ -464,6 +486,10 @@ int main(int argc, char* argv[]) {
         // The catalog the UI is shown with, which app.smoke_spanish checks.
         std::printf("ui language: %s\n", qPrintable(ghostnoteTranslator.language()));
     }
+    if (checking && ownSettings) {
+        // A check never asks the network for a newer Ghostnote.
+        QSettings().setValue(ghostnote::app::Updates::checkAtStartKey(), false);
+    }
 
     // The music font for the UI's music symbols.
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Bravura.otf"));
@@ -513,9 +539,12 @@ int main(int argc, char* argv[]) {
          {QStringLiteral("initialBassSfz"), options.bassSfz},
          {QStringLiteral("recoveryFolder"), recoveryFolder},
          {QStringLiteral("windowStateFile"), options.windowState},
-         // Checks leave the settings of the person using the app alone.
-         {QStringLiteral("rememberSettings"), !checking}});
+         // Checks leave the settings of the person using the app alone, and
+         // keep settings of their own if they are given some.
+         {QStringLiteral("rememberSettings"), !checking || ownSettings}});
+    ghostnote::app::stampStart(ghostnote::app::StartPoint::Engine);
     engine.loadFromModule("Ghostnote.App", "Main");
+    ghostnote::app::stampStart(ghostnote::app::StartPoint::Loaded);
 
     auto* window = engine.rootObjects().isEmpty()
                        ? nullptr
@@ -531,6 +560,9 @@ int main(int argc, char* argv[]) {
         options.everyView || options.size || options.play) {
         auto* startup = new ghostnote::app::Startup(window, options, qmlWarnings);
         startup->start();
+    }
+    if (options.hold) {
+        ghostnote::app::reportStartTimes(window);
     }
     return QGuiApplication::exec();
 }

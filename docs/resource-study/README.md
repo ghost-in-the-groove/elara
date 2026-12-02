@@ -32,6 +32,10 @@ before 1.0".
   [measurements.md](measurements.md) and in `docs/performance.md`. The
   831.5 MiB below was the debug build: the release build takes 311 MiB for
   the same scenario.
+- **The start, moment by moment**, on 2026-12-02: from the process to the
+  first frame, warm and cold, and as a person starts it. It is in
+  [startup-and-footprint.md](startup-and-footprint.md) and in
+  `docs/performance.md`.
 
 ## What the measurement shows
 

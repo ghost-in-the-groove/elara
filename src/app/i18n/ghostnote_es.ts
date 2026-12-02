@@ -4611,6 +4611,10 @@
         <translation>Minimiza la ventana cuando está lista (para medir).</translation>
     </message>
     <message>
+        <source>Keep the settings in this folder instead of the system&apos;s, also while checking, so that the app starts as a person&apos;s does and restores the sound (for measuring).</source>
+        <translation>Guardar los ajustes en esta carpeta en lugar de en los del sistema, también al comprobar, para que la aplicación arranque como la de una persona y restaure el sonido (para medir).</translation>
+    </message>
+    <message>
         <source>Open the tuner at start.</source>
         <translation>Abrir el afinador al iniciar.</translation>
     </message>

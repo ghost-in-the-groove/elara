@@ -877,10 +877,13 @@ limits.
             (DESIGN-6). Measured 2026-12-01: the generated songs are not flat,
             memory after the huge song closes grows from 357 to 773 MiB over
             the cycles, not yet traced
-      - [ ] Start-up split at four points, from the process to the first
+      - [x] Start-up split at four points, from the process to the first
             frame, cold and warm, and measured as a person starts it, with the
             sound of the last session restored
-            (`docs/resource-study/startup-and-footprint.md`, START-5, START-2)
+            (`docs/resource-study/startup-and-footprint.md`, START-5, START-2).
+            Measured 2026-12-02: loading the window is 63 % to 74 % of the
+            start, and a person's cold start loads it 94 ms more slowly than
+            the checks' start, not yet explained
     - [ ] The resource study's findings each done, or closed with the
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
