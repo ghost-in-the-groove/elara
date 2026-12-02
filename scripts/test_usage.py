@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import unittest
 
 import usage
@@ -75,14 +76,6 @@ class Switches(unittest.TestCase):
         # Threads are told apart by id and the time they started.
         self.assertEqual(usage.switches_between({(7, 100): 900}, {(7, 200): 950}), 950)
 
-    def test_threads_are_keyed_by_id_and_start(self) -> None:
-        class Own:
-            pid = os.getpid()
-            _handle = None
-
-        keys = list(usage.process_counters(Own())["switches"])
-        self.assertTrue(all(isinstance(k, tuple) and len(k) == 2 for k in keys))
-
 
 class Marks(unittest.TestCase):
     def test_runs_are_merged_mark_by_mark_as_medians(self) -> None:
@@ -117,17 +110,35 @@ class Marks(unittest.TestCase):
                      "threads and handles are read on Windows and Linux")
 class Counters(unittest.TestCase):
     def test_a_process_is_seen_with_its_threads_handles_and_switches(self) -> None:
-        child = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
-                                 stdin=subprocess.PIPE)
+        child = subprocess.Popen(
+            [sys.executable, "-c", "import sys; print('ready', flush=True); sys.stdin.read()"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         try:
-            before = usage.process_counters(child)
-            self.assertIsNotNone(before)
-            self.assertGreaterEqual(before["threads"], 1)
-            self.assertGreater(before["handles"], 0)
-            self.assertGreater(before["ws_mib"], 0.0)
-            self.assertGreaterEqual(sum(before["switches"].values()), 1)
+            child.stdout.readline()
+            # A process just started may not have been switched out yet: once
+            # it waits on its input, it has.
+            deadline = time.monotonic() + 5
+            while True:
+                counted = usage.process_counters(child)
+                self.assertIsNotNone(counted)
+                if sum(counted["switches"].values()) >= 1 or time.monotonic() > deadline:
+                    break
+                time.sleep(0.05)
+            self.assertGreaterEqual(counted["threads"], 1)
+            self.assertGreater(counted["handles"], 0)
+            self.assertGreater(counted["ws_mib"], 0.0)
+            self.assertGreaterEqual(sum(counted["switches"].values()), 1)
         finally:
             child.communicate(b"")
+
+    def test_threads_are_keyed_by_id_and_start(self) -> None:
+        class Own:
+            pid = os.getpid()
+            _handle = None
+
+        keys = list(usage.process_counters(Own())["switches"])
+        self.assertTrue(keys)
+        self.assertTrue(all(isinstance(k, tuple) and len(k) == 2 for k in keys))
 
     def test_a_thread_started_is_counted(self) -> None:
         class Own:
