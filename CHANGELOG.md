@@ -91,5 +91,7 @@ writes songs.
   `ghostnote-cli read` prints measures in a compact notation, as steps that
   `edit` writes back, and `ghostnote-cli find` the notes, techniques,
   sections and issues asked for, with where they are.
+  `ghostnote-cli edit --help` lists the steps by section, and
+  `edit --changes` replies with what the steps changed instead of the song.
 - Installers for Windows (MSI) and Linux (AppImage), a disk image for macOS,
   and portable archives, with MuseScore General and a guitar SFZ instrument.

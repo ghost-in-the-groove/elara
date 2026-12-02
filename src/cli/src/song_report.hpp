@@ -32,6 +32,10 @@ void writeLoops(JsonWriter& json, const core::Song& song);
 /// `[{"kind":"voice-incomplete","track":0,...,"beat":null,"note":null}, ...]`
 void writeIssues(JsonWriter& json, const core::Song& song, const std::vector<core::Issue>& issues);
 
+/// One issue as the song's summary prints it: "voice-incomplete (track 0,
+/// staff 0, measure 1, voice 0): 3/4 short, rests 4 2".
+[[nodiscard]] std::string issueText(const core::Song& song, const core::Issue& issue);
+
 /// `{"shifts":1,"frets":10,"stretches":0}`: how the fretting hand moves
 /// (ADR-0196).
 void writeHandMoves(JsonWriter& json, const core::HandMoves& moves);

@@ -88,6 +88,21 @@ struct StepState {
 /// Every verb runStep() knows, in the order of the declarations.
 [[nodiscard]] std::span<const std::string_view> stepVerbs() noexcept;
 
+/// A section of the steps' help (ADR-0232): `edit --help SECTION` prints its
+/// steps' forms and what they share, `edit --help` the sections and their
+/// verbs. Each step is in one section, declared with it.
+struct StepSection {
+    std::string_view name;
+    std::string_view about;              // what its steps do, a line
+    std::string_view notes;              // how they count, what they share
+    std::vector<std::string_view> verbs; // in the order of the declarations
+    std::vector<std::string_view> forms; // the same
+};
+
+/// Every section, in the order the help names them; the last, notation, has
+/// no step: it is the measure the write step takes.
+[[nodiscard]] const std::vector<StepSection>& stepSections();
+
 /// Runs one step, its words separated by spaces ("repeat 1 end 3"), on `doc`,
 /// then brings the caret back into the song. Throws StepSyntaxError for a
 /// malformed step, its hint the step's forms (or, for an unknown verb, where

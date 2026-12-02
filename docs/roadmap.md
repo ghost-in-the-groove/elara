@@ -1372,11 +1372,11 @@ servers of tools, at the two protocols and at what keeps the tokens down
         measures, and written back by `edit` to the same song (an ADR);
         `find <FILE>` filtering notes, techniques, sections and issues in
         Ghostnote and printing the matches only (the `write` step; ADR-0231)
-  - [ ] `edit --help [SECTION]`: the steps' grammar by section (the song,
+  - [x] `edit --help [SECTION]`: the steps' grammar by section (the song,
         measures, notes, techniques, the caret...), drawn from the steps'
         table; with no section, the sections named first; `edit --json` able
         to reply with what changed alone (the measures, the issues raised or
-        cleared, the undo step's name)
+        cleared, the undo step's name) (`edit --changes`; ADR-0232)
   - [ ] Every command of the app reached by a step of `ghostnote-cli edit` or
         named in a list of those that need the window (playing, the view,
         files), held by a test, so that a panel's new command comes with its
