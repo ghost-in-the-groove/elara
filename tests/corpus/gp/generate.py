@@ -659,6 +659,35 @@ def double_coda() -> str:
         tempos=[(0, 0, "120 2", False)], tracks=[guitar], master_bars=master_bars)
 
 
+# ---- harmonic-case.gp ------------------------------------------------------------
+
+def harmonic_case() -> str:
+    """Harmonic kinds in whatever case, as programs other than Guitar Pro write
+    them: natural, ARTIFICIAL, pinch and tap, then semi, a feedback harmonic
+    the model has no kind for, a kind no program writes, and a plain note."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def harmonic(string: int, fret: int, kind: str, at: float) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret,
+                    props=[prop("HarmonicType", f"<HType>{kind}</HType>"),
+                           prop("HarmonicFret", f"<HFret>{at}</HFret>")])
+
+    bar1 = [[Beat("Quarter", [harmonic(5, 12, "natural", 12)]),
+             Beat("Quarter", [harmonic(4, 5, "ARTIFICIAL", 17)]),
+             Beat("Quarter", [harmonic(3, 7, "pinch", 19)]),
+             Beat("Quarter", [harmonic(2, 2, "tap", 14)])]]
+    bar2 = [[Beat("Quarter", [harmonic(5, 3, "semi", 15)]),
+             Beat("Quarter", [harmonic(4, 7, "Feedback", 12)]),
+             Beat("Quarter", [harmonic(3, 5, "squeal", 12)]),
+             Beat("Quarter", [Note(string=2, fret=4, midi=GUITAR[2] + 4)])]]
+    return score(
+        info={"Title": "Corpus Harmonic Case", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "100 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
 # ---- simile.gp --------------------------------------------------------------------
 
 def simile() -> str:
@@ -890,6 +919,7 @@ FILES = {
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
+    "harmonic-case.gp": lambda: gp_file(harmonic_case()),
     "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,
