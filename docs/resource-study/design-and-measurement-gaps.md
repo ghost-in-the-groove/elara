@@ -396,9 +396,9 @@ python scripts/ghostnote.py usage --no-package -- --only "<part>" --json usage.j
   - the first, 2026-12-01 23:46 to 2026-12-02 00:06, all six parts;
   - the second, 00:09 to 00:18, the held and typing parts again.
 - The machine was in use during both:
-  - keyboard or mouse input in most two-second samples of the first pass's idle and typing parts;
-  - in the second pass, the whole machine 8 % to 19 % busy on average over each minute, and up to 100 % in its last minute.
-  - The app was ready 1.2 to 1.3 s after its start in the first pass, against 0.5 to 0.7 s in the second. The tables give the second pass for the held and typing parts, and the first for the cycles.
+  - keyboard or mouse input in most two-second samples of both passes' idle and typing parts;
+  - in the second pass, the whole machine 8 % to 26 % busy on average over each minute, up to 82 % at the start of the minimised part. The first pass's machine load was not logged.
+- The first pass was slower. In its idle part and its first two playing scenarios the app was ready 1.2 to 1.3 s after its start, against 0.5 to 0.7 s in the second pass. The tables give the second pass for the held and typing parts, and the first for the cycles.
 - Settings: the defaults.
   - Three runs per scenario, the median of each figure; one run for each cycles scenario.
   - The app held 10 s, in a 1280 x 860 window.
@@ -419,31 +419,33 @@ The app types a fret at the caret (a digit, then the right arrow) every 200 ms. 
 | all tracks, playing | 40 of 40 | 25.1, 34.1, 43.4 | 62.4, 94.4, 184.3 |
 
 - On one track a note is on the screen 31 ms after its key, five refreshes of the 165 Hz screen. On all tracks it takes 60 ms.
-- The layout takes under a third of it. The rest is the page painted on a worker and the frame that shows it, not broken down further.
+- The layout takes under a third of it on one track, about 40 % on all tracks. The rest is the page painted on a worker and the frame that shows it, not broken down further.
 - Playing does not slow typing on one track. On all tracks the 95th percentile rose from 69 to 94 ms while playing.
 - The worst note of a run took 160 to 255 ms (the median of the three runs' worst). Which notes those are has not been looked at.
-- These times move with what else runs. In the first pass, on the busier machine, the medians were 41.2 ms on one track and 80.3 ms on all tracks while idle, and 101.2 ms on all tracks while playing.
+- These times move with what else runs. In the slower first pass the medians were 41.2 ms on one track and 80.3 ms on all tracks while idle, and 101.2 ms on all tracks while playing.
 
 ### Use over cycles (DESIGN-4)
 
 In one process, each cycle opens the next song and types three notes. It then shows tablature, notation and both, all tracks, the continuous view and pages again. Last, it undoes everything and closes the song. Each step settles first, and the counters are read while the app keeps still for half a second after it. The generated songs are the large and the huge song in turn, the large one on odd cycles.
 
-| Cycles | Start | After cycle 1 | After cycle 2 | After cycle 11 | After cycle 20 | Cycle 2 to cycle 20 |
+| Cycles | Start | After cycle 1 | After cycle 2 | After cycle 10 | After cycle 20 | Cycle 2 to cycle 20 |
 |---|---|---|---|---|---|---|
-| Guitar Pro corpus: private MiB | 125.7 | 240.8 | 236.0 | 262.0 | 284.3 | +48.3 |
+| Guitar Pro corpus: private MiB | 125.7 | 240.8 | 236.0 | 260.5 | 284.3 | +48.3 |
 | Guitar Pro corpus: threads, handles | 36, 1874 | 39, 1901 | 39, 1901 | 39, 1900 | 35, 1900 | -4, -1 |
-| generated songs: private MiB | 123.9 | 279.8 | 357.4 | 683.9 | 773.0 | +415.6 |
+| generated songs: private MiB | 123.9 | 279.8 | 357.4 | 695.5 | 773.0 | +415.6 |
 | generated songs: threads, handles | 36, 1849 | 66, 1909 | 66, 1909 | 68, 1916 | 64, 1916 | -2, +7 |
+
+On the generated songs, cycles 2, 10 and 20 each closed the huge song, and cycle 1 the large one.
 
 - **On the Guitar Pro corpus, memory levels off late.**
   - Private bytes stay between 281.1 and 284.3 MiB over the last five cycles.
   - But the same songs held 32 to 48 MiB more the second time round: song 1 left 240.8 MiB after cycle 1 and 282.2 MiB after cycle 17.
   - GDI objects stay at 28 and USER objects at 52 to 54 from the first cycle on.
-- **On the generated songs, memory is not given back, and it grows.**
+- **On the generated songs, memory is given back only in part, and after the huge song it grows.**
   - After the huge song closes: 357 to 400 MiB in cycles 2 to 8, then 696 MiB after cycle 10, rising by about 8 MiB a cycle to 773 MiB after cycle 20.
   - After the large song closes: 280 to 377 MiB in cycles 1 to 5, 616 to 684 MiB in cycles 7 to 11, then 421 to 446 MiB from cycle 13 on.
   - Where it is held has not been traced: the heap keeping what was freed, the QML engine's objects not yet collected, or caches.
-- Threads: 36 at start, 66 to 68 once a large song has been laid out (39 with the corpus' songs), and 64 after the last cycle. They do not pile up.
+- Threads: 36 at start, then 64 to 68 over the cycles of the generated songs and 35 to 39 over the corpus' songs. They do not pile up.
 - Handles, GDI and USER objects: flat, within a few.
 
 ### Wake-ups and frames while idle (DESIGN-6)
@@ -461,14 +463,14 @@ Counted over the hold's second half. The share of a core and the switches cover 
 | playing, included guitar SFZ | 6.94 | 124.8 | 62.6 | 1469.4 | 69 |
 | playing, window minimised | 1.04 | 63.0 | 0.0 | 402.9 | 63 |
 
-- **Idle, the app is quiet: 0.4 wake-ups a second and no frames** on the welcome pane, minimised and after playback. That is under the one a second the finding expected, and the hold's own timer is among the wake-ups counted.
-- **With the large song open on screen, the wake-ups were not steady.** They were 4.8 and 5.6 a second in the two passes, and 0.6 in a run of that scenario alone in between. No frame was drawn. What woke the app has not been traced; the keyboard and mouse were in use during those runs.
+- **Idle, the app is quiet: 0.4 wake-ups a second and no frames** on the welcome pane, minimised and after playback. That is under the one a second the finding expected, and the wake-up in which the count starts is among them.
+- **With the large song open on screen, the wake-ups were not steady.** They were 4.8 and 5.6 a second in the two passes, and 0.6 in five runs of that scenario alone in between, with the keyboard and mouse in use in all three. No frame was drawn. What woke the app has not been traced.
 - **The context switches outside the event loop follow the screen.**
-  - Idle they are 165 a second, the refresh rate of the screen the window is on: likely some thread of the process woken at each refresh while nothing is drawn. Which one has not been traced.
+  - Idle they are 165 a second, as many as the refreshes of the 165 Hz main screen, and the same with the window minimised. Likely some thread of the process wakes at each refresh while nothing is drawn. Which one has not been traced.
   - On the offscreen platform (no graphics device) they were none in a trial on the debug build.
 - **After playback stops, 100 switches a second more go on.** That points at the audio device, which stays open after playing, but no processor time shows over the hold.
 - **While playing, the frames follow the transport, not the screen.** They come 62.5 times a second, the 16 ms timer that moves the cursor, on a 165 Hz screen. The wake-ups, 125 to 135 a second, are about twice the frames. Minimised, they are 63 a second, about one per transport tick.
 - **The share of a core while playing varies with what else runs.**
-  - In the first pass, on the busier machine, the built-in synthesizer took 13.2 % and minimised playing 6.9 %, against 5.6 % and 1.0 % here.
+  - In the slower first pass the built-in synthesizer took 13.2 % and minimised playing 6.9 %, against 5.6 % and 1.0 % here.
   - The run of `measurements.md` earlier that evening gave 4.9 %, and 2026-11-27 recorded 9.0 %.
-- **Minimised while playing, nothing is drawn.** The share of a core falls from 5.6 % to 1.0 %: with the built-in synthesizer, most of what playing costs is the cursor's frames.
+- **Minimised while playing, nothing is drawn.** The share of a core falls from 5.6 % to 1.0 % here, and from 13.2 % to 6.9 % in the first pass.

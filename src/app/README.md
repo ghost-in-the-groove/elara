@@ -173,8 +173,8 @@ ghostnote [FILE...] [--track N|all] [--view notation|tab|both] [--seek SECONDS]
   settings alone. `scripts/usage.py` measures the processor time and memory the
   app takes meanwhile: idle, and playing through each sound (`app.hold` runs it).
   Over the hold's second half the app counts the wake-ups of its event loop
-  and the frames it shows, the timer that ends the hold included, and prints
-  `held: S s, W wake-ups, F frames`.
+  and the frames it shows, the wake-up that starts the count included, and
+  prints `held: S s, W wake-ups, F frames`.
 - `--stop-after SECONDS`, with `--play`, stops playback that long after it
   started, before the hold; `--minimised` minimises the window once it is
   ready (`app.hold_after_playback`).

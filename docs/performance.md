@@ -707,20 +707,20 @@ package of `main` (e57fd937) with the hooks, at b7d1a855. Command:
 `python scripts/ghostnote.py usage --no-package -- --only "<part>"`, in parts
 under the measurement lock, from 23:46 to 00:18 UTC. Settings: the defaults,
 in a 1280 x 860 window on a 1920 x 1080 screen at 165 Hz. The machine was in
-use: the held and typing figures come from the quieter of two passes.
+use: the held and typing figures come from the faster of two passes.
 
 | Measure | Baseline |
 |---|---|
 | key to frame, large song, one track: median, 95th percentile | 30.7 ms, 42.2 ms (29.1, 40.0 playing) |
 | key to frame, large song, all tracks | 59.5 ms, 68.5 ms (62.4, 94.4 playing) |
 | key to layout, one track; all tracks (medians) | 9.0 ms; 22.4 ms |
-| 20 cycles over the Guitar Pro corpus: private bytes at start, after cycles 2, 11, 20 | 125.7, 236.0, 262.0, 284.3 MiB; threads and handles flat |
+| 20 cycles over the Guitar Pro corpus: private bytes at start, after cycles 2, 10, 20 | 125.7, 236.0, 260.5, 284.3 MiB; threads and handles flat |
 | 20 cycles over the large and huge songs in turn: at start, after the huge song closes in cycles 2, 10, 20 | 123.9, 357.4, 695.5, 773.0 MiB; threads and handles flat |
 | idle on the welcome pane, minimised or after playback: wake-ups, frames a second | 0.4, 0 |
-| context switches a second: idle; after playback | 165 (the screen's refresh rate); 266 |
+| context switches a second: idle; after playback | 165 (as many as the screen's refreshes); 266 |
 | large song open and idle on screen: wake-ups a second | 0.6 to 5.6 in three measurements, no frames |
-| playing, built-in synthesizer: wake-ups, frames, switches a second; CPU | 135, 62, 1524; 5.6 % of a core (13.2 % in the busier pass) |
-| playing, window minimised | 63, 0, 403; 1.0 % of a core (6.9 % in the busier pass) |
+| playing, built-in synthesizer: wake-ups, frames, switches a second; CPU | 135, 62, 1524; 5.6 % of a core (13.2 % in the slower pass) |
+| playing, window minimised | 63, 0, 403; 1.0 % of a core (6.9 % in the slower pass) |
 
 What the numbers point at next:
 - **Memory after large songs close, and its growth.** After the huge song
@@ -730,9 +730,11 @@ What the numbers point at next:
 - **The wake-ups with a large song open on screen**: 4.8 and 5.6 a second in
   two passes, with no frame drawn.
 - **165 context switches a second while idle**, likely one per refresh of the
-  screen, and 100 more while the audio device stays open after playback.
+  screen, and 100 more after playback, which points at the audio device left
+  open.
 - **The 31 ms from a key to its note on one track, 60 ms on all tracks.** The
-  layout is under a third of it; the rest is the page's paint and the frame.
+  layout is under a third of it on one track, about 40 % on all; the rest is
+  the page's paint and the frame.
 
 ## Amp captures
 

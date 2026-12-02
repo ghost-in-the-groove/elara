@@ -62,8 +62,8 @@ the checks (`hold:`, `smoke-test:`), and `usage.py` reads them.
   `app.type_notes`, `app.cycles`).
 - The key-to-frame time ends at the swap. What the compositor and the
   screen add after it is not counted.
-- The wake-ups counted include the timer that ends the hold: at least one
-  per hold.
+- The wake-ups counted include the one in which the count starts: at least
+  one per hold.
 - A minimised window behaves differently only on a real screen, so those
   scenarios mean something only when `usage.py` runs without `--offscreen`.
 - New hooks follow the same rule: made only by an option that a check
