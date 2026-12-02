@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The status bar along the bottom of the window: where the caret is and what
-// the score holds at the left; the layout and the zoom at the right.
+// the score holds at the left; an audio export being rendered, the layout and
+// the zoom at the right.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -197,6 +198,38 @@ Rectangle {
         }
         Item {
             Layout.fillWidth: true
+        }
+
+        // An audio export rendering on the worker (ADR-0250): how far it got,
+        // and a button that stops it. Made only while there is one.
+        Loader {
+            active: root.document.audioExporting
+            visible: active
+
+            sourceComponent: Row {
+                spacing: 6
+
+                Note {
+                    objectName: "audioExportLabel"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Exporting %1 · %2 %").arg(root.document.audioExportName)
+                                                       .arg(Math.floor(root.document.audioExportProgress * 100))
+                }
+                ProgressBar {
+                    objectName: "audioExportProgress"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 72
+                    value: root.document.audioExportProgress
+                    Accessible.name: qsTr("Audio export")
+                }
+                SmallTool {
+                    objectName: "stopAudioExportButton"
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconPath: Icons.close
+                    tip: qsTr("Stop exporting")
+                    onClicked: root.document.stopAudioExport()
+                }
+            }
         }
 
         // Pages or one continuous scroll (ADR-0057).

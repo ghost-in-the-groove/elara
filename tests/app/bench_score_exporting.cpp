@@ -98,4 +98,7 @@ TEST_CASE("Export benchmarks", "[!benchmark][app][.]") {
     measure(score, "export the large song as .mxl",
             [&] { score.exportMusicXml(file("large.mxl")); });
     measure(score, "export the large song as MIDI", [&] { score.exportMidi(file("large.mid")); });
+    // Rendered through the built-in synthesizer into a 16-bit WAV file: the
+    // 1000 s of the song (ADR-0250).
+    measure(score, "export the large song as audio", [&] { score.exportAudio(file("large.wav")); });
 }
