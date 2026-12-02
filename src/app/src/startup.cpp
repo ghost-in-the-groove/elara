@@ -1561,12 +1561,13 @@ void Startup::queueWindowState() {
         });
     }
     if (restored) {
-        // The zoom it had is put back at once, not zoomed into as a zoom chosen
-        // by hand is: each frame of that would paint the pages again.
+        // A zoom chosen by hand is put back at once, not zoomed into as it was
+        // when chosen: each frame of that would paint the pages again. (A fit
+        // follows the view's width as it settles.)
         steps_.emplace_back([this, view] {
             const double shown = view->property("shownZoom").toDouble();
             const double zoom = view->property("zoom").toDouble();
-            if (std::abs(shown - zoom) > 1e-9) {
+            if (view->property("fit").toString().isEmpty() && std::abs(shown - zoom) > 1e-9) {
                 failure_ = QStringLiteral("the zoom put back shows at %1 %, zooming to %2 %")
                                .arg(shown * 100.0)
                                .arg(zoom * 100.0);

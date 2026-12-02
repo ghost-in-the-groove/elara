@@ -828,15 +828,16 @@ What it shows:
 
 **2026-12-02, the slowest key at 400 %: the zoom put back as a window
 opens.** A probe build (not kept) printed each typed key's times, paints and
-kept textures, and each band's paints and texture sizes frame by frame. The
-slowest key was always a run's first: 148 to 207 ms at 400 %, against 20 to
-57 ms for the others. A window that opens puts back the zoom it had
-(ADR-0137), and it did so with the 180 ms motion of a zoom chosen by hand,
-from 100 %. Each band not painted yet started a paint at every frame of
-that motion and threw the one before away when it came back. None was shown,
-nor the first note typed, until the motion stopped and the last paint came
-back. The 163 to 308 ms of the build before bands were the same, with whole
-pages.
+kept textures, and each band's paints and texture sizes frame by frame. In
+its runs the slowest key was always a run's first: 148 to 207 ms at 400 %,
+against 20 to 57 ms for the others. In the side-by-side runs below, `main`'s
+reached 244 ms. A window that opens puts back the zoom it had (ADR-0137),
+and it did so with the 180 ms motion of a zoom chosen by hand, from 100 %.
+Each band not painted yet started a paint at every frame of that motion and
+threw the one before away when it came back. None was shown, nor the first
+note typed, until the motion stopped and the last paint came back. The 163
+to 308 ms of the build before bands were most likely the same, with whole
+pages; they were not traced.
 
 Two changes:
 - the zoom put back now shows at once;
@@ -858,22 +859,24 @@ the measurement lock, 10:13 to 10:35 UTC.
 | ratio 2.25, 400 % | 173.2, 244.3 to 77.3, 66.4 ms | 34.0 to 38.7 ms | 339.0 to 308.0 MiB |
 
 What it shows:
-- **No key of a run waits for the window to open.** At 400 % at ratios 1.5
-  and 2.25, the slowest key takes 39 to 77 ms instead of 58 to 244 ms. At
-  ratio 1 it was never that slow: 27 to 36 ms in both builds. The medians do
-  not move. On the dense screen at 400 % the
-  median went from 34.0 to 38.7 ms here. In a run of the second change alone
-  (09:10 to 09:21 UTC) it was 32.8 ms in both builds; the dense screen is
-  the noisier.
+- **In these runs no key waited for the window to open.** At 400 % at
+  ratios 1.5 and 2.25 the slowest key took 39 to 77 ms instead of 58 to
+  244 ms. On `main` it went over 100 ms in three runs of the six at 400 %.
+  On the dense screen the slowest key is still twice the median. At ratio 1 it was never that slow: 27 to 36 ms in
+  both builds.
+- **The medians do not move.** On the dense screen at 400 % the median went
+  from 34.0 to 38.7 ms here. In a run of the second change alone (09:10 to
+  09:21 UTC) it was 32.8 ms in both builds. The dense screen is the noisier.
 - **12 to 42 MiB less held** once the window has opened: the paints at sizes
   no frame kept are gone.
-- **Qt keeps the last image it uploaded until the next frame.** Qt's
-  Direct3D 11 backend holds each image it makes a texture of until the next
-  frame starts (`imageRetainPool`, emptied in `resetCommands()`). With nothing
-  moving, no frame comes. A band painted at 400 % on the dense screen held
-  its 49 MiB twice: 377 MiB, and 328 MiB once the probe asked for one more
-  frame. The band a typed note paints stays held so too. Not changed here:
-  asking for one more frame after an upload would let it go.
+- **Qt keeps the last image it uploaded until another frame comes.** Qt's
+  Direct3D 11 backend, the one used on Windows, keeps each image it makes a
+  texture of in its command buffer's `imageRetainPool`, which
+  `resetCommands()` empties. A window with nothing moving draws no frame.
+  A band painted at 400 % on the dense screen held its 49 MiB twice: 377 MiB,
+  and 328 MiB once the probe asked for one more frame. The band a typed note
+  paints is most likely held the same way. Not changed here: asking for one
+  more frame after an upload would let it go.
 - **A song opened at a fit** ("page" or "width") still zooms from the zoom
   before, and fits again as the view settles its width. Its bands show their
   first paint meanwhile and are painted again once it stops.
