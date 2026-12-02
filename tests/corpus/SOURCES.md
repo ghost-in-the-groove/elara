@@ -67,6 +67,8 @@ pseudo-random sequence, not a recording.
 | `played-piano.mid` | Format 1 with a conductor track (title, copyright, D major); two hands played without quantization (starts off by up to 24 ticks, early and late releases, uneven velocities) split at middle C into two staves; a last note released just after the barline; sustain pedal (reported) |
 | `drums.mid` | Channel 10 at 96 ticks per quarter note with short drum-machine notes: crash, closed and open hi-hat, snare and kick on the hands' and feet's voices, pedal hi-hat |
 | `band-format0.mid` | Format 0 with three channels becoming three tracks named by program (fingered bass, steel guitar, flute); 3/4 then 6/8; B-flat major spelling; triplet eighths; a tempo change; a lyric on the flute, the highest of the notes it starts with |
+| `guitar-strings.mid` | A MIDI guitar in mono mode (ADR-0257): string 1 on channel 1 to string 6 on channel 6 of one track, no program; an E minor chord; notes that could lie on other strings (E4 on the B string, G4 on the B and the E string, A3 on the D string, A2 on the low E); a bend on the G string as pitch bend (reported); a string's note released 20 ticks into its next one |
+| `bass-strings-format0.mid` | Format 0: piano chords on channel 1, drums on channel 10, and a four-string bass on channels 8, 9, 11 and 12, one a string around the drums' channel, each with the fingered bass's program (ADR-0257) |
 | `karaoke.kar` | A karaoke file (format 1): the "@KMIDI KARAOKE FILE" mark; a track of words in text events after a header whose "@T" lines give the title and artist; words parted by spaces, with "\" and "/" starting a paragraph and a line; the words sung by the melody track, not the piano under it |
 
 ## Text tablature (`text/`)
