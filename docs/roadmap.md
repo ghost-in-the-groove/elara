@@ -1338,11 +1338,11 @@ servers of tools, at the two protocols and at what keeps the tokens down
       under `--json`, naming no preset; `dump --json` spends about 400 bytes a
       measure and track, `edit --help` 5 KB at once, and `edit --json`
       replies with the song's summary
-  - [ ] With `--json`, a failure one JSON object too, `{"error": {"message",
+  - [x] With `--json`, a failure one JSON object too, `{"error": {"message",
         "hint", "valid"}}`, with the same exit codes; a name not known (a
         preset, a tuning, a key, a step's word) answered with the names
         allowed or the command that lists them, a wrong step with its right
-        form
+        form (ADR-0230)
   - [ ] Every name a command takes listed by a command: the instrument
         presets beside `tunings`
   - [ ] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a

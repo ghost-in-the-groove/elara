@@ -130,8 +130,15 @@ int runPedal(bool json, const PedalOptions& options) {
                                  ? std::nullopt
                                  : audio::PedalTrigger::parse(text.substr(equals + 1));
         if (!action || !trigger) {
-            return usageError(std::format(
-                "--map: \"{}\" is not ACTION=TRIGGER, such as play-pause=\"cc 64 ch 1\"", entry));
+            Failure failure{.message = std::format("--map: \"{}\" is not ACTION=TRIGGER", entry),
+                            .hint = "a trigger is \"cc <n> ch <c>\", \"note <n> ch <c>\" or "
+                                    "\"program <n> ch <c>\", such as play-pause=\"cc 64 ch 1\""};
+            if (!action) { // the actions there are
+                for (const audio::PedalAction each : audio::kPedalActions) {
+                    failure.valid.emplace_back(audio::pedalActionName(each));
+                }
+            }
+            return usageError(failure);
         }
         map.bind(*action, *trigger);
     }

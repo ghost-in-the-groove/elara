@@ -526,13 +526,26 @@ audio::WavEncoding wavEncoding(std::string_view format) {
     return format == "wav32f" ? audio::WavEncoding::Float32 : audio::WavEncoding::Pcm16;
 }
 
+// A --loop-named the song has no loop of: the names of those it has
+// (ADR-0230).
+Failure noLoopNamed(const core::Song& song, std::string_view name) {
+    Failure failure{.message = std::format("the song has no loop named \"{}\"", name)};
+    for (const core::NamedLoop& loop : song.loops()) {
+        failure.valid.push_back(loop.name);
+    }
+    if (failure.valid.empty()) {
+        failure.hint = "the song has no named loops: the edit step loop names one";
+    }
+    return failure;
+}
+
 // The seconds rendered (ADR-0210): written measures --measures FIRST LAST, or
 // the song's loop named by --loop-named, as they play the first time
 // (Sequence::passage()); none for the whole song.
 using RenderRange = std::optional<std::pair<double, double>>;
-std::expected<RenderRange, std::string> renderRange(const core::Song& song,
-                                                    const audio::Sequence& sequence,
-                                                    const RenderAudioOptions& options) {
+std::expected<RenderRange, Failure> renderRange(const core::Song& song,
+                                                const audio::Sequence& sequence,
+                                                const RenderAudioOptions& options) {
     std::size_t first = 0;
     std::size_t last = 0;
     std::string what;
@@ -540,8 +553,7 @@ std::expected<RenderRange, std::string> renderRange(const core::Song& song,
         const std::vector<core::NamedLoop>& loops = song.loops();
         const auto found = std::ranges::find(loops, options.loopNamed, &core::NamedLoop::name);
         if (found == loops.end()) {
-            return std::unexpected(
-                std::format("the song has no loop named \"{}\"", options.loopNamed));
+            return std::unexpected(noLoopNamed(song, options.loopNamed));
         }
         first = found->first;
         last = found->last;
@@ -550,7 +562,8 @@ std::expected<RenderRange, std::string> renderRange(const core::Song& song,
         if (options.measures[0] < 1 || options.measures[1] < options.measures[0] ||
             options.measures[1] > song.measureCount()) {
             return std::unexpected(
-                std::format("--measures needs 1 <= FIRST <= LAST <= {}", song.measureCount()));
+                Failure{.message = std::format("--measures needs 1 <= FIRST <= LAST <= {}",
+                                               song.measureCount())});
         }
         first = options.measures[0] - 1;
         last = options.measures[1] - 1;
@@ -560,7 +573,7 @@ std::expected<RenderRange, std::string> renderRange(const core::Song& song,
     }
     const auto span = sequence.passage(first, last);
     if (!span) {
-        return std::unexpected(std::format("{} are never played", what));
+        return std::unexpected(Failure{.message = std::format("{} are never played", what)});
     }
     return RenderRange(*span);
 }
@@ -783,21 +796,21 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
 // named by --loop-named, where `sequence` plays it (ADR-0197); none without
 // either.
 using LoopSpan = std::optional<std::pair<double, double>>;
-std::expected<LoopSpan, std::string> chosenLoop(const core::Song& song,
-                                                const audio::Sequence& sequence,
-                                                const std::vector<double>& seconds,
-                                                const std::string& name) {
+std::expected<LoopSpan, Failure> chosenLoop(const core::Song& song, const audio::Sequence& sequence,
+                                            const std::vector<double>& seconds,
+                                            const std::string& name) {
     if (name.empty()) {
         return seconds.size() == 2 ? LoopSpan(std::pair{seconds[0], seconds[1]}) : LoopSpan();
     }
     const std::vector<core::NamedLoop>& loops = song.loops();
     const auto found = std::ranges::find(loops, name, &core::NamedLoop::name);
     if (found == loops.end()) {
-        return std::unexpected(std::format("the song has no loop named \"{}\"", name));
+        return std::unexpected(noLoopNamed(song, name));
     }
     const auto span = sequence.passage(found->first, found->last);
     if (!span) {
-        return std::unexpected(std::format("the loop \"{}\" is never played", name));
+        return std::unexpected(
+            Failure{.message = std::format("the loop \"{}\" is never played", name)});
     }
     return LoopSpan(*span);
 }
@@ -1258,7 +1271,7 @@ bool tunerTuning(const std::string& text, std::optional<core::Tuning>& tuning) {
 int runTune(bool json, const TuneOptions& options) {
     std::optional<core::Tuning> tuning;
     if (!tunerTuning(options.tuning, tuning)) {
-        return usageError(std::format("unknown tuning: {}", options.tuning));
+        return usageError(unknownTuning(options.tuning));
     }
     const auto wav = audio::readAudioFile(options.file);
     if (!wav) {
@@ -1359,7 +1372,7 @@ void writeReading(JsonWriter& json, double time, const std::optional<audio::Tune
 int runListen(bool json, const ListenOptions& options) {
     std::optional<core::Tuning> tuning;
     if (!tunerTuning(options.tuning, tuning)) {
-        return usageError(std::format("unknown tuning: {}", options.tuning));
+        return usageError(unknownTuning(options.tuning));
     }
     audio::MicrophoneInput input;
     if (auto opened = input.open(); !opened) {
