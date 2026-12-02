@@ -851,7 +851,8 @@ public:
     /// The bands page `index` is painted in (ADR-0248), shared with the
     /// painting threads; null when out of range. They are cut when first asked
     /// for, once for each page laid out: a page a relayout left as it was keeps
-    /// them.
+    /// them while a band of it is shown (`ScorePage` holds them), and those of
+    /// the others go at the next relayout or the next page cut.
     [[nodiscard]] std::shared_ptr<const PageBands> bands(int index) const;
     /// Where the bands of page `index` lie: the top and the bottom of each, in
     /// staff spaces from the top of the page, top to bottom (ADR-0248).

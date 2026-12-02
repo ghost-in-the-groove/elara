@@ -1032,6 +1032,12 @@ std::shared_ptr<const PageBands> ScoreDocument::bands(int index) const {
     bands_.resize(pages_->size());
     std::shared_ptr<const PageBands>& cut = bands_[static_cast<std::size_t>(index)];
     if (!cut || cut->page != page) {
+        // The cuts no band shown holds go: those of the pages scrolled away.
+        for (std::shared_ptr<const PageBands>& other : bands_) {
+            if (other.use_count() == 1) {
+                other.reset();
+            }
+        }
         PageBands made;
         if (const notation::EngravingFont* font = musicMetrics()) {
             made.bands = pageBands(*page, *font);
@@ -1124,10 +1130,11 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     }
     pages_ = layout.pages;
     pagesSong_ = layout.song;
-    // The bands of a page left as it was stay cut; those of the others go.
+    // The bands of a page left as it was and shown stay cut; those of the
+    // others go.
     bands_.resize(pages_->size());
     for (std::size_t p = 0; p < bands_.size(); ++p) {
-        if (bands_[p] && bands_[p]->page != (*pages_)[p]) {
+        if (bands_[p] && (bands_[p]->page != (*pages_)[p] || bands_[p].use_count() == 1)) {
             bands_[p].reset();
         }
     }

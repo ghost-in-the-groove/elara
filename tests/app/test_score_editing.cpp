@@ -14,10 +14,12 @@
 #include <ghostnote/notation/display_list.hpp>
 
 #include "caret_editor.hpp"
+#include "page_bands.hpp"
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QList>
 #include <QObject>
 #include <QRectF>
 #include <QString>
@@ -34,6 +36,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -607,6 +610,49 @@ TEST_CASE("editing: measure spans are a rectangle a system, over the measures as
     CHECK(score.measureSpans(0, from, from).size() == 1);
     CHECK(score.measureSpans(0, to, from).isEmpty());
     CHECK(score.measureSpans(99, 0, 3).isEmpty());
+}
+
+TEST_CASE("editing: a page's bands are cut once and kept while shown, others let go") {
+    using ghostnote::app::PageBands;
+    Editing editing;
+    ScoreDocument& score = editing.score;
+    score.setMeasureCount(200);
+    REQUIRE(settle(
+        [&] { return !score.busy() && score.pageCount() >= 5 && editing.measures() == 200; }));
+    // A band of the first two pages shown: their cuts are held.
+    const auto first = score.bands(0);
+    REQUIRE(first);
+    CHECK(first->page == score.page(0));
+    CHECK(first->bands.size() >= first->page->systems.size());
+    CHECK(score.bands(0) == first);
+    const QList<qreal> edges = score.bandEdges(0);
+    REQUIRE(edges.size() == static_cast<qsizetype>(2 * first->bands.size()));
+    for (qsizetype e = 1; e < edges.size(); ++e) {
+        CHECK(edges[e - 1] <= edges[e]);
+    }
+    const auto second = score.bands(1);
+    REQUIRE(second);
+    CHECK(score.bands(99) == nullptr);
+
+    // A cut no band holds goes when another page is cut.
+    const std::weak_ptr<const PageBands> third = score.bands(2);
+    CHECK_FALSE(third.expired());
+    (void)score.bands(3);
+    CHECK(third.expired());
+
+    // An edit on the first page: it is cut again, the second page left as it
+    // was keeps its cut, and the cut no band holds goes with the layout.
+    const std::weak_ptr<const PageBands> fourth = score.bands(3);
+    const auto before = score.page(0);
+    editing.fret(3);
+    REQUIRE(settle([&] { return !score.busy() && score.page(0) != before; }));
+    CHECK(fourth.expired());
+    const auto again = score.bands(0);
+    REQUIRE(again);
+    CHECK(again != first);
+    CHECK(again->page == score.page(0));
+    REQUIRE(score.page(1) == second->page);
+    CHECK(score.bands(1) == second);
 }
 
 TEST_CASE("editing: the song's tempo keeps the beat it counts in") {

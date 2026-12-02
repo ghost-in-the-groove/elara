@@ -4,8 +4,10 @@
 #include "when_done.hpp"
 #include <QFuture>
 #include <QQuickWindow>
+#include <QRectF>
 #include <QSGImageNode>
 #include <QSGTexture>
+#include <QSize>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
@@ -117,15 +119,16 @@ void ScorePage::setBand(int band) {
     repaint();
 }
 
-std::shared_ptr<const notation::DisplayList> ScorePage::shownList() const {
+std::shared_ptr<const notation::DisplayList> ScorePage::shownList() {
     if (band_ < 0) {
+        cut_.reset();
         return document_->page(index_);
     }
-    const auto cut = document_->bands(index_);
-    if (!cut || std::cmp_greater_equal(band_, cut->bands.size())) {
+    cut_ = document_->bands(index_);
+    if (!cut_ || std::cmp_greater_equal(band_, cut_->bands.size())) {
         return nullptr;
     }
-    return cut->bands[static_cast<std::size_t>(band_)].list;
+    return cut_->bands[static_cast<std::size_t>(band_)].list;
 }
 
 void ScorePage::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
@@ -133,6 +136,14 @@ void ScorePage::geometryChange(const QRectF& newGeometry, const QRectF& oldGeome
     if (newGeometry.size() != oldGeometry.size()) {
         schedule();
     }
+}
+
+// Made by QML, it paints once its properties are all set: set one by one,
+// each would start a paint of its own, the first of the whole page before its
+// band is set.
+void ScorePage::componentComplete() {
+    QQuickItem::componentComplete();
+    repaint();
 }
 
 void ScorePage::itemChange(ItemChange change, const ItemChangeData& value) {
@@ -158,7 +169,8 @@ void ScorePage::repaint() {
     // A page out of any window shows nothing: when the page count changes the
     // old pages leave the scene before they are deleted, and they still hear
     // the relayout. One that comes into a window paints then (itemChange()).
-    if (document_ == nullptr || window() == nullptr || width() <= 0.0 || height() <= 0.0) {
+    if (!isComponentComplete() || document_ == nullptr || window() == nullptr || width() <= 0.0 ||
+        height() <= 0.0) {
         return;
     }
     auto page = shownList();
@@ -227,7 +239,12 @@ QSGNode* ScorePage::updatePaintNode(QSGNode* old, UpdatePaintNodeData* /*data*/)
         image_ = QImage();
     }
     if (node != nullptr) {
-        node->setRect(boundingRect());
+        // The texture keeps the shape it was painted in: while a band that
+        // grew or shrank waits for its new paint, the old one is not
+        // stretched. Zooming changes both sides alike, so it fills the item.
+        const QSize size = node->texture()->textureSize();
+        node->setRect(QRectF(0.0, 0.0, width(),
+                             size.width() > 0 ? width() * size.height() / size.width() : height()));
     }
     return node;
 }

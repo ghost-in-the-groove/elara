@@ -2,6 +2,7 @@
 // One page of a score in the scene graph (ADR-0015).
 #pragma once
 
+#include "page_bands.hpp"
 #include "score_document.hpp"
 #include "score_painter.hpp"
 #include <QColor>
@@ -84,12 +85,13 @@ protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData* data) override;
     void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
     void itemChange(ItemChange change, const ItemChangeData& value) override;
+    void componentComplete() override;
 
 private:
     void schedule();
     void repaint();
     /// What it shows as the document has it now: its band, or the page.
-    [[nodiscard]] std::shared_ptr<const notation::DisplayList> shownList() const;
+    [[nodiscard]] std::shared_ptr<const notation::DisplayList> shownList();
 
     QPointer<ScoreDocument> document_;
     int index_ = -1;
@@ -100,6 +102,10 @@ private:
     /// The page or band last sent to the painter, and the scale and pixel
     /// ratio it was painted at: what the texture shows, or soon will.
     std::shared_ptr<const notation::DisplayList> shown_;
+    /// The cut its band is from, held while it shows one, so that the
+    /// document keeps the cuts of the pages shown and lets the others go
+    /// (ScoreDocument::bands()).
+    std::shared_ptr<const PageBands> cut_;
     double shownScale_ = 0.0;
     double shownRatio_ = 0.0;
     ScoreColours shownColours_;
