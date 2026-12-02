@@ -49,6 +49,7 @@ using core::ChordSymbol;
 using core::Clef;
 using core::Duration;
 using core::Dynamic;
+using core::Fermata;
 using core::Finger;
 using core::Fraction;
 using core::HarmonicKind;
@@ -676,6 +677,33 @@ std::optional<Finger> fingerOf(std::string_view text) {
         return std::nullopt;
     }
     return found->second;
+}
+
+/// The fermata a Guitar Pro 7-8 <Fermata> names by its <Type> (ADR-0276).
+std::optional<Fermata> fermataNamed(std::string_view type) {
+    if (type == "Short") {
+        return Fermata::Short;
+    }
+    if (type == "Medium") {
+        return Fermata::Normal;
+    }
+    if (type == "Long") {
+        return Fermata::Long;
+    }
+    return std::nullopt;
+}
+
+/// An offset in quarter notes written as a fraction ("3/1", "1/2"), in whole
+/// notes; nullopt for anything else and for a negative one.
+std::optional<Fraction> quartersOf(std::string_view text) {
+    const std::size_t slash = text.find('/');
+    const auto numerator = intOf(text.substr(0, slash));
+    const auto denominator =
+        slash == std::string_view::npos ? std::optional(1) : intOf(text.substr(slash + 1));
+    if (!numerator || !denominator || *numerator < 0 || *denominator <= 0) {
+        return std::nullopt;
+    }
+    return Fraction(*numerator, 4 * static_cast<std::int64_t>(*denominator));
 }
 
 // ---- The score -----------------------------------------------------------------
@@ -1341,6 +1369,7 @@ public:
         readTempos(song);
         readMixChanges(song);
         readStaves(song, threads);
+        placeFermatas(song);
         placeVerses(song);
         return song;
     }
@@ -1472,7 +1501,9 @@ private:
             song.measureHeader(m).tripletFeel = tripletFeel(bar, m);
             readDirections(bar, song.measureHeader(m), m);
             readSection(bar, song.measureHeader(m));
-            warnMasterBar(bar, m);
+            if (const pugi::xml_node fermatas = bar.child("Fermatas")) {
+                fermatas_.emplace_back(m, fermatas);
+            }
         }
     }
 
@@ -1527,10 +1558,50 @@ private:
         }
     }
 
-    void warnMasterBar(pugi::xml_node bar, std::size_t m) {
-        if (bar.child("Fermatas")) {
-            warnings_.add({}, "fermatas dropped", m);
+    // <Fermatas> (ADR-0276): fermatas on the master bar, standing over every
+    // track, each at an offset in quarter notes. They go on the beats that
+    // start there or, when none does, on the beats that hold the offset.
+    void placeFermatas(Song& song) {
+        for (const auto& [m, fermatas] : fermatas_) {
+            for (const pugi::xml_node item : fermatas.children("Fermata")) {
+                const auto kind = fermataNamed(trimmed(textOf(item.child("Type"))));
+                const auto at = quartersOf(trimmed(textOf(item.child("Offset"))));
+                if (!kind || !at) {
+                    warnings_.add({}, "unknown fermatas dropped", m);
+                } else if (!holdBeats(song, m, *at, *kind, false) &&
+                           !holdBeats(song, m, *at, *kind, true)) {
+                    warnings_.add({}, "fermatas on no beat dropped", m);
+                }
+            }
         }
+    }
+
+    /// Gives the beats of measure `m` that start at `at`, in whole notes, or
+    /// with `within` those that hold it, the fermata `kind`, keeping a longer
+    /// one a beat has; false when no beat does.
+    static bool holdBeats(Song& song, std::size_t m, Fraction at, Fermata kind, bool within) {
+        bool held = false;
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            core::Track& track = song.track(t);
+            for (std::size_t s = 0; s < track.staffCount(); ++s) {
+                for (Voice& voice : track.staff(s).measure(m).voices) {
+                    Fraction start;
+                    for (Beat& beat : voice.beats) {
+                        const Fraction end = start + beat.duration.length();
+                        if (start == at || (within && start < at && at < end)) {
+                            beat.effects.fermata = std::max(beat.effects.fermata, kind);
+                            held = true;
+                            break;
+                        }
+                        if (at < end) {
+                            break; // no beat of the voice starts there
+                        }
+                        start = end;
+                    }
+                }
+            }
+        }
+        return held;
     }
 
     // <TripletFeel> (ADR-0104): how the bar plays its pairs of eighths or
@@ -1840,6 +1911,8 @@ private:
     Warnings& warnings_;
     std::vector<std::uint8_t> parts_; // per track, what the full score shows
     std::vector<pugi::xml_node> masterBars_;
+    // The master bars' <Fermatas>, placed once the staves are read.
+    std::vector<std::pair<std::size_t, pugi::xml_node>> fermatas_;
     std::vector<TrackLayout> layouts_;
     std::vector<StaffRef> staves_; // every staff of every track, in score order
     std::size_t staffOffset_ = 0;

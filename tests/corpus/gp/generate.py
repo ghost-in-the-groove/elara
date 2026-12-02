@@ -627,6 +627,54 @@ def double_coda() -> str:
         tempos=[(0, 0, "120 2", False)], tracks=[guitar], master_bars=master_bars)
 
 
+# ---- fermatas.gp ------------------------------------------------------------------
+
+def fermata(kind: str, offset: str, length: float = 0.5) -> str:
+    """A Guitar Pro 7-8 master bar's <Fermata>: Short, Medium or Long, at an
+    offset in quarter notes written as a fraction."""
+    return (f"<Fermata><Type>{kind}</Type><Offset>{offset}</Offset>"
+            f"<Length>{length}</Length></Fermata>")
+
+
+def fermatas() -> str:
+    """Fermatas on the master bar (ADR-0276), over a guitar in quarters and a
+    bass in eighths. Bar 1: short at the start, medium half-way through the
+    first quarter (where only the bass starts a beat), long on the last
+    quarter. Bar 2, a guitar in halves and a bass whole note: short at the
+    start and medium on the second quarter, where no beat starts, and a long
+    one past the end of the bar."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+    bass_tuning = [28, 33, 38, 43]
+    bass = Track("Bass", set_type="electricBass", set_name="Electric Bass", program=33,
+                 transpose=(0, -1), staves=[{"tuning": bass_tuning}])
+
+    def string(tuning: list[int], index: int, fret: int) -> Note:
+        return Note(string=index, fret=fret, midi=tuning[index] + fret)
+
+    guitar1 = [[Beat("Quarter", [string(GUITAR, 3, fret)]) for fret in (0, 2, 4, 5)]]
+    bass1 = [[Beat("Eighth", [string(bass_tuning, 1, fret)])
+              for fret in (0, 0, 2, 2, 4, 4, 5, 5)]]
+    guitar2 = [[Beat("Half", [string(GUITAR, 3, 2)]), Beat("Half", [string(GUITAR, 3, 0)])]]
+    bass2 = [[Beat("Whole", [string(bass_tuning, 1, 0)])]]
+
+    def held(*items: str) -> str:
+        return "<Fermatas>" + "".join(items) + "</Fermatas>"
+
+    return score(
+        info={"Title": "Corpus Fermatas", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "90 2", False)], tracks=[guitar, bass],
+        master_bars=[
+            {"time": "4/4", "bars": [("G2", guitar1), ("F4", bass1)],
+             "extra": held(fermata("Short", "0/1"), fermata("Medium", "1/2"),
+                           fermata("Long", "3/1", 1))},
+            {"time": "4/4", "bars": [("G2", guitar2), ("F4", bass2)],
+             "extra": held(fermata("Short", "0/1", 0), fermata("Medium", "1/1"),
+                           fermata("Long", "9/2"))},
+        ])
+
+
 # ---- simile.gp --------------------------------------------------------------------
 
 def simile() -> str:
@@ -858,6 +906,7 @@ FILES = {
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
+    "fermatas.gp": lambda: gp_file(fermatas()),
     "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,
