@@ -49,6 +49,7 @@ using core::ChordSymbol;
 using core::Clef;
 using core::Duration;
 using core::Dynamic;
+using core::Finger;
 using core::Fraction;
 using core::HarmonicKind;
 using core::Instrument;
@@ -606,6 +607,28 @@ BendCurve bendOf(pugi::xml_node note) {
     return BendCurve(std::move(points));
 }
 
+/// The finger a <LeftFingering> or <RightFingering> names (ADR-0093): P, I, M,
+/// A or C from the thumb to the little finger. "Open", an open string, names
+/// none; nullopt for anything else.
+std::optional<Finger> fingerOf(std::string_view text) {
+    if (text.empty() || text == "Open") {
+        return Finger::None;
+    }
+    static constexpr std::array<std::pair<std::string_view, Finger>, 5> kFingers{{
+        {"P", Finger::Thumb},
+        {"I", Finger::Index},
+        {"M", Finger::Middle},
+        {"A", Finger::Ring},
+        {"C", Finger::Little},
+    }};
+    const auto found =
+        std::ranges::find(kFingers, text, &std::pair<std::string_view, Finger>::first);
+    if (found == kFingers.end()) {
+        return std::nullopt;
+    }
+    return found->second;
+}
+
 // ---- The score -----------------------------------------------------------------
 
 /// What the reader uses of a <Beat>, found in one pass over its children and
@@ -671,7 +694,7 @@ private:
 struct NoteFields {
     pugi::xml_node tie, vibrato, accent, articulation;
     pugi::xml_node string, fret, midi, concertPitch, slide, harmonicType, harmonicFret;
-    pugi::xml_node trill, ornament, element, variation;
+    pugi::xml_node trill, ornament, element, variation, leftFingering, rightFingering;
     bool letRing = false, ghost = false;
     bool palmMuted = false, muted = false, hopoDestination = false, bended = false, tapped = false;
 
@@ -692,6 +715,10 @@ struct NoteFields {
                 trill = child;
             } else if (name == "Ornament") {
                 ornament = child;
+            } else if (name == "LeftFingering") {
+                leftFingering = child;
+            } else if (name == "RightFingering") {
+                rightFingering = child;
             } else {
                 letRing = letRing || name == "LetRing";
                 ghost = ghost || name == "AntiAccent";
@@ -1184,6 +1211,15 @@ private:
                 effects.harmonic = {.kind = HarmonicKind::Semi, .fretTenths = tenths};
             } else if (!kind.empty() && kind != "NoHarmonic") {
                 warnings_.add(who, "feedback harmonics dropped", m);
+            }
+        }
+        // The fingers of the fretting and the plucking hand (ADR-0093).
+        for (const auto& [hand, finger] : {std::pair{fields.leftFingering, &effects.fingering},
+                                           std::pair{fields.rightFingering, &effects.pluck}}) {
+            if (const auto read = fingerOf(trimmed(textOf(hand)))) {
+                *finger = *read;
+            } else {
+                warnings_.add(who, "unknown fingerings dropped", m);
             }
         }
         // Mordents and turns (ADR-0091).
