@@ -30,12 +30,14 @@ ghostnote-cli [--json] new <FILE> [--title T] [--track PRESET]... [--measures 4]
                        [--key "C major"] [--tempo 120] [--force]
 ghostnote-cli [--json] dump <FILE>                    # with --json: the whole model
 ghostnote-cli [--json] read <FILE> [--measures FIRST LAST] [--tracks T...]  # measures as edit steps
+                       [--max-bytes N] [--from N]  # (read and find) a page and where it starts
 ghostnote-cli [--json] find <FILE> [--notes N] [--technique T] [--section NAME] [--sections]
                        [--issues] [--measures FIRST LAST] [--tracks T...]
 ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
 ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
 ghostnote-cli [--json] edit [--in FILE] [--out FILE] [--changes] <STEP>...   # undoable edits
 ghostnote-cli [--json] edit --help [SECTION]       # the steps by section, or one section's forms
+ghostnote-cli [--json] app-commands               # the app's commands and the steps that do each
 ghostnote-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
                                  # strings and frets that keep the hand from jumping
 ghostnote-cli [--json] font [--metadata FILE] [--glyph NAME | --glyphs]  # the notation font
@@ -108,7 +110,13 @@ staff. `--measures` counts from 0 and includes the last; `--tracks` keeps
 those tracks. Run by `edit` on the same song, the lines change nothing; on a
 song with the same tracks and as many measures, they give the measures back.
 With `--json`: `{"measures", "first", "last", "lines"}`. On the corpus it
-prints 0.07 to 0.32 of the bytes `dump --json` takes for the same measures:
+prints 0.07 to 0.32 of the bytes `dump --json` takes for the same measures.
+A reply longer than 4096 bytes is cut into pages (ADR-0234): the lines that
+fit, then `more: 437 lines, 23172 bytes: --from 78`, the lines left, their
+bytes and where the next page starts; with `--json`, `"more": {"count",
+"bytes", "from"}`, there only when there is more. `--max-bytes` (512 to
+32768) asks for a larger or smaller page, `--from` for the page that starts
+at that line; `find` pages its matches the same way:
 
 ```text
 $ ghostnote-cli read tests/corpus/gp/guitar-techniques.gp --measures 0 1
@@ -156,7 +164,8 @@ mark above, a dynamic or `grace`), `--sections` (each with its measures),
 NAME`, then how many: each beat as `<track>[.<staff>] <measure> <beat>[ v<n>]:`
 and the beat in the notation, the beat counted from 0 as the `caret` step
 counts it. With `--json`: `{"sections", "beats": [{"track", "staff",
-"measure", "voice", "beat", "text"}], "issues", "count"}`. Asking for
+"measure", "voice", "beat", "text"}], "issues", "count"}`, `count` of every
+match, those of the page in the arrays. Asking for
 nothing, or a technique or section not in the song, fails with the names
 there are.
 
@@ -287,6 +296,16 @@ count, and a step's verb shows its section (`edit --help tempo-from`). With
 `--json`: `{"sections": [{"name", "about", "verbs"}]}` and `{"section",
 "about", "forms", "notes"}`.
 
+`app-commands` lists every command of the app (ADR-0233): the menus' ids,
+the menu items without one (`menu: Sound > Saved loops > a loop`) and the
+command palette's own (`effect.*` for a family), each with the steps that do
+it (`edit.pasteAsNew  paste <m> [track <t>] insert`) or the reason it needs
+the window (`playing`, `view`, `files`, `settings`, `help`), and the
+`ghostnote-cli` command that does the same outside the window, if any. With
+`--json`: `{"commands": [{"id", "steps" | "window", "command"}], "bySteps",
+"window"}`. The case `cli.app_commands_match_the_window` reads the window's
+QML and fails when a command there is not in the table.
+
 `--changes` replies with what the steps changed in place of the song:
 `{"changed": {"measures": [[1, 1], [3, 3]], "tracks": [], "song":
 ["credits"]}, "issues": {"raised": [...], "cleared": [...]}`, then the caret,
@@ -296,7 +315,11 @@ ends. `measures` are spans of the song after whose header or staves differ;
 changed; `tracks` are those whose name, instrument, mix, mix changes, staves,
 clefs, tunings or capos changed, or that are new; `song` names the `credits`,
 `tempo`, `loops` and `layout` when they changed; the issues are validation's,
-raised in the song after and cleared from the one before. Without `--json`:
+raised in the song after and cleared from the one before. They are listed
+while the reply keeps under 4096 bytes (`--max-bytes`, up to 32768), then
+counted: `more: 467 raised, 0 cleared, not listed (find --issues lists the
+song's)`, with `--json` `"more": {"raised", "cleared"}` in `issues`
+(ADR-0234). Without `--json`:
 
 ```text
 changed: measures 1, 3; credits

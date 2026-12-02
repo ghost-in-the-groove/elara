@@ -5,9 +5,10 @@
 # of their own so that tests run them without the executable; with them, the
 # names the command line takes and the nearest of them to a word (ADR-0230), and
 # the compact notation that read prints and the write step reads (ADR-0231), and
-# what a run of steps changed (ADR-0232).
+# what a run of steps changed (ADR-0232), and the app's commands each step
+# does (ADR-0233), and a reply cut into pages (ADR-0234).
 add_library(ghostnote_cli_steps STATIC src/edit_steps.cpp src/names.cpp src/compact_notation.cpp
-  src/song_changes.cpp)
+  src/song_changes.cpp src/app_commands.cpp src/reply_pages.cpp)
 target_include_directories(ghostnote_cli_steps PUBLIC src)
 target_link_libraries(ghostnote_cli_steps PUBLIC ghostnote::core ghostnote::notation)
 ghostnote_target_warnings(ghostnote_cli_steps)

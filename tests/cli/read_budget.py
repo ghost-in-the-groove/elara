@@ -66,7 +66,9 @@ def check(cli: pathlib.Path, out: pathlib.Path, source: pathlib.Path) -> bool:
         figures.append(f"measures {first}-{last}: read {written} bytes, dump {dumped} "
                        f"({ratio:.2f})")
         good = good and ratio <= BUDGET
-    lines = run(cli, "read", str(ghost)).splitlines()
+    lines = run(cli, "read", str(ghost), "--max-bytes", "32768").splitlines()
+    if lines and lines[-1].startswith("more: "):
+        raise SystemExit(f"{source.name}: read takes more than one page of 32768 bytes")
     edited = json.loads(run(cli, "--json", "edit", "--in", str(ghost), *lines))
     unchanged = edited["undo"]["count"] == 0
     figures.append("written back unchanged" if unchanged else

@@ -1349,7 +1349,7 @@ servers of tools, at the two protocols and at what keeps the tokens down
   - [ ] The answer appended as it streams, at most once a frame; the score
         laid out only when an edit lands; a long chat drawing only the messages
         in view
-- [ ] `ghostnote-cli` ready for agents, before the chat's tools are built on
+- [x] `ghostnote-cli` ready for agents, before the chat's tools are built on
       it, since `read`, `edit`, `find` and `ghostnote-cli mcp --in FILE` are
       the command line in another wrapper: every failure said so that the
       call can be put right, every name it takes listed, the song read by
@@ -1377,13 +1377,14 @@ servers of tools, at the two protocols and at what keeps the tokens down
         table; with no section, the sections named first; `edit --json` able
         to reply with what changed alone (the measures, the issues raised or
         cleared, the undo step's name) (`edit --changes`; ADR-0232)
-  - [ ] Every command of the app reached by a step of `ghostnote-cli edit` or
+  - [x] Every command of the app reached by a step of `ghostnote-cli edit` or
         named in a list of those that need the window (playing, the view,
         files), held by a test, so that a panel's new command comes with its
-        step
-  - [ ] The bytes of `read`, `find`, `edit`'s reply and the help held by the
+        step (`ghostnote-cli app-commands`; ADR-0233)
+  - [x] The bytes of `read`, `find`, `edit`'s reply and the help held by the
         tests under the limits of "Few tokens"; a change that raises them
-        says why
+        says why (pages of 4 KB with a cursor, `tests/cli/reply_bytes.py`;
+        ADR-0234)
 - [ ] Ghostnote's tools over MCP (specification 2025-11-25), served by the app on
       the song the player sees
   - [ ] The tools: `context` (the caret, the selection, the song's summary),

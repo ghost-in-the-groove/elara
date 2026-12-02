@@ -243,7 +243,7 @@ std::pair<const core::Voice&, core::TimeSignature> voiceOf(const core::Song& son
 
 } // namespace
 
-void writeIssues(JsonWriter& json, const core::Song& song, const std::vector<core::Issue>& issues) {
+void writeIssues(JsonWriter& json, const core::Song& song, std::span<const core::Issue> issues) {
     json.beginArray();
     for (const auto& issue : issues) {
         json.beginObject()

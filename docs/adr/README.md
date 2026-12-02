@@ -188,6 +188,8 @@ one that replaces them.
 | [0230](0230-failures-that-say-how-to-put-the-call-right.md) | Failures that say how to put the call right | Accepted |
 | [0231](0231-measures-read-in-a-compact-notation.md) | Measures read in a compact notation, written back by a step | Accepted |
 | [0232](0232-the-steps-help-by-sections-and-a-reply-with-what-changed.md) | The steps' help by sections, and a reply with what changed | Accepted |
+| [0233](0233-every-app-command-reached-by-a-step-or-the-window.md) | Every command of the app reached by a step, or named as the window's | Accepted |
+| [0234](0234-replies-cut-into-pages-and-held-to-their-bytes.md) | Replies cut into pages and held to their bytes | Accepted |
 | [0235](0235-every-control-named-and-reached-by-the-tab-key.md) | Every control named and reached by the Tab key | Accepted |
 | [0238](0238-every-export-on-the-export-queue.md) | Every export on the export queue | Accepted |
 | [0239](0239-musicxml-files-read-part-by-part.md) | MusicXML files read part by part | Accepted |
