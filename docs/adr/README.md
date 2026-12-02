@@ -213,6 +213,7 @@ one that replaces them.
 | [0261](0261-the-apps-command-line-read-in-one-module.md) | The app's command line is read in one module | Accepted |
 | [0265](0265-the-lower-panel.md) | The lower panel | Accepted |
 | [0275](0275-guitar-pro-6-to-8-whammy-bar.md) | The whammy bar of Guitar Pro 6 to 8 files | Accepted |
+| [0276](0276-guitar-pro-7-and-8-fermatas.md) | The fermatas of Guitar Pro 7 and 8 files | Accepted |
 | [0278](0278-musicxml-transposition-changes.md) | MusicXML transposition changes | Accepted |
 
 ## Template
