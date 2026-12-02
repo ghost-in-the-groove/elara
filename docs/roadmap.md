@@ -395,11 +395,15 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] In `ghostnote-cli`: the range (`--measures`, `--loop-named`), the sample
         rate, each track heard to a file of its own (`--stems`, mute and solo
         kept), and `--json` naming what was written
-  - [ ] Simple: one button that writes the whole song as the mixer has it, in
+  - [x] Simple: one button that writes the whole song as the mixer has it, in
         the last format chosen; deep on demand: the range (the song, the
         selection, the A-B loop or a saved loop), the sample rate, the stems,
         with or without the master's chain (each stem goes through the
-        master's limiter today), normalised to a peak or a loudness (LUFS)
+        master's limiter today), normalised to a peak or a loudness (LUFS):
+        File > Export as audio (WAV) and Export as audio…, `render-audio
+        --no-master --normalize peak|loudness --target`; normalising the
+        large song costs 1.0 s more than its plain 2.8 s, with no second
+        render and at the same 71 MiB (ADR-0252)
   - [ ] Stems rendered side by side instead of one after another (20 stems of
         a minute take 3.2 s)
   - [ ] Tested: a render matches playback's output for the same song,

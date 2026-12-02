@@ -74,9 +74,10 @@ summed are not quite the mix when the mix is loud.
   only the format is remembered.
 - A normalised export writes the render's floats to disk for a moment (384
   MB for the large song's 1000 s at 48 kHz in stereo) and reads them back:
-  on the large song it takes 1.0 s more to a peak and 1.8 s more to a
-  loudness than the plain export's 2.8 s, at the same peak memory
-  (`docs/performance.md`).
+  on the large song it takes 1.0 s more, to a peak or to a loudness, than
+  the plain export's 2.8 s, at the same peak memory of 71 MiB
+  (`docs/performance.md`). Normalised stems render the mix once more,
+  measured only: a minute's 20 stems take twice as long.
 - The master's chain is one limiter today; when the roadmap's master chain
   comes, "with or without" switches all of it.
 - A sound that is not the same twice (none today) would make the stems sum
