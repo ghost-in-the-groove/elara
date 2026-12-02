@@ -179,6 +179,7 @@ if(TARGET ghostnote)
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/audio_controller.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/src/audio_file_export.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/pedal_controller.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/start_times.cpp")
   set_target_properties(ghostnote_app_tests PROPERTIES AUTOMOC ON)

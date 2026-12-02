@@ -197,6 +197,7 @@ one that replaces them.
 | [0242](0242-the-views-kept-laid-out-are-bounded-by-their-bytes.md) | The views kept laid out are bounded by their bytes | Accepted |
 | [0243](0243-one-entry-lays-out-a-view-on-pages-or-strips.md) | One entry lays out a view on pages or strips | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
+| [0250](0250-audio-exported-from-the-window-on-the-export-queue.md) | Audio exported from the window on the export queue | Accepted |
 
 ## Template
 

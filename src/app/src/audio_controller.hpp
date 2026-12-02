@@ -10,6 +10,7 @@
 #include <QPointer>
 #include <QString>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
@@ -233,6 +234,10 @@ public:
     /// The sound track `track` of the open song plays with: the timbre's
     /// name, the SoundFont preset's or the SFZ instrument's.
     Q_INVOKABLE [[nodiscard]] QString trackSound(int track) const;
+    /// Exports the open song as audio into `file` through the sound its
+    /// tracks play with now (ScoreDocument::exportAudio()): the SoundFont or
+    /// the SFZ instruments chosen, or the built-in synthesizer.
+    Q_INVOKABLE void exportAudio(const QUrl& file);
 
     Q_INVOKABLE void playTestTone(double frequencyHz = 440.0, double seconds = 1.5);
 

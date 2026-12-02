@@ -379,8 +379,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         the song: one minute and the whole large song peak at the same 68 MiB,
         a minute rendered about 115 times faster than real time
         (`docs/performance.md`, ADR-0210)
-  - [ ] In the app: rendered on a worker, the window going on, its progress
-        shown and stoppable (`renderInto` already asks after each block)
+  - [x] In the app: rendered on a worker, the window going on, its progress
+        shown and stoppable (`renderInto` already asks after each block):
+        File > Export as audio…, the status bar showing how far it got with
+        a button that stops it, no file left when stopped; the call holds
+        the interface thread for 0.02 ms (ADR-0250)
   - [x] WAV in 16 and 24 bits, with TPDF dither from a fixed seed
         (`--no-dither` to leave it out), and 32-bit float: `--format`
   - [ ] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit

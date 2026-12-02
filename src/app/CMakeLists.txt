@@ -130,6 +130,8 @@ qt_add_qml_module(ghostnote
     src/accessible_controls.cpp
     src/audio_controller.hpp
     src/audio_controller.cpp
+    src/audio_file_export.hpp
+    src/audio_file_export.cpp
     src/key_names.hpp
     src/qml_types.hpp
     src/quit_as_crash.hpp
@@ -217,7 +219,7 @@ target_link_libraries(ghostnote PRIVATE
 
 # Strict warnings for our sources only, not for moc/qmlcache output.
 ghostnote_source_warnings(src/main.cpp src/accessible_controls.cpp src/audio_controller.cpp
-  src/caret_editor.cpp src/measuring.cpp src/quit_as_crash.cpp src/score_document.cpp
+  src/audio_file_export.cpp src/caret_editor.cpp src/measuring.cpp src/quit_as_crash.cpp src/score_document.cpp
   src/score_page.cpp src/start_times.cpp src/startup.cpp src/tuner_controller.cpp
   src/pedal_controller.cpp)
 

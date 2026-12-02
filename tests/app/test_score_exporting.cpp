@@ -2,8 +2,13 @@
 // The song exported through the document, each export laid out or written on
 // the export queue's worker (ADR-0107): as a PDF of the pages the score shows
 // (ADR-0074), and as MusicXML and MIDI files that read back, each telling what
-// its format left out. Each suggests the song's file with its own extension,
-// writes the song as it was when asked for, and none changes the song.
+// its format left out, and as audio (ADR-0210), its progress shown and
+// stoppable. Each suggests the song's file with its own extension, writes the
+// song as it was when asked for, and none changes the song.
+#include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/io/compression.hpp>
 #include <ghostnote/io/midi.hpp>
@@ -31,6 +36,8 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -96,7 +103,7 @@ struct Reports {
 struct Finished {
     std::optional<bool> written;
     QUrl file;
-    QStringList told; // "report", "failed" and "finished", in order
+    QStringList told; // "report", "notice", "failed" and "finished", in order
 };
 
 template <typename Start>
@@ -107,6 +114,10 @@ Finished exported(ScoreDocument& score, Start start) {
                          [&finished](const QString& /*message*/, const QStringList& /*details*/) {
                              finished.told.append(QStringLiteral("report"));
                          });
+    const auto onNotice =
+        QObject::connect(&score, &ScoreDocument::notice, [&finished](const QString& /*message*/) {
+            finished.told.append(QStringLiteral("notice"));
+        });
     const auto onFailed =
         QObject::connect(&score, &ScoreDocument::editFailed, [&finished](const QString&) {
             finished.told.append(QStringLiteral("failed"));
@@ -122,12 +133,38 @@ Finished exported(ScoreDocument& score, Start start) {
     const bool toldDuringCall = !finished.told.isEmpty();
     settle([&finished] { return finished.written.has_value(); });
     QObject::disconnect(onReport);
+    QObject::disconnect(onNotice);
     QObject::disconnect(onFailed);
     QObject::disconnect(onFinished);
     if (toldDuringCall) {
         finished.told.prepend(QStringLiteral("told during the call"));
     }
     return finished;
+}
+
+QByteArray contents(const QString& path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// The WAV file renderInto() writes of `song` as written, at its own tempo and
+// without the metronome, through the built-in synthesizer: 16-bit, 48 kHz,
+// dithered. What an audio export of the song writes.
+QByteArray renderedWav(const ghostnote::core::Song& song, const QString& path) {
+    namespace audio = ghostnote::audio;
+    const audio::Sequence sequence(song);
+    audio::OfflineRenderer renderer(song, sequence, {.sampleRate = 48000.0});
+    auto writer = audio::WavFileWriter::create(
+        pathOf(path), {.sampleRate = 48000, .channels = 2, .encoding = audio::WavEncoding::Pcm16},
+        static_cast<std::uint64_t>(renderer.length()), audio::Dither::Triangular);
+    REQUIRE(writer);
+    REQUIRE(audio::renderInto(renderer, &*writer));
+    REQUIRE(writer->finish());
+    return contents(path);
+}
+
+QStringList filesIn(const QTemporaryDir& folder) {
+    return QDir(folder.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries | QDir::Hidden);
 }
 
 } // namespace
@@ -310,6 +347,101 @@ TEST_CASE("exporting: MusicXML and MIDI hold the song as it was asked for, while
     CHECK(*score.song() == asked);
 }
 
+TEST_CASE("exporting: audio is the song as written, through the mixer, rendered on the worker") {
+    // ADR-0210: rendered a second at a time on the export queue's worker and
+    // written as it is made. The song plays at its own tempo, without the
+    // metronome: the practice speed is for practising. The tracks sound as
+    // the mixer has them, the mix being the song's.
+    const char* source = GENERATE(from_range(kSongsToEdit));
+    INFO(source);
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song(source);
+    ScoreDocument& score = song.score;
+    score.setSpeed(50);
+    score.setMetronome(true);
+    const ghostnote::core::Song asked = *score.song();
+    CHECK_FALSE(score.audioExporting());
+
+    // ".wav" is added.
+    const Finished done = exported(score, [&] {
+        score.exportAudio(QUrl::fromLocalFile(folder.filePath(QStringLiteral("song"))));
+        CHECK(score.audioExporting());
+        CHECK(score.audioExportName() == QStringLiteral("song.wav"));
+        // Edits go on meanwhile, and are not in the file.
+        score.setSongTitle(QStringLiteral("Edited while rendered"));
+    });
+    CHECK(done.told == QStringList{QStringLiteral("report"), QStringLiteral("finished")});
+    REQUIRE(done.written == true);
+    const QString wav = folder.filePath(QStringLiteral("song.wav"));
+    CHECK(done.file == QUrl::fromLocalFile(wav));
+    CHECK(contents(wav) == renderedWav(asked, folder.filePath(QStringLiteral("expected.wav"))));
+    CHECK_FALSE(score.audioExporting());
+    CHECK(score.audioExportProgress() == 0.0);
+    // Nothing else is left beside it.
+    CHECK(filesIn(folder) ==
+          QStringList{QStringLiteral("expected.wav"), QStringLiteral("song.wav")});
+    score.undo();
+    CHECK(song.unchanged());
+}
+
+TEST_CASE("exporting: audio shows how far it got and stops when asked, leaving no file") {
+    // renderInto() asks after each block whether to go on: the stop is heard
+    // a block later, and the file, written under another name, is removed.
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("band.gp");
+    ScoreDocument& score = song.score;
+    // Long enough to be stopped half-way: an hour and more.
+    score.setMeasureCount(2000);
+    const QUrl file = QUrl::fromLocalFile(folder.filePath(QStringLiteral("long.wav")));
+
+    std::vector<double> progress;
+    const auto onProgress = QObject::connect(&score, &ScoreDocument::audioExportChanged, [&] {
+        if (score.audioExporting() && score.audioExportProgress() > 0.0) {
+            progress.push_back(score.audioExportProgress());
+            score.stopAudioExport();
+        }
+    });
+    const Finished stopped = exported(score, [&] { score.exportAudio(file); });
+    QObject::disconnect(onProgress);
+    CHECK(stopped.told == QStringList{QStringLiteral("notice"), QStringLiteral("finished")});
+    CHECK(stopped.written == false);
+    CHECK(stopped.file == file);
+    REQUIRE_FALSE(progress.empty());
+    CHECK(progress.front() > 0.0);
+    CHECK(progress.back() < 1.0);
+    CHECK(std::ranges::is_sorted(progress));
+    CHECK_FALSE(score.audioExporting());
+    CHECK(score.audioExportProgress() == 0.0);
+    CHECK(filesIn(folder).isEmpty());
+
+    // Stopped before the worker even started on it.
+    const Finished early = exported(score, [&] {
+        score.exportAudio(file);
+        score.stopAudioExport();
+    });
+    CHECK(early.told == QStringList{QStringLiteral("notice"), QStringLiteral("finished")});
+    CHECK(early.written == false);
+    CHECK(filesIn(folder).isEmpty());
+
+    // One at a time: another asked for while one renders is refused.
+    QStringList refused;
+    const auto onFailed = QObject::connect(&score, &ScoreDocument::editFailed,
+                                           [&refused](const QString& why) { refused.append(why); });
+    const Finished second = exported(score, [&] {
+        score.exportAudio(file);
+        score.exportAudio(QUrl::fromLocalFile(folder.filePath(QStringLiteral("other.wav"))));
+        score.stopAudioExport();
+    });
+    QObject::disconnect(onFailed);
+    // The refusal comes first, from the call itself; then the one stopped.
+    CHECK(second.told.startsWith(QStringLiteral("failed")));
+    CHECK(refused.size() == 1);
+    REQUIRE(settle([&score] { return !score.audioExporting(); }));
+    CHECK(filesIn(folder).isEmpty());
+}
+
 TEST_CASE("exporting: an export that cannot be written says why, then that it finished") {
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
@@ -328,6 +460,8 @@ TEST_CASE("exporting: an export that cannot be written says why, then that it fi
     failsThenFinishes([&] { score.exportMusicXml(missing); });
     failsThenFinishes([&] { score.exportMidi(missing); });
     failsThenFinishes([&] { score.exportPdf(missing); });
+    failsThenFinishes([&] { score.exportAudio(missing); });
+    CHECK_FALSE(score.audioExporting());
     CHECK(QDir(folder.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
     CHECK(song.unchanged());
 }
@@ -346,6 +480,7 @@ TEST_CASE("exporting: without a song, an export says so once the call has return
     failsThenFinishes([&] { score.exportMusicXml(file); });
     failsThenFinishes([&] { score.exportMidi(file); });
     failsThenFinishes([&] { score.exportPdf(file); });
+    failsThenFinishes([&] { score.exportAudio(file); });
     CHECK(QDir(folder.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
 }
 
