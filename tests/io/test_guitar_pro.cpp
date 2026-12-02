@@ -489,6 +489,22 @@ TEST_CASE("Guitar Pro: a master bar's TripletFeel is its triplet feel", "[io][gu
     CHECK(imported->warnings == std::vector<std::string>{"triplet feel dropped (measure 9)"});
 }
 
+TEST_CASE("Guitar Pro: a beat's Legato is its slur", "[io][guitarpro]") {
+    // ADR-0086: a beat a slur leaves (origin) is slurred to the next one.
+    const ImportResult result = load("slurs.gp");
+    CHECK(result.warnings.empty());
+    const core::Staff& staff = result.song.track(0).staff(0);
+    const auto slurred = [&](std::size_t m) {
+        std::vector<bool> found;
+        for (const core::Beat& beat : staff.measure(m).voices[0].beats) {
+            found.push_back(beat.effects.slur);
+        }
+        return found;
+    };
+    CHECK(slurred(0) == std::vector{true, true, false, false});
+    CHECK(slurred(1) == std::vector{true, false});
+}
+
 TEST_CASE("Guitar Pro: a harmonic's kind is read in whatever case", "[io][guitarpro]") {
     // Other programs write HType in lower case; a feedback harmonic and a kind
     // no program writes are dropped, each with its own warning.
