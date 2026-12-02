@@ -737,6 +737,43 @@ What the numbers point at next:
   layout is under a third of it on one track, about 40 % on all; the rest is
   the page's paint and the frame.
 
+## The start, moment by moment
+
+The app stamps six moments of its start, and `--hold` prints them as
+milliseconds from the creation of the process (ADR-0246). `scripts/usage.py`
+starts the package as a person does (`--settings`, the sound of the last
+session restored), warm and cold, and as the checks do. The full table and how
+it was taken are in `docs/resource-study/startup-and-footprint.md`.
+
+**2026-12-02, release package, reference machine.** The release package of
+the branch at e2ae60a4, whose code is `main` at 3f962415 with the stamps.
+Command: `python scripts/ghostnote.py usage --no-package -- --only "start"
+--runs 5`, under the measurement lock, 02:18 to 02:20 UTC, medians of five
+runs. Settings: the defaults otherwise, held 3 s in a 1280 x 860 window, the
+included SoundFont restored. Other work kept the machine 20 % busy on
+average, with peaks of 66 %.
+
+| Measure | Baseline |
+|---|---|
+| a person's start, warm: main, window loaded, first frame | 20, 532, 618 ms |
+| a person's start, cold: the same | 164, 848, 926 ms |
+| the checks' start, cold: the same | 133, 705, 793 ms |
+| the SoundFont the start restores, read on its worker: warm, cold | 546, 871 ms |
+| loading the window (engine to loaded): a person's warm and cold, the checks' cold | 455, 594, 500 ms |
+| held: private bytes, a person's cold start and the checks' | 134.6 MiB, 124.1 MiB |
+
+What the numbers point at next:
+- **Loading the window, 63 % to 74 % of the start**: START-1, building less
+  of the window before its first frame.
+- **A person's cold start loads its window 94 ms more slowly than the
+  checks' start**, not yet explained: the SoundFont it restores is asked for
+  only at the end of the load and read 23 ms after it, so the settings it
+  reads and writes are what is left to look at. Opening the SoundFont later
+  (START-2's second half) would gain no time to the first frame on this
+  evidence, only about 10 MiB until a song is played.
+- **A cold start loses 114 to 145 ms before main**, loading the program and
+  its libraries from a copy just written.
+
 ## Amp captures
 
 What a Neural Amp Modeler capture costs, measured before Ghostnote plays one
