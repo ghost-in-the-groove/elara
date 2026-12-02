@@ -13,6 +13,8 @@ python scripts/ghostnote.py bench -- "[core]"     # only one module (Catch2 filt
 
 Benchmarks live in `tests/bench/`, build in the optimised `release` preset and are
 never part of `check` or CI: shared CI runners are too noisy to compare timings.
+Counted instructions, which do repeat on them, are planned for each pull request
+(`docs/lab-study.md`, section 6; the roadmap's "The lab").
 
 ## Rules
 
