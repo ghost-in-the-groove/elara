@@ -59,11 +59,12 @@ step, take the tasks in the order they have below.
    be tried earlier.
 7. **Before 1.0**: more languages and keys from other programs (Milestone 5),
    once the new panels' strings and commands are in; the resource study's
-   findings of low impact; Guitar Pro and MusicXML files opened with nothing
-   lost; the screen-reader checks; the packages installed, upgraded and
-   removed as a person does, on the systems named (The lab); the whole app
-   measured again (Milestone 7). Tasks marked "After 1.0" do not hold 1.0
-   back.
+   findings of low impact, and the smaller tasks found beside it (Milestone 5:
+   saving at its edges, the first page before the sequence); Guitar Pro and
+   MusicXML files opened with nothing lost; the screen-reader checks; the
+   packages installed, upgraded and removed as a person does, on the systems
+   named (The lab); the whole app measured again (Milestone 7). Tasks marked
+   "After 1.0" do not hold 1.0 back.
 
 ## Milestone 0 - Foundation
 
@@ -508,8 +509,17 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       each change, offered back at the next start (ADR-0106)
 - [x] Saving and PDF export on workers: the window goes on while they are
       written, and edits made meanwhile stay unsaved (ADR-0107)
+- [ ] Saving and PDF export checked at their edges: two saves asked one after
+      the other, a PDF exported while the song plays, and a save from the app
+      that fails at its destination, the file before kept whole and the edits
+      still unsaved
 - [x] One layout and one sequence at a time, only the newest request waiting,
       with counts the smoke test prints (ADR-0110)
+- [ ] A song opened shows its first page before its sequence is made: the page
+      and the sequence handed over apart, for the same document and revision,
+      Play waiting for that sequence, and a second song opened meanwhile the
+      only one left; kept only if the time to the first page shows it
+      (sequencing the large song takes 22.3 ms, `docs/performance.md`)
 - [x] Edits say what they change: a mix change runs no layout or sequence,
       credits, chords, texts, lyrics and sections no sequence (ADR-0111)
 - [x] The player prepared on a worker after edits, a new song or a new sound
@@ -926,6 +936,16 @@ limits.
             Measured 2026-12-02: loading the window is 63 % to 74 % of the
             start, and a person's cold start loads it 94 ms more slowly than
             the checks' start, not yet explained
+      - [ ] SFZ libraries as people use them, in the release build: a library
+            of mono and stereo WAV and FLAC samples shared by several tracks, a
+            sample missing and a change of library; the peak committed and the
+            working set recorded apart with the time to load, and the render
+            the same before and after (the figures recorded so far are from a
+            debug build and a made library)
+      - [ ] Playback on a real output device: the time from the first Play to
+            the first sample out, the longest audio callback against its
+            block's time, and the dropouts, idle and while editing, with the
+            built-in synthesizer, a SoundFont and an SFZ library
     - [ ] The resource study's findings each done, or closed with the
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
