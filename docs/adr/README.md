@@ -186,6 +186,7 @@ one that replaces them.
 | [0218](0218-the-edit-steps-declared-in-one-table.md) | The edit steps declared in one table | Accepted |
 | [0222](0222-a-quiet-track-runs-no-sound.md) | A track kept quiet by mute or solo runs no sound | Accepted |
 | [0230](0230-failures-that-say-how-to-put-the-call-right.md) | Failures that say how to put the call right | Accepted |
+| [0243](0243-one-entry-lays-out-a-view-on-pages-or-strips.md) | One entry lays out a view on pages or strips | Accepted |
 
 ## Template
 

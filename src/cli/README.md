@@ -245,8 +245,8 @@ for 100; the song report lists them as `spacing`), `reset-layout <first> <last>
 room|spacing|breaks|all [track <t>]` (clears those adjustments of measures
 first to last in the same measure layouts, room before the beats of the
 track or of every track; the output's `cleared` counts what it cleared), `lock-breaks [<first> <last>] [track <t>]` (lays the
-song out on its layout settings, the track as notation and tablature or every
-track, and keeps each system of measures first to last, every measure without
+song out on its layout settings as the app's view does, the track as notation
+and tablature or every track, at the staff space that fits them (ADR-0243), and keeps each system of measures first to last, every measure without
 them, where it is: a system break at its first measure and a keep at the
 others, a page break staying, as one undo step "Lock system breaks"),
 `unlock-breaks [<first> <last>] [track <t>]` (system breaks and keeps of the

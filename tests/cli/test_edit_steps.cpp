@@ -4,6 +4,10 @@
 // rejected by the song (any other exception, exit 1).
 #include <ghostnote/core/document.hpp>
 #include <ghostnote/core/song.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 
 #include "edit_steps.hpp"
 #include "names.hpp"
@@ -13,9 +17,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <format>
 #include <initializer_list>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <string>
@@ -542,4 +548,83 @@ TEST_CASE("Edit steps: a track takes another name, or none", "[cli][edit]") {
     CHECK(run.doc.song().track(1).name().empty());
     CHECK(failureOf(run, "rename-track 2 Nobody") == Failure::Rejected);
     CHECK(failureOf(run, "rename-track") == Failure::Syntax);
+}
+
+namespace {
+
+/// `tracks` guitar tracks of `measures` measures, eight eighth notes of two
+/// strings in each.
+Song guitarTracks(int tracks, std::size_t measures) {
+    using namespace ghostnote::core;
+    Song song;
+    const auto* preset = findInstrumentPreset("electric-guitar");
+    for (int t = 0; t < tracks; ++t) {
+        song.addTrack(Track::fromPreset(*preset));
+    }
+    song.appendMeasures(measures);
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        Staff& staff = song.track(t).staff(0);
+        for (std::size_t m = 0; m < song.measureCount(); ++m) {
+            auto& beats = staff.measure(m).voices[0].beats;
+            for (int b = 0; b < 8; ++b) {
+                beats.push_back(
+                    Beat{.duration = Duration(NoteValue::Eighth),
+                         .notes = {staff.frettedNote(6, b % 5), staff.frettedNote(5, b % 5)}});
+            }
+        }
+    }
+    return song;
+}
+
+/// The measures a system break comes before in `breaks`.
+std::vector<std::size_t>
+systemStarts(const std::vector<std::pair<std::size_t, ghostnote::core::Break>>& breaks) {
+    std::vector<std::size_t> starts;
+    for (const auto& [measure, kind] : breaks) {
+        if (kind == ghostnote::core::Break::System) {
+            starts.push_back(measure);
+        }
+    }
+    return starts;
+}
+
+} // namespace
+
+// lock-breaks keeps the systems as the view of the tracks shows them: the
+// view of many tracks lays them out at a smaller staff space (ADR-0171), so
+// more measures share a system there than on a part's pages (ADR-0243).
+TEST_CASE("Edit steps: lock-breaks locks the systems the view of its tracks shows", "[cli][edit]") {
+    using ghostnote::core::Break;
+    using ghostnote::core::LayoutScope;
+    const Song song = guitarTracks(8, 48);
+    const auto metadata = std::filesystem::path(GHOSTNOTE_FONT_DIR) / "Bravura.json";
+    const auto font = ghostnote::notation::EngravingFont::fromMetadataFile(metadata);
+    REQUIRE(font);
+    std::vector<std::size_t> every(song.trackCount());
+    std::iota(every.begin(), every.end(), std::size_t{0});
+    const auto staves =
+        ghostnote::notation::selectTracks(song, every, ghostnote::notation::TrackView::Both);
+    const ghostnote::notation::FittedPages view =
+        ghostnote::notation::layoutView(song, staves, *font, song.layoutSettings());
+    const std::vector<std::size_t> shown =
+        systemStarts(ghostnote::notation::lockedBreaks(view.pages, 0, song.measureCount()));
+    // At the song's own staff space the systems break elsewhere.
+    REQUIRE(view.staffSpace < song.layoutSettings().staffSpace);
+    REQUIRE(systemStarts(ghostnote::notation::lockedBreaks(
+                ghostnote::notation::layoutPages(
+                    song, staves, *font, ghostnote::notation::pageOptions(song.layoutSettings())),
+                0, song.measureCount())) != shown);
+
+    Run run{.doc = Document(song), .state = {}};
+    run.state.fontMetadata = metadata;
+    runStep(run.doc, "lock-breaks", run.state);
+    const auto& locked = run.doc.song().measureLayouts(LayoutScope::song());
+    REQUIRE(locked);
+    std::vector<std::size_t> starts;
+    for (std::size_t m = 0; m < locked->size(); ++m) {
+        if ((*locked)[m].breakBefore == Break::System) {
+            starts.push_back(m);
+        }
+    }
+    CHECK(starts == shown);
 }

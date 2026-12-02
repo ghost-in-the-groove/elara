@@ -120,6 +120,8 @@ target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="
 # The steps of `ghostnote-cli edit` against a song, without the executable.
 ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
   LIBRARIES ghostnote_cli_steps ghostnote_cli_json)
+# lock-breaks lays the song out with the music font.
+target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 
 # Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).
 ghostnote_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES ghostnote::update)
