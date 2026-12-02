@@ -394,31 +394,19 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
 
 namespace {
 
-// One view of the large song laid out as the app lays it out (ADR-0153,
-// ADR-0171, ADR-0057): through a view layout, on the paper of the song's
-// layout settings at the staff space that fits the staves, or on one endless
-// page cut into strips as high as a page.
+// One view of the large song laid out as the app lays it out (ADR-0243):
+// through a view layout, on pages of the song's layout settings or in strips.
 struct LaidOutView {
     ghostnote::notation::ViewLayout layout;
     std::vector<ghostnote::notation::DisplayList> pages;
 
     LaidOutView(const std::shared_ptr<const ghostnote::core::Song>& song,
-                std::span<const StaffSelection> staves, bool continuous) {
-        const ghostnote::core::LayoutSettings& settings = song->layoutSettings();
-        ghostnote::notation::PageLayoutOptions rest = ghostnote::notation::pageOptions(settings);
-        if (continuous) {
-            rest.height = 0.0;
-        }
-        auto fitted =
-            layout.layout(song, staves, bravura(), ghostnote::notation::paperFit(settings), rest);
-        pages = std::move(fitted.pages);
-        if (continuous) {
-            ghostnote::core::LayoutSettings at = settings;
-            at.staffSpace = fitted.staffSpace;
-            pages = ghostnote::notation::cutIntoStrips(pages.front(),
-                                                       ghostnote::notation::pageOptions(at).height);
-        }
-    }
+                std::span<const StaffSelection> staves, bool continuous)
+        : pages(layout
+                    .layout(song, staves, bravura(), song->layoutSettings(),
+                            {.flow = continuous ? ghostnote::notation::Flow::Strips
+                                                : ghostnote::notation::Flow::Pages})
+                    .pages) {}
 };
 
 } // namespace
