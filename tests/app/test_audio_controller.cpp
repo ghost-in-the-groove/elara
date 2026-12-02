@@ -29,6 +29,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -39,6 +40,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -93,19 +95,25 @@ public:
     /// The device restarts at another rate, as when headphones are plugged in.
     void restartAt(double rate) { rate_.store(rate); }
 
-    /// Plays `seconds` of the source, in blocks, as the audio thread would.
-    void play(double seconds) {
+    /// Plays `seconds` of the source, in blocks, as the audio thread would,
+    /// and returns the loudest sample of its left channel.
+    float play(double seconds) {
         if (source_ == nullptr) {
-            return;
+            return 0.0f;
         }
         auto frames = static_cast<std::size_t>(std::lround(seconds * rate_.load()));
         std::vector<float> left(256);
         std::vector<float> right(256);
+        float peak = 0.0f;
         while (frames > 0) {
             const std::size_t count = std::min(frames, left.size());
             source_->render(std::span(left.data(), count), std::span(right.data(), count));
+            for (const float sample : std::span(left).first(count)) {
+                peak = std::max(peak, std::abs(sample));
+            }
             frames -= count;
         }
+        return peak;
     }
 
     // ---- OutputDevice -------------------------------------------------------
@@ -201,6 +209,20 @@ struct Rig {
     bool deviceSettled() {
         return settle([this] { return !audio.openingDevice(); });
     }
+    // Types a fret at the caret of the song laid out last and waits for the
+    // edit to be sequenced. A track with nothing to play has no sound to make,
+    // so a song of rests gets a note where a test is about making its sounds.
+    bool typeANote() {
+        if (!settle([this] { return !score.busy() && score.sequence() != nullptr; })) {
+            return false;
+        }
+        const auto before = score.sequence();
+        score.typeDigit(5);
+        return settle([this, &before] {
+            return !score.busy() && score.sequence() != before &&
+                   !score.sequence()->trackEvents(0).empty();
+        });
+    }
     // The device is open and the song's sounds are made: the song plays.
     bool startsPlaying() {
         return deviceSettled() && settle([this] { return audio.playingSong(); });
@@ -269,6 +291,7 @@ TEST_CASE("transport: Play opens the device on a worker and starts once it is op
 
 TEST_CASE("transport: the first Play makes the song's sounds on a worker, then plays") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     bank->hold = true;
@@ -282,6 +305,7 @@ TEST_CASE("transport: the first Play makes the song's sounds on a worker, then p
 
     bank->hold = false;
     REQUIRE(settle([&rig] { return rig.audio.playingSong(); }));
+    CHECK(bank->made() == 1);
     CHECK_FALSE(bank->madeOnInterfaceThread());
     CHECK(rig.device.hasSource());
     // From where the transport was moved meanwhile.
@@ -289,10 +313,32 @@ TEST_CASE("transport: the first Play makes the song's sounds on a worker, then p
     CHECK(rig.reaches(1.5));
 }
 
+TEST_CASE("transport: a track with nothing to play gets its sound with its first note") {
+    // A new song is all rests: its track has no sound to make, so Play starts
+    // at once, silent. The first note typed makes the track's sound, on a
+    // worker, and is heard.
+    Rig rig;
+    const auto bank = std::make_shared<SlowBank>();
+    rig.audio.setSoundBank(bank);
+    rig.audio.togglePlayback();
+    REQUIRE(rig.startsPlaying());
+    CHECK(rig.device.play(0.1) == 0.0f);
+    CHECK(bank->made() == 0);
+
+    rig.score.typeDigit(5);
+    REQUIRE(settle([&rig] {
+        rig.audio.seek(0.0);
+        return rig.device.play(0.1) > 0.01f;
+    }));
+    CHECK(bank->made() == 1);
+    CHECK_FALSE(bank->madeOnInterfaceThread());
+}
+
 TEST_CASE("transport: an audio export plays the tracks through the sound chosen, on a worker") {
     // The SoundFont or SFZ instruments the tracks play with now: the export
     // makes the sounds of its own, on the export queue's worker.
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     pump(100);
@@ -427,6 +473,7 @@ TEST_CASE("transport: the A-B loop and a saved loop export where they are in the
 
 TEST_CASE("transport: a second Play while the song's sounds are made takes the first back") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     bank->hold = true;
@@ -445,6 +492,7 @@ TEST_CASE("transport: a second Play while the song's sounds are made takes the f
 
 TEST_CASE("transport: Play after another song opens waits for that song's sounds") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     rig.audio.togglePlayback();
@@ -452,10 +500,15 @@ TEST_CASE("transport: Play after another song opens waits for that song's sounds
     REQUIRE(settle([&rig] { return rig.audio.playingSong(); }));
     rig.audio.stopPlayback();
 
-    // The bass needs a sound of its own: the song that was open does not play
-    // meanwhile.
+    // A file opened: its nylon guitar needs a sound of its own, and the song
+    // that was open does not play meanwhile.
     bank->hold = true;
-    rig.score.newSong(QStringLiteral("electric-bass"));
+    const auto before = rig.score.sequence();
+    rig.score.open(QUrl::fromLocalFile(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/gp/melody.gp3")));
+    REQUIRE(settle([&rig, &before] {
+        return !rig.score.busy() && rig.score.sequence() != nullptr &&
+               rig.score.sequence() != before;
+    }));
     rig.audio.togglePlayback();
     CHECK_FALSE(rig.audio.playingSong());
     bank->hold = false;
@@ -566,6 +619,7 @@ TEST_CASE("transport: a device that restarts at another rate keeps the place in 
 
 TEST_CASE("transport: the player for a device's new rate makes its sounds on a worker") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     rig.audio.togglePlayback();

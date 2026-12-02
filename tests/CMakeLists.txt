@@ -123,7 +123,9 @@ if(TARGET ghostnote)
     app/test_short_measures.cpp app/test_insert_mode.cpp app/test_fretting.cpp
     app/test_accessible_controls.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/accessible_controls.cpp"
+    app/test_score_page.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/score_document.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/src/score_page.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/audio_controller.cpp"
