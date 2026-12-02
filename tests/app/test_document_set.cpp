@@ -256,6 +256,69 @@ TEST_CASE("songs: reading options read the tablature again, as one undo step") {
     CHECK_FALSE(other.readable());
 }
 
+TEST_CASE("songs: a change of the reading options made while one is read builds on it") {
+    DocumentSet songs;
+    songs.openTablature(QStringLiteral("e|-0-2-3-5-|\nB|---------|\nG|---------|\n"
+                                       "D|---------|\nA|---------|\nE|---------|\n"));
+    ScoreDocument* score = songs.current();
+    REQUIRE(settle([&] { return allReady(songs); }));
+    REQUIRE(score->readable());
+    const auto shown = [score](const char* name) {
+        return score->readingOptions().value(QString::fromLatin1(name)).toInt();
+    };
+
+    QVariantMap options = score->readingOptions();
+    options[QStringLiteral("beatColumns")] = 4;
+    score->readAgain(options);
+    // While it reads, the dialog shows what was asked and builds the next
+    // change on it: both are read, as one step.
+    CHECK(shown("beatColumns") == 4);
+    QVariantMap next = score->readingOptions();
+    next[QStringLiteral("numerator")] = 3;
+    next[QStringLiteral("denominator")] = 4;
+    score->readAgain(next);
+    REQUIRE(settle([&] { return score->canUndo() && !score->busy(); }));
+    CHECK(shown("beatColumns") == 4);
+    CHECK(shown("numerator") == 3);
+    CHECK(score->timeNumerator() == 3);
+    score->undo();
+    CHECK_FALSE(score->canUndo());
+    CHECK(shown("beatColumns") == 0);
+
+    // Asking back for the options the song was read with, while a read runs,
+    // leaves the song as it is.
+    options = score->readingOptions();
+    options[QStringLiteral("beatColumns")] = 4;
+    score->readAgain(options);
+    options[QStringLiteral("beatColumns")] = 0;
+    score->readAgain(options);
+    CHECK(shown("beatColumns") == 0);
+    REQUIRE(settle([&] { return !score->busy(); }));
+    CHECK_FALSE(score->canUndo());
+    CHECK(shown("beatColumns") == 0);
+    CHECK(score->timeNumerator() == 4);
+}
+
+TEST_CASE("songs: a new song in place of tablature read has nothing to read again") {
+    DocumentSet songs;
+    songs.openTablature(QStringLiteral("e|-0-2-3-5-|\nB|---------|\nG|---------|\n"
+                                       "D|---------|\nA|---------|\nE|---------|\n"));
+    ScoreDocument* score = songs.current();
+    REQUIRE(settle([&] { return allReady(songs); }));
+    REQUIRE(score->readable());
+    QVariantMap options = score->readingOptions();
+    options[QStringLiteral("beatColumns")] = 4;
+
+    score->newSong(QStringLiteral("electric-bass"));
+    CHECK_FALSE(score->readable());
+    // The options asked for then read no text in place of the new song.
+    score->readAgain(options);
+    REQUIRE(settle([&] { return !score->busy(); }));
+    CHECK_FALSE(score->canUndo());
+    CHECK(score->song()->measureCount() == 8);
+    CHECK(score->song()->track(0).staff(0).tuning()->stringCount() == 4);
+}
+
 TEST_CASE("songs: a .txt file opened keeps its text, to read again") {
     ScoreDocument score;
     score.open(QUrl::fromLocalFile(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/text/riff.txt")));
