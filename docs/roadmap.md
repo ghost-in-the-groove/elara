@@ -936,7 +936,7 @@ limits.
             track, 34 a piano track, 0.29 ms of a core a voice each second;
             fewer voices and linear interpolation change the render, not kept;
             ADR-0240)
-      - [ ] What the welcome pane does not show made on first use, a step at a
+      - [x] What the welcome pane does not show made on first use, a step at a
             time, each kept only if the start-up split shows it (START-1)
       - [ ] Page textures bounded by the window, a page painted and loaded in
             bands, only if the measurement at 200 % on a high-density screen
