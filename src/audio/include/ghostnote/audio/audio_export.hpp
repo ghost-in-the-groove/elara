@@ -3,6 +3,7 @@
 // made.
 #pragma once
 
+#include <ghostnote/audio/audio_sink.hpp>
 #include <ghostnote/audio/offline_renderer.hpp>
 #include <ghostnote/audio/wav_writer.hpp>
 
@@ -27,14 +28,17 @@ struct RenderedAudio {
 /// tracks to render in parallel inside each block.
 inline constexpr std::size_t kExportBlockFrames = 48000;
 
-/// Renders every frame `renderer` has left into `writer` (when not null),
-/// `blockFrames` at a time: only one block is held, so memory does not grow
-/// with the song. `keepGoing(position)`, when given, is asked after each
-/// block with the renderer's position(); false stops, the file then left
-/// short of what its header announces. An error when the file cannot be
-/// written.
+/// Renders every frame `renderer` has left into `writer` (when not null): a
+/// WavFileWriter or a file another backend encodes (ADR-0251),
+/// `blockFrames` at a time. Each block is written on a thread of its own
+/// while the next renders, so that an encoder costs little more time than
+/// the render; two blocks are held, and memory does not grow with the song.
+/// `writer` is used by one thread at a time, and by none once this returns.
+/// `keepGoing(position)`, when given, is asked after each block with the
+/// renderer's position(); false stops, the file then left short of what its
+/// header announces. An error when the file cannot be written.
 [[nodiscard]] std::expected<RenderedAudio, std::string>
-renderInto(OfflineRenderer& renderer, WavFileWriter* writer,
+renderInto(OfflineRenderer& renderer, AudioSink* writer,
            std::size_t blockFrames = kExportBlockFrames,
            const std::function<bool(std::int64_t)>& keepGoing = {});
 

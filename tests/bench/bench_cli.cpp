@@ -7,6 +7,7 @@
 #include "bench_songs.hpp"
 #include "compact_notation.hpp"
 #include "edit_steps.hpp"
+#include "values.hpp"
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -41,5 +42,33 @@ TEST_CASE("read benchmarks", "[benchmark][cli][read]") {
             }
             return doc.undoCount();
         });
+    };
+}
+
+// The values a step or an option reads from words (candidate 13 of the
+// architecture review), against the parse each did inline before.
+TEST_CASE("values benchmarks", "[benchmark][cli][values]") {
+    using ghostnote::core::Tuning;
+    BENCHMARK("a tuning by its open strings, parsed as before") {
+        auto tuning = Tuning::preset("D2 A2 D3 G3 B3 E4");
+        if (!tuning) {
+            tuning = Tuning::parse("D2 A2 D3 G3 B3 E4");
+        }
+        return tuning;
+    };
+    BENCHMARK("a tuning by its open strings, read") {
+        return ghostnote::cli::readTuning("D2 A2 D3 G3 B3 E4");
+    };
+    BENCHMARK("a tuning that is none, read: the presets listed") {
+        return ghostnote::cli::readTuning("lute");
+    };
+    BENCHMARK("a time signature, read") {
+        return ghostnote::cli::readTimeSignature("6/8");
+    };
+    BENCHMARK("a key, read") {
+        return ghostnote::cli::readKey("Bb minor");
+    };
+    BENCHMARK("a duration, read") {
+        return ghostnote::cli::readDuration("16*3:2");
     };
 }

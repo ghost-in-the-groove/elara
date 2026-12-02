@@ -1496,30 +1496,18 @@ std::optional<core::Tuning> readTuning(const QString& text) {
 
 void ScoreDocument::startReading(std::shared_ptr<const std::string> text) {
     rereads_->drop(); // a reading of the song before
-    readText_ = std::move(text);
-    readOptions_ = {};
-    readStrings_.clear();
-    readings_.clear();
-    if (readText_ && song_) {
-        for (std::size_t t = 0; t < song_->trackCount(); ++t) {
-            const auto& tuning = song_->track(t).staff(0).tuning();
-            if (tuning &&
-                std::ranges::find(readStrings_, tuning->stringCount()) == readStrings_.end()) {
-                readStrings_.push_back(tuning->stringCount());
-            }
-        }
-        readings_.emplace(document_->revision(), Reading{readOptions_, importWarnings_});
-    }
+    readings_.start(std::move(text), *song_, document_->revision(), importWarnings_);
     emit readingChanged();
 }
 
 QVariantMap ScoreDocument::readingOptions() const {
     QVariantList tunings;
-    for (const int strings : readStrings_) {
+    const io::TextTabOptions& asked = readings_.asked();
+    for (const int strings : readings_.strings()) {
         QString tuning;
         const auto given = std::ranges::find_if(
-            readOptions_.tunings, [strings](const auto& t) { return t.stringCount() == strings; });
-        if (given != readOptions_.tunings.end()) {
+            asked.tunings, [strings](const auto& t) { return t.stringCount() == strings; });
+        if (given != asked.tunings.end()) {
             tuning = presetOf(*given);
             if (tuning.isEmpty()) {
                 tuning = qstring(given->toString());
@@ -1528,11 +1516,10 @@ QVariantMap ScoreDocument::readingOptions() const {
         tunings.append(
             QVariantMap{{QStringLiteral("strings"), strings}, {QStringLiteral("tuning"), tuning}});
     }
-    return {
-        {QStringLiteral("tunings"), tunings},
-        {QStringLiteral("numerator"), readOptions_.time ? readOptions_.time->numerator() : 0},
-        {QStringLiteral("denominator"), readOptions_.time ? readOptions_.time->denominator() : 0},
-        {QStringLiteral("beatColumns"), readOptions_.beatColumns}};
+    return {{QStringLiteral("tunings"), tunings},
+            {QStringLiteral("numerator"), asked.time ? asked.time->numerator() : 0},
+            {QStringLiteral("denominator"), asked.time ? asked.time->denominator() : 0},
+            {QStringLiteral("beatColumns"), asked.beatColumns}};
 }
 
 QVariantList ScoreDocument::beatColumnChoices() {
@@ -1544,7 +1531,7 @@ QVariantList ScoreDocument::beatColumnChoices() {
 }
 
 void ScoreDocument::readAgain(const QVariantMap& chosen) {
-    if (!readText_ || !document_) {
+    if (!readings_.readable() || !document_) {
         return;
     }
     io::TextTabOptions options;
@@ -1571,11 +1558,19 @@ void ScoreDocument::readAgain(const QVariantMap& chosen) {
         }
     }
     options.beatColumns = chosen.value(QStringLiteral("beatColumns")).toInt();
-    if (options == readOptions_) {
+    switch (readings_.ask(options)) {
+    case TextReadings::Ask::Nothing:
         return;
+    case TextReadings::Ask::Drop: // the song shown was read with them
+        rereads_->drop();
+        emit readingChanged();
+        return;
+    case TextReadings::Ask::Read:
+        break;
     }
+    emit readingChanged();
     rereads_->request(
-        [text = readText_, options] {
+        [text = readings_.text(), options] {
             TextReading reading{.options = options};
             auto read = io::importTextTab(*text, options);
             if (!read) {
@@ -1592,30 +1587,29 @@ void ScoreDocument::readAgain(const QVariantMap& chosen) {
 }
 
 void ScoreDocument::readAgainDone(const TextReading& reading) {
-    if (!reading.song) {
-        refuse(reading.error);
-        return;
-    }
     // The state before keeps what it was read with, for undo to give back.
-    readings_.try_emplace(document_->revision(), Reading{readOptions_, importWarnings_});
-    if (!execute(
-            std::make_unique<core::ReplaceSong>(std::move(*reading.song), "Reading options"))) {
+    const std::uint64_t before = document_->revision();
+    const QStringList warningsBefore = importWarnings_;
+    if (!reading.song || !execute(std::make_unique<core::ReplaceSong>(std::move(*reading.song),
+                                                                      "Reading options"))) {
+        readings_.failed();
+        emit readingChanged();
+        if (!reading.song) {
+            refuse(reading.error);
+        }
         return;
     }
-    readOptions_ = reading.options;
-    readings_.insert_or_assign(document_->revision(), Reading{reading.options, reading.warnings});
+    readings_.replaced(reading.options, reading.warnings, before, warningsBefore,
+                       document_->revision());
     setImportWarnings(reading.warnings);
     emit readingChanged();
 }
 
 void ScoreDocument::restoreReading() {
-    const auto found = readings_.find(document_->revision());
-    if (!readText_ || found == readings_.end()) {
-        return;
+    if (const auto warnings = readings_.returnTo(document_->revision())) {
+        setImportWarnings(*warnings);
+        emit readingChanged();
     }
-    readOptions_ = found->second.options;
-    setImportWarnings(found->second.warnings);
-    emit readingChanged();
 }
 
 QVariantMap ScoreDocument::trackTuning(int track) const {
@@ -1702,6 +1696,7 @@ void ScoreDocument::newSong(const QString& presetId) {
     sequenceSong_ = song_;
     source_.clear();
     setImportWarnings({});
+    startReading(nullptr); // nothing to read again, nor a reading of the song before
     track_ = 0;
     startSession(0);
     clampCaret(); // the session hears which track is shown
@@ -2852,7 +2847,9 @@ void ScoreDocument::reportExport(const QString& local, const std::vector<std::st
 }
 
 void ScoreDocument::exportAudio(const QUrl& file, std::shared_ptr<const audio::SoundBank> bank) {
-    const QString local = exportPath(file, {QLatin1StringView(".wav")});
+    // The format is the extension's (ADR-0251), WAV when it names none.
+    const QString local = exportPath(file, {QLatin1StringView(".wav"), QLatin1StringView(".flac"),
+                                            QLatin1StringView(".mp3"), QLatin1StringView(".ogg")});
     if (!song_) {
         failLater(&ScoreDocument::exportFinished, local,
                   tr("Could not export %1: %2").arg(local, tr("There is no song to export.")));

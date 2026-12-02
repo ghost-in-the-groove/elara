@@ -513,7 +513,7 @@ int runEdit(bool json, const EditOptions& options) {
 
 struct FrettingOptions {
     std::string file;
-    std::vector<std::size_t> measures; // first and count
+    std::vector<std::size_t> measures; // FIRST LAST
     std::vector<std::size_t> tracks;
 };
 
@@ -524,9 +524,13 @@ int runFretting(bool json, const FrettingOptions& options) {
         return fail(song.error());
     }
     core::Fretting what{.tracks = options.tracks};
-    if (options.measures.size() == 2) {
-        what.first = options.measures[0];
-        what.count = options.measures[1];
+    if (!options.measures.empty()) {
+        const auto measures = readMeasures(options.measures, song->measureCount());
+        if (!measures) {
+            return usageError(measures.error());
+        }
+        what.first = measures->first;
+        what.count = measures->last - measures->first + 1;
     }
     core::FrettingResult result;
     try {
@@ -678,10 +682,10 @@ void addEditCommands(CLI::App& app, Context& context) {
         "fretting",
         "Show the strings and frets that keep the fretting hand from jumping, and how "
         "far it moves before and after (ADR-0196); the edit step fretting applies them");
-    frettingCommand->add_option("file", fretting->file, "A song file")->required();
+    addSongFile(*frettingCommand, fretting->file);
     frettingCommand
         ->add_option("--measures", fretting->measures,
-                     "The first measure (0 = first) and how many (default: every measure)")
+                     "The first and last measure, from 0 (default: every measure)")
         ->expected(2);
     frettingCommand->add_option("--track", fretting->tracks,
                                 "A track (0 = first; repeat for more; default: every track)");

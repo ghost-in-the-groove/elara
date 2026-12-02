@@ -204,6 +204,7 @@ one that replaces them.
 | [0247](0247-what-the-welcome-pane-does-not-show-is-made-on-first-use.md) | What the welcome pane does not show is made on first use | Accepted |
 | [0248](0248-a-page-is-painted-in-bands-loaded-near-the-view.md) | A page is painted in bands, loaded near the view | Accepted |
 | [0250](0250-audio-exported-from-the-window-on-the-export-queue.md) | Audio exported from the window on the export queue | Accepted |
+| [0251](0251-audio-files-encoded-and-decoded-through-libsndfile.md) | Audio files encoded and decoded through libsndfile | Accepted |
 | [0254](0254-what-the-first-text-tab-reader-left.md) | What the first text tab reader left | Accepted |
 | [0255](0255-tablature-pasted-into-the-app.md) | Tablature pasted into the app | Accepted |
 | [0256](0256-reading-options-for-text-tablature.md) | Reading options for text tablature | Accepted |
@@ -211,8 +212,14 @@ one that replaces them.
 | [0258](0258-midi-export-a-channel-a-string.md) | MIDI export a channel a string | Accepted |
 | [0260](0260-test-sources-found-by-name-warnings-from-targets.md) | Test sources are found by their names, our sources' warnings from their targets | Accepted |
 | [0261](0261-the-apps-command-line-read-in-one-module.md) | The app's command line is read in one module | Accepted |
+| [0262](0262-reading-options-show-what-was-asked-last.md) | Reading options show what was asked last | Accepted |
+| [0263](0263-values-read-from-words-once-measures-first-and-last.md) | Values read from words once, `--measures` first and last | Accepted |
+| [0264](0264-readmes-held-to-what-the-code-declares.md) | READMEs held to what the code declares | Accepted |
 | [0275](0275-guitar-pro-6-to-8-whammy-bar.md) | The whammy bar of Guitar Pro 6 to 8 files | Accepted |
+| [0276](0276-guitar-pro-7-and-8-fermatas.md) | The fermatas of Guitar Pro 7 and 8 files | Accepted |
+| [0277](0277-what-guitar-pro-import-still-drops.md) | What Guitar Pro import still drops, and why | Accepted |
 | [0278](0278-musicxml-transposition-changes.md) | MusicXML transposition changes | Accepted |
+| [0279](0279-what-musicxml-import-still-drops.md) | What MusicXML import still drops, and why | Accepted |
 
 ## Template
 
