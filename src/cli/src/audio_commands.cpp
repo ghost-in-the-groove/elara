@@ -2,6 +2,7 @@
 // Audio subcommands: sequence, render-audio, play, trainer, soundfont, sfz, render-tone, devices,
 // tone, tune, listen.
 #include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/audio_files.hpp>
 #include <ghostnote/audio/flac_reader.hpp>
 #include <ghostnote/audio/microphone_input.hpp>
 #include <ghostnote/audio/offline_renderer.hpp>
@@ -512,7 +513,8 @@ struct RenderAudioOptions {
     std::string soundFont;
     std::vector<std::string> sfz;
     PracticeOptions practice;
-    std::string format = "wav16";
+    std::string format;            // empty: from --out's extension, else wav16
+    std::optional<double> quality; // mp3 and ogg, 0 to 1
     bool noDither = false;
     std::vector<std::size_t> measures; // first, last, from 1
     std::string loopNamed;             // or a loop of the song's, by name
@@ -520,10 +522,52 @@ struct RenderAudioOptions {
 };
 
 audio::WavEncoding wavEncoding(std::string_view format) {
-    if (format == "wav24") {
+    if (format == "wav24" || format == "flac24") {
         return audio::WavEncoding::Pcm24;
     }
     return format == "wav32f" ? audio::WavEncoding::Float32 : audio::WavEncoding::Pcm16;
+}
+
+// The file format of a --format value (ADR-0251).
+audio::AudioFileFormat fileFormat(std::string_view format) {
+    if (format.starts_with("flac")) {
+        return audio::AudioFileFormat::Flac;
+    }
+    if (format == "mp3") {
+        return audio::AudioFileFormat::Mp3;
+    }
+    if (format == "ogg") {
+        return audio::AudioFileFormat::OggVorbis;
+    }
+    return audio::AudioFileFormat::Wav;
+}
+
+// The --format value written: as given, or the one --out's extension names
+// (16 bits for WAV and FLAC), wav16 for any other. An error when --out names
+// another format than the one given.
+std::expected<std::string, std::string> chosenFormat(const RenderAudioOptions& options) {
+    const auto named = options.out.empty()
+                           ? std::nullopt
+                           : audio::audioFileFormat(std::filesystem::path(options.out));
+    if (options.format.empty()) {
+        switch (named.value_or(audio::AudioFileFormat::Wav)) {
+        case audio::AudioFileFormat::Wav:
+            return std::string("wav16");
+        case audio::AudioFileFormat::Flac:
+            return std::string("flac16");
+        case audio::AudioFileFormat::Mp3:
+            return std::string("mp3");
+        case audio::AudioFileFormat::OggVorbis:
+            return std::string("ogg");
+        }
+    }
+    if (named && *named != fileFormat(options.format)) {
+        return std::unexpected(std::format("--format {} does not write {} files: name the file {}",
+                                           options.format,
+                                           std::filesystem::path(options.out).extension().string(),
+                                           audio::extensionOf(fileFormat(options.format))));
+    }
+    return options.format;
 }
 
 // A --loop-named the song has no loop of: the names of those it has
@@ -607,10 +651,21 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
     if (!range) {
         return fail(range.error());
     }
-    const audio::WavEncoding encoding = wavEncoding(options.format);
-    const audio::Dither dither = options.noDither || encoding == audio::WavEncoding::Float32
-                                     ? audio::Dither::Off
-                                     : audio::Dither::Triangular;
+    const auto format = chosenFormat(options);
+    if (!format) {
+        return usageError(format.error());
+    }
+    const audio::AudioFileFormat fileFormatChosen = fileFormat(*format);
+    const bool lossy = fileFormatChosen == audio::AudioFileFormat::Mp3 ||
+                       fileFormatChosen == audio::AudioFileFormat::OggVorbis;
+    if (options.quality && !lossy) {
+        return usageError("--quality is for --format mp3 or ogg");
+    }
+    const audio::WavEncoding encoding = wavEncoding(*format);
+    const audio::Dither dither =
+        options.noDither || lossy || encoding == audio::WavEncoding::Float32
+            ? audio::Dither::Off
+            : audio::Dither::Triangular;
 
     // The mix, or each track heard (mute and solo) and the metronome on a
     // stem of its own.
@@ -651,18 +706,23 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
         fileOptions.track = file.track;
         audio::OfflineRenderer renderer(*song, sequence, fileOptions);
         frames = renderer.length();
-        std::optional<audio::WavFileWriter> writer;
+        std::unique_ptr<audio::AudioSink> writer;
         if (!file.path.empty()) {
-            auto created = audio::WavFileWriter::create(
-                file.path, {.sampleRate = options.sampleRate, .channels = 2, .encoding = encoding},
-                static_cast<std::uint64_t>(frames), dither);
+            auto created = audio::createAudioFile(file.path,
+                                                  {.format = fileFormatChosen,
+                                                   .sampleRate = options.sampleRate,
+                                                   .channels = 2,
+                                                   .encoding = encoding,
+                                                   .dither = dither,
+                                                   .quality = options.quality},
+                                                  static_cast<std::uint64_t>(frames));
             if (!created) {
                 return fail(created.error());
             }
-            writer.emplace(std::move(*created));
+            writer = std::move(*created);
         }
-        auto rendered = audio::renderInto(renderer, writer ? &*writer : nullptr,
-                                          static_cast<std::size_t>(options.sampleRate));
+        auto rendered =
+            audio::renderInto(renderer, writer.get(), static_cast<std::size_t>(options.sampleRate));
         if (!rendered) {
             return fail(rendered.error());
         }
@@ -693,10 +753,21 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
         out.beginObject().field("file", options.file);
         writePath(out, "out", options.out);
         // What was written (ADR-0210), before what was there already.
-        out.field("format", options.format)
-            .field("bits", audio::bitsPerSample(encoding))
-            .field("dither", dither == audio::Dither::Triangular)
-            .key("range");
+        out.field("format", *format).key("bits");
+        if (lossy) {
+            out.null();
+        } else {
+            out.value(audio::bitsPerSample(encoding));
+        }
+        out.field("dither", dither == audio::Dither::Triangular).key("quality");
+        if (lossy) {
+            out.value(options.quality.value_or(fileFormatChosen == audio::AudioFileFormat::Mp3
+                                                   ? audio::kMp3Quality
+                                                   : audio::kVorbisQuality));
+        } else {
+            out.null();
+        }
+        out.key("range");
         if (*range) {
             out.beginObject()
                 .field("from", (*range)->first)
@@ -1466,7 +1537,9 @@ void addAudioCommands(CLI::App& app, Context& context) {
                         "level and the events dispatched");
     renderAudio->add_option("file", rendering->file, "A .ghost file or any file import reads")
         ->required();
-    renderAudio->add_option("--out", rendering->out, "Output WAV path");
+    renderAudio->add_option("--out", rendering->out,
+                            "Output file: WAV, FLAC, MP3 or Ogg Vorbis, as --format says or its "
+                            "extension (.wav, .flac, .mp3, .ogg) names");
     renderAudio->add_option("--sample-rate", rendering->sampleRate, "Sample rate in Hz")
         ->check(CLI::IsMember({44100, 48000, 96000}))
         ->capture_default_str();
@@ -1480,9 +1553,15 @@ void addAudioCommands(CLI::App& app, Context& context) {
                           "List the note events dispatched, with their sample frames");
     renderAudio
         ->add_option("--format", rendering->format,
-                     "wav16 or wav24 (integers, dithered) or wav32f (32-bit floats)")
-        ->check(CLI::IsMember({"wav16", "wav24", "wav32f"}))
-        ->capture_default_str();
+                     "wav16 or wav24 (integers, dithered), wav32f (32-bit floats), flac16 or "
+                     "flac24 (lossless, dithered), mp3 or ogg (Ogg Vorbis); by default the one "
+                     "--out's extension names, else wav16")
+        ->check(CLI::IsMember({"wav16", "wav24", "wav32f", "flac16", "flac24", "mp3", "ogg"}));
+    renderAudio
+        ->add_option("--quality", rendering->quality,
+                     "mp3 and ogg: from 0 (smallest) to 1 (best); 0.8 for MP3 and 0.6 for "
+                     "Vorbis by default")
+        ->check(CLI::Range(0.0, 1.0));
     renderAudio->add_flag("--no-dither", rendering->noDither,
                           "Round to 16 or 24 bits without dither: the same samples always "
                           "make the same file");

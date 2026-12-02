@@ -64,8 +64,8 @@ ghostnote_add_unit_tests(audio
           audio/test_tuner.cpp audio/test_sound_bank.cpp audio/test_sound_font.cpp
           audio/test_sfz.cpp audio/test_sfz_bank.cpp audio/test_drive.cpp
           audio/test_flac_reader.cpp audio/test_speed_trainer.cpp audio/test_pedal.cpp
-          audio/test_program_changes.cpp
-  LIBRARIES ghostnote::audio ghostnote::audio_fluid)
+          audio/test_program_changes.cpp audio/test_audio_files.cpp
+  LIBRARIES ghostnote::audio ghostnote::audio_fluid ghostnote::audio_sndfile)
 
 # The FLAC decoder against libFLAC, which encodes the test files through
 # libsndfile (ADR-0067); it leaves a440.flac for the CLI tests.
@@ -184,7 +184,7 @@ if(TARGET ghostnote)
     "${PROJECT_SOURCE_DIR}/src/app/src/start_times.cpp")
   set_target_properties(ghostnote_app_tests PROPERTIES AUTOMOC ON)
   target_link_libraries(ghostnote_app_tests PRIVATE Qt6::Qml Qt6::Quick ghostnote::notation ghostnote::core
-    ghostnote::audio_juce ghostnote::audio_fluid)
+    ghostnote::audio_juce ghostnote::audio_fluid ghostnote::audio_sndfile)
   # The fonts the document lays scores out with, where the app has them.
   qt_add_resources(ghostnote_app_tests "test_fonts"
     PREFIX "/fonts"

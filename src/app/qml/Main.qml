@@ -728,8 +728,11 @@ ApplicationWindow {
 
         title: qsTr("Export the song as audio")
         fileMode: FileDialog.SaveFile
-        nameFilters: [qsTr("WAV audio (*.wav)")]
-        defaultSuffix: "wav"
+        // The format is the extension's: lossless WAV or FLAC, or the
+        // smaller MP3 and Ogg Vorbis (ADR-0251).
+        nameFilters: [qsTr("WAV audio (*.wav)"), qsTr("FLAC audio (*.flac)"), qsTr("MP3 audio (*.mp3)"),
+            qsTr("Ogg Vorbis audio (*.ogg)")]
+        defaultSuffix: selectedNameFilter.extensions.length > 0 ? selectedNameFilter.extensions[0] : "wav"
         onAccepted: audio.exportAudio(selectedFile)
     }
 

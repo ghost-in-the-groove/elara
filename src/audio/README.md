@@ -1,12 +1,13 @@
-# ghostnote_audio / ghostnote_audio_juce / ghostnote_audio_fluid
+# ghostnote_audio / ghostnote_audio_juce / ghostnote_audio_fluid / ghostnote_audio_sndfile
 
-Three targets with different rules:
+Four targets with different rules:
 
 | Target | Files | May depend on | Must not include |
 |---|---|---|---|
 | `ghostnote_audio` | `include/`, `src/` | std, `ghostnote_core` | Qt, JUCE |
 | `ghostnote_audio_juce` | `backend_juce/` | std, `ghostnote_core`, `ghostnote_audio`, JUCE | Qt; JUCE types in its public header |
 | `ghostnote_audio_fluid` | `backend_fluid/` | std, `ghostnote_core`, `ghostnote_audio`, FluidSynth | Qt, JUCE; FluidSynth types in its public header |
+| `ghostnote_audio_sndfile` | `backend_sndfile/` | std, `ghostnote_core`, `ghostnote_audio`, libsndfile | Qt, JUCE, FluidSynth; libsndfile types in its public header |
 
 `ghostnote_audio` holds code that is easy to test without a sound card:
 
@@ -45,7 +46,9 @@ Three targets with different rules:
   as playback plays it from its start, paused at its end, or one track alone
   as a stem (`RenderOptions::range`, `track`, ADR-0210);
 - export as audio (ADR-0210): `renderInto()` writes what a renderer has left
-  into a `WavFileWriter` a block at a time, so memory stays flat however
+  into an `AudioSink`, a `WavFileWriter` or a file `ghostnote_audio_sndfile`
+  encodes (ADR-0251), a block at a time, each block written on a thread of
+  its own while the next renders, so memory stays flat however
   long the song, with its progress and a stop; `stemPath()` names a track's
   file beside the mix's;
 - sound banks (ADR-0043): a `SoundBank` gives each track a `TrackSound`, the
@@ -122,7 +125,8 @@ Three targets with different rules:
   card; the app tests play through one of their own;
 - the tone generator, fade envelope and the WAV writers (whole buffers, or
   block by block with `WavFileWriter`; 16 or 24 bits, with TPDF dither or
-  without, or 32-bit floats, ADR-0210), `readWav()`/`decodeWav()` for
+  without, or 32-bit floats, ADR-0210, and `PcmQuantizer`, which rounds
+  samples as they do for another file to encode, ADR-0251), `readWav()`/`decodeWav()` for
   PCM and float WAV files, `readFlac()`/`decodeFlac()` for FLAC files, decoded
   by Ghostnote from RFC 9639 (ADR-0067), and `readAudioFile()` for either;
 - the tuner's `PitchDetector` (YIN, ADR-0028) and `tunerReading()`, which names
@@ -153,6 +157,16 @@ harmonics presets for palm mutes, dead notes and harmonics. It renders in
 stereo, as the SoundFont pans its zones (ADR-0207). FluidSynth comes
 from the overlay port in `cmake/vcpkg-ports/fluidsynth`, built without audio
 drivers and patched so that synths on different threads can share a font.
+
+`ghostnote_audio_sndfile` encodes and decodes audio files through libsndfile
+(ADR-0251): `createAudioFile()` opens a WAV, FLAC, MP3 (LAME) or Ogg Vorbis
+file by its extension or as asked, an `AudioSink` that `renderInto()` fills a
+block at a time. WAV stays `WavFileWriter`; FLAC is rounded by `PcmQuantizer`
+first, so it decodes to the WAV file's very samples; MP3 and Vorbis encode at
+a variable bit rate from a quality between 0 and 1. `readRecording()` decodes
+any of them into floats, for a recording played under the score
+(Milestone 6). libsndfile, with libFLAC, libvorbis, Opus, LAME and mpg123,
+comes from vcpkg.
 
 ## Real-time rule
 

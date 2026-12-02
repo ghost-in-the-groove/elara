@@ -201,6 +201,7 @@ one that replaces them.
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
 | [0247](0247-what-the-welcome-pane-does-not-show-is-made-on-first-use.md) | What the welcome pane does not show is made on first use | Accepted |
 | [0250](0250-audio-exported-from-the-window-on-the-export-queue.md) | Audio exported from the window on the export queue | Accepted |
+| [0251](0251-audio-files-encoded-and-decoded-through-libsndfile.md) | Audio files encoded and decoded through libsndfile | Accepted |
 | [0254](0254-what-the-first-text-tab-reader-left.md) | What the first text tab reader left | Accepted |
 | [0257](0257-a-midi-guitar-read-a-channel-a-string.md) | A MIDI guitar read a channel a string | Accepted |
 

@@ -155,36 +155,40 @@ TEST_CASE("renderInto: reports the level and stops when asked", "[audio][export]
     CHECK(positions == std::vector<std::int64_t>{4800, 9600, 14400});
 }
 
-// Memory: the writer holds the bytes of one block, however many blocks; the
-// renderer logs nothing unless asked (ADR-0210).
+// Memory: the writer holds the bytes of one block, however many blocks, read
+// once renderInto() returns, since it writes on a thread of its own while the
+// next block renders (ADR-0251); the renderer logs nothing unless asked
+// (ADR-0210).
 TEST_CASE("renderInto: memory does not grow with the length of the song", "[audio][export]") {
-    const Song s = band(40); // 80 s
-    const Sequence sequence(s);
-    OfflineRenderer renderer(s, sequence, {.sampleRate = kRate, .tail = 0.0});
-    const auto path = temporary("ghostnote-export-long.wav");
-    std::size_t blocks = 0;
-    std::size_t heldAfterFirst = 0;
-    {
+    // The bytes the writer holds once `s` is written, 4800 frames at a time,
+    // and the blocks written.
+    const auto written = [](const Song& s, const std::filesystem::path& path) {
+        const Sequence sequence(s);
+        OfflineRenderer renderer(s, sequence, {.sampleRate = kRate, .tail = 0.0});
         auto writer = WavFileWriter::create(
             path, {.sampleRate = 48000, .channels = 2, .encoding = WavEncoding::Pcm24},
             static_cast<std::uint64_t>(renderer.length()), Dither::Triangular);
         REQUIRE(writer.has_value());
-        const auto rendered = renderInto(renderer, &*writer, 4800, [&](std::int64_t) {
-            if (++blocks == 1) {
-                heldAfterFirst = writer->heldBytes();
-            }
-            CHECK(writer->heldBytes() == heldAfterFirst);
+        std::size_t blocks = 0;
+        const auto rendered = renderInto(renderer, &*writer, 4800, [&blocks](std::int64_t) {
+            ++blocks;
             return true;
         });
         REQUIRE(rendered.has_value());
         REQUIRE(writer->finish().has_value());
-    }
+        CHECK(renderer.log().empty());
+        CHECK(renderer.eventCount() > 0);
+        return std::pair{writer->heldBytes(), blocks};
+    };
+    const auto path = temporary("ghostnote-export-long.wav");
+    const auto [heldShort, blocksShort] = written(band(1), path); // 2 s
+    const auto [heldLong, blocksLong] = written(band(40), path);  // 80 s
     CHECK(std::filesystem::file_size(path) == 44 + (80 * 48000 * 2 * 3));
-    CHECK(blocks == 800);
-    CHECK(heldAfterFirst >= 4800 * 2 * 3);
-    CHECK(heldAfterFirst < 2 * 4800 * 2 * 3);
-    CHECK(renderer.log().empty());
-    CHECK(renderer.eventCount() > 0);
+    CHECK(blocksShort == 20);
+    CHECK(blocksLong == 800);
+    CHECK(heldLong == heldShort);
+    CHECK(heldLong >= 4800 * 2 * 3);
+    CHECK(heldLong < 2 * 4800 * 2 * 3);
     std::filesystem::remove(path);
 }
 

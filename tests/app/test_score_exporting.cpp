@@ -6,6 +6,7 @@
 // stoppable. Each suggests the song's file with its own extension, writes the
 // song as it was when asked for, and none changes the song.
 #include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/audio_files.hpp>
 #include <ghostnote/audio/offline_renderer.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/wav_writer.hpp>
@@ -42,6 +43,7 @@
 #include <functional>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -383,6 +385,41 @@ TEST_CASE("exporting: audio is the song as written, through the mixer, rendered 
           QStringList{QStringLiteral("expected.wav"), QStringLiteral("song.wav")});
     score.undo();
     CHECK(song.unchanged());
+}
+
+TEST_CASE("exporting: audio is written in the format its name says") {
+    // ADR-0251: FLAC holds the very samples the WAV file holds; MP3 and Ogg
+    // Vorbis as many frames, in far fewer bytes.
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("band.gp");
+    ScoreDocument& score = song.score;
+    const auto exportAs = [&](const QString& name) {
+        const QString path = folder.filePath(name);
+        const Finished done =
+            exported(score, [&] { score.exportAudio(QUrl::fromLocalFile(path)); });
+        CHECK(done.told == QStringList{QStringLiteral("report"), QStringLiteral("finished")});
+        REQUIRE(done.written == true);
+        CHECK(done.file == QUrl::fromLocalFile(path));
+        auto decoded = ghostnote::audio::readRecording(pathOf(path));
+        REQUIRE(decoded);
+        CHECK(decoded->format.sampleRate == 48000);
+        CHECK(decoded->format.channels == 2);
+        return std::pair{std::move(*decoded), QFileInfo(path).size()};
+    };
+    const auto [wav, wavBytes] = exportAs(QStringLiteral("song.wav"));
+    const auto [flac, flacBytes] = exportAs(QStringLiteral("song.FLAC"));
+    CHECK(flac.samples == wav.samples);
+    CHECK(flacBytes < wavBytes);
+    for (const QString& name : {QStringLiteral("song.mp3"), QStringLiteral("song.ogg")}) {
+        INFO(name.toStdString());
+        const auto [lossy, bytes] = exportAs(name);
+        CHECK(lossy.frames() == wav.frames());
+        CHECK(bytes < wavBytes / 4);
+    }
+    // Nothing else is left beside them.
+    CHECK(filesIn(folder) == QStringList{QStringLiteral("song.FLAC"), QStringLiteral("song.mp3"),
+                                         QStringLiteral("song.ogg"), QStringLiteral("song.wav")});
 }
 
 TEST_CASE("exporting: audio shows how far it got and stops when asked, leaving no file") {

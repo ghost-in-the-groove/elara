@@ -17,16 +17,18 @@ and be listed here before it is merged.
 | [Bravura](https://github.com/steinbergmedia/bravura) | 1.482 | SIL OFL 1.1 | Music notation font and its SMuFL metadata (`ghostnote_notation`, ADR-0011) | Three pinned files + SHA-256, downloaded at configure time into `bin/fonts/` with the licence (`OFL.txt`) |
 | [Arimo](https://github.com/googlefonts/arimo) | Google Fonts commit `903d466`; bold from the font's repository, commit `4a6255f` | SIL OFL 1.1 | Sans-serif text of scores in the app, metric-compatible with Arial and Helvetica (`ghostnote`, ADR-0015, ADR-0133) | Regular, italic and bold, pinned files + SHA-256, downloaded at configure time into `bin/fonts/` and embedded in the app, with the licence (`Arimo-OFL.txt`) |
 | [FluidSynth](https://www.fluidsynth.org) | 2.6.2 | LGPL-2.1-or-later | SoundFont playback (`ghostnote_audio_fluid`, ADR-0043) | vcpkg, through the overlay port in `cmake/vcpkg-ports/fluidsynth` (based on vcpkg's port, MIT) that leaves out its audio drivers and patches it to share a SoundFont between threads (ADR-0146) |
-| [libsndfile](https://github.com/libsndfile/libsndfile) | 1.2.2 | LGPL-2.1-or-later | Reading SF3 SoundFonts (through FluidSynth) | vcpkg, without its MPEG codecs |
-| [libogg](https://xiph.org/ogg/), [libvorbis](https://xiph.org/vorbis/) | 1.3.6, 1.3.7 | BSD-3-Clause | The compressed samples of SF3 SoundFonts (through libsndfile) | vcpkg |
-| [libFLAC](https://xiph.org/flac/), [Opus](https://opus-codec.org) | 1.5.0, 1.6.1 | BSD-3-Clause | Linked by libsndfile; libFLAC also encodes the FLAC test files (ADR-0067) | vcpkg |
+| [libsndfile](https://github.com/libsndfile/libsndfile) | 1.2.2 | LGPL-2.1-or-later | Reading SF3 SoundFonts (through FluidSynth); exported audio encoded as FLAC, MP3 and Ogg Vorbis, and audio files decoded (`ghostnote_audio_sndfile`, ADR-0251) | vcpkg, with its external codecs and MPEG |
+| [LAME](https://lame.sourceforge.io) | 3.100 | LGPL-2.0-or-later | MP3 encoding (through libsndfile, ADR-0251) | vcpkg (`mp3lame`) |
+| [mpg123](https://www.mpg123.de) | 1.33.7 | LGPL-2.1-or-later | MP3 decoding (through libsndfile, ADR-0251); its player and synthesizer libraries are left out of the packages | vcpkg |
+| [libogg](https://xiph.org/ogg/), [libvorbis](https://xiph.org/vorbis/) | 1.3.6, 1.3.7 | BSD-3-Clause | The compressed samples of SF3 SoundFonts and Ogg Vorbis audio files, encoded and decoded (through libsndfile) | vcpkg |
+| [libFLAC](https://xiph.org/flac/), [Opus](https://opus-codec.org) | 1.5.0, 1.6.1 | BSD-3-Clause | Linked by libsndfile, which encodes and decodes FLAC audio files with libFLAC (ADR-0251); libFLAC also encodes the FLAC test files (ADR-0067) | vcpkg |
 | [gcem](https://github.com/kthohr/gcem) | 1.18.0 | Apache-2.0 | Compile-time maths inside FluidSynth | vcpkg |
 | [FreePats FSBS Electric Guitar Clean](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) | 2026-08-07, small bridge set | CC0 1.0 (FreePats) | The guitar SFZ instrument the packages come with (ADR-0072) | Downloaded by `ghostnote.py package` from the library's repository at a pinned commit, pinned SHA-256 for every file, and installed with its licence (`LICENSE.txt`) next to it, the instrument renamed `FreePats Clean Guitar.sfz`; not in the repository |
 | [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) | 0.2 | MIT (FluidR3 by Frank Wen, FluidR3Mono by Michael Cowgill, adapted by S. Christian Collins) | The SoundFont the packages come with and the app plays through by default (ADR-0069) | Downloaded by `ghostnote.py package` from MuseScore's mirror, pinned SHA-256, and installed with its licence (`MuseScore_General_License.md`) next to it; not in the repository |
 
-FluidSynth and libsndfile are LGPL: Windows builds load them as DLLs, other
+FluidSynth, libsndfile, LAME and mpg123 are LGPL: Windows builds load them as DLLs, other
 builds link them statically, and Ghostnote's complete source (AGPL) lets anyone
-relink it with a modified version, as LGPL-2.1 section 6 asks.
+relink it with a modified version, as section 6 of LGPL-2.0 and LGPL-2.1 asks.
 
 ## Planned (licence checked, not yet integrated)
 

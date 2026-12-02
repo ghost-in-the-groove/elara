@@ -215,7 +215,8 @@ target_link_libraries(ghostnote PRIVATE
   ghostnote::notation
   ghostnote::core
   ghostnote::audio_juce
-  ghostnote::audio_fluid)
+  ghostnote::audio_fluid
+  ghostnote::audio_sndfile)
 
 # Strict warnings for our sources only, not for moc/qmlcache output.
 ghostnote_source_warnings(src/main.cpp src/accessible_controls.cpp src/audio_controller.cpp
