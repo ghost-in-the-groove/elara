@@ -398,6 +398,10 @@ Span checkedSpan(const core::Song& song, std::span<const StaffSelection> staves,
     if (!(options.density > 0.0)) {
         throw std::invalid_argument("layoutPages: the density must be more than 0");
     }
+    if (options.stripHeight < 0.0 || (options.stripHeight > 0.0 && options.height > 0.0)) {
+        throw std::invalid_argument(
+            "layoutPages: strips need a positive height, and a page height of 0");
+    }
     const std::size_t first = options.firstMeasure;
     return Span{.first = first,
                 .last = first + std::min(options.measureCount, song.measureCount() - first),
@@ -532,13 +536,76 @@ struct Placement {
     std::vector<double> offsets; // of each system
 };
 
+// Whether `options` ask for strips (ADR-0245).
+bool inStrips(const PageLayoutOptions& options) {
+    return options.height <= 0.0 && options.stripHeight > 0.0;
+}
+
+// Systems stacked as on one endless page, cut into strips at most
+// `options.stripHeight` high halfway between the ink of two systems, each
+// strip holding as many as fit and a system higher than a strip one of its own
+// (ADR-0245, as ADR-0057 cut the page). Each strip's systems are moved down
+// from its own top: the first strip's like the page's, under the credits; a
+// later strip's first system as far under its top as it was under the cut. So
+// a strip depends on its systems and the one before it alone, and comes out
+// the same whatever an edit did to the strips before it.
+Placement placeStrips(const core::Song& song, std::span<const SystemBox> boxes, std::size_t first,
+                      const PageLayoutOptions& options) {
+    Placement placement;
+    placement.firstPage = blankPage(options);
+    placement.offsets.resize(boxes.size());
+    const double top = options.credits
+                           ? addCredits(placement.firstPage, song.info(), options, first)
+                           : options.margin;
+    if (boxes.empty()) {
+        placement.pages.push_back({.first = 0, .count = 0, .bottom = options.margin});
+        return placement;
+    }
+    // Where system s goes under system s - 1 at `y`, as on a page.
+    const auto under = [&](std::size_t s, double y) {
+        return std::max(y + boxes[s - 1].height + options.systemDistance,
+                        y + boxes[s - 1].bottom + options.systemInkGap - boxes[s].top);
+    };
+    // Halfway between the ink of system s - 1 at `y` and of system s under it.
+    const auto cutAbove = [&](std::size_t s, double y) {
+        return (y + boxes[s - 1].bottom + under(s, y) + boxes[s].top) / 2;
+    };
+    std::vector<double>& ys = placement.offsets;
+    std::size_t opened = 0; // the first system of the strip being filled
+    ys[0] = top - boxes[0].top;
+    for (std::size_t s = 1; s < boxes.size(); ++s) {
+        const double y = under(s, ys[s - 1]);
+        // Where the strip would end with system s in it: halfway to the next
+        // system, or a margin under the last.
+        const double end =
+            s + 1 < boxes.size() ? cutAbove(s + 1, y) : y + boxes[s].bottom + options.margin;
+        if (end > options.stripHeight) {
+            const double cut = cutAbove(s, ys[s - 1]);
+            placement.pages.push_back({.first = opened, .count = s - opened, .bottom = cut});
+            opened = s;
+            ys[s] = (under(s, 0.0) - boxes[s - 1].bottom - boxes[s].top) / 2;
+        } else {
+            ys[s] = y;
+        }
+    }
+    const std::size_t last = boxes.size() - 1;
+    placement.pages.push_back({.first = opened,
+                               .count = boxes.size() - opened,
+                               .bottom = ys[last] + boxes[last].bottom + options.margin});
+    return placement;
+}
+
 // Systems stacked from the top margin down; a full page spreads them to its
 // bottom margin, each gap growing at most kMaxSpread. A stored page break (in
 // `layouts`, from measure `first` on) starts a page, not spread to the bottom
-// margin, unless the page is as long as the music (ADR-0152).
+// margin, unless the page is as long as the music (ADR-0152). Strips are
+// placeStrips()'.
 Placement placeSystems(const core::Song& song, std::span<const SystemBox> boxes, std::size_t first,
                        std::span<const core::MeasureLayout> layouts,
                        const PageLayoutOptions& options) {
+    if (inStrips(options)) {
+        return placeStrips(song, boxes, first, options);
+    }
     Placement placement;
     placement.firstPage = blankPage(options);
     placement.offsets.resize(boxes.size());
@@ -592,8 +659,9 @@ Placement placeSystems(const core::Song& song, std::span<const SystemBox> boxes,
 }
 
 // Page `p` of `placement`: the items of its systems as `from` gives them, then
-// its number, or on the first page the copyright. When `at` is not empty, sets
-// `at[s]` to where the items of each system s of the page went.
+// its number, or on the first page the copyright; a strip has no number, and
+// the last strip the copyright. When `at` is not empty, sets `at[s]` to where
+// the items of each system s of the page went.
 DisplayList fillPage(const core::Song& song, Placement& placement, std::size_t p,
                      std::span<const SystemItems> from, std::size_t first,
                      const PageLayoutOptions& options, std::span<ItemRange> at) {
@@ -623,11 +691,12 @@ DisplayList fillPage(const core::Song& song, Placement& placement, std::size_t p
     }
     if (options.credits) {
         const double baseline = page.bottom - options.margin / 2;
-        if (p > 0) {
+        const bool strips = inStrips(options);
+        if (p > 0 && !strips) {
             page.texts.push_back(creditText(std::to_string(p + 1), {options.width / 2, baseline},
                                             kCreditSize, TextAlign::Centre,
                                             page.systems.front().firstMeasure));
-        } else if (!song.info().copyright.empty()) {
+        } else if ((!strips || p + 1 == placement.pages.size()) && !song.info().copyright.empty()) {
             page.texts.push_back(creditText(song.info().copyright, {options.width / 2, baseline},
                                             kCreditSize, TextAlign::Centre, first));
         }
@@ -1122,13 +1191,17 @@ SharedPages PageLayoutCache::layout(std::shared_ptr<const core::Song> song,
 
     // A page is handed back as it was (ADR-0244) when it holds the systems it
     // held, each reused at the place it had, and what is printed on it besides
-    // them is as it was: the credits on the first page, the number on others.
+    // them is as it was: the credits on the first page, the number on others,
+    // the copyright on the last strip (ADR-0245).
+    const bool strips = inStrips(options);
     const auto same = [&](std::size_t p) {
         const Placement::Page& page = placement.pages[p];
+        const bool last = p + 1 == pageCount;
         if (!related || p >= before->pages.size() ||
             before->pages[p]->systems.size() != page.count ||
             before->pages[p]->bottom != page.bottom ||
-            (p == 0 && before->song->info() != now.info())) {
+            ((p == 0 || (strips && last)) && before->song->info() != now.info()) ||
+            (strips && last != (p + 1 == before->pages.size()))) {
             return false;
         }
         for (std::size_t s = page.first; s < page.first + page.count; ++s) {
@@ -1204,76 +1277,6 @@ SharedPages PageLayoutCache::layout(std::shared_ptr<const core::Song> song,
     state_ = std::move(state);
     reuse_ = reuse;
     return pages;
-}
-
-std::vector<DisplayList> cutIntoStrips(const DisplayList& page, double height) {
-    if (!(height > 0.0)) {
-        throw std::invalid_argument("strips need a positive height");
-    }
-    const std::vector<SystemBox>& systems = page.systems;
-    if (systems.size() < 2) {
-        return {page};
-    }
-    // Halfway between the ink of system s and the next.
-    const auto cutBelow = [&systems](std::size_t s) {
-        return (systems[s].bottom + systems[s + 1].top) / 2;
-    };
-    // Strip k runs from bounds[k] to bounds[k + 1] on the page.
-    std::vector<double> bounds{0.0};
-    std::size_t opening = 0; // the first system of the strip being filled
-    for (std::size_t s = 0; s < systems.size(); ++s) {
-        const double end = s + 1 < systems.size() ? cutBelow(s) : page.bottom;
-        if (s > opening && end - bounds.back() > height) {
-            bounds.push_back(cutBelow(s - 1));
-            opening = s;
-        }
-    }
-    bounds.push_back(page.bottom);
-    const std::size_t count = bounds.size() - 1;
-    const auto inner = std::span(bounds).subspan(1, count - 1);
-    const auto stripAt = [inner](double y) {
-        return static_cast<std::size_t>(std::ranges::upper_bound(inner, y) - inner.begin());
-    };
-
-    std::vector<DisplayList> strips(count);
-    const auto deal = [&]<typename Item>(std::vector<Item> DisplayList::* member, auto anchor) {
-        for (const Item& item : page.*member) {
-            (strips[stripAt(anchor(item))].*member).push_back(item);
-        }
-    };
-    const auto middle = [](const SystemBox& system) {
-        return (system.top + system.bottom) / 2;
-    };
-    deal(&DisplayList::systems, middle);
-    deal(&DisplayList::staves, [](const StaffBox& staff) { return staff.y + staff.height / 2; });
-    deal(&DisplayList::measures,
-         [](const MeasureBox& measure) { return measure.y + measure.height / 2; });
-    deal(&DisplayList::glyphs, [](const GlyphItem& glyph) { return glyph.origin.y; });
-    deal(&DisplayList::lines, [](const LineItem& line) { return (line.from.y + line.to.y) / 2; });
-    deal(&DisplayList::beams,
-         [](const BeamItem& beam) { return (beam.left.y + beam.right.y) / 2; });
-    deal(&DisplayList::texts, [](const TextItem& text) { return text.origin.y; });
-    deal(&DisplayList::curves,
-         [](const CurveItem& curve) { return (curve.from.y + curve.to.y) / 2; });
-    deal(&DisplayList::polygons, [](const PolygonItem& polygon) {
-        return polygon.points.empty() ? 0.0 : polygon.points.front().y;
-    });
-    // A column has no height: it goes with the system of its measure.
-    for (const ColumnBox& column : page.columns) {
-        const auto after =
-            std::ranges::upper_bound(systems, column.measure, {}, &SystemBox::firstMeasure);
-        const double y = after == systems.begin() ? 0.0 : middle(*std::prev(after));
-        strips[stripAt(y)].columns.push_back(column);
-    }
-
-    for (std::size_t k = 0; k < count; ++k) {
-        DisplayList& strip = strips[k];
-        detail::shift(strip, 0.0, -bounds[k]);
-        strip.width = page.width;
-        strip.top = 0.0;
-        strip.bottom = bounds[k + 1] - bounds[k];
-    }
-    return strips;
 }
 
 } // namespace ghostnote::notation
