@@ -2,14 +2,17 @@
 // Export as audio (ADR-0210).
 #include <ghostnote/audio/audio_export.hpp>
 #include <ghostnote/audio/loudness.hpp>
+#include <ghostnote/core/parallel.hpp>
 #include <ghostnote/core/song.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <exception>
 #include <fstream>
 #include <ios>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <semaphore>
 #include <span>
@@ -330,123 +333,175 @@ std::expected<bool, std::string> exportAudio(const core::Song& song, const Seque
                                 return f.track.has_value();
                             });
     const auto blockFrames = static_cast<std::size_t>(std::max(1.0, options.sampleRate));
+    const std::int64_t length = renderedLength(sequence, options);
+    const std::size_t passes =
+        files.size() + (measureMix ? 1 : 0) + (normalised ? files.size() : 0);
+    progress.total.store(length * static_cast<std::int64_t>(passes), std::memory_order_relaxed);
+    // Several files render side by side (ADR-0253), each its own track on
+    // one thread, as many at once as there are cores; one file renders its
+    // tracks on every core instead.
+    const unsigned sideBySide =
+        files.size() > 1 ? core::threadsFor(options.threads, files.size(), 2, files.size()) : 1U;
+    const unsigned threadsEach = sideBySide > 1 ? 1U : options.threads;
+    // Every temporary name, known before any file is made, so that the files
+    // rendered side by side never add to the list at once.
     MadeFiles made;
-    std::int64_t length = -1;
+    for (const ExportFile& file : files) {
+        if (!file.path.empty()) {
+            made.add(withSuffix(file.path, ".part"));
+            if (normalised) {
+                made.add(withSuffix(file.path, ".part.f32"));
+            }
+        }
+    }
+    // A file that failed stops the others too.
+    std::atomic<bool> abandoned{false};
     // Counts what each block did and says whether to go on.
-    const auto counting = [&progress](std::int64_t& last) {
-        return [&progress, &last](std::int64_t position) {
+    const auto counting = [&progress, &abandoned](std::int64_t& last) {
+        return [&progress, &abandoned, &last](std::int64_t position) {
             progress.done.fetch_add(position - last, std::memory_order_relaxed);
             last = position;
-            return !progress.stop.load(std::memory_order_relaxed);
+            return !progress.stop.load(std::memory_order_relaxed) &&
+                   !abandoned.load(std::memory_order_relaxed);
         };
     };
+    // Encoders are opened one at a time: some keep tables of their own,
+    // filled the first time one is opened.
+    std::mutex opening;
+    const auto open = [&](const std::filesystem::path& path) {
+        const std::scoped_lock lock(opening);
+        return makeSink(path, static_cast<std::uint64_t>(length));
+    };
+    // Renders the mix or a stem: into the file's sink when not normalised,
+    // into a scratch file of floats when it is, measured. False when stopped.
+    const auto render = [&](ExportFile* file, RenderedAudio& rendered,
+                            const std::optional<std::size_t>& track,
+                            unsigned threads) -> std::expected<bool, std::string> {
+        RenderOptions fileOptions = options;
+        fileOptions.track = track;
+        fileOptions.threads = threads;
+        OfflineRenderer renderer(song, sequence, fileOptions);
+        std::unique_ptr<AudioSink> sink;
+        if (file != nullptr && !file->path.empty()) {
+            if (normalised) {
+                auto scratch = std::make_unique<ScratchSink>(withSuffix(file->path, ".part.f32"));
+                if (!scratch->isOpen()) {
+                    return std::unexpected("cannot write " + file->path.string() + ".part.f32");
+                }
+                sink = std::move(scratch);
+            } else {
+                auto opened = open(withSuffix(file->path, ".part"));
+                if (!opened) {
+                    return std::unexpected(opened.error());
+                }
+                sink = std::move(*opened);
+            }
+        }
+        std::optional<LoudnessSink> measuring;
+        AudioSink* into = sink.get();
+        if (loudness) {
+            into = &measuring.emplace(options.sampleRate, sink.get());
+        }
+        std::int64_t last = renderer.start();
+        auto done = renderInto(renderer, into, blockFrames, counting(last));
+        if (!done) {
+            return std::unexpected(done.error());
+        }
+        if (done->frames < renderer.length()) {
+            return false;
+        }
+        if (into != nullptr) {
+            if (auto finished = into->finish(); !finished) {
+                return std::unexpected(finished.error());
+            }
+        }
+        rendered = *done;
+        if (measuring) {
+            rendered.loudness = measuring->loudness();
+        }
+        if (file != nullptr) {
+            file->eventCount = renderer.eventCount();
+            file->log = renderer.log();
+            file->sounds = renderer.sounds();
+            file->timbres = renderer.timbres();
+        }
+        return true;
+    };
+    // Reads a file's scratch back, scaled by `gain`, into its sink.
+    const auto scale = [&](const ExportFile& file,
+                           double gain) -> std::expected<bool, std::string> {
+        const auto scratch = withSuffix(file.path, ".part.f32");
+        auto sink = open(withSuffix(file.path, ".part"));
+        if (!sink) {
+            return std::unexpected(sink.error());
+        }
+        std::int64_t last = 0;
+        auto written = writeScaled(scratch, **sink, gain, blockFrames, counting(last));
+        if (!written) {
+            return std::unexpected(written.error());
+        }
+        if (*written < length) {
+            return false;
+        }
+        if (auto finished = (*sink)->finish(); !finished) {
+            return std::unexpected(finished.error());
+        }
+        sink->reset();
+        removeQuietly(scratch); // the disk back at once; MadeFiles forgets it later
+        return true;
+    };
+    // Runs `job` for every file side by side; the first error, else false
+    // when one stopped, else true.
+    const auto eachFile = [&](const auto& job) -> std::expected<bool, std::string> {
+        std::vector<std::expected<bool, std::string>> results(files.size(), true);
+        core::forEachIndex(0, files.size(), sideBySide, [&](std::size_t i) {
+            try {
+                results[i] = job(files[i]);
+            } catch (const std::exception& error) {
+                results[i] = std::unexpected(std::string(error.what()));
+            }
+            if (!results[i] || !*results[i]) {
+                abandoned.store(true, std::memory_order_relaxed);
+            }
+        });
+        if (const auto failed = std::ranges::find_if(
+                results, [](const std::expected<bool, std::string>& r) { return !r; });
+            failed != results.end()) {
+            return *failed;
+        }
+        return std::ranges::all_of(results,
+                                   [](const std::expected<bool, std::string>& r) { return *r; });
+    };
     try {
-        // Renders the mix or a stem: into the file's sink when not
-        // normalised, into a scratch file of floats when it is, measured.
-        // False when stopped.
-        const auto render =
-            [&](ExportFile* file, RenderedAudio& rendered,
-                const std::optional<std::size_t>& track) -> std::expected<bool, std::string> {
-            RenderOptions fileOptions = options;
-            fileOptions.track = track;
-            OfflineRenderer renderer(song, sequence, fileOptions);
-            if (length < 0) {
-                length = renderer.length();
-                const std::size_t passes =
-                    files.size() + (measureMix ? 1 : 0) + (normalised ? files.size() : 0);
-                progress.total.store(length * static_cast<std::int64_t>(passes),
-                                     std::memory_order_relaxed);
-            }
-            std::unique_ptr<AudioSink> sink;
-            if (file != nullptr && !file->path.empty()) {
-                if (normalised) {
-                    auto scratch = std::make_unique<ScratchSink>(
-                        made.add(withSuffix(file->path, ".part.f32")));
-                    if (!scratch->isOpen()) {
-                        return std::unexpected("cannot write " + file->path.string() + ".part.f32");
-                    }
-                    sink = std::move(scratch);
-                } else {
-                    auto opened = makeSink(made.add(withSuffix(file->path, ".part")),
-                                           static_cast<std::uint64_t>(length));
-                    if (!opened) {
-                        return std::unexpected(opened.error());
-                    }
-                    sink = std::move(*opened);
-                }
-            }
-            std::optional<LoudnessSink> measuring;
-            AudioSink* into = sink.get();
-            if (loudness) {
-                into = &measuring.emplace(options.sampleRate, sink.get());
-            }
-            std::int64_t last = renderer.start();
-            auto done = renderInto(renderer, into, blockFrames, counting(last));
-            if (!done) {
-                return std::unexpected(done.error());
-            }
-            if (done->frames < renderer.length()) {
-                return false;
-            }
-            if (into != nullptr) {
-                if (auto finished = into->finish(); !finished) {
-                    return std::unexpected(finished.error());
-                }
-            }
-            rendered = *done;
-            if (measuring) {
-                rendered.loudness = measuring->loudness();
-            }
-            if (file != nullptr) {
-                file->eventCount = renderer.eventCount();
-                file->log = renderer.log();
-                file->sounds = renderer.sounds();
-                file->timbres = renderer.timbres();
-            }
-            return true;
-        };
-
         RenderedAudio mix;
         if (measureMix) {
-            auto rendered = render(nullptr, mix, std::nullopt);
+            // Its tracks on every core, before the stems take the cores.
+            auto rendered = render(nullptr, mix, std::nullopt, options.threads);
             if (!rendered || !*rendered) {
                 return rendered;
             }
         }
-        for (ExportFile& file : files) {
-            auto rendered = render(&file, file.rendered, file.track);
-            if (!rendered || !*rendered) {
-                return rendered;
-            }
+        if (auto rendered = eachFile([&](ExportFile& file) {
+                return render(&file, file.rendered, file.track, threadsEach);
+            });
+            !rendered || !*rendered) {
+            return rendered;
         }
         if (normalised) {
             // One gain for every file: the mix's, measured alongside the
             // stems or as the one file written.
             const double gain =
                 normalisationGain(normalisation, measureMix ? mix : files[0].rendered);
+            if (auto scaled = eachFile([&](ExportFile& file) -> std::expected<bool, std::string> {
+                    if (file.path.empty()) {
+                        return true;
+                    }
+                    return scale(file, gain);
+                });
+                !scaled || !*scaled) {
+                return scaled;
+            }
             for (ExportFile& file : files) {
-                if (!file.path.empty()) {
-                    const auto scratch = withSuffix(file.path, ".part.f32");
-                    auto sink = makeSink(made.add(withSuffix(file.path, ".part")),
-                                         static_cast<std::uint64_t>(length));
-                    if (!sink) {
-                        return std::unexpected(sink.error());
-                    }
-                    std::int64_t last = 0;
-                    auto written = writeScaled(scratch, **sink, gain, blockFrames, counting(last));
-                    if (!written) {
-                        return std::unexpected(written.error());
-                    }
-                    if (*written < length) {
-                        return false;
-                    }
-                    if (auto finished = (*sink)->finish(); !finished) {
-                        return std::unexpected(finished.error());
-                    }
-                    sink->reset();
-                    removeQuietly(scratch);
-                    made.forget(scratch);
-                }
                 RenderedAudio& rendered = file.rendered;
                 rendered.peak = static_cast<float>(static_cast<double>(rendered.peak) * gain);
                 rendered.rms *= gain;

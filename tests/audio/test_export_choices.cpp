@@ -303,6 +303,44 @@ TEST_CASE("export choices: stems normalised take the mix's gain and still sum to
     std::filesystem::remove_all(where);
 }
 
+TEST_CASE("export choices: stems rendered side by side are those rendered one at a time",
+          "[audio][export]") {
+    // ADR-0253: each stem renders its own track on one thread, as many at
+    // once as there are cores; the files are the same, normalised or not,
+    // and the progress adds up to its total.
+    const Song s = band(6, Dynamic::FF);
+    const Sequence sequence(s);
+    const auto normalisation = GENERATE(
+        Normalisation{}, Normalisation{.kind = Normalisation::Kind::Loudness, .target = -20.0});
+    const auto exported = [&](const char* name, unsigned threads) {
+        const auto where = folder(name);
+        std::vector<ExportFile> files = exportFiles(s, sequence, where / "song.wav", true);
+        ExportProgress progress;
+        const auto written =
+            exportAudio(s, sequence, {.sampleRate = kRate, .threads = threads, .master = false},
+                        normalisation, files, floats, progress);
+        REQUIRE(written.has_value());
+        REQUIRE(*written);
+        CHECK(progress.done.load() == progress.total.load());
+        CHECK(progress.fraction() == 1.0);
+        std::vector<std::vector<float>> samples;
+        for (const ExportFile& file : files) {
+            samples.push_back(samplesOf(file.path));
+        }
+        return std::pair{std::move(files), std::move(samples)};
+    };
+    const auto [oneByOne, oneByOneSamples] = exported("one-by-one", 1);
+    const auto [sideBySide, sideBySideSamples] = exported("side-by-side", 0);
+    REQUIRE(sideBySide.size() == 3);
+    CHECK(sideBySideSamples == oneByOneSamples);
+    for (std::size_t i = 0; i < sideBySide.size(); ++i) {
+        CHECK(sideBySide[i].rendered.peak == oneByOne[i].rendered.peak);
+        CHECK(sideBySide[i].rendered.gain == oneByOne[i].rendered.gain);
+        CHECK(sideBySide[i].eventCount == oneByOne[i].eventCount);
+        CHECK(sideBySide[i].eventCount > 0);
+    }
+}
+
 TEST_CASE("export choices: a stop or a failure leaves no file, nor any scratch",
           "[audio][export]") {
     // 80 s, so that the stop comes long before the end.

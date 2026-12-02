@@ -41,10 +41,36 @@ void rampInto(std::span<const float> track, std::span<const float> trackRight,
     }
 }
 
+// The frames a render of `sequence` covers with `options`: from the range's
+// start, the range's end (-1 without one), and the end of its tail.
+struct RenderSpan {
+    std::int64_t start = 0;
+    std::int64_t stopAt = -1;
+    std::int64_t frames = 0;
+};
+
+RenderSpan renderSpan(const Sequence& sequence, const RenderOptions& options) noexcept {
+    const double rate = options.sampleRate;
+    const double tail = std::max(0.0, options.tail);
+    if (!options.range) {
+        return {.frames = std::llround((sequence.duration() + tail) * rate)};
+    }
+    const double from = std::clamp(options.range->first, 0.0, sequence.duration());
+    const double to = std::clamp(options.range->second, from, sequence.duration());
+    return {.start = std::llround(from * rate),
+            .stopAt = std::llround(to * rate),
+            .frames = std::llround((to + tail) * rate)};
+}
+
 } // namespace
 
+std::int64_t renderedLength(const Sequence& sequence, const RenderOptions& options) noexcept {
+    const RenderSpan span = renderSpan(sequence, options);
+    return span.frames - span.start;
+}
+
 struct OfflineRenderer::TrackPlayer {
-    std::unique_ptr<TrackSound> sound;
+    std::unique_ptr<TrackSound> sound{}; // none outside a stem's track
     std::vector<detail::FrameEvent> events{};
     std::size_t next = 0;
     std::size_t stop = 0;        // the first event not played: at or after the range's end
@@ -71,7 +97,7 @@ struct OfflineRenderer::TrackPlayer {
         const auto before = std::span(events).first(next);
         const auto program =
             std::ranges::find_last(before, EventKind::Program, &detail::FrameEvent::kind);
-        if (!program.empty()) {
+        if (!program.empty() && sound) {
             sound->changeProgram(program.front().key);
         }
     }
@@ -132,21 +158,15 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
                                  RenderOptions options)
     : options_(options) {
     const double rate = options_.sampleRate;
-    const double tail = std::max(0.0, options_.tail);
-    std::int64_t stopAt = -1; // the range's end
-    if (options_.range) {
-        const double from = std::clamp(options_.range->first, 0.0, sequence.duration());
-        const double to = std::clamp(options_.range->second, from, sequence.duration());
-        start_ = std::llround(from * rate);
-        stopAt = std::llround(to * rate);
-        frames_ = std::llround((to + tail) * rate);
-    } else {
-        frames_ = std::llround((sequence.duration() + tail) * rate);
-    }
+    const RenderSpan span = renderSpan(sequence, options_);
+    const std::int64_t stopAt = span.stopAt; // the range's end
+    start_ = span.start;
+    frames_ = span.frames;
     position_ = start_;
     const std::size_t tracks = song.trackCount();
-    auto events = detail::eventsByTrack(sequence, tracks + 1, rate); // the metronome's last
-    const float headroom = detail::headroom(std::span(events).first(tracks));
+    // A stem's track alone (ADR-0253); the metronome's last.
+    auto events = detail::eventsByTrack(sequence, tracks + 1, rate, options_.track);
+    const float headroom = detail::headroom(sequence, tracks);
     levels_.reserve(2 * (tracks + 1));
     for (std::size_t t = 0; t < tracks; ++t) {
         const detail::TrackLevel level = detail::levelOf(song, t, headroom);
@@ -157,10 +177,20 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
     timbres_.reserve(tracks);
     sounds_.reserve(tracks);
     players_.reserve(tracks + 1);
+    // A stem renders its track alone: the others are never rendered, so
+    // their sounds are not made (a SoundFont's synthesizer each) nor their
+    // events, which matters with stems rendered side by side.
+    const auto rendered = [this](std::size_t t) {
+        return !options_.track || *options_.track == t;
+    };
     for (std::size_t t = 0; t < tracks; ++t) {
         const core::Instrument& instrument = song.track(t).instrument();
         timbres_.push_back(timbreFor(instrument));
         sounds_.push_back(bank->soundName(instrument));
+        if (!rendered(t)) {
+            players_.emplace_back(); // in its place, neither rendered nor mixed
+            continue;
+        }
         const std::vector<int> programs =
             detail::programsOf(instrument, sequence.mixPoints(t, core::MixParameter::Program));
         players_.push_back(TrackPlayer{.sound = detail::soundFor(*bank, instrument, programs, rate),
@@ -180,7 +210,7 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
     }
     for (std::size_t t = 0; t < players_.size(); ++t) {
         TrackPlayer& player = players_[t];
-        player.included = !options_.track || *options_.track == t;
+        player.included = rendered(t);
         player.stop = stopAt < 0 ? player.events.size() : detail::firstAt(player.events, stopAt);
         player.releaseAt = stopAt;
         if (start_ > 0) {

@@ -24,6 +24,7 @@ public:
 
     [[nodiscard]] std::unique_ptr<TrackSound> sound(const core::Instrument& instrument,
                                                     double sampleRate) const override {
+        ++made_;
         return std::make_unique<Counted>(bank_->sound(instrument, sampleRate),
                                          frames_[program(instrument)]);
     }
@@ -31,6 +32,9 @@ public:
     [[nodiscard]] std::string soundName(const core::Instrument& instrument) const override {
         return bank_->soundName(instrument);
     }
+
+    /// How many sounds the bank has made.
+    [[nodiscard]] std::size_t made() const noexcept { return made_.load(); }
 
     /// The frames rendered so far by the sounds of instruments of `program`.
     [[nodiscard]] std::size_t frames(int program) const noexcept {
@@ -80,6 +84,7 @@ private:
 
     std::shared_ptr<const SoundBank> bank_;
     mutable std::array<std::atomic<std::size_t>, 128> frames_{};
+    mutable std::atomic<std::size_t> made_{0};
 };
 
 } // namespace ghostnote::audio::test

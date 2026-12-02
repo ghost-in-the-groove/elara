@@ -120,8 +120,11 @@ using SinkMaker = std::function<std::expected<std::unique_ptr<AudioSink>, std::s
 /// stop or an error leaves none. Normalised, each is rendered first into a
 /// scratch file of floats, measured as it is made, then read back, scaled and
 /// written, without a second render; stems take the mix's gain, the mix
-/// measured alongside them, so that they keep their balance. True when
-/// written, false when stopped, an error when a file could not be.
+/// measured alongside them, so that they keep their balance. Several files
+/// render side by side, each its own track on one thread, as many at once as
+/// there are cores (RenderOptions::threads, ADR-0253): `makeSink` is called
+/// for one file at a time, from any of those threads. True when written,
+/// false when stopped, an error when a file could not be.
 [[nodiscard]] std::expected<bool, std::string>
 exportAudio(const core::Song& song, const Sequence& sequence, const RenderOptions& options,
             const Normalisation& normalisation, std::span<ExportFile> files,
