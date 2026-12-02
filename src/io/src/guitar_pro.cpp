@@ -777,7 +777,8 @@ struct BeatFields {
     pugi::xml_node graceNotes, rhythm, dynamic, notes, tremolo, pickStroke, brush, arpeggio,
         hairpin, chord, freeText, lyrics, ottava, legato, whammy, barVibrato;
     CurveNumbers whammyBarNumbers; // Guitar Pro 6's, behind a WhammyBar property
-    bool fading = false, wah = false, whammyBar = false, slapped = false, popped = false;
+    bool fading = false, wah = false, whammyBar = false, slapped = false, popped = false,
+         rasgueado = false;
 
     explicit BeatFields(pugi::xml_node beat) {
         for (const pugi::xml_node child : beat.children()) {
@@ -831,6 +832,7 @@ private:
                 whammyBar = whammyBar || name == "WhammyBar";
                 slapped = slapped || name == "Slapped";
                 popped = popped || name == "Popped";
+                rasgueado = rasgueado || name == "Rasgueado";
             }
         }
     }
@@ -1167,6 +1169,9 @@ private:
         }
         if (fields.wah) {
             warnings_.add(who, "wah dropped", m);
+        }
+        if (fields.rasgueado) {
+            warnings_.add(who, "rasgueado dropped", m); // as in Guitar Pro 3-5 (ADR-0277)
         }
     }
 

@@ -1,0 +1,112 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [
+  "Guitar: wah dropped (2 times, first in measure 1)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Wah",
+   "subtitle": "Guitar Pro 5",
+   "artist": "Ghost in the Groove",
+   "copyright": "CC0 1.0",
+   "transcriber": "Ghostnote contributors"
+  },
+  "tempo": {
+   "bpm": 100
+  },
+  "measures": [
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitar",
+    "instrument": {
+     "name": "Overdriven Guitar",
+     "kind": "fretted",
+     "midiProgram": 29,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.8125
+    },
+    "mixChanges": [
+     {
+      "measure": 0,
+      "offset": "3/4",
+      "volume": 0.75
+     }
+    ],
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 3,
+            "fret": 9,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "dynamic": "f"
+            }
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 2.4,
+ "issues": []
+}
