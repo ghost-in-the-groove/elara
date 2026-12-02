@@ -206,6 +206,68 @@ inline void mixInto(std::span<const float> track, TrackLevel from, TrackLevel to
     mixInto(track, {}, from, to, left, right);
 }
 
+/// Frames over which a changing level moves in a straight line (ADR-0191),
+/// counted from the start of the song.
+inline constexpr std::int64_t kMixFrames = 256;
+
+/// Adds `track` (and `trackRight`, as mixInto()) to `left` and `right` at a
+/// level moving from `from` to `to` over the block of kMixFrames that starts
+/// `into` frames before `track`: each frame's level depends on its place in
+/// the block alone.
+inline void rampInto(std::span<const float> track, std::span<const float> trackRight,
+                     TrackLevel from, TrackLevel to, std::int64_t into, std::span<float> left,
+                     std::span<float> right) noexcept {
+    const bool stereo = !trackRight.empty();
+    const std::span<const float> onRight = stereo ? trackRight : track;
+    from = framesLevel(from, stereo);
+    to = framesLevel(to, stereo);
+    for (std::size_t i = 0; i < track.size(); ++i) {
+        const float t = static_cast<float>(into + static_cast<std::int64_t>(i) + 1) /
+                        static_cast<float>(kMixFrames);
+        left[i] += track[i] * (from.left + ((to.left - from.left) * t));
+        right[i] += onRight[i] * (from.right + ((to.right - from.right) * t));
+    }
+}
+
+/// Adds `track` (and `trackRight`, as mixInto()), whose first frame is the
+/// song's `frame`, to `left` and `right` at the levels `levelAt(frame)` gives
+/// along the song: in straight lines between the levels at the edges of
+/// blocks of kMixFrames counted from the start, so the same however the
+/// frames are split into calls; from `hold` on, at the level there, as
+/// playback holds it where it pauses or ends. Playback and the offline render
+/// both mix through it, so they mix the same (ADR-0191).
+template <typename LevelAt>
+void mixAlong(const LevelAt& levelAt, std::span<const float> track,
+              std::span<const float> trackRight, std::int64_t frame, std::int64_t hold,
+              std::span<float> left, std::span<float> right) noexcept {
+    const auto part = [&](std::size_t at, std::size_t count) {
+        return trackRight.empty() ? std::span<const float>() : trackRight.subspan(at, count);
+    };
+    for (std::size_t done = 0; done < track.size();) {
+        const std::int64_t at = frame + static_cast<std::int64_t>(done);
+        const std::size_t rest = track.size() - done;
+        if (at >= hold) {
+            const TrackLevel held = levelAt(hold);
+            mixInto(track.subspan(done), part(done, rest), held, held, left.subspan(done),
+                    right.subspan(done));
+            return;
+        }
+        const std::int64_t start = at - (at % kMixFrames);
+        const auto piece = static_cast<std::size_t>(std::min<std::int64_t>(
+            {static_cast<std::int64_t>(rest), start + kMixFrames - at, hold - at}));
+        const TrackLevel from = levelAt(start);
+        const TrackLevel to = levelAt(start + kMixFrames);
+        if (from == to) {
+            mixInto(track.subspan(done, piece), part(done, piece), from, to,
+                    left.subspan(done, piece), right.subspan(done, piece));
+        } else {
+            rampInto(track.subspan(done, piece), part(done, piece), from, to, at - start,
+                     left.subspan(done, piece), right.subspan(done, piece));
+        }
+        done += piece;
+    }
+}
+
 /// The notes a track holds as its events are dispatched, and how it holds
 /// them: what a track whose sound did not run while mute or solo kept it
 /// quiet strikes again when it is heard again (ADR-0222). Fixed in size, so

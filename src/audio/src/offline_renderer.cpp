@@ -18,29 +18,6 @@ namespace ghostnote::audio {
 namespace {
 
 constexpr std::size_t kParallelFrames = 8192; // frames x tracks worth starting threads for
-// Frames over which a changing level moves in a straight line (ADR-0191),
-// counted from the start of the song.
-constexpr std::int64_t kMixFrames = 256;
-
-// Adds `track` (and `trackRight`, as detail::mixInto()) to `left` and
-// `right` at a level moving from `from` to `to` over the block of kMixFrames
-// that starts `into` frames before `track`: each frame's level depends on its
-// place in the block alone.
-void rampInto(std::span<const float> track, std::span<const float> trackRight,
-              detail::TrackLevel from, detail::TrackLevel to, std::int64_t into,
-              std::span<float> left, std::span<float> right) noexcept {
-    const bool stereo = !trackRight.empty();
-    const std::span<const float> onRight = stereo ? trackRight : track;
-    from = detail::framesLevel(from, stereo);
-    to = detail::framesLevel(to, stereo);
-    for (std::size_t i = 0; i < track.size(); ++i) {
-        const float t = static_cast<float>(into + static_cast<std::int64_t>(i) + 1) /
-                        static_cast<float>(kMixFrames);
-        left[i] += track[i] * (from.left + ((to.left - from.left) * t));
-        right[i] += onRight[i] * (from.right + ((to.right - from.right) * t));
-    }
-}
-
 // The frames a render of `sequence` covers with `options`: from the range's
 // start, the range's end (-1 without one), and the end of its tail.
 struct RenderSpan {
@@ -162,6 +139,7 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
     const std::int64_t stopAt = span.stopAt; // the range's end
     start_ = span.start;
     frames_ = span.frames;
+    held_ = stopAt >= 0 ? stopAt : std::llround(sequence.duration() * rate);
     position_ = start_;
     const std::size_t tracks = song.trackCount();
     // A stem's track alone (ADR-0253); the metronome's last.
@@ -255,29 +233,13 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
             detail::mixInto(player.buffer, player.right, level, level, left, right);
             continue;
         }
-        // Along its mix changes, in straight lines between the levels at the
-        // edges of blocks counted from the start: the same however the
-        // frames are split into calls.
-        for (std::size_t done = 0; done < count;) {
-            const std::int64_t frame = position_ + static_cast<std::int64_t>(done);
-            const std::int64_t start = frame - (frame % kMixFrames);
-            const auto piece = static_cast<std::size_t>(std::min<std::int64_t>(
-                static_cast<std::int64_t>(count - done), start + kMixFrames - frame));
-            const detail::TrackLevel from = player.levelAt(start, rate);
-            const detail::TrackLevel to = player.levelAt(start + kMixFrames, rate);
-            const std::span<const float> part = std::span(player.buffer).subspan(done, piece);
-            const std::span<const float> partRight =
-                player.right.empty() ? std::span<const float>()
-                                     : std::span(player.right).subspan(done, piece);
-            if (from == to) {
-                detail::mixInto(part, partRight, from, to, left.subspan(done, piece),
-                                right.subspan(done, piece));
-            } else {
-                rampInto(part, partRight, from, to, frame - start, left.subspan(done, piece),
-                         right.subspan(done, piece));
-            }
-            done += piece;
-        }
+        // Along its mix changes as playback mixes them, held where playback
+        // pauses (the range's end) or stops (the song's).
+        detail::mixAlong(
+            [&](std::int64_t frame) { return player.levelAt(frame, rate); },
+            std::span<const float>(player.buffer).first(count),
+            std::span<const float>(player.right).first(player.right.empty() ? 0 : count), position_,
+            held_, left, right);
     }
     if (options_.master) {
         for (std::size_t i = 0; i < count; ++i) {

@@ -119,7 +119,10 @@ Four targets with different rules:
   be prepared on another thread (`preparer()`, `PreparedSong`) and published
   on the control thread (`publish()`, ADR-0112); and
   `updateMix()` changes the track levels while it plays, from a song or from
-  the tracks' mixes alone (a moving fader, ADR-0039). For practice it counts
+  the tracks' mixes alone (a moving fader, ADR-0039). While a track's fader
+  stands still, its mix changes move it along the offline renderer's grid,
+  held where playback pauses or ends (`detail::mixAlong()`, ADR-0191), so a
+  render, or an export, is what it plays, sample by sample. For practice it counts
   in before it starts (`play(CountIn)`, from `Sequence::countInAt()`) and
   loops a passage (`setLoop()`, ADR-0024), counting the passes
   (`loopPasses()`); a song handed over with `publishAtLoop()` takes over as
@@ -207,7 +210,9 @@ count-in, and `play` takes `--count-in` and `--loop FROM TO`. `ghostnote-cli tun
 FILE.wav --json [--tuning guitar]` reports the pitch a tuner would show for a
 recording. Tests in
 `tests/audio/` check pitch, glides, envelopes, touches, voice stealing, event frames and the
-player's transport by calling `render()` as an audio callback would; tests in
+player's transport by calling `render()` as an audio callback would, and that
+the files an export writes hold what the player plays, the whole song, a
+range and each stem, with the built-in synthesizer; tests in
 `tests/cli/` run the commands on corpus files. SoundFont tests write a tiny
 SoundFont of their own (`tests/audio/test_soundfont.hpp`): one sine wave
 that each preset plays from a different root key, so the pitch shows which

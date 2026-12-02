@@ -50,10 +50,16 @@ the player take the level of each track from them:
   the start of the song, and moves the level frame by frame across each block of
   it, so its output does not depend on how the song is split into blocks.
 - The player copies the points when it loads a song, so the audio thread reads
-  them without allocating, and takes the level at the start of each block; it
-  already moved to a new level in a straight line over the block (ADR-0020), so
-  a change never clicks. Moving a fader while the song plays changes the
-  values before the first change, as the fader does in the formats.
+  them without allocating. While a track's fader stands still, it moves the
+  level along the same grid as the offline renderer, through the same function
+  (`detail::mixAlong()`), and both hold it where playback pauses or ends, so a
+  render is what playback plays, sample by sample (since 2026-12-02, when
+  Export as audio was tested against playback; until then the player took the
+  level at the start of each of its blocks). A fader moved while the song plays
+  takes the track to its new level in a straight line over the block
+  (ADR-0020), so a change never clicks. Moving a fader while the song plays
+  changes the values before the first change, as the fader does in the
+  formats.
 
 **Imports.**
 
@@ -108,7 +114,7 @@ sets or removes one (ADR-0003).
   the app and in `render-audio`.
 - A level that changes inside a block of 256 frames is reached by the end of
   that block: up to about 5 ms early, which no one hears, and the price of
-  output that does not depend on the block size.
+  output that does not depend on the block size, in playback as in a render.
 - The song panel's faders set the values at the start. The app shows a
   track's changes in the song panel and edits them at the caret (ADR-0193).
 - Guitar Pro 3 to 5 transitions write gradual changes into the same list
