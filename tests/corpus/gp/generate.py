@@ -597,6 +597,38 @@ def duet() -> bytes:
                       ("PartConfiguration", parts)]))
 
 
+# ---- pitched-v6.gpx ---------------------------------------------------------------
+
+def pitched_v6() -> bytes:
+    """Guitar Pro 6 notes of an instrument without strings, a flute: each names
+    its pitch class (Tone, 0 to 11 from C) and octave (Octave, counted from MIDI
+    0) with the accidental it is written with, and no MIDI number or concert
+    pitch. C major: C, E flat, F sharp, A. F major: B flat written as natural to
+    the key, C flat, B sharp, and a G with no accidental."""
+    flute = Gp6Track("Flute", program=73, channel=0)
+
+    def note(tone: int, octave: int, accidental: str | None = "Natural") -> Note:
+        elements = [f"<Accidental>{accidental}</Accidental>"] if accidental else []
+        return Note(props=[prop("Tone", f"<Step>{tone}</Step>"),
+                           prop("Octave", f"<Number>{octave}</Number>")], elements=elements)
+
+    bar1 = [[Beat("Quarter", [note(0, 6)]), Beat("Quarter", [note(3, 6, "Flat")]),
+             Beat("Quarter", [note(6, 6, "Sharp")]), Beat("Quarter", [note(9, 5)])]]
+    bar2 = [[Beat("Quarter", [note(10, 5)]), Beat("Quarter", [note(11, 5, "Flat")]),
+             Beat("Quarter", [note(0, 6, "Sharp")]), Beat("Quarter", [note(7, 5, None)])]]
+    gpif = score(
+        info={"Title": "Corpus Pitched 6", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0"},
+        tempos=[(0, 0, "90", False)], tracks=[flute],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar1)]},
+                     {"time": "4/4", "key": (-1, "Major"), "bars": [("G2", bar2)]}],
+        header="<GPRevision>0</GPRevision>")
+    misc = b'<?xml version="1.0" encoding="utf-8"?>\n<Misc></Misc>\n'
+    parts = bytes([0, 0, 0, 1, 0, 0, 0, 0])  # neutral part settings
+    return bcfz(bcfs([("misc.xml", misc), ("score.gpif", gpif.encode("utf-8")),
+                      ("PartConfiguration", parts)]))
+
+
 # ---- double-coda.gp ---------------------------------------------------------------
 
 def double_coda() -> str:
@@ -861,6 +893,7 @@ FILES = {
     "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,
+    "pitched-v6.gpx": pitched_v6,
 }
 
 
