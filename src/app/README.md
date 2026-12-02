@@ -155,7 +155,7 @@ same way when the start-up split (ADR-0246) shows it gains.
 
 ```
 ghostnote [FILE...] [--track N|all] [--view notation|tab|both] [--seek SECONDS]
-      [--continuous] [--size WIDTHxHEIGHT] [--language en|es]
+      [--continuous] [--lower-panel] [--size WIDTHxHEIGHT] [--language en|es]
       [--tuner] [--song-pane] [--measure] [--lyrics] [--mix] [--tuning]
       [--layout-settings] [--effects] [--commands] [--menu file|edit|view|layout|sound|help]
       [--soundfont FILE | --included-soundfont]
