@@ -234,6 +234,13 @@ Item {
     function setZoom(value: real) {
         zoom = Math.max(minZoom, Math.min(maxZoom, value));
     }
+    /// Sets the zoom without zooming into it: a window that opens puts back
+    /// the zoom it had, and each frame of a zoom paints the pages again.
+    function putZoom(value: real) {
+        zoomMotion.enabled = false;
+        setZoom(value);
+        zoomMotion.enabled = true;
+    }
     function zoomIn() {
         fit = "";
         setZoom(zoom * 1.25);
@@ -694,6 +701,8 @@ Item {
     }
 
     Behavior on shownZoom {
+        id: zoomMotion
+
         NumberAnimation {
             duration: 180
             easing.type: Easing.OutCubic
