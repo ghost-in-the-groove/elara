@@ -429,12 +429,41 @@ ApplicationWindow {
         midiDialog.open();
     }
 
-    /// Asks where to export the song as audio, as the mixer has it, through
-    /// the sound chosen (ADR-0250). It renders on a worker: the status bar
-    /// shows how far it got and stops it.
+    /// Asks how to export the song as audio, then where (ADR-0252): the
+    /// format, the range, the sample rate, a file a track, the master's chain
+    /// and normalising. It renders on a worker through the sound chosen
+    /// (ADR-0250): the status bar shows how far it got and stops it.
     function exportAudio() {
-        audioDialog.selectedFile = score.exportFile("wav");
+        window.made(audioExportDialogLoader).open();
+    }
+
+    /// Asks where to write the audio export `choices` describe, in the
+    /// format they chose.
+    function chooseAudioFile(choices: var, suffix: string) {
+        audioDialog.choices = choices;
+        audioDialog.suffix = suffix;
+        audioDialog.selectedFile = score.exportFile(suffix);
         audioDialog.open();
+    }
+
+    /// The format `name` (as AudioController.audioFormat) in a few words.
+    function audioFormatName(name: string): string {
+        switch (name) {
+        case "wav24":
+            return qsTr("WAV, 24 bits");
+        case "wav32f":
+            return qsTr("WAV, 32-bit floats");
+        case "flac16":
+            return qsTr("FLAC");
+        case "flac24":
+            return qsTr("FLAC, 24 bits");
+        case "mp3":
+            return qsTr("MP3");
+        case "ogg":
+            return qsTr("Ogg Vorbis");
+        default:
+            return qsTr("WAV");
+        }
     }
 
     // The songs open, a tab each (ADR-0160). A file that does not open says
@@ -744,14 +773,29 @@ ApplicationWindow {
     FileDialog {
         id: audioDialog
 
+        /// What the export writes, as the audio export dialog chose it.
+        property var choices: ({})
+        /// The extension of the format chosen.
+        property string suffix: "wav"
+
         title: qsTr("Export the song as audio")
         fileMode: FileDialog.SaveFile
-        // The format is the extension's: lossless WAV or FLAC, or the
-        // smaller MP3 and Ogg Vorbis (ADR-0251).
-        nameFilters: [qsTr("WAV audio (*.wav)"), qsTr("FLAC audio (*.flac)"), qsTr("MP3 audio (*.mp3)"),
-            qsTr("Ogg Vorbis audio (*.ogg)")]
-        defaultSuffix: selectedNameFilter.extensions.length > 0 ? selectedNameFilter.extensions[0] : "wav"
-        onAccepted: audio.exportAudio(selectedFile)
+        // The format chosen; the extension decides when another is typed:
+        // lossless WAV or FLAC, or the smaller MP3 and Ogg Vorbis (ADR-0251).
+        nameFilters: {
+            switch (suffix) {
+            case "flac":
+                return [qsTr("FLAC audio (*.flac)")];
+            case "mp3":
+                return [qsTr("MP3 audio (*.mp3)")];
+            case "ogg":
+                return [qsTr("Ogg Vorbis audio (*.ogg)")];
+            default:
+                return [qsTr("WAV audio (*.wav)")];
+            }
+        }
+        defaultSuffix: suffix
+        onAccepted: audio.exportAudioAs(selectedFile, choices)
     }
 
     // What an export left out, one line each.
@@ -1140,6 +1184,20 @@ ApplicationWindow {
     }
 
     Loader {
+        id: audioExportDialogLoader
+
+        objectName: "audioExportDialogLoader"
+        active: false
+        sourceComponent: AudioExportDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            document: score
+            playback: audio
+            onAccepted: window.chooseAudioFile(draft, suffix)
+        }
+    }
+
+    Loader {
         id: keysDialogLoader
 
         objectName: "keysDialogLoader"
@@ -1365,8 +1423,18 @@ ApplicationWindow {
                         onTriggered: window.exportMidi(true)
                     }
                     AppMenuItem {
-                        command: "file.exportAudio"
+                        command: "file.exportAudioNow"
+                        // Simple first (ADR-0252): the whole song beside its
+                        // file, as the mixer has it, in the format chosen last.
                         // One at a time: the status bar stops the one rendered.
+                        text: qsTr("Export as audio (%1)").arg(window.audioFormatName(audio.audioFormat))
+                        enabled: window.hasScore && !score.audioExporting
+                        onTriggered: audio.exportAudioNow()
+                    }
+                    AppMenuItem {
+                        command: "file.exportAudio"
+                        // In depth: a range, the rate, stems, the master's
+                        // chain, normalising.
                         text: qsTr("Export as audio…")
                         enabled: window.hasScore && !score.audioExporting
                         onTriggered: window.exportAudio()

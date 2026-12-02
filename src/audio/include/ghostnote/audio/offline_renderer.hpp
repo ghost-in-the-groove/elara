@@ -37,6 +37,10 @@ struct RenderOptions {
     /// Only this track, at its place in the mix: a stem (ADR-0210); the
     /// metronome's is Sequence::metronomeTrack(). Every track when empty.
     std::optional<std::size_t> track{};
+    /// Through the master's chain, as playback is: today the soft limiter
+    /// every mix goes through. Off, the tracks summed and nothing else, a
+    /// sample above full scale kept (ADR-0252).
+    bool master = true;
 };
 
 /// A note event as the renderer dispatched it: at a sample frame.

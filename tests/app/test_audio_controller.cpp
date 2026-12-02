@@ -4,7 +4,10 @@
 // plays the source as the audio thread would, a number of seconds at a time.
 // Paused on a song to edit, it keeps its place in the music, and the A-B
 // loop's, through practice (ADR-0024) and edits.
+#include <ghostnote/audio/audio_files.hpp>
 #include <ghostnote/audio/audio_source.hpp>
+#include <ghostnote/audio/loudness.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
 #include <ghostnote/audio/output_device.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/sound_bank.hpp>
@@ -32,6 +35,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -353,6 +358,117 @@ TEST_CASE("transport: an audio export plays the tracks through the sound chosen,
     CHECK(bank->made() == before + 1);
     CHECK_FALSE(bank->madeOnInterfaceThread());
     CHECK(QFile::exists(folder.filePath(QStringLiteral("song.wav"))));
+}
+
+// ADR-0252: simple first. One click writes the whole song beside its file as
+// the mixer has it, in the format the export in depth chose last.
+TEST_CASE("transport: one click exports the whole song beside it, in the format chosen last") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString riff = folder.filePath(QStringLiteral("riff.gp"));
+    REQUIRE(QFile::copy(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/gp/band.gp"), riff));
+    ScoreDocument score;
+    score.open(QUrl::fromLocalFile(riff));
+    REQUIRE(settle([&score] {
+        return score.status() == ScoreDocument::Status::Ready && !score.busy() &&
+               score.sequence() != nullptr;
+    }));
+    AudioController audio([] { return std::make_unique<FakeDevice>(); });
+    audio.setDocument(&score);
+    const auto written = [&score](const std::function<void()>& start) {
+        std::optional<bool> done;
+        const auto onFinished =
+            QObject::connect(&score, &ScoreDocument::exportFinished,
+                             [&done](const QUrl& /*file*/, bool ok) { done = ok; });
+        start();
+        settle([&done] { return done.has_value(); });
+        QObject::disconnect(onFinished);
+        return done.value_or(false);
+    };
+    const auto rateOf = [&folder](const QString& name) {
+        const auto decoded = ghostnote::audio::readRecording(
+            std::filesystem::path(folder.filePath(name).toStdU16String()));
+        return decoded ? decoded->format.sampleRate : 0U;
+    };
+
+    // WAV until another format is chosen.
+    CHECK(audio.audioFormat() == QStringLiteral("wav16"));
+    REQUIRE(written([&audio] { audio.exportAudioNow(); }));
+    CHECK(rateOf(QStringLiteral("riff.wav")) == 48000);
+
+    // The export in depth chooses MP3, at 44.1 kHz; one click then writes
+    // MP3 again, at the mixer's 48 kHz.
+    REQUIRE(written([&] {
+        audio.exportAudioAs(QUrl::fromLocalFile(folder.filePath(QStringLiteral("part"))),
+                            {{QStringLiteral("format"), QStringLiteral("mp3")},
+                             {QStringLiteral("sampleRate"), 44100}});
+    }));
+    CHECK(rateOf(QStringLiteral("part.mp3")) == 44100);
+    CHECK(audio.audioFormat() == QStringLiteral("mp3"));
+    REQUIRE(written([&audio] { audio.exportAudioNow(); }));
+    CHECK(rateOf(QStringLiteral("riff.mp3")) == 48000);
+
+    // A format it does not know leaves the one chosen.
+    audio.setAudioFormat(QStringLiteral("aiff"));
+    CHECK(audio.audioFormat() == QStringLiteral("mp3"));
+    CHECK_FALSE(score.modified());
+}
+
+// The A-B loop is marked in what plays, at the practice speed; it is exported
+// where it is in the music, at the song's own tempo, as a saved loop is.
+TEST_CASE("transport: the A-B loop and a saved loop export where they are in the music") {
+    namespace audio = ghostnote::audio;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Paused paused("band.gp");
+    ScoreDocument& score = paused.song.score;
+    const auto before = score.sequence();
+    score.setSpeed(50);
+    REQUIRE(paused.sequencedAfter(before));
+    // The band's second measure.
+    const QVariantList span = score.loopSpan(1, 1);
+    REQUIRE(span.size() == 2);
+    paused.audio.setLoop(span[0].toDouble(), span[1].toDouble());
+    REQUIRE(paused.audio.looping());
+
+    const audio::Sequence asWritten(*score.song());
+    audio::OfflineRenderer renderer(*score.song(), asWritten,
+                                    {.sampleRate = 44100.0, .range = asWritten.passage(1, 1)});
+    const auto exportedAs = [&](const QString& name, const QVariantMap& choices) {
+        std::optional<bool> done;
+        const auto onFinished =
+            QObject::connect(&score, &ScoreDocument::exportFinished,
+                             [&done](const QUrl& /*file*/, bool ok) { done = ok; });
+        paused.audio.exportAudioAs(QUrl::fromLocalFile(folder.filePath(name)), choices);
+        settle([&done] { return done.has_value(); });
+        QObject::disconnect(onFinished);
+        REQUIRE(done == true);
+        auto decoded =
+            audio::readRecording(std::filesystem::path(folder.filePath(name).toStdU16String()));
+        REQUIRE(decoded);
+        CHECK(decoded->format.sampleRate == 44100);
+        // The same frames, but for a hair of rounding carrying the loop over.
+        CHECK(std::abs(static_cast<std::int64_t>(decoded->frames()) - renderer.length()) <= 1);
+        return std::move(*decoded);
+    };
+
+    // Brought to -23 LUFS (EBU R128), measured as the file reads back.
+    const audio::WavAudio loop = exportedAs(
+        QStringLiteral("loop.wav"), {{QStringLiteral("format"), QStringLiteral("wav24")},
+                                     {QStringLiteral("range"), QStringLiteral("loop")},
+                                     {QStringLiteral("sampleRate"), 44100},
+                                     {QStringLiteral("normalise"), QStringLiteral("loudness")},
+                                     {QStringLiteral("loudness"), -23.0}});
+    audio::LoudnessMeter meter(44100.0);
+    meter.add(loop.samples);
+    CHECK(std::abs(meter.integrated() - -23.0) < 0.05);
+
+    // The same measures saved as a loop, by its name.
+    score.saveLoop(QStringLiteral("Bridge"), 1, 1);
+    exportedAs(QStringLiteral("bridge.wav"), {{QStringLiteral("range"), QStringLiteral("named")},
+                                              {QStringLiteral("loop"), QStringLiteral("Bridge")},
+                                              {QStringLiteral("sampleRate"), 44100}});
+    score.undo();
 }
 
 TEST_CASE("transport: a second Play while the song's sounds are made takes the first back") {

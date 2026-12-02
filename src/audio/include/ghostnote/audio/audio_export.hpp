@@ -5,23 +5,36 @@
 
 #include <ghostnote/audio/audio_sink.hpp>
 #include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/synth.hpp>
 #include <ghostnote/audio/wav_writer.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <functional>
+#include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
+
+namespace ghostnote::core {
+class Song;
+}
 
 namespace ghostnote::audio {
 
 /// What renderInto() rendered.
 struct RenderedAudio {
-    std::int64_t frames = 0; ///< frames rendered (and written)
-    float peak = 0.0f;       ///< the largest magnitude of any sample
-    double rms = 0.0;        ///< the root mean square of every sample, both channels
+    std::int64_t frames = 0;          ///< frames rendered (and written)
+    float peak = 0.0f;                ///< the largest magnitude of any sample
+    double rms = 0.0;                 ///< the root mean square of every sample, both channels
+    std::optional<double> loudness{}; ///< LUFS, when measured (ADR-0252)
+    double gain = 1.0;                ///< the factor written samples were scaled by
 };
 
 /// Frames rendered at a time by default: one second at 48 kHz, enough for the
@@ -48,5 +61,70 @@ renderInto(OfflineRenderer& renderer, AudioSink* writer,
 /// "Lead: left" gives "song-2-Lead_ left.wav".
 [[nodiscard]] std::filesystem::path stemPath(const std::filesystem::path& mix, std::size_t number,
                                              std::string_view name);
+
+/// How an export is normalised (ADR-0252).
+struct Normalisation {
+    enum class Kind : std::uint8_t {
+        Off,      ///< as rendered
+        Peak,     ///< the largest sample at `target` dBFS
+        Loudness, ///< `target` LUFS, the peak kept at `ceiling` at most
+    };
+    Kind kind = Kind::Off;
+    double target = 0.0;
+    double ceiling = -1.0; ///< dBFS, for Loudness
+};
+
+/// The gain, as a factor, that `normalisation` asks of audio rendered as
+/// `rendered` says (its peak, and its loudness for Loudness); 1 when Off.
+[[nodiscard]] double normalisationGain(const Normalisation& normalisation,
+                                       const RenderedAudio& rendered) noexcept;
+
+/// One file an export writes: the mix, or one track's stem (ADR-0210).
+struct ExportFile {
+    std::filesystem::path path{};       ///< where it goes; empty: rendered, not written
+    std::optional<std::size_t> track{}; ///< the stem's track; none for the mix
+    std::string name{};                 ///< the stem's track name
+    RenderedAudio rendered{};           ///< what was written, once it was
+    std::size_t eventCount = 0;         ///< events its render dispatched
+    std::vector<LoggedEvent> log{};     ///< those events, when RenderOptions::logEvents
+    std::vector<std::string> sounds{};  ///< what each track played through
+    std::vector<Timbre> timbres{};      ///< the built-in timbre of each track
+};
+
+/// The files an export of `song` writes: the mix at `mix`; or, with `stems`,
+/// each track heard (mute and solo) and the metronome when `sequence` has
+/// one, beside it (stemPath()).
+[[nodiscard]] std::vector<ExportFile> exportFiles(const core::Song& song, const Sequence& sequence,
+                                                  const std::filesystem::path& mix, bool stems);
+
+/// How far an export got, shared with the thread that shows it; a stop is
+/// heard after the block being rendered or written.
+struct ExportProgress {
+    std::atomic<std::int64_t> done{0};  ///< frames rendered or written so far
+    std::atomic<std::int64_t> total{0}; ///< frames to render and write, 0 until known
+    std::atomic<bool> stop{false};
+
+    /// done / total, from 0 to 1.
+    [[nodiscard]] double fraction() const noexcept;
+};
+
+/// Opens the file at `path` for `frames` frames: a WAV file of
+/// ghostnote_audio's or one another backend encodes (ADR-0251).
+using SinkMaker = std::function<std::expected<std::unique_ptr<AudioSink>, std::string>(
+    const std::filesystem::path& path, std::uint64_t frames)>;
+
+/// Renders `song` as `sequence` plays it into each of `files`, as `options`
+/// say (each stem its track alone), normalised as `normalisation` says, a
+/// block at a time, through sinks `makeSink` opens. Each file is written
+/// under a temporary name beside it and renamed once every one is whole: a
+/// stop or an error leaves none. Normalised, each is rendered first into a
+/// scratch file of floats, measured as it is made, then read back, scaled and
+/// written, without a second render; stems take the mix's gain, the mix
+/// measured alongside them, so that they keep their balance. True when
+/// written, false when stopped, an error when a file could not be.
+[[nodiscard]] std::expected<bool, std::string>
+exportAudio(const core::Song& song, const Sequence& sequence, const RenderOptions& options,
+            const Normalisation& normalisation, std::span<ExportFile> files,
+            const SinkMaker& makeSink, ExportProgress& progress);
 
 } // namespace ghostnote::audio
