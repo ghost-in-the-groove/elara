@@ -909,6 +909,14 @@ target's sources.
 **Decision.** Now (ADR-0260). The lists of `audio` and `app` stay as they are
 until #417, #421 and #425, which add to them, have landed.
 
+**Done (2026-12-02, ADR-0260).** `ghostnote_add_unit_tests(<module> LIBRARIES ...)`
+finds `<module>/test_*.cpp` itself; core, io, notation, cli and update lost
+their lists. `ghostnote_own_source_warnings(<target>)` gives the warnings to a
+target's own `.cpp` files, so `document_set.cpp` is now built by the app with
+them, with no warning to fix. The build checks 39 globs before each build where
+it checked 34, in 83 to 91 ms; a build with nothing to do and the tests (2180)
+are as before (`docs/performance.md`).
+
 ## 9. The app's command line read in one module
 
 **Strength:** Strong · **Dependencies:** in-process
