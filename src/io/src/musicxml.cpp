@@ -6,6 +6,7 @@
 
 #include "archive.hpp"
 #include "chord_pool.hpp"
+#include "musicxml_parts.hpp"
 #include "musicxml_shared.hpp"
 #include "parallel.hpp"
 #include "warnings.hpp"
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -3174,43 +3176,96 @@ SongInfo readInfo(pugi::xml_node score) {
     return info;
 }
 
-std::expected<ImportResult, FormatError> importScore(pugi::xml_node score, std::size_t bytes,
+// A part's entry in the part list, found by its element's id; named "Part n"
+// when the list gives it no name.
+PartInfo partInfo(const std::vector<PartInfo>& partList, pugi::xml_node part, std::size_t index) {
+    const std::string_view id = part.attribute("id").value();
+    const auto known =
+        std::ranges::find_if(partList, [&](const PartInfo& info) { return info.id == id; });
+    PartInfo info = known != partList.end() ? *known : PartInfo{.id = std::string(id)};
+    if (info.name.empty()) {
+        info.name = std::format("Part {}", index + 1);
+    }
+    return info;
+}
+
+std::string invalidXml(std::size_t offset, const pugi::xml_parse_result& parsed) {
+    return std::format("invalid XML at byte {}: {}", offset, parsed.description());
+}
+
+// Where a score's parts are: the children of its element in a document parsed
+// whole, or spans of a text whose parts are parsed one by one (ADR-0239).
+struct PartSource {
+    std::vector<pugi::xml_node> nodes{};
+    char* text = nullptr; // the spans' text; null when the parts are nodes
+    std::vector<std::pair<std::size_t, std::size_t>> spans{};
+
+    [[nodiscard]] std::size_t size() const { return text != nullptr ? spans.size() : nodes.size(); }
+};
+
+std::expected<ImportResult, FormatError> importScore(pugi::xml_node score, const PartSource& parts,
+                                                     std::size_t bytes,
                                                      const MusicXmlOptions& options) {
     const std::vector<PartInfo> partList = readPartList(score);
-    const auto partRange = score.children("part");
-    const std::vector<pugi::xml_node> parts(partRange.begin(), partRange.end());
-    std::vector<PartInfo> infos(parts.size());
-    for (std::size_t i = 0; i < parts.size(); ++i) {
-        const std::string_view id = parts[i].attribute("id").value();
-        const auto known =
-            std::ranges::find_if(partList, [&](const PartInfo& info) { return info.id == id; });
-        infos[i] = known != partList.end() ? *known : PartInfo{.id = std::string(id)};
-        if (infos[i].name.empty()) {
-            infos[i].name = std::format("Part {}", i + 1);
-        }
-    }
+    const std::size_t count = parts.size();
 
     // The first part writes the measure headers every other part reads, so it
-    // goes first; the others only read the shared state and the document, so
-    // they can be read on several threads. Warnings are kept per part and
-    // merged in score order: the result does not depend on the threads.
+    // goes first; the others only read the shared state and their own part,
+    // so they can be read on several threads. A part parsed on its own is
+    // parsed in place on the thread that reads it, and its tree is freed once
+    // the part is read. Warnings are kept per part and merged in score order:
+    // the result does not depend on the threads.
     ScoreState state;
-    std::vector<Warnings> warnings(parts.size());
-    std::vector<std::optional<PartReader>> readers(parts.size());
+    std::vector<PartInfo> infos(count);
+    std::vector<Warnings> warnings(count);
+    std::vector<std::optional<PartReader>> readers(count);
+    std::vector<std::string> unparsed(count); // why a part parsed on its own does not parse
+    std::atomic<std::size_t> firstUnparsed{count};
     const auto readPart = [&](std::size_t i) {
-        PartLayout layout = layoutPart(parts[i], infos[i], warnings[i]);
+        if (firstUnparsed.load() < i) {
+            return; // an earlier part fails the import
+        }
+        pugi::xml_document own;
+        pugi::xml_node part;
+        if (parts.text == nullptr) {
+            part = parts.nodes[i];
+        } else {
+            const auto [begin, end] = parts.spans[i];
+            const pugi::xml_parse_result parsed = own.load_buffer_inplace(
+                parts.text + begin, end - begin, kParseOptions, pugi::encoding_utf8);
+            if (!parsed) {
+                unparsed[i] = invalidXml(begin + parsed.offset, parsed);
+                std::size_t first = firstUnparsed.load();
+                while (i < first && !firstUnparsed.compare_exchange_weak(first, i)) {
+                }
+                return;
+            }
+            part = own.document_element();
+        }
+        infos[i] = partInfo(partList, part, i);
+        PartLayout layout = layoutPart(part, infos[i], warnings[i]);
         readers[i].emplace(infos[i], std::move(layout), i == 0, state, warnings[i]);
-        readers[i]->read(parts[i]);
+        readers[i]->read(part);
     };
-    if (!parts.empty()) {
+    if (count > 0) {
         readPart(0);
     }
-    if (parts.size() > 1) {
+    if (count > 1 && firstUnparsed.load() == count) {
         // Threads only for large documents (measured on the benchmark score).
+        // Parts parsed on their own are read at most four at a time: each
+        // holds its tree until it is read (measured on the huge song, 20 parts
+        // of 3.7 MiB: peak 159 MiB with two in flight, 179 with four, 232 with
+        // eight, 379 with all; ADR-0239).
         constexpr std::size_t kParallelBytes = std::size_t{1} << 20;
-        detail::forEachIndex(
-            1, parts.size(),
-            detail::threadsFor(options.threads, bytes, kParallelBytes, parts.size() - 1), readPart);
+        constexpr unsigned kPartsInFlight = 4;
+        const unsigned threads =
+            detail::threadsFor(options.threads, bytes, kParallelBytes, count - 1);
+        detail::forEachIndex(1, count,
+                             parts.text != nullptr ? std::min(threads, kPartsInFlight) : threads,
+                             readPart);
+    }
+    if (const std::size_t first = firstUnparsed.load(); first < count) {
+        return std::unexpected(FormatError{unparsed[first]});
     }
     Warnings merged;
     for (const Warnings& part : warnings) {
@@ -3291,11 +3346,45 @@ std::expected<ImportResult, FormatError> importDocument(const pugi::xml_document
                                                         std::size_t bytes,
                                                         const MusicXmlOptions& options);
 
+// The score `root` holds, its parts from `parts`; what the reading throws
+// becomes the import's error.
+std::expected<ImportResult, FormatError> readScore(pugi::xml_node root, const PartSource& parts,
+                                                   std::size_t bytes,
+                                                   const MusicXmlOptions& options);
+
+// The score in `xml` read part by part (ADR-0239): the text without its parts
+// is parsed first, then each part in place on the thread that reads it, its
+// tree freed once the part is read. Nullopt when the text is not one this
+// follows (see partSpans), is not UTF-8 or its rest does not parse as a
+// score-partwise document: it is then parsed whole, which gives the same
+// song, warnings or error.
+std::optional<std::expected<ImportResult, FormatError>>
+importByParts(std::span<char> xml, const MusicXmlOptions& options) {
+    std::optional<detail::PartSpans> spans =
+        detail::partSpans(std::string_view(xml.data(), xml.size()));
+    if (!spans) {
+        return std::nullopt;
+    }
+    pugi::xml_document head;
+    const pugi::xml_parse_result parsed =
+        head.load_buffer_inplace(spans->head.data(), spans->head.size(), kParseOptions);
+    const pugi::xml_node root = head.document_element();
+    if (!parsed || parsed.encoding != pugi::encoding_utf8 ||
+        std::string_view(root.name()) != "score-partwise") {
+        return std::nullopt;
+    }
+    const PartSource parts{.text = xml.data(), .spans = std::move(spans->parts)};
+    return readScore(root, parts, xml.size(), options);
+}
+
 // The score in `xml`, a buffer the caller owns: it is parsed in place, so
 // the document holds no copy of the text. The buffer changes and must
 // outlive the import.
 std::expected<ImportResult, FormatError> importInPlace(std::span<char> xml,
                                                        const MusicXmlOptions& options) {
+    if (auto byParts = importByParts(xml, options)) {
+        return std::move(*byParts);
+    }
     pugi::xml_document document;
     const pugi::xml_parse_result parsed =
         document.load_buffer_inplace(xml.data(), xml.size(), kParseOptions);
@@ -3335,8 +3424,7 @@ std::expected<ImportResult, FormatError> importDocument(const pugi::xml_document
                                                         std::size_t bytes,
                                                         const MusicXmlOptions& options) {
     if (!parsed) {
-        return std::unexpected(FormatError{
-            std::format("invalid XML at byte {}: {}", parsed.offset, parsed.description())});
+        return std::unexpected(FormatError{invalidXml(parsed.offset, parsed)});
     }
     const pugi::xml_node root = document.document_element();
     const std::string_view name = root.name();
@@ -3348,8 +3436,16 @@ std::expected<ImportResult, FormatError> importDocument(const pugi::xml_document
         return std::unexpected(FormatError{
             std::format("not a MusicXML score (root element <{}>)", name.empty() ? "none" : name)});
     }
+    const auto partRange = root.children("part");
+    return readScore(root, PartSource{.nodes = {partRange.begin(), partRange.end()}}, bytes,
+                     options);
+}
+
+std::expected<ImportResult, FormatError> readScore(pugi::xml_node root, const PartSource& parts,
+                                                   std::size_t bytes,
+                                                   const MusicXmlOptions& options) {
     try {
-        return importScore(root, bytes, options);
+        return importScore(root, parts, bytes, options);
     } catch (const FormatError& error) {
         return std::unexpected(error);
     } catch (const std::exception& error) {

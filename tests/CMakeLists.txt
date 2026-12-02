@@ -80,6 +80,7 @@ set_tests_properties(audio.flac_against_libflac PROPERTIES
   PASS_REGULAR_EXPRESSION "flac check: ok")
 
 find_package(miniz CONFIG REQUIRED) # the .mxl tests build archives
+find_package(pugixml CONFIG REQUIRED) # the MusicXML import test counts its trees
 # Writes the test SoundFont for the ghostnote-cli tests that play one (ADR-0043).
 add_executable(ghostnote_make_test_soundfont audio/make_test_soundfont.cpp)
 ghostnote_target_warnings(ghostnote_make_test_soundfont)
@@ -93,7 +94,7 @@ ghostnote_add_unit_tests(io
           io/test_musicxml_marks.cpp io/test_midi.cpp io/test_guitar_pro.cpp
           io/test_guitar_pro_binary.cpp io/test_guitar_pro_gpx.cpp io/test_open.cpp
           io/test_text_tab.cpp
-  LIBRARIES ghostnote::io miniz::miniz)
+  LIBRARIES ghostnote::io miniz::miniz pugixml::pugixml)
 target_compile_definitions(ghostnote_io_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 # The MusicXML marks test walks the tables both directions share (musicxml_shared.hpp).
 target_include_directories(ghostnote_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
