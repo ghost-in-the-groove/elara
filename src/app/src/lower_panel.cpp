@@ -59,7 +59,7 @@ std::vector<TimeMark> timeMarks(const audio::Sequence& sequence, const core::Son
         return static_cast<float>(window.x(seconds * speed));
     };
     const auto inside = [&window](float x) {
-        return x >= 0.0f && x < window.width;
+        return x >= 0.0f && static_cast<double>(x) < window.width;
     };
     for (const audio::PlayedMeasure& measure : shown) {
         const core::MeasureHeader& header = song.measureHeader(measure.measure);

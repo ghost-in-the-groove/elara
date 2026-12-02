@@ -33,7 +33,7 @@ std::atomic<int> rulerPaints{0};
 // A line `x` pixels in, on the middle of a device pixel, so that it stays one
 // pixel wide.
 float onPixel(float x, qreal ratio) {
-    return static_cast<float>((std::floor(x * ratio) + 0.5) / ratio);
+    return static_cast<float>((std::floor(static_cast<qreal>(x) * ratio) + 0.5) / ratio);
 }
 
 // A node drawing lines in one colour, made empty.
@@ -179,7 +179,7 @@ void TimeRuler::paint(QPainter* painter) {
     const qreal beatTop = bottom - 5.0;
     for (std::size_t index = 0; index < shown.size(); ++index) {
         const TimeMark& mark = shown[index];
-        const qreal x = std::floor(mark.x) + 0.5;
+        const qreal x = std::floor(static_cast<qreal>(mark.x)) + 0.5;
         painter->setPen(QPen(tick_, 1.0));
         painter->drawLine(QPointF(x, mark.beat == 0 ? measureTop : beatTop), QPointF(x, bottom));
         if (mark.beat != 0) {
@@ -194,7 +194,7 @@ void TimeRuler::paint(QPainter* painter) {
             qreal room = width() - x - 6.0;
             for (std::size_t next = index + 1; next < shown.size(); ++next) {
                 if (shown[next].section) {
-                    room = shown[next].x - x - 6.0;
+                    room = static_cast<qreal>(shown[next].x) - x - 6.0;
                     break;
                 }
             }
