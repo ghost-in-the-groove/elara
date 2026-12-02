@@ -72,12 +72,19 @@ Item {
         gripDragging = false;
         document.cancelPreview();
     }
+    /// What `loader` makes, made now if it has not been yet: the popups over
+    /// the score are made the first time they open (START-1).
+    function made(loader: Loader) {
+        loader.active = true;
+        return loader.item;
+    }
     /// Opens the card of `grip` (ScoreDocument::caretGrips()) at x, y.
     function openGripCard(grip, x: real, y: real) {
-        gripCard.grip = grip;
-        gripCard.x = Math.max(8, Math.min(width - gripCard.width - 8, x));
-        gripCard.y = Math.max(8, Math.min(height - gripCard.implicitHeight - 8, y));
-        gripCard.open();
+        const card = made(gripCardLoader);
+        card.grip = grip;
+        card.x = Math.max(8, Math.min(width - card.width - 8, x));
+        card.y = Math.max(8, Math.min(height - card.implicitHeight - 8, y));
+        card.open();
     }
     property color cursorColor: markColor
     /// A click on the score asks to move playback there.
@@ -213,8 +220,9 @@ Item {
     readonly property bool settling: scrollY.running || scrollX.running || followY.running
                                      || followX.running || refit.running || shownZoom !== zoom
     /// Whether one of the sheets over the score is open.
-    readonly property bool sheetOpen: measurePopup.visible || chordPopup.visible || textPopup.visible
-                                      || lyricsPopup.visible || symbolCard.visible
+    readonly property bool sheetOpen: [measurePopupLoader, chordPopupLoader, textPopupLoader,
+                                       lyricsPopupLoader, symbolCardLoader]
+                                      .some(loader => loader.item?.visible ?? false)
     /// What the zoom follows as the room for the pages changes: the page's
     /// width up to the reading zoom ("page", as a song opens), the page's
     /// width ("width"), or nothing once it was chosen by hand ("").
@@ -366,9 +374,10 @@ Item {
     }
     /// Opens the measure popup near (x, y), inside the view.
     function openMeasurePopup(x: real, y: real) {
-        measurePopup.x = Math.max(8, Math.min(width - measurePopup.width - 8, x));
-        measurePopup.y = Math.max(8, Math.min(height - measurePopup.implicitHeight - 8, y));
-        measurePopup.open();
+        const popup = made(measurePopupLoader);
+        popup.x = Math.max(8, Math.min(width - popup.width - 8, x));
+        popup.y = Math.max(8, Math.min(height - popup.implicitHeight - 8, y));
+        popup.open();
     }
     /// Moves `popup` up or left until all of it is inside the view.
     function keepInside(popup) {
@@ -386,23 +395,24 @@ Item {
     /// symbol above the staff shows as it changes; over it when there is no
     /// room below (ADR-0080).
     function openChordPopupAtCaret() {
-        openWordsPopupAtCaret(chordPopup);
+        openWordsPopupAtCaret(made(chordPopupLoader));
     }
     /// Opens the beat text popup the same way (ADR-0081).
     function openTextPopupAtCaret() {
-        openWordsPopupAtCaret(textPopup);
+        openWordsPopupAtCaret(made(textPopupLoader));
     }
     /// Opens the volume and pan of the caret's beat (ADR-0193) under it, or
     /// over it when there is no room below; at the top of the view while no
     /// page shows the caret yet (a track just asked for).
     function openMixPopupAtCaret() {
+        const popup = made(mixPopupLoader);
         if (document.caretPage < 0) {
-            mixPopup.x = Math.max(8, width - mixPopup.width - 16);
-            mixPopup.y = 8;
-            mixPopup.open();
+            popup.x = Math.max(8, width - popup.width - 16);
+            popup.y = 8;
+            popup.open();
             return;
         }
-        openWordsPopupAtCaret(mixPopup);
+        openWordsPopupAtCaret(popup);
     }
     /// Opens the lyrics popup away from the caret's staff, so that the
     /// lyrics under it show as they change: at the bottom of the view under a
@@ -411,12 +421,12 @@ Item {
         if (document.caretPage < 0)
             return;
         const at = caretPoint();
-        lyricsPopup.x = Math.max(8, Math.min(width - lyricsPopup.width - 8,
-                                             at.x - lyricsPopup.width / 2));
-        lyricsPopup.y = at.y < height / 2
-                ? Math.max(8, height - lyricsPopup.implicitHeight - 16)
+        const popup = made(lyricsPopupLoader);
+        popup.x = Math.max(8, Math.min(width - popup.width - 8, at.x - popup.width / 2));
+        popup.y = at.y < height / 2
+                ? Math.max(8, height - popup.implicitHeight - 16)
                 : 8;
-        lyricsPopup.open();
+        popup.open();
     }
     /// Edits `symbol` (ScoreDocument::symbolAt()) of page `page` where it is
     /// drawn (ADR-0130): the chord symbol or the text of its beat in their
@@ -442,10 +452,11 @@ Item {
                      - list.contentX;
         const top = list.y + list.originY + pageY(page) + box.y * scale - list.contentY;
         const below = top + box.height * scale + 10;
-        symbolCard.show(symbol);
-        symbolCard.x = Math.max(8, Math.min(width - symbolCard.width - 8, left - 14));
-        symbolCard.y = below + symbolCard.implicitHeight <= height - 8
-                ? below : Math.max(8, top - symbolCard.implicitHeight - 10);
+        const card = made(symbolCardLoader);
+        card.show(symbol);
+        card.x = Math.max(8, Math.min(width - card.width - 8, left - 14));
+        card.y = below + card.implicitHeight <= height - 8
+                ? below : Math.max(8, top - card.implicitHeight - 10);
     }
     function openWordsPopupAtCaret(popup) {
         if (document.caretPage < 0)
@@ -1481,82 +1492,134 @@ Item {
         }
     }
 
-    MeasurePopup {
-        id: measurePopup
-        objectName: "measurePopup"
+    // The popups over the score are made the first time they open, then
+    // kept: the welcome pane shows none of them (START-1, ADR-0247). Each is
+    // parented to the view, as it is when declared in it.
+    Loader {
+        id: measurePopupLoader
 
-        document: root.document
-        editor: root.editor
-        onClosed: root.forceActiveFocus()
-        // It knows its height once it shows: kept inside the view then.
-        onOpened: root.keepInside(measurePopup)
-        onHeightChanged: {
-            if (visible)
-                root.keepInside(measurePopup);
+        objectName: "measurePopupLoader"
+        active: false
+        sourceComponent: MeasurePopup {
+            id: measurePopup
+            objectName: "measurePopup"
+            parent: root
+
+            document: root.document
+            editor: root.editor
+            onClosed: root.forceActiveFocus()
+            // It knows its height once it shows: kept inside the view then.
+            onOpened: root.keepInside(measurePopup)
+            onHeightChanged: {
+                if (visible)
+                    root.keepInside(measurePopup);
+            }
         }
     }
 
-    SymbolCard {
-        id: symbolCard
-        objectName: "symbolCard"
+    Loader {
+        id: symbolCardLoader
 
-        document: root.document
-        editor: root.editor
-        onClosed: root.forceActiveFocus()
+        objectName: "symbolCardLoader"
+        active: false
+        sourceComponent: SymbolCard {
+            id: symbolCard
+            objectName: "symbolCard"
+            parent: root
+
+            document: root.document
+            editor: root.editor
+            onClosed: root.forceActiveFocus()
+        }
     }
 
-    WordsPopup {
-        id: chordPopup
-        objectName: "chordPopup"
+    Loader {
+        id: chordPopupLoader
 
-        title: qsTr("Chord symbol")
-        placeholder: qsTr("Am7, C/G, N.C.…")
-        hint: root.editor.caretFretted ? qsTr("Enter names it; the beat's frets draw its diagram.")
-                                         : qsTr("Enter names it; an empty name takes it away.")
-        removeTip: qsTr("Remove the chord symbol")
-        current: root.editor.caretChord
-        onOpening: offered = root.editor.songChords()
-        onApplied: words => root.editor.setChordSymbol(words)
-        onClosed: root.forceActiveFocus()
+        objectName: "chordPopupLoader"
+        active: false
+        sourceComponent: WordsPopup {
+            id: chordPopup
+            objectName: "chordPopup"
+            parent: root
+
+            title: qsTr("Chord symbol")
+            placeholder: qsTr("Am7, C/G, N.C.…")
+            hint: root.editor.caretFretted ? qsTr("Enter names it; the beat's frets draw its diagram.")
+                                             : qsTr("Enter names it; an empty name takes it away.")
+            removeTip: qsTr("Remove the chord symbol")
+            current: root.editor.caretChord
+            onOpening: offered = root.editor.songChords()
+            onApplied: words => root.editor.setChordSymbol(words)
+            onClosed: root.forceActiveFocus()
+        }
     }
 
-    WordsPopup {
-        id: textPopup
-        objectName: "textPopup"
+    Loader {
+        id: textPopupLoader
 
-        title: qsTr("Text")
-        placeholder: qsTr("let it ring, ad lib., solo…")
-        hint: qsTr("Enter writes it above the beat; an empty text takes it away.")
-        removeTip: qsTr("Remove the text")
-        current: root.editor.caretText
-        onOpening: offered = root.editor.songTexts()
-        onApplied: words => root.editor.setBeatText(words)
-        onClosed: root.forceActiveFocus()
+        objectName: "textPopupLoader"
+        active: false
+        sourceComponent: WordsPopup {
+            id: textPopup
+            objectName: "textPopup"
+            parent: root
+
+            title: qsTr("Text")
+            placeholder: qsTr("let it ring, ad lib., solo…")
+            hint: qsTr("Enter writes it above the beat; an empty text takes it away.")
+            removeTip: qsTr("Remove the text")
+            current: root.editor.caretText
+            onOpening: offered = root.editor.songTexts()
+            onApplied: words => root.editor.setBeatText(words)
+            onClosed: root.forceActiveFocus()
+        }
     }
 
-    GripCard {
-        id: gripCard
-        objectName: "gripCard"
+    Loader {
+        id: gripCardLoader
 
-        document: root.document
-        onClosed: root.forceActiveFocus()
+        objectName: "gripCardLoader"
+        active: false
+        sourceComponent: GripCard {
+            id: gripCard
+            objectName: "gripCard"
+            parent: root
+
+            document: root.document
+            onClosed: root.forceActiveFocus()
+        }
     }
 
-    MixPopup {
-        id: mixPopup
-        objectName: "mixPopup"
+    Loader {
+        id: mixPopupLoader
 
-        document: root.document
-        onClosed: root.forceActiveFocus()
+        objectName: "mixPopupLoader"
+        active: false
+        sourceComponent: MixPopup {
+            id: mixPopup
+            objectName: "mixPopup"
+            parent: root
+
+            document: root.document
+            onClosed: root.forceActiveFocus()
+        }
     }
 
-    LyricsPopup {
-        id: lyricsPopup
-        objectName: "lyricsPopup"
+    Loader {
+        id: lyricsPopupLoader
 
-        document: root.document
-        editor: root.editor
-        onClosed: root.forceActiveFocus()
+        objectName: "lyricsPopupLoader"
+        active: false
+        sourceComponent: LyricsPopup {
+            id: lyricsPopup
+            objectName: "lyricsPopup"
+            parent: root
+
+            document: root.document
+            editor: root.editor
+            onClosed: root.forceActiveFocus()
+        }
     }
 
     // The playback cursor: a thin line across the system, over the pages, with

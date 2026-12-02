@@ -98,6 +98,8 @@ How to measure it: The recorded scenario "App: start, show the welcome pane, qui
 
 Second reading: The code is as quoted and `Main.qml` has no `Loader`. Impact lowered from high to medium: the size of the saving is a guess, the whole start is 0.72 s of CPU including Qt's own start, and the larger part of the wall time is not processor time at all. Three qualifications. The `FileDialog` items are thin: the platform dialog is made when one opens, so they are the last step, not the first. `ScoreView` has to stay, since opening a song must not wait on it. The start options (`showTuner`, `showSongPane`, `showEffects`, `showLayoutSettings`, `showCommands`, `showMenu`) and the checks in `startup.cpp` reach these items by id and object name, so every step has to keep them reachable and keep the checks passing.
 
+Done on 2026-12-02 (ADR-0247): the song panel, thirteen dialogs and the seven popups over the score are made on first use, each step kept only where the interleaved warm starts showed it. The window loads in 130 ms less (399 to 253 ms, medians) and a held window keeps 16 to 22 MiB less; the command palette and the tuner pane measured within the noise and stay. The figures are at the end of this file and in `docs/performance.md`.
+
 ### START-4 · Every DLL vcpkg built is installed
 
 Where: `cmake/GhostnotePackaging.cmake:38`
@@ -203,3 +205,29 @@ Milliseconds from the creation of the process:
   - Three passes earlier that night, on the build before this one, gave a person's cold start the warm runs' settings instead of new ones, and the difference was 3, -56 and 4 ms.
 - **A person's start keeps about 10 MiB more.** Held, 133.1 MiB private warm and 134.6 MiB cold, against the checks' 123.8 and 124.1 MiB.
 - **These times move with the machine's load.** Over five passes that night, the warm person's first frame came between 593 and 1203 ms, and the checks' cold first frame between 726 and 929 ms. Compare only within one pass.
+
+## Measured on 2026-12-02: START-1, and the 94 ms
+
+START-1 is done (ADR-0247). The release packages of `main` at eec66e1d and of the branch with the steps kept, in turns in one session, 04:52 to 05:25 UTC, with no build or test of other work running. The window opened on the main screen, at a pixel ratio of 1.5.
+
+- **Loading the window: 130 ms less.** Warm starts holding the welcome pane, 20 of each interleaved: from the engine to the window loaded 398.9 to 252.5 ms (paired median -129.6 ms), the first frame 583.4 to 415.8 ms (-129.3 ms).
+- **A person's warm start**, `usage.py`, two passes of five runs each: the first frame 499 and 592 ms before, 367 and 447 ms after.
+- **Cold starts gain less evenly**: 20 to 266 ms to the first frame over the same passes, where reading the program from a copy just written weighs more.
+- **Memory**: held, 16 to 22 MiB less private bytes and about 600 fewer handles; the welcome pane held 10 s, 137.3 to 116.2 MiB of working set.
+- **Each step against the one before**: the song panel -66.9 ms, six dialogs -26.4 ms, the popups over the score -32.7 ms, seven small dialogs -11.7 ms; not kept, within the noise: the command palette -4.2 ms, the tuner pane -1.3 ms.
+
+The 94 ms a person's cold start took more than the checks' to load its window does not come back:
+- In the four `usage.py` passes above, a person's cold start loaded its window 19, -30, -1 and -26 ms against the checks' cold start of the same pass.
+- A build with marks printed around the window's completion (not kept) started warm, 15 rounds of three interleaved, with two rounds dropped while the machine was over 22 % busy: the checks' start, a person's with settings kept from run to run, and a person's with new settings each run. Medians from the engine about to load:
+
+| Moment | The checks' | A person's, settings kept | A person's, new settings |
+|---|---|---|---|
+| the window's completion begins | 249 ms | 248 ms | 252 ms |
+| the window loaded | 252 ms | 256 ms | 258 ms |
+| the engine, from the process | 54.2 ms | 67.4 ms | 68.0 ms |
+| the first frame, from the process | 382.5 ms | 396.6 ms | 403.0 ms |
+
+- A person's start costs 14 to 20 ms to the first frame: 13 to 14 ms before the engine, and 4 to 6 ms as the window completes (its keys, window state, recent songs and the sound restored), which take 3 ms in the checks' start. New settings cost 2 to 6 ms more than kept ones.
+- Before the engine, `main` points the settings at their folder and, in a check with settings of its own, writes one of them to the file (the update check at start turned off, ADR-0246), which a person's own start does not do. These marks do not separate the two, so the measured person's start may cost up to those 13 ms more than a real one.
+- So the 94 ms of the earlier pass was the load of that pass, not the person's start: that pass ran beside other work (20 % busy on average, with peaks of 66 %), these with none.
+

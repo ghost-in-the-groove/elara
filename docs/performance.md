@@ -812,6 +812,56 @@ What the numbers point at next:
 - **A cold start loses 114 to 145 ms before main**, loading the program and
   its libraries from a copy just written.
 
+**2026-12-02, START-1: what the welcome pane does not show made on first use
+(ADR-0247).** The release packages of `main` at eec66e1d (before) and of the
+branch with the steps kept (after), measured in turns in one session under
+the measurement lock, 04:52 to 05:11 UTC, with no build or test of other work
+running. Settings as above.
+
+Warm starts holding the welcome pane, the checks' start (`--size 1280x860
+--hold 1`), 20 of each interleaved; one pair taken while the machine was over
+22 % busy was dropped and taken again:
+
+| Measure, medians | Before | After | Paired difference |
+|---|---|---|---|
+| engine to window loaded | 398.9 ms | 252.5 ms | -129.6 ms |
+| window loaded to first frame | 84.0 ms | 77.4 ms | -4.1 ms |
+| first frame, from the process | 583.4 ms | 415.8 ms | -129.3 ms |
+
+`python scripts/usage.py --bin STAGE/bin --stage STAGE --only "start" --runs
+5` on each package, two passes in turns (before, after, before, after), then
+`--only "welcome pane, idle"` once each; medians of five runs:
+
+| Measure | Before, passes 1 / 2 | After, passes 1 / 2 |
+|---|---|---|
+| a person's start, warm: window loaded, first frame | 423, 499 / 511, 592 ms | 293, 367 / 361, 447 ms |
+| a person's start, cold: the same | 648, 724 / 747, 832 ms | 607, 688 / 503, 578 ms |
+| the checks' start, cold: the same | 618, 695 / 756, 847 ms | 596, 675 / 507, 581 ms |
+| "start, show the welcome pane, quit": processor time | 0.66 / 0.78 s | 0.50 / 0.62 s |
+| held, a person's warm start: private bytes; handles | 137.1 / 133.5 MiB; 1878 / 1859 | 115.0 / 117.0 MiB; 1260 / 1260 |
+| the welcome pane held 10 s: working set, private bytes | 137.3, 122.3 MiB | 116.2, 106.5 MiB |
+
+Each step against the build before it, the same warm start, 15 to 20 pairs,
+paired median from the engine to the window loaded: the song panel -66.9 ms,
+the six larger dialogs -26.4 ms, the seven popups over the score -32.7 ms,
+the seven small dialogs -11.7 ms; not kept, within the noise: the command
+palette -4.2 ms and the tuner pane -1.3 ms.
+
+What it shows:
+- **The window loads in a third less time**: 130 ms of the 400 it took, and
+  the first frame of a warm start comes 130 to 145 ms sooner.
+- **What is not made is not held**: a held window keeps 16 to 22 MiB less
+  and about 600 fewer handles.
+- **Cold starts gain less evenly**, 20 to 266 ms to the first frame in these
+  passes: reading the program from a copy just written weighs more there,
+  and moves with the machine.
+- **The 94 ms a person's cold start loaded its window more slowly does not
+  come back**: 19, -30, -1 and -26 ms against the checks' start in these
+  four passes. Marks around the window's completion, in a build not kept,
+  put a person's warm start at 14 to 20 ms more to the first frame, 13 of
+  them before the engine (`docs/resource-study/startup-and-footprint.md`).
+  The 94 ms was the load of that earlier pass.
+
 ## Amp captures
 
 What a Neural Amp Modeler capture costs, measured before Ghostnote plays one
