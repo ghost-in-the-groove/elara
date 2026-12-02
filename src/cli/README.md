@@ -35,6 +35,7 @@ ghostnote-cli [--json] find <FILE> [--notes N] [--technique T] [--section NAME] 
                        [--issues] [--measures FIRST LAST] [--tracks T...]
 ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force] [--tuning T]... [--time N/D] [--beat-columns N]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
 ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
+                       [--string-channels]  # MIDI: each guitar's strings a channel each (ADR-0258)
 ghostnote-cli [--json] edit [--in FILE] [--out FILE] [--changes] <STEP>...   # undoable edits
 ghostnote-cli [--json] edit --help [SECTION]       # the steps by section, or one section's forms
 ghostnote-cli [--json] app-commands               # the app's commands and the steps that do each
@@ -184,7 +185,9 @@ and `--beat-columns` (1, 2, 3, 4, 6, 8, 12 or 16) to place the notes by their co
 other files refuse them. `export --json` writes
 MusicXML (compressed for `.mxl`) or MIDI and prints `{"file", "out", "format",
 "compressed", "bytes", "warnings"}`, where `warnings` lists what the format
-could not hold (ADR-0008, ADR-0009).
+could not hold (ADR-0008, ADR-0009). `--string-channels` writes each guitar's
+strings on a MIDI channel of its own, with their frets, tuning and capo, and
+bends, slides and vibrato as pitch bend; it is refused for MusicXML (ADR-0258).
 
 Every `issues` list of the song's validation (`edit`, `import`, `dump`) holds
 `{"kind", "track", "staff", "measure", "voice", "beat", "note"}`; a

@@ -119,15 +119,15 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] MusicXML export (text and `.mxl`) with `ghostnote-cli export`, tested by round trip
 - [x] MIDI import/export with `ghostnote-cli import`/`export`, tested by round trip
   - [x] Played velocities as a dynamic per measure, accents and ghost notes (ADR-0045)
-- [ ] MIDI guitars, one channel per string, as they send it and Guitar Pro's
+- [x] MIDI guitars, one channel per string, as they send it and Guitar Pro's
       MIDI capture takes it (`docs/piano-roll-study.md`)
   - [x] Import: a guitar spread over one channel a string read as one track,
         each note on its channel's string, instead of a track per channel
         (ADR-0257)
-  - [ ] Export as MIDI with one channel per string, in the app and
+  - [x] Export as MIDI with one channel per string, in the app and
         `ghostnote-cli export`: the strings and frets kept, and bends, slides and
         vibrato written as each string's pitch bend instead of dropped; as many
-        guitars as MIDI's sixteen channels hold, the rest told
+        guitars as MIDI's sixteen channels hold, the rest told (ADR-0258)
 - [ ] Export as MIDI as it sounds, an option beside the export as written (which
       stays the one read back the same, ADR-0009), in the app and
       `ghostnote-cli export`: what playback plays, for a DAW; its time and memory
