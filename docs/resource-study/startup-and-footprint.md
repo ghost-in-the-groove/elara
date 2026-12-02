@@ -153,3 +153,49 @@ Second reading: Both places are as quoted. The comment above the resources says 
 - Translations: two small catalogs built into the executable under `:/i18n`, loaded once.
 - Window icon: PNG sizes added by name, read only when a size is asked for.
 - The compiler runtime ships as DLLs beside the programs (`InstallRequiredSystemLibraries`), not as an installer.
+
+## Measured on 2026-12-02: the start, moment by moment
+
+START-5 and START-2 are measured now. Every run stamps six moments of its start, and `--hold` prints them; `--settings` lets a check start as a person does (ADR-0246).
+
+### How it was taken
+
+- Machine: the reference machine of `docs/performance.md`.
+  - AMD Ryzen 9 5900X, 24 threads, 32 GB, Radeon RX 6800 XT, two NVMe SSDs.
+  - The main screen 1920 x 1080 at 165 Hz, where the window opens.
+  - Windows 11 Home 10.0.26300.
+- Build: the release package (`release` preset) of the branch at d47611b4, whose code is `main` at 512271c9 with the stamps.
+- Command lines, each under the measurement lock once no build or test of other work was running:
+
+```
+python scripts/ghostnote.py usage --no-package -- --only "start" --runs 5
+python scripts/ghostnote.py usage --no-package -- --only "welcome pane, idle"
+```
+
+- The start scenarios: five runs each, from 01:42 to 01:44 UTC. The whole machine was 14 % to 19 % busy on average over each minute, with peaks of 45 %.
+- The checks' warm start (the welcome pane held 10 s) comes from an earlier pass: three runs, 01:32 to 01:33 UTC, the machine 12 % busy on average, with peaks of 22 %.
+- Load: no keyboard or mouse input during either. Other work ran meanwhile.
+- Settings:
+  - The start scenarios hold 3 s, the welcome pane 10 s, in a 1280 x 860 window.
+  - A person's start keeps its settings in a folder of its own from run to run. With no other sound chosen there, each start restores the included SoundFont (38.1 MiB), as a first start after installing does.
+  - Cold: each run starts from a fresh copy of the 114.5 MiB package, written unbuffered (`robocopy /J`) so the file cache holds none of it.
+  - Medians of the runs.
+
+### The six moments
+
+Milliseconds from the creation of the process:
+
+| Start | main entered | Application made | Engine about to load | Window loaded | First frame | Sound restored |
+|---|---|---|---|---|---|---|
+| a person's, warm | 20 | 55 | 82 | 656 | 755 | 760 |
+| a person's, cold | 114 | 155 | 195 | 767 | 857 | 862 |
+| the checks', cold | 117 | 156 | 186 | 755 | 837 | - |
+| the checks', warm (welcome pane held, earlier pass) | 18 | 51 | 64 | 528 | 617 | - |
+
+- **Loading the window is most of the start.** From the engine to the window loaded takes 574 ms warm and 572 ms cold: three quarters of the time to the first frame warm, two thirds cold. It is the same warm and cold, so reading files is not what it waits on. That is START-1's ground.
+- **Before main: 20 ms warm, 114 ms cold.** That is the program and the libraries it imports being loaded; cold, they are read from disk.
+- **From main to the engine: 45 to 80 ms**, the application made in 35 to 40 of them.
+- **The first frame comes 80 to 100 ms after the window loads.**
+- **The sound of the last session holds the window back little.** The person's start opens the included SoundFont on a worker, and it is ready 5 ms after the first frame.
+- **A person's start costs little more than the checks' start.** Cold, in the same pass, its first frame came 20 ms later (857 against 837 ms). Held, it kept 134.9 MiB private against 123.5 MiB: 11.4 MiB more, for the sound it restores and the settings it reads.
+- **These times move with the machine's load.** Across three passes that night, the warm person's first frame came at 593, 755 and 860 ms, and the cold person's at 848, 857 and 1380 ms. A warm welcome pane started in a minute when the machine was 94 % busy took 1461 ms to its first frame. Compare only within one pass.

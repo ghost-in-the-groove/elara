@@ -736,6 +736,41 @@ What the numbers point at next:
   layout is under a third of it on one track, about 40 % on all; the rest is
   the page's paint and the frame.
 
+## The start, moment by moment
+
+Every run stamps six moments of its start, and `--hold` prints them as
+milliseconds from the creation of the process (ADR-0246). `scripts/usage.py`
+starts the package as a person does (`--settings`, the sound of the last
+session restored), warm and cold. The full table and how it was taken are in
+`docs/resource-study/startup-and-footprint.md`.
+
+**2026-12-02, release package, reference machine.** The release package of
+the branch at d47611b4, whose code is `main` at 512271c9 with the stamps.
+Command:
+`python scripts/ghostnote.py usage --no-package -- --only "start" --runs 5`,
+under the measurement lock, 01:42 to 01:44 UTC, medians of five runs. Settings:
+the defaults otherwise, held 3 s in a 1280 x 860 window, the included
+SoundFont restored. Other work kept the machine 14 % to 19 % busy on average.
+
+| Measure | Baseline |
+|---|---|
+| a person's start, warm: main, window loaded, first frame, sound restored | 20, 656, 755, 760 ms |
+| a person's start, cold: the same | 114, 767, 857, 862 ms |
+| the checks' start, cold: main, window loaded, first frame | 117, 755, 837 ms |
+| loading the window (engine to loaded), warm and cold | 574 ms, 572 ms |
+| held, cold: private bytes, a person's start and the checks' start | 134.9 MiB, 123.5 MiB |
+
+What the numbers point at next:
+- **Loading the window, two thirds to three quarters of the start**, the
+  same warm and cold: START-1, building less of the window before its first
+  frame.
+- **A cold start loses about 95 ms before main**, loading the program's
+  libraries from disk.
+- The sound restored at start is ready 5 ms after the first frame, and a
+  person's cold start came to its first frame 20 ms after the checks' start:
+  deferring the sound (START-2's second half) could gain at most those
+  20 ms, and 11.4 MiB until a song is played.
+
 ## Amp captures
 
 What a Neural Amp Modeler capture costs, measured before Ghostnote plays one

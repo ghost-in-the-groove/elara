@@ -35,7 +35,9 @@ depend on them.
    given its own settings never turns the update check at start on, so a
    measured start does not ask the network.
 3. **`scripts/usage.py` starts the package as a person does, warm and cold.**
-   - Warm: the second and later starts, with the settings of the runs before.
+   - Warm: the package as the scenarios before it left it in the file cache,
+     with the settings kept from one run to the next (the first run starts
+     with none, as a first start after installing does).
    - Cold: each run starts from a fresh copy of the package that the file
      cache does not hold. On Windows it is written unbuffered (`robocopy
      /J`); on Linux it is copied and its pages dropped (`posix_fadvise`). On
