@@ -1029,6 +1029,23 @@ worker lane.
 
 **Decision.** Now: the two faults first, each with its test.
 
+**Done (2026-12-02).** Both faults had a test that failed first: a change
+made while a read ran lost the one before (the dialog built it from the
+options of the song shown), choosing again the options in use while a read
+ran let the read replace the song, and `newSong()` on the same document left
+Reading options to read the old text in place of the new song. The rules now
+live in `TextReadings` (`src/app/src/text_readings.hpp`): the text, the sizes
+of its staves, the options read with and those asked last, which the dialog
+shows (ADR-0262), and the options and warnings of each state undo returns to.
+`ask()` says whether to read, do nothing or drop the read that runs;
+`failed()`, `replaced()` and `returnTo()` keep the rest. `ScoreDocument` lost
+five members and a struct and keeps the `QVariantMap`, the worker lane and
+the undo step; `newSong()` ends the reading. Three tests reach the rules
+without the window. Release build: 10.6 ns to decide about options asked,
+88.8 ns to record a reading put in place and return to the one before,
+against 17.4 us to read the small tab again; an open song read from text
+keeps one more set of options, 32 bytes (`docs/performance.md`).
+
 ## 12. The CLI's song file: one argument, one opening, its warnings kept
 
 **Strength:** Worth doing · **Dependencies:** in-process
