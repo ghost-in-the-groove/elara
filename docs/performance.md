@@ -739,38 +739,41 @@ What the numbers point at next:
 
 ## The start, moment by moment
 
-Every run stamps six moments of its start, and `--hold` prints them as
+The app stamps six moments of its start, and `--hold` prints them as
 milliseconds from the creation of the process (ADR-0246). `scripts/usage.py`
 starts the package as a person does (`--settings`, the sound of the last
-session restored), warm and cold. The full table and how it was taken are in
-`docs/resource-study/startup-and-footprint.md`.
+session restored), warm and cold, and as the checks do. The full table and how
+it was taken are in `docs/resource-study/startup-and-footprint.md`.
 
 **2026-12-02, release package, reference machine.** The release package of
-the branch at d47611b4, whose code is `main` at 512271c9 with the stamps.
-Command:
-`python scripts/ghostnote.py usage --no-package -- --only "start" --runs 5`,
-under the measurement lock, 01:42 to 01:44 UTC, medians of five runs. Settings:
-the defaults otherwise, held 3 s in a 1280 x 860 window, the included
-SoundFont restored. Other work kept the machine 14 % to 19 % busy on average.
+the branch at e2ae60a4, whose code is `main` at 3f962415 with the stamps.
+Command: `python scripts/ghostnote.py usage --no-package -- --only "start"
+--runs 5`, under the measurement lock, 02:18 to 02:20 UTC, medians of five
+runs. Settings: the defaults otherwise, held 3 s in a 1280 x 860 window, the
+included SoundFont restored. Other work kept the machine 20 % busy on
+average, with peaks of 66 %.
 
 | Measure | Baseline |
 |---|---|
-| a person's start, warm: main, window loaded, first frame, sound restored | 20, 656, 755, 760 ms |
-| a person's start, cold: the same | 114, 767, 857, 862 ms |
-| the checks' start, cold: main, window loaded, first frame | 117, 755, 837 ms |
-| loading the window (engine to loaded), warm and cold | 574 ms, 572 ms |
-| held, cold: private bytes, a person's start and the checks' start | 134.9 MiB, 123.5 MiB |
+| a person's start, warm: main, window loaded, first frame | 20, 532, 618 ms |
+| a person's start, cold: the same | 164, 848, 926 ms |
+| the checks' start, cold: the same | 133, 705, 793 ms |
+| the SoundFont the start restores, read on its worker: warm, cold | 546, 871 ms |
+| loading the window (engine to loaded): a person's warm and cold, the checks' cold | 455, 594, 500 ms |
+| held: private bytes, a person's cold start and the checks' | 134.6 MiB, 124.1 MiB |
 
 What the numbers point at next:
-- **Loading the window, two thirds to three quarters of the start**, the
-  same warm and cold: START-1, building less of the window before its first
-  frame.
-- **A cold start loses about 95 ms before main**, loading the program's
-  libraries from disk.
-- The sound restored at start is ready 5 ms after the first frame, and a
-  person's cold start came to its first frame 20 ms after the checks' start:
-  deferring the sound (START-2's second half) could gain at most those
-  20 ms, and 11.4 MiB until a song is played.
+- **Loading the window, two thirds to three quarters of the start**: START-1,
+  building less of the window before its first frame.
+- **The SoundFont a person's start reads while the window loads.** Cold, the
+  window took 94 ms longer to load than the checks' start's in this pass,
+  183 ms in a second pass, and no longer in three passes where the
+  SoundFont was in the cache. Opening it once the first song opens or plays
+  (START-2's second half) could gain part of that, and about 10 MiB until
+  then; the settings and the window's state, read at the same time, are not
+  separated from it.
+- **A cold start loses 115 to 145 ms before main**, loading the program and
+  its libraries from a copy just written.
 
 ## Amp captures
 

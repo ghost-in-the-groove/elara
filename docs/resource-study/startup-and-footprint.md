@@ -156,7 +156,7 @@ Second reading: Both places are as quoted. The comment above the resources says 
 
 ## Measured on 2026-12-02: the start, moment by moment
 
-START-5 and START-2 are measured now. Every run stamps six moments of its start, and `--hold` prints them; `--settings` lets a check start as a person does (ADR-0246).
+START-5 and START-2 are measured now. The app stamps six moments of its start and `--hold` prints them; `--settings` lets a check start as a person does (ADR-0246).
 
 ### How it was taken
 
@@ -164,38 +164,40 @@ START-5 and START-2 are measured now. Every run stamps six moments of its start,
   - AMD Ryzen 9 5900X, 24 threads, 32 GB, Radeon RX 6800 XT, two NVMe SSDs.
   - The main screen 1920 x 1080 at 165 Hz, where the window opens.
   - Windows 11 Home 10.0.26300.
-- Build: the release package (`release` preset) of the branch at d47611b4, whose code is `main` at 512271c9 with the stamps.
+- Build: the release package (`release` preset, 114.5 MiB in 121 files) of the branch at e2ae60a4, whose code is `main` at 3f962415 with the stamps.
 - Command lines, each under the measurement lock once no build or test of other work was running:
 
 ```
 python scripts/ghostnote.py usage --no-package -- --only "start" --runs 5
-python scripts/ghostnote.py usage --no-package -- --only "welcome pane, idle"
+python scripts/ghostnote.py usage --no-package -- --only "welcome pane, idle" --runs 5
 ```
 
-- The start scenarios: five runs each, from 01:42 to 01:44 UTC. The whole machine was 14 % to 19 % busy on average over each minute, with peaks of 45 %.
-- The checks' warm start (the welcome pane held 10 s) comes from an earlier pass: three runs, 01:32 to 01:33 UTC, the machine 12 % busy on average, with peaks of 22 %.
-- Load: no keyboard or mouse input during either. Other work ran meanwhile.
+- Five runs of each scenario, medians. The start scenarios from 02:18 to 02:20 UTC, the welcome pane from 02:22 to 02:24 UTC.
+- Load: no keyboard or mouse input. Other work ran meanwhile: the whole machine was 20 % busy on average, with peaks of 66 % and 68 %.
 - Settings:
   - The start scenarios hold 3 s, the welcome pane 10 s, in a 1280 x 860 window.
-  - A person's start keeps its settings in a folder of its own from run to run. With no other sound chosen there, each start restores the included SoundFont (38.1 MiB), as a first start after installing does.
-  - Cold: each run starts from a fresh copy of the 114.5 MiB package, written unbuffered (`robocopy /J`) so the file cache holds none of it.
-  - Medians of the runs.
+  - A person's start, warm, keeps its settings in a folder of its own from run to run, none at the first run. With no sound chosen there, each start restores the included SoundFont (38.1 MiB).
+  - Cold: each run starts from a fresh copy of the package, written unbuffered (`robocopy /J`) so that the file cache holds none of it. A person's cold start has new settings of its own each run, so it reads the copy's SoundFont: a first start after installing.
+  - The checks' start keeps the settings off: no sound restored, no window state.
 
 ### The six moments
 
 Milliseconds from the creation of the process:
 
-| Start | main entered | Application made | Engine about to load | Window loaded | First frame | Sound restored |
+| Start | main entered | Application made | Engine about to load | Window loaded | First frame | Sound restored (read on its worker) |
 |---|---|---|---|---|---|---|
-| a person's, warm | 20 | 55 | 82 | 656 | 755 | 760 |
-| a person's, cold | 114 | 155 | 195 | 767 | 857 | 862 |
-| the checks', cold | 117 | 156 | 186 | 755 | 837 | - |
-| the checks', warm (welcome pane held, earlier pass) | 18 | 51 | 64 | 528 | 617 | - |
+| a person's, warm | 20 | 54 | 77 | 532 | 618 | 546 |
+| a person's, cold | 164 | 212 | 254 | 848 | 926 | 871 |
+| the checks', cold | 133 | 178 | 205 | 705 | 793 | - |
+| the checks', warm (welcome pane held) | 19 | 48 | 57 | 438 | 516 | - |
 
-- **Loading the window is most of the start.** From the engine to the window loaded takes 574 ms warm and 572 ms cold: three quarters of the time to the first frame warm, two thirds cold. It is the same warm and cold, so reading files is not what it waits on. That is START-1's ground.
-- **Before main: 20 ms warm, 114 ms cold.** That is the program and the libraries it imports being loaded; cold, they are read from disk.
-- **From main to the engine: 45 to 80 ms**, the application made in 35 to 40 of them.
-- **The first frame comes 80 to 100 ms after the window loads.**
-- **The sound of the last session holds the window back little.** The person's start opens the included SoundFont on a worker, and it is ready 5 ms after the first frame.
-- **A person's start costs little more than the checks' start.** Cold, in the same pass, its first frame came 20 ms later (857 against 837 ms). Held, it kept 134.9 MiB private against 123.5 MiB: 11.4 MiB more, for the sound it restores and the settings it reads.
-- **These times move with the machine's load.** Across three passes that night, the warm person's first frame came at 593, 755 and 860 ms, and the cold person's at 848, 857 and 1380 ms. A warm welcome pane started in a minute when the machine was 94 % busy took 1461 ms to its first frame. Compare only within one pass.
+- **Loading the window is most of the start.** From the engine to the window loaded takes 380 to 594 ms: two thirds to three quarters of the time to the first frame. That is START-1's ground.
+- **A cold start costs about 115 to 145 ms before main** (133 and 164 ms against 19 and 20 ms warm), the program and its libraries loaded from a copy just written: reading them from disk and the system's scan of new files, which this measurement does not separate. **Cold, loading the window takes 120 to 140 ms longer** (500 against 380 ms for the checks' start, 594 against 455 ms for a person's).
+- **From main to the engine: 38 to 90 ms**, the application made in 29 to 48 of them.
+- **The first frame comes 78 to 88 ms after the window loads.**
+- **The sound of the last session is read while the window loads.** Its worker had read the SoundFont 14 ms after the window loaded warm and 23 ms after cold, before the first frame both times.
+- **A person's start loads its window more slowly than the checks' start.** Cold, in the same part of the pass, it took 94 ms longer from the engine to the window loaded (594 against 500 ms), and its first frame came 133 ms later (926 against 793 ms). The person's start also reads settings and restores the window's state, so this does not split the cost between them. It does point at the SoundFont read from disk at the same time:
+  - A second pass at 02:25 UTC, under heavier load (35 % on average, peaks of 100 %), gave 183 ms more from the engine to the window loaded.
+  - In three passes earlier that night, the build before this one gave a person's cold start the warm runs' settings. Its SoundFont was then the one the cache held, and the difference was 3, -56 and 4 ms.
+- **A person's start keeps about 10 MiB more.** Held, 133.1 MiB private warm and 134.6 MiB cold, against the checks' 123.8 and 124.1 MiB.
+- **These times move with the machine's load.** Over five passes that night, the warm person's first frame came between 593 and 1203 ms, and the checks' cold first frame between 726 and 929 ms. Compare only within one pass.
