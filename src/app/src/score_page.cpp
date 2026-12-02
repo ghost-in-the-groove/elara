@@ -150,9 +150,10 @@ void ScorePage::repaint() {
     const double pixels = page->width * (page->bottom - page->top) * scale * scale * ratio * ratio;
     scale *= std::min({1.0, kMaxSide / side, std::sqrt(kMaxPixels / pixels)});
     // The texture already shows this page at this size: an edit elsewhere in
-    // the song costs a comparison here, not a paint.
+    // the song hands back the same page (ADR-0244), or one laid out again the
+    // same, which costs a comparison here, not a paint.
     if (shown_ && scale == shownScale_ && ratio == shownRatio_ && colours_ == shownColours_ &&
-        *page == *shown_) {
+        (page == shown_ || *page == *shown_)) {
         shown_ = std::move(page); // lets the previous layout go
         ++kept;
         return;

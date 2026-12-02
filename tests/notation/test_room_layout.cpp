@@ -10,6 +10,7 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "shared_pages.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -48,6 +49,7 @@ using ghostnote::notation::Role;
 using ghostnote::notation::StaffSelection;
 using ghostnote::notation::StaffView;
 using ghostnote::notation::TextItem;
+using ghostnote::notation::test::values;
 
 namespace {
 
@@ -282,7 +284,7 @@ TEST_CASE("Laying out again after a room change measures one measure again",
 
     setRoomOf(song, 0, 20, 1, 1);
     auto roomy = std::make_shared<const Song>(song);
-    CHECK(cache.layout(roomy, staves, bravura(), options) ==
+    CHECK(values(cache.layout(roomy, staves, bravura(), options)) ==
           layoutPages(*roomy, staves, bravura(), options));
     const PageLayoutCache::Reuse reuse = cache.lastReuse();
     CHECK(reuse.measured >= 1);

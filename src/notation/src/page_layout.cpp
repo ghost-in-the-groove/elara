@@ -8,6 +8,7 @@
 #include "layout_common.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <limits>
@@ -306,12 +307,23 @@ core::LayoutScope layoutScope(std::span<const StaffSelection> staves) {
     return core::LayoutScope::song();
 }
 
+namespace {
+
+const DisplayList& pageOf(const DisplayList& page) noexcept {
+    return page;
+}
+
+const DisplayList& pageOf(const std::shared_ptr<const DisplayList>& page) noexcept {
+    return *page;
+}
+
+template <class Page>
 std::vector<std::pair<std::size_t, core::Break>>
-lockedBreaks(std::span<const DisplayList> pages, std::size_t first, std::size_t last,
-             std::span<const core::MeasureLayout> current) {
+breaksOf(std::span<const Page> pages, std::size_t first, std::size_t last,
+         std::span<const core::MeasureLayout> current) {
     std::vector<std::pair<std::size_t, core::Break>> breaks;
-    for (const DisplayList& page : pages) {
-        for (const SystemBox& system : page.systems) {
+    for (const Page& page : pages) {
+        for (const SystemBox& system : pageOf(page).systems) {
             const std::size_t end = std::min(system.firstMeasure + system.measureCount, last);
             for (std::size_t m = std::max(system.firstMeasure, first); m < end; ++m) {
                 const bool pageBreak =
@@ -325,6 +337,20 @@ lockedBreaks(std::span<const DisplayList> pages, std::size_t first, std::size_t 
         }
     }
     return breaks;
+}
+
+} // namespace
+
+std::vector<std::pair<std::size_t, core::Break>>
+lockedBreaks(std::span<const DisplayList> pages, std::size_t first, std::size_t last,
+             std::span<const core::MeasureLayout> current) {
+    return breaksOf(pages, first, last, current);
+}
+
+std::vector<std::pair<std::size_t, core::Break>>
+lockedBreaks(std::span<const std::shared_ptr<const DisplayList>> pages, std::size_t first,
+             std::size_t last, std::span<const core::MeasureLayout> current) {
+    return breaksOf(pages, first, last, current);
 }
 
 PageLayoutOptions pageOptions(const Paper& paper, double staffSpace, double margin) {
@@ -372,6 +398,10 @@ Span checkedSpan(const core::Song& song, std::span<const StaffSelection> staves,
     if (!(options.density > 0.0)) {
         throw std::invalid_argument("layoutPages: the density must be more than 0");
     }
+    if (options.stripHeight < 0.0 || (options.stripHeight > 0.0 && options.height > 0.0)) {
+        throw std::invalid_argument(
+            "layoutPages: strips need a positive height, and a page height of 0");
+    }
     const std::size_t first = options.firstMeasure;
     return Span{.first = first,
                 .last = first + std::min(options.measureCount, song.measureCount() - first),
@@ -418,113 +448,287 @@ DisplayList layOutLine(const core::Song& song, std::span<const StaffSelection> s
                                .staffInkGap = options.staffInkGap});
 }
 
-// The systems stacked into pages, with the credits and page numbers. The
-// systems are copied, so they can be kept; the pages are filled on `threads`.
-// A stored page break (in `layouts`, from measure `first` on) starts a page,
-// not spread to the bottom margin, unless the page is as long as the music
-// (ADR-0152).
-std::vector<DisplayList> stackPages(const core::Song& song,
-                                    std::span<const DisplayList* const> systems, std::size_t first,
-                                    std::span<const core::MeasureLayout> layouts,
-                                    const PageLayoutOptions& options, unsigned threads) {
-    // Systems stacked from the top margin down; a full page spreads them to its
-    // bottom margin, each gap growing at most kMaxSpread.
-    struct Placed {
-        std::size_t system = 0;
-        double y = 0.0;
-    };
+// How many items each list of a display list holds, in the order
+// forEachItemList() gives the lists: where the items of a system start or end
+// on its page.
+constexpr std::size_t kItemLists = 10;
+using ItemCounts = std::array<std::size_t, kItemLists>;
+
+// Calls `each` with every item list of a display list, as a member pointer, in
+// the order of ItemCounts.
+template <class Each>
+void forEachItemList(const Each& each) {
+    each(&DisplayList::systems);
+    each(&DisplayList::staves);
+    each(&DisplayList::measures);
+    each(&DisplayList::columns);
+    each(&DisplayList::glyphs);
+    each(&DisplayList::lines);
+    each(&DisplayList::beams);
+    each(&DisplayList::texts);
+    each(&DisplayList::curves);
+    each(&DisplayList::polygons);
+}
+
+ItemCounts countsOf(const DisplayList& list) {
+    ItemCounts counts{};
+    std::size_t i = 0;
+    forEachItemList([&](auto member) { counts.at(i++) = (list.*member).size(); });
+    return counts;
+}
+
+// The items worth filling pages on several threads for: the glyphs, lines,
+// beams, texts and curves.
+std::size_t drawnItems(const ItemCounts& counts) {
+    return counts[4] + counts[5] + counts[6] + counts[7] + counts[8];
+}
+
+// Where the items of a system are on its page: from `first` to `last` in each
+// list.
+struct ItemRange {
+    ItemCounts first{};
+    ItemCounts last{};
+};
+
+// Where the items of a system come from when its page is filled: laid out now
+// (`list`), moved to where stacking puts it; or already on a page filled
+// before (`page`, at `range`), at the very place it goes, copied as they are.
+struct SystemItems {
+    const DisplayList* list = nullptr;
+    const DisplayList* page = nullptr;
+    ItemRange range;
+};
+
+ItemCounts countsOf(const SystemItems& from) {
+    if (from.list != nullptr) {
+        return countsOf(*from.list);
+    }
+    ItemCounts counts{};
+    for (std::size_t i = 0; i < kItemLists; ++i) {
+        counts.at(i) = from.range.last.at(i) - from.range.first.at(i);
+    }
+    return counts;
+}
+
+// Appends the items of `from` in `range` to `to`, as they are.
+void copyItems(DisplayList& to, const DisplayList& from, const ItemRange& range) {
+    std::size_t i = 0;
+    forEachItemList([&](auto member) {
+        const auto& items = from.*member;
+        auto& into = to.*member;
+        into.insert(into.end(), items.begin() + static_cast<std::ptrdiff_t>(range.first.at(i)),
+                    items.begin() + static_cast<std::ptrdiff_t>(range.last.at(i)));
+        ++i;
+    });
+}
+
+// Where stacking puts the systems, worked out from their boxes alone: page p
+// holds systems [first, first + count), each moved down by its offset. The
+// first page is blank but for the credits.
+struct Placement {
     struct Page {
-        std::vector<Placed> placed;
-        double extra = 0.0; // added to each gap
+        std::size_t first = 0;
+        std::size_t count = 0;
+        double bottom = 0.0; // of the page
     };
-    std::vector<Page> layout;
-    DisplayList firstPage = blankPage(options);
-    double top =
-        options.credits ? addCredits(firstPage, song.info(), options, first) : options.margin;
+    DisplayList firstPage;
+    std::vector<Page> pages;
+    std::vector<double> offsets; // of each system
+};
+
+// Whether `options` ask for strips (ADR-0245).
+bool inStrips(const PageLayoutOptions& options) {
+    return options.height <= 0.0 && options.stripHeight > 0.0;
+}
+
+// Systems stacked as on one endless page, cut into strips at most
+// `options.stripHeight` high halfway between the ink of two systems, each
+// strip holding as many as fit and a system higher than a strip one of its own
+// (ADR-0245, as ADR-0057 cut the page). Each strip's systems are moved down
+// from its own top: the first strip's like the page's, under the credits; a
+// later strip's first system as far under its top as it was under the cut. So
+// a strip depends on its systems and the one before it alone, and comes out
+// the same whatever an edit did to the strips before it.
+Placement placeStrips(const core::Song& song, std::span<const SystemBox> boxes, std::size_t first,
+                      const PageLayoutOptions& options) {
+    Placement placement;
+    placement.firstPage = blankPage(options);
+    placement.offsets.resize(boxes.size());
+    const double top = options.credits
+                           ? addCredits(placement.firstPage, song.info(), options, first)
+                           : options.margin;
+    if (boxes.empty()) {
+        placement.pages.push_back({.first = 0, .count = 0, .bottom = options.margin});
+        return placement;
+    }
+    // Where system s goes under system s - 1 at `y`, as on a page.
+    const auto under = [&](std::size_t s, double y) {
+        return std::max(y + boxes[s - 1].height + options.systemDistance,
+                        y + boxes[s - 1].bottom + options.systemInkGap - boxes[s].top);
+    };
+    // Halfway between the ink of system s - 1 at `y` and of system s under it.
+    const auto cutAbove = [&](std::size_t s, double y) {
+        return (y + boxes[s - 1].bottom + under(s, y) + boxes[s].top) / 2;
+    };
+    std::vector<double>& ys = placement.offsets;
+    std::size_t opened = 0; // the first system of the strip being filled
+    ys[0] = top - boxes[0].top;
+    for (std::size_t s = 1; s < boxes.size(); ++s) {
+        const double y = under(s, ys[s - 1]);
+        // Where the strip would end with system s in it: halfway to the next
+        // system, or a margin under the last.
+        const double end =
+            s + 1 < boxes.size() ? cutAbove(s + 1, y) : y + boxes[s].bottom + options.margin;
+        if (end > options.stripHeight) {
+            const double cut = cutAbove(s, ys[s - 1]);
+            placement.pages.push_back({.first = opened, .count = s - opened, .bottom = cut});
+            opened = s;
+            ys[s] = (under(s, 0.0) - boxes[s - 1].bottom - boxes[s].top) / 2;
+        } else {
+            ys[s] = y;
+        }
+    }
+    const std::size_t last = boxes.size() - 1;
+    placement.pages.push_back({.first = opened,
+                               .count = boxes.size() - opened,
+                               .bottom = ys[last] + boxes[last].bottom + options.margin});
+    return placement;
+}
+
+// Systems stacked from the top margin down; a full page spreads them to its
+// bottom margin, each gap growing at most kMaxSpread. A stored page break (in
+// `layouts`, from measure `first` on) starts a page, not spread to the bottom
+// margin, unless the page is as long as the music (ADR-0152). Strips are
+// placeStrips()'.
+Placement placeSystems(const core::Song& song, std::span<const SystemBox> boxes, std::size_t first,
+                       std::span<const core::MeasureLayout> layouts,
+                       const PageLayoutOptions& options) {
+    if (inStrips(options)) {
+        return placeStrips(song, boxes, first, options);
+    }
+    Placement placement;
+    placement.firstPage = blankPage(options);
+    placement.offsets.resize(boxes.size());
+    double top = options.credits ? addCredits(placement.firstPage, song.info(), options, first)
+                                 : options.margin;
     const double bottom = options.height > 0.0 ? options.height - options.margin
                                                : std::numeric_limits<double>::infinity();
-    std::vector<Placed> placed;
-    const auto flush = [&](bool full) {
-        double extra = 0.0;
-        if (full && placed.size() > 1) {
-            const double room =
-                bottom - placed.back().y - systems[placed.back().system]->systems.front().bottom;
-            extra = std::clamp(room / static_cast<double>(placed.size() - 1), 0.0, kMaxSpread);
+    std::vector<double> ys(boxes.size());
+    std::size_t opened = 0; // the first system of the page being filled
+    const auto flush = [&](std::size_t end, bool full) {
+        const std::size_t count = end - opened;
+        double extra = 0.0; // added to each gap
+        if (full && count > 1) {
+            const double room = bottom - ys[end - 1] - boxes[end - 1].bottom;
+            extra = std::clamp(room / static_cast<double>(count - 1), 0.0, kMaxSpread);
         }
-        layout.push_back(Page{.placed = std::exchange(placed, {}), .extra = extra});
+        for (std::size_t k = 0; k < count; ++k) {
+            placement.offsets[opened + k] = ys[opened + k] + extra * static_cast<double>(k);
+        }
+        placement.pages.push_back({.first = opened, .count = count, .bottom = options.height});
+        opened = end;
     };
     double previousY = 0.0;
     double previousHeight = 0.0;
     double previousBottom = 0.0;
-    for (std::size_t s = 0; s < systems.size(); ++s) {
-        const SystemBox& box = systems[s]->systems.front();
+    for (std::size_t s = 0; s < boxes.size(); ++s) {
+        const SystemBox& box = boxes[s];
         double y = top - box.top;
-        if (!placed.empty()) {
+        if (s > opened) {
             y = std::max(previousY + previousHeight + options.systemDistance,
                          previousBottom + options.systemInkGap - box.top);
             const std::size_t at = box.firstMeasure - first;
             const bool pageBreak = options.height > 0.0 && at < layouts.size() &&
                                    layouts[at].breakBefore == core::Break::Page;
             if (pageBreak || y + box.bottom > bottom) {
-                flush(!pageBreak);
+                flush(s, !pageBreak);
                 top = options.margin;
                 y = top - box.top;
             }
         }
-        placed.push_back(Placed{.system = s, .y = y});
+        ys[s] = y;
         previousY = y;
         previousHeight = box.height;
         previousBottom = y + box.bottom;
     }
-    flush(false);
-
-    // Every page on its own: each copies its systems where they go.
-    std::size_t items = 0;
-    for (const DisplayList* system : systems) {
-        items += system->glyphs.size() + system->lines.size() + system->texts.size() +
-                 system->beams.size() + system->curves.size();
-    }
-    std::vector<DisplayList> pages(layout.size());
-    pages.front() = std::move(firstPage);
-    core::forEachIndex(
-        0, pages.size(),
-        items < kParallelItems ? 1U
-                               : std::min<unsigned>(threads, static_cast<unsigned>(pages.size())),
-        [&](std::size_t p) {
-            DisplayList& page = pages[p];
-            if (p > 0) {
-                page = blankPage(options);
-            }
-            std::vector<const DisplayList*> lists;
-            lists.reserve(layout[p].placed.size());
-            for (const Placed& each : layout[p].placed) {
-                lists.push_back(systems[each.system]);
-            }
-            detail::reserveFor(page, lists);
-            for (std::size_t k = 0; k < layout[p].placed.size(); ++k) {
-                const Placed& each = layout[p].placed[k];
-                detail::appendShifted(page, *systems[each.system], options.margin,
-                                      each.y + layout[p].extra * static_cast<double>(k));
-            }
-        });
+    flush(boxes.size(), false);
     if (options.height <= 0.0) {
-        pages.front().bottom = previousBottom + options.margin;
+        placement.pages.front().bottom = previousBottom + options.margin;
     }
-    if (options.credits) {
-        for (std::size_t p = 0; p < pages.size(); ++p) {
-            DisplayList& each = pages[p];
-            const double baseline = each.bottom - options.margin / 2;
-            if (p > 0) {
-                each.texts.push_back(
-                    creditText(std::to_string(p + 1), {options.width / 2, baseline}, kCreditSize,
-                               TextAlign::Centre, each.systems.front().firstMeasure));
-            } else if (!song.info().copyright.empty()) {
-                each.texts.push_back(creditText(song.info().copyright,
-                                                {options.width / 2, baseline}, kCreditSize,
-                                                TextAlign::Centre, first));
-            }
+    return placement;
+}
+
+// Page `p` of `placement`: the items of its systems as `from` gives them, then
+// its number, or on the first page the copyright; a strip has no number, and
+// the last strip the copyright. When `at` is not empty, sets `at[s]` to where
+// the items of each system s of the page went.
+DisplayList fillPage(const core::Song& song, Placement& placement, std::size_t p,
+                     std::span<const SystemItems> from, std::size_t first,
+                     const PageLayoutOptions& options, std::span<ItemRange> at) {
+    const Placement::Page& layout = placement.pages[p];
+    DisplayList page = p == 0 ? std::move(placement.firstPage) : blankPage(options);
+    page.bottom = layout.bottom;
+    const std::size_t end = layout.first + layout.count;
+    ItemCounts room = countsOf(page);
+    for (std::size_t s = layout.first; s < end; ++s) {
+        const ItemCounts counts = countsOf(from[s]);
+        for (std::size_t i = 0; i < kItemLists; ++i) {
+            room.at(i) += counts.at(i);
         }
     }
+    std::size_t list = 0;
+    forEachItemList([&](auto member) { (page.*member).reserve(room.at(list++)); });
+    for (std::size_t s = layout.first; s < end; ++s) {
+        const ItemCounts start = at.empty() ? ItemCounts{} : countsOf(page);
+        if (from[s].list != nullptr) {
+            detail::appendShifted(page, *from[s].list, options.margin, placement.offsets[s]);
+        } else {
+            copyItems(page, *from[s].page, from[s].range);
+        }
+        if (!at.empty()) {
+            at[s] = {.first = start, .last = countsOf(page)};
+        }
+    }
+    if (options.credits) {
+        const double baseline = page.bottom - options.margin / 2;
+        const bool strips = inStrips(options);
+        if (p > 0 && !strips) {
+            page.texts.push_back(creditText(std::to_string(p + 1), {options.width / 2, baseline},
+                                            kCreditSize, TextAlign::Centre,
+                                            page.systems.front().firstMeasure));
+        } else if ((!strips || p + 1 == placement.pages.size()) && !song.info().copyright.empty()) {
+            page.texts.push_back(creditText(song.info().copyright, {options.width / 2, baseline},
+                                            kCreditSize, TextAlign::Centre, first));
+        }
+    }
+    return page;
+}
+
+// The threads to fill pages on: one below kParallelItems items to copy, since
+// threads cost more than one track's items.
+unsigned fillThreads(std::size_t items, unsigned threads, std::size_t pages) {
+    return items < kParallelItems ? 1U : std::min<unsigned>(threads, static_cast<unsigned>(pages));
+}
+
+// The systems stacked into pages, with the credits and page numbers. The
+// systems are copied, so they can be kept; the pages are filled on `threads`.
+std::vector<DisplayList> stackPages(const core::Song& song, std::span<const DisplayList> systems,
+                                    std::size_t first, std::span<const core::MeasureLayout> layouts,
+                                    const PageLayoutOptions& options, unsigned threads) {
+    std::vector<SystemBox> boxes;
+    boxes.reserve(systems.size());
+    std::vector<SystemItems> from(systems.size());
+    std::size_t items = 0;
+    for (std::size_t s = 0; s < systems.size(); ++s) {
+        boxes.push_back(systems[s].systems.front());
+        from[s].list = &systems[s];
+        items += drawnItems(countsOf(systems[s]));
+    }
+    Placement placement = placeSystems(song, boxes, first, layouts, options);
+    std::vector<DisplayList> pages(placement.pages.size());
+    core::forEachIndex(
+        0, pages.size(), fillThreads(items, threads, pages.size()),
+        [&](std::size_t p) { pages[p] = fillPage(song, placement, p, from, first, options, {}); });
     return pages;
 }
 
@@ -545,12 +749,7 @@ std::vector<DisplayList> layoutPages(const core::Song& song, std::span<const Sta
                        [&](std::size_t s) {
                            systems[s] = layOutLine(song, staves, font, span, lines[s], options);
                        });
-    std::vector<const DisplayList*> lists;
-    lists.reserve(systems.size());
-    for (const DisplayList& system : systems) {
-        lists.push_back(&system);
-    }
-    return stackPages(song, lists, span.first, layoutsOf(song, staves, span), options, threads);
+    return stackPages(song, systems, span.first, layoutsOf(song, staves, span), options, threads);
 }
 
 // ---- PageLayoutCache (ADR-0052) -------------------------------------------------------
@@ -785,10 +984,14 @@ Changes changesBetween(const core::Song& before, const core::Song& now,
 } // namespace
 
 struct PageLayoutCache::State {
+    // A system laid out last: its line, its box as layoutLine() gave it, and
+    // where stacking put it. Its items are held by its page alone (ADR-0244).
     struct System {
         Line line;
-        DisplayList list;      // where layoutLine() put it, before stacking
-        std::size_t bytes = 0; // what list holds besides its object, counted once laid out
+        SystemBox box;
+        std::size_t page = 0;
+        double offset = 0.0; // how far down it was moved onto the page
+        ItemRange items;     // on the page
     };
 
     std::shared_ptr<const core::Song> song;
@@ -797,6 +1000,7 @@ struct PageLayoutCache::State {
     PageLayoutOptions options;
     std::vector<MeasureWidth> widths; // of the measures laid out
     std::vector<System> systems;
+    SharedPages pages; // handed back, and shared with whoever shows them
 };
 
 PageLayoutCache::PageLayoutCache() = default;
@@ -807,28 +1011,38 @@ PageLayoutCache::Reuse PageLayoutCache::lastReuse() const {
     return reuse_;
 }
 
-std::size_t PageLayoutCache::heldBytes() const {
+std::size_t
+PageLayoutCache::heldBytes(std::span<const std::shared_ptr<const DisplayList>> shown) const {
     const std::scoped_lock lock(mutex_);
-    if (!state_) {
-        return 0;
+    std::size_t bytes = 0;
+    std::vector<const DisplayList*> kept;
+    if (state_) {
+        const State& state = *state_;
+        bytes = sizeof(State) + (state.staves.capacity() * sizeof(StaffSelection)) +
+                (state.widths.capacity() * sizeof(MeasureWidth)) +
+                (state.systems.capacity() * sizeof(State::System)) +
+                (state.pages.capacity() * sizeof(SharedPages::value_type)) +
+                notation::heldBytes(std::span(state.pages));
+        for (const MeasureWidth& width : state.widths) {
+            bytes += width.springs.capacity() * sizeof(detail::Spring);
+        }
+        kept.reserve(state.pages.size());
+        for (const auto& page : state.pages) {
+            kept.push_back(page.get());
+        }
+        std::ranges::sort(kept);
     }
-    const State& state = *state_;
-    std::size_t bytes = sizeof(State) + (state.staves.capacity() * sizeof(StaffSelection)) +
-                        (state.widths.capacity() * sizeof(MeasureWidth)) +
-                        (state.systems.capacity() * sizeof(State::System));
-    for (const MeasureWidth& width : state.widths) {
-        bytes += width.springs.capacity() * sizeof(detail::Spring);
-    }
-    for (const State::System& system : state.systems) {
-        bytes += system.bytes;
+    for (const auto& page : shown) {
+        if (page && !std::ranges::binary_search(kept, page.get())) {
+            bytes += notation::heldBytes(*page);
+        }
     }
     return bytes;
 }
 
-std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Song> song,
-                                                 std::span<const StaffSelection> staves,
-                                                 const EngravingFont& font,
-                                                 const PageLayoutOptions& options) {
+SharedPages PageLayoutCache::layout(std::shared_ptr<const core::Song> song,
+                                    std::span<const StaffSelection> staves,
+                                    const EngravingFont& font, const PageLayoutOptions& options) {
     if (!song) {
         throw std::invalid_argument("PageLayoutCache: no song");
     }
@@ -915,53 +1129,146 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
 
     // Systems: one reused when it starts and ends where it did, at the same
     // stretch, and neither its measures nor their neighbours nor what it reads
-    // from before it changed.
-    state->systems.resize(lines.size());
+    // from before it changed. Its items are on the page it was on.
+    const std::size_t count = lines.size();
+    state->systems.resize(count);
+    std::vector<std::size_t> was(count, kNone); // the system before it reuses
     std::vector<std::size_t> fresh;
     std::size_t next = 0; // the first cached system that may still match
-    for (std::size_t s = 0; s < lines.size(); ++s) {
+    for (std::size_t s = 0; s < count; ++s) {
         State::System& system = state->systems[s];
         system.line = lines[s];
         const std::size_t first = span.first + lines[s].first;
         const std::size_t last = span.first + lines[s].last;
-        bool reused = false;
         if (related) {
             while (next < before->systems.size() &&
                    before->systems[next].line.first < lines[s].first) {
                 ++next;
             }
             if (next < before->systems.size()) {
-                State::System& old = before->systems[next];
+                const State::System& old = before->systems[next];
                 if (old.line.first == lines[s].first && old.line.last == lines[s].last &&
                     old.line.stretch == lines[s].stretch &&
                     !changes.any(first > 0 ? first - 1 : 0, last + 1) && sameContext(first)) {
-                    system.list = std::move(old.list);
-                    system.bytes = old.bytes;
-                    reused = true;
+                    system.box = old.box;
+                    was[s] = next;
                 }
             }
         }
-        if (!reused) {
+        if (was[s] == kNone) {
             fresh.push_back(s);
         }
     }
-    core::forEachIndex(0, fresh.size(),
-                       std::min<unsigned>(threads, static_cast<unsigned>(fresh.size())),
-                       [&](std::size_t k) {
-                           State::System& system = state->systems[fresh[k]];
-                           system.list = layOutLine(now, staves, font, span, system.line, options);
-                           system.bytes = notation::heldBytes(system.list) - sizeof(DisplayList);
-                       });
-    reuse.systems = lines.size();
-    reuse.laidOut = fresh.size();
+    std::vector<DisplayList> lists(count); // of the systems laid out now
+    std::vector<SystemItems> from(count);
+    const auto layOut = [&](std::span<const std::size_t> which) {
+        for (const std::size_t s : which) {
+            from[s].list = &lists[s];
+        }
+        core::forEachIndex(
+            0, which.size(), std::min<unsigned>(threads, static_cast<unsigned>(which.size())),
+            [&](std::size_t k) {
+                const std::size_t s = which[k];
+                lists[s] = layOutLine(now, staves, font, span, state->systems[s].line, options);
+                state->systems[s].box = lists[s].systems.front();
+            });
+    };
+    layOut(fresh);
 
-    std::vector<const DisplayList*> lists;
-    lists.reserve(state->systems.size());
+    std::vector<SystemBox> boxes;
+    boxes.reserve(count);
     for (const State::System& system : state->systems) {
-        lists.push_back(&system.list);
+        boxes.push_back(system.box);
     }
-    std::vector<DisplayList> pages =
-        stackPages(now, lists, span.first, layoutsOf(now, staves, span), options, threads);
+    Placement placement =
+        placeSystems(now, boxes, span.first, layoutsOf(now, staves, span), options);
+    const std::size_t pageCount = placement.pages.size();
+    std::vector<std::size_t> onPage(count);
+    for (std::size_t p = 0; p < pageCount; ++p) {
+        const Placement::Page& page = placement.pages[p];
+        std::fill_n(onPage.begin() + static_cast<std::ptrdiff_t>(page.first), page.count, p);
+    }
+
+    // A page is handed back as it was (ADR-0244) when it holds the systems it
+    // held, each reused at the place it had, and what is printed on it besides
+    // them is as it was: the credits on the first page, the number on others,
+    // the copyright on the last strip (ADR-0245).
+    const bool strips = inStrips(options);
+    const auto same = [&](std::size_t p) {
+        const Placement::Page& page = placement.pages[p];
+        const bool last = p + 1 == pageCount;
+        if (!related || p >= before->pages.size() ||
+            before->pages[p]->systems.size() != page.count ||
+            before->pages[p]->bottom != page.bottom ||
+            ((p == 0 || (strips && last)) && before->song->info() != now.info()) ||
+            (strips && last != (p + 1 == before->pages.size()))) {
+            return false;
+        }
+        for (std::size_t s = page.first; s < page.first + page.count; ++s) {
+            if (was[s] == kNone || before->systems[was[s]].page != p ||
+                before->systems[was[s]].offset != placement.offsets[s]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    std::vector<char> kept(pageCount, 0);
+    for (std::size_t p = 0; p < pageCount; ++p) {
+        kept[p] = static_cast<char>(same(p));
+    }
+    // A reused system that lands elsewhere on a page filled again is laid out
+    // again: its items are held moved to where it was. The others are copied
+    // from where they are.
+    std::vector<std::size_t> moved;
+    for (std::size_t s = 0; s < count; ++s) {
+        if (was[s] != kNone && kept[onPage[s]] == 0 &&
+            before->systems[was[s]].offset != placement.offsets[s]) {
+            moved.push_back(s);
+        }
+    }
+    layOut(moved);
+    for (std::size_t s = 0; s < count; ++s) {
+        if (was[s] != kNone && from[s].list == nullptr) {
+            const State::System& old = before->systems[was[s]];
+            from[s].page = before->pages[old.page].get();
+            from[s].range = old.items;
+        }
+    }
+
+    // Pages: those left as they were handed back, the others filled again.
+    state->pages.resize(pageCount);
+    std::vector<std::size_t> filled;
+    std::size_t items = 0;
+    for (std::size_t p = 0; p < pageCount; ++p) {
+        if (kept[p] != 0) {
+            state->pages[p] = before->pages[p];
+            continue;
+        }
+        filled.push_back(p);
+        const Placement::Page& page = placement.pages[p];
+        for (std::size_t s = page.first; s < page.first + page.count; ++s) {
+            items += drawnItems(countsOf(from[s]));
+        }
+    }
+    std::vector<ItemRange> at(count);
+    core::forEachIndex(0, filled.size(), fillThreads(items, threads, filled.size()),
+                       [&](std::size_t k) {
+                           const std::size_t p = filled[k];
+                           state->pages[p] = std::make_shared<const DisplayList>(
+                               fillPage(now, placement, p, from, span.first, options, at));
+                       });
+    for (std::size_t s = 0; s < count; ++s) {
+        State::System& system = state->systems[s];
+        system.page = onPage[s];
+        system.offset = placement.offsets[s];
+        system.items = kept[onPage[s]] != 0 ? before->systems[was[s]].items : at[s];
+    }
+    reuse.systems = count;
+    reuse.laidOut = fresh.size();
+    reuse.moved = moved.size();
+    reuse.pages = pageCount;
+    reuse.kept = pageCount - filled.size();
+    SharedPages pages = state->pages;
 
     state->song = std::move(song);
     state->staves.assign(staves.begin(), staves.end());
@@ -970,76 +1277,6 @@ std::vector<DisplayList> PageLayoutCache::layout(std::shared_ptr<const core::Son
     state_ = std::move(state);
     reuse_ = reuse;
     return pages;
-}
-
-std::vector<DisplayList> cutIntoStrips(const DisplayList& page, double height) {
-    if (!(height > 0.0)) {
-        throw std::invalid_argument("strips need a positive height");
-    }
-    const std::vector<SystemBox>& systems = page.systems;
-    if (systems.size() < 2) {
-        return {page};
-    }
-    // Halfway between the ink of system s and the next.
-    const auto cutBelow = [&systems](std::size_t s) {
-        return (systems[s].bottom + systems[s + 1].top) / 2;
-    };
-    // Strip k runs from bounds[k] to bounds[k + 1] on the page.
-    std::vector<double> bounds{0.0};
-    std::size_t opening = 0; // the first system of the strip being filled
-    for (std::size_t s = 0; s < systems.size(); ++s) {
-        const double end = s + 1 < systems.size() ? cutBelow(s) : page.bottom;
-        if (s > opening && end - bounds.back() > height) {
-            bounds.push_back(cutBelow(s - 1));
-            opening = s;
-        }
-    }
-    bounds.push_back(page.bottom);
-    const std::size_t count = bounds.size() - 1;
-    const auto inner = std::span(bounds).subspan(1, count - 1);
-    const auto stripAt = [inner](double y) {
-        return static_cast<std::size_t>(std::ranges::upper_bound(inner, y) - inner.begin());
-    };
-
-    std::vector<DisplayList> strips(count);
-    const auto deal = [&]<typename Item>(std::vector<Item> DisplayList::* member, auto anchor) {
-        for (const Item& item : page.*member) {
-            (strips[stripAt(anchor(item))].*member).push_back(item);
-        }
-    };
-    const auto middle = [](const SystemBox& system) {
-        return (system.top + system.bottom) / 2;
-    };
-    deal(&DisplayList::systems, middle);
-    deal(&DisplayList::staves, [](const StaffBox& staff) { return staff.y + staff.height / 2; });
-    deal(&DisplayList::measures,
-         [](const MeasureBox& measure) { return measure.y + measure.height / 2; });
-    deal(&DisplayList::glyphs, [](const GlyphItem& glyph) { return glyph.origin.y; });
-    deal(&DisplayList::lines, [](const LineItem& line) { return (line.from.y + line.to.y) / 2; });
-    deal(&DisplayList::beams,
-         [](const BeamItem& beam) { return (beam.left.y + beam.right.y) / 2; });
-    deal(&DisplayList::texts, [](const TextItem& text) { return text.origin.y; });
-    deal(&DisplayList::curves,
-         [](const CurveItem& curve) { return (curve.from.y + curve.to.y) / 2; });
-    deal(&DisplayList::polygons, [](const PolygonItem& polygon) {
-        return polygon.points.empty() ? 0.0 : polygon.points.front().y;
-    });
-    // A column has no height: it goes with the system of its measure.
-    for (const ColumnBox& column : page.columns) {
-        const auto after =
-            std::ranges::upper_bound(systems, column.measure, {}, &SystemBox::firstMeasure);
-        const double y = after == systems.begin() ? 0.0 : middle(*std::prev(after));
-        strips[stripAt(y)].columns.push_back(column);
-    }
-
-    for (std::size_t k = 0; k < count; ++k) {
-        DisplayList& strip = strips[k];
-        detail::shift(strip, 0.0, -bounds[k]);
-        strip.width = page.width;
-        strip.top = 0.0;
-        strip.bottom = bounds[k + 1] - bounds[k];
-    }
-    return strips;
 }
 
 } // namespace ghostnote::notation
