@@ -59,6 +59,10 @@ Updates::Updates(QObject* parent)
     : QObject(parent), build_(update::thisBuild()), api_(fromStd(std::string(update::kGitHubApi))) {
 }
 
+QString Updates::checkAtStartKey() {
+    return kCheckAtStartKey;
+}
+
 void Updates::setRemember(bool remember) {
     if (remember == remember_) {
         return;
