@@ -1,0 +1,191 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "Electric Guitar: rhythm guessed from the spacing (4 times, first in measure 1)",
+  "Electric Guitar: words under the staff read as lyrics (2 times, first in measure 1)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Lullaby",
+   "artist": "Ghost in the Groove"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {
+    "timeSignature": "3/4"
+   },
+   {
+    "timeSignature": "3/4"
+   },
+   {
+    "timeSignature": "3/4"
+   },
+   {
+    "timeSignature": "3/4"
+   }
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "lyrics": [
+           "Hush,"
+          ],
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 1,
+            "fret": 0
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "lyrics": [
+           "lit-"
+          ],
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 1,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "lyrics": [
+           "tle"
+          ],
+          "notes": [
+           {
+            "pitch": "G4",
+            "string": 1,
+            "fret": 3
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "lyrics": [
+           "ghost,"
+          ],
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 1,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "lyrics": [
+           "sleep_"
+          ],
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 1,
+            "fret": 0
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "lyrics": [
+           "dream"
+          ],
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 2,
+            "fret": 1
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "lyrics": [
+           "of",
+           "far"
+          ],
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 2,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "lyrics": [
+           "the",
+           "a-"
+          ],
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 2,
+            "fret": 1
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2.",
+          "lyrics": [
+           "dark",
+           "way"
+          ],
+          "notes": [
+           {
+            "pitch": "B3",
+            "string": 2,
+            "fret": 0
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 6,
+ "issues": []
+}

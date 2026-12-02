@@ -197,6 +197,7 @@ one that replaces them.
 | [0242](0242-the-views-kept-laid-out-are-bounded-by-their-bytes.md) | The views kept laid out are bounded by their bytes | Accepted |
 | [0243](0243-one-entry-lays-out-a-view-on-pages-or-strips.md) | One entry lays out a view on pages or strips | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
+| [0254](0254-what-the-first-text-tab-reader-left.md) | What the first text tab reader left | Accepted |
 
 ## Template
 
