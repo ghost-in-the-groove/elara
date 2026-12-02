@@ -144,6 +144,8 @@ qt_add_qml_module(ghostnote
     src/measuring.cpp
     src/score_page.hpp
     src/score_page.cpp
+    src/start_times.hpp
+    src/start_times.cpp
     src/startup.hpp
     src/startup.cpp
     src/tuner_controller.hpp
@@ -215,7 +217,8 @@ target_link_libraries(ghostnote PRIVATE
 # Strict warnings for our sources only, not for moc/qmlcache output.
 ghostnote_source_warnings(src/main.cpp src/accessible_controls.cpp src/audio_controller.cpp
   src/caret_editor.cpp src/measuring.cpp src/quit_as_crash.cpp src/score_document.cpp
-  src/score_page.cpp src/startup.cpp src/tuner_controller.cpp src/pedal_controller.cpp)
+  src/score_page.cpp src/start_times.cpp src/startup.cpp src/tuner_controller.cpp
+  src/pedal_controller.cpp)
 
 # Installing (ADR-0048): the app, then the Qt libraries, plugins and QML modules
 # it uses, found by Qt's deployment (windeployqt, macdeployqt, or Qt's own on

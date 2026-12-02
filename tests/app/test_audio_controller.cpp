@@ -12,6 +12,7 @@
 #include "audio_controller.hpp"
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
+#include "start_times.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QThread>
@@ -767,4 +768,14 @@ TEST_CASE("transport: the speed trainer slows down, and starts over when it chan
     CHECK(rig.audio.trainerPass() == 0);
     CHECK_FALSE(rig.audio.nextPassWaiting());
     CHECK(rig.score.speed() == 80);
+}
+
+TEST_CASE("The sound a start restores is stamped once its worker has opened it",
+          "[app][measuring]") {
+    // A font that is not there is tried on the worker all the same.
+    AudioController audio([] { return std::make_unique<FakeDevice>(); });
+    audio.setSoundFont(QStringLiteral("no such font.sf2"));
+    REQUIRE(audio.loadingSoundFont());
+    REQUIRE(settle([&audio] { return !audio.loadingSoundFont(); }));
+    CHECK_FALSE(ghostnote::app::stampStart(ghostnote::app::StartPoint::SoundRestored));
 }

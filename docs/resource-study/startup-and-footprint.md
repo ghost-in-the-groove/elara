@@ -153,3 +153,53 @@ Second reading: Both places are as quoted. The comment above the resources says 
 - Translations: two small catalogs built into the executable under `:/i18n`, loaded once.
 - Window icon: PNG sizes added by name, read only when a size is asked for.
 - The compiler runtime ships as DLLs beside the programs (`InstallRequiredSystemLibraries`), not as an installer.
+
+## Measured on 2026-12-02: the start, moment by moment
+
+START-5 and START-2 are measured now. The app stamps six moments of its start and `--hold` prints them; `--settings` lets a check start as a person does (ADR-0246).
+
+### How it was taken
+
+- Machine: the reference machine of `docs/performance.md`.
+  - AMD Ryzen 9 5900X, 24 threads, 32 GB, Radeon RX 6800 XT, two NVMe SSDs.
+  - The main screen 1920 x 1080 at 165 Hz, where the window opens.
+  - Windows 11 Home 10.0.26300.
+- Build: the release package (`release` preset, 114.5 MiB in 121 files) of the branch at e2ae60a4, whose code is `main` at 7888dfc2 with the stamps.
+- Command lines, each under the measurement lock once no build or test of other work was running:
+
+```
+python scripts/ghostnote.py usage --no-package -- --only "start" --runs 5
+python scripts/ghostnote.py usage --no-package -- --only "welcome pane, idle" --runs 5
+```
+
+- Five runs of each scenario, medians. The start scenarios from 02:18 to 02:20 UTC, the welcome pane from 02:22 to 02:24 UTC.
+- Load: no keyboard or mouse input. Other work ran meanwhile: the whole machine was 20 % busy on average, with peaks of 66 % and 68 %.
+- Settings:
+  - The start scenarios hold 3 s, the welcome pane 10 s, in a 1280 x 860 window.
+  - A person's start, warm, keeps its settings in a folder of its own from run to run, none at the first run. With no sound chosen there, each start restores the included SoundFont (38.1 MiB).
+  - Cold: each run starts from a fresh copy of the package, written unbuffered (`robocopy /J`) so that the file cache holds none of it. A person's cold start has new settings of its own each run, so it reads the copy's SoundFont: a first start after installing.
+  - The checks' start keeps the settings off: no sound restored, no window state.
+
+### The six moments
+
+Milliseconds from the creation of the process:
+
+| Start | main entered | Application made | Engine about to load | Window loaded | First frame | Sound restored (read on its worker) |
+|---|---|---|---|---|---|---|
+| a person's, warm | 20 | 54 | 77 | 532 | 618 | 546 |
+| a person's, cold | 164 | 212 | 254 | 848 | 926 | 871 |
+| the checks', cold | 133 | 178 | 205 | 705 | 793 | - |
+| the checks', warm (welcome pane held) | 19 | 48 | 57 | 438 | 516 | - |
+
+- **Loading the window is most of the start.** From the engine to the window loaded takes 380 to 594 ms: 63 % to 74 % of the time to the first frame. That is START-1's ground.
+- **A cold start costs about 114 to 145 ms before main** (133 and 164 ms against 19 and 20 ms warm), the program and its libraries loaded from a copy just written: reading them from disk and the system's scan of new files, which this measurement does not separate. **Cold, loading the window takes 120 to 140 ms longer** (500 against 380 ms for the checks' start, 594 against 455 ms for a person's).
+- **From main to the engine: 38 to 90 ms**, the application made in 29 to 48 of them.
+- **The first frame comes 78 to 88 ms after the window loads.**
+- **The sound of the last session is read between the window loaded and its first frame.** The window asks for it last as it completes, and the worker had read the SoundFont 14 ms after the window loaded warm and 23 ms after cold.
+- **A person's cold start loaded its window more slowly than the checks' start, and these stamps do not say why.** In the same part of the pass it took 94 ms longer from the engine to the window loaded (594 against 500 ms), and its first frame came 133 ms later (926 against 793 ms).
+  - It is not the SoundFont: that is asked for only at the end of the load.
+  - The person's start also reads and writes its settings, new for each cold run here, which the checks' start does not.
+  - A second pass at 02:25 UTC gave 183 ms more, but under heavier load (48 % on average, with stretches near 100 %), which the two scenarios did not share evenly.
+  - Three passes earlier that night, on the build before this one, gave a person's cold start the warm runs' settings instead of new ones, and the difference was 3, -56 and 4 ms.
+- **A person's start keeps about 10 MiB more.** Held, 133.1 MiB private warm and 134.6 MiB cold, against the checks' 123.8 and 124.1 MiB.
+- **These times move with the machine's load.** Over five passes that night, the warm person's first frame came between 593 and 1203 ms, and the checks' cold first frame between 726 and 929 ms. Compare only within one pass.
