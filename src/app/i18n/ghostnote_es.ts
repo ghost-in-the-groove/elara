@@ -4587,6 +4587,22 @@
         <translation>Con la ventana lista, sigue abierta esos segundos y luego sale (para medir).</translation>
     </message>
     <message>
+        <source>With --play, stop playback after this many seconds, then hold (for measuring).</source>
+        <translation>Con --play, detiene la reproducción tras esos segundos y luego espera (para medir).</translation>
+    </message>
+    <message>
+        <source>Once the window is ready, type this many frets at the caret, timing each to the frame that shows it (for measuring).</source>
+        <translation>Con la ventana lista, teclea esos trastes en el cursor y mide cada uno hasta el fotograma que lo muestra (para medir).</translation>
+    </message>
+    <message>
+        <source>Open the files named in turn this many times, each time editing it, showing every view, undoing and closing it (for measuring).</source>
+        <translation>Abre por turnos los archivos indicados esas veces y, cada vez, lo edita, muestra todas las vistas, deshace y lo cierra (para medir).</translation>
+    </message>
+    <message>
+        <source>Minimise the window once it is ready (for measuring).</source>
+        <translation>Minimiza la ventana cuando está lista (para medir).</translation>
+    </message>
+    <message>
         <source>Open the tuner at start.</source>
         <translation>Abrir el afinador al iniciar.</translation>
     </message>

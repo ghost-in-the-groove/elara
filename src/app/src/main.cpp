@@ -33,6 +33,7 @@
 #include <cstring>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -158,6 +159,28 @@ int main(int argc, char* argv[]) {
         QCoreApplication::translate("main", "Once the window is ready, stay open this many "
                                             "seconds, then quit (for measuring)."),
         QStringLiteral("seconds"));
+    const QCommandLineOption stopAfterOption(
+        QStringLiteral("stop-after"),
+        QCoreApplication::translate("main", "With --play, stop playback after this many seconds, "
+                                            "then hold (for measuring)."),
+        QStringLiteral("seconds"));
+    const QCommandLineOption typeNotesOption(
+        QStringLiteral("type-notes"),
+        QCoreApplication::translate("main",
+                                    "Once the window is ready, type this many frets at the caret, "
+                                    "timing each to the frame that shows it (for measuring)."),
+        QStringLiteral("count"));
+    const QCommandLineOption cyclesOption(
+        QStringLiteral("cycles"),
+        QCoreApplication::translate("main",
+                                    "Open the files named in turn this many times, each time "
+                                    "editing it, showing every view, undoing and closing it "
+                                    "(for measuring)."),
+        QStringLiteral("count"));
+    const QCommandLineOption minimisedOption(
+        QStringLiteral("minimised"),
+        QCoreApplication::translate("main",
+                                    "Minimise the window once it is ready (for measuring)."));
     const QCommandLineOption tunerOption(
         QStringLiteral("tuner"), QCoreApplication::translate("main", "Open the tuner at start."));
     const QCommandLineOption songPaneOption(
@@ -280,6 +303,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(holdStillOption);
     parser.addOption(followOption);
     parser.addOption(updatesFromOption);
+    parser.addOptions({stopAfterOption, typeNotesOption, cyclesOption, minimisedOption});
     parser.process(app);
 
     ghostnote::app::StartupOptions options;
@@ -334,6 +358,38 @@ int main(int argc, char* argv[]) {
         options.hold = seconds;
     }
     options.play = parser.isSet(playOption);
+    if (parser.isSet(stopAfterOption)) {
+        bool number = false;
+        const double seconds = parser.value(stopAfterOption).toDouble(&number);
+        if (!number || seconds <= 0.0 || seconds > 3600.0 || !options.play) {
+            std::fprintf(stderr, "ghostnote: --stop-after takes a number of seconds, up to 3600, "
+                                 "with --play\n");
+            return EXIT_FAILURE;
+        }
+        options.stopAfter = seconds;
+    }
+    for (const auto& [option, count] : {std::pair{&typeNotesOption, &options.typeNotes},
+                                        std::pair{&cyclesOption, &options.cycles}}) {
+        if (parser.isSet(*option)) {
+            bool number = false;
+            *count = parser.value(*option).toInt(&number);
+            if (!number || *count < 1 || *count > 10000) {
+                std::fprintf(stderr, "ghostnote: --%s takes a count from 1 to 10000\n",
+                             qPrintable(option->names().front()));
+                return EXIT_FAILURE;
+            }
+        }
+    }
+    if (options.cycles > 0) {
+        // The cycles open the files themselves, one at a time.
+        if (options.files.isEmpty()) {
+            std::fprintf(stderr, "ghostnote: --cycles needs the files to open\n");
+            return EXIT_FAILURE;
+        }
+        options.cycleFiles = std::exchange(options.files, {});
+        options.file = QUrl();
+    }
+    options.minimised = parser.isSet(minimisedOption);
     if (parser.isSet(soundFontOption)) {
         options.soundFont = QDir::current().absoluteFilePath(parser.value(soundFontOption));
     }
@@ -402,8 +458,8 @@ int main(int argc, char* argv[]) {
     }
     options.tuner = parser.isSet(tunerOption);
     options.screenshot = parser.value(screenshot);
-    const bool checking =
-        options.smokeTest || !options.screenshot.isEmpty() || options.hold.has_value();
+    const bool checking = options.smokeTest || !options.screenshot.isEmpty() ||
+                          options.hold.has_value() || options.typeNotes > 0 || options.cycles > 0;
     if (checking) {
         // The catalog the UI is shown with, which app.smoke_spanish checks.
         std::printf("ui language: %s\n", qPrintable(ghostnoteTranslator.language()));
