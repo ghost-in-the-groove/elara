@@ -11,11 +11,13 @@
 #include "program_set.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <initializer_list>
 #include <limits>
 #include <memory>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -47,6 +49,15 @@ struct Player::KeptSound {
 /// A song ready for the audio thread: everything render() needs, allocated on
 /// the control thread.
 struct Player::Loaded {
+    // A song track's fader as the audio thread read it for a block.
+    struct Heard {
+        double volume = core::TrackMix::kDefaultVolume;
+        double pan = 0.0;
+        bool audible = true;
+
+        friend bool operator==(const Heard&, const Heard&) = default;
+    };
+
     struct Track {
         // Its place in the song, which its fader has, also after tracks with
         // nothing to play; the song's track count for the metronome.
@@ -58,6 +69,7 @@ struct Player::Loaded {
         std::vector<float> right{};   // a stereo sound's right channel, empty for mono
         detail::TrackLevel applied{}; // audio thread: the level last mixed at
         detail::MixCurve curve{};     // how its volume and pan change (ADR-0191)
+        Heard heard{};                // audio thread: its fader in the block before
         // Its program changes (ADR-0208): their frames, and the program each
         // plays, after `program`, the instrument's.
         std::vector<std::int64_t> changes{};
@@ -97,10 +109,11 @@ struct Player::Loaded {
     };
 
     Loaded(std::size_t trackCount, double rate, std::size_t maxFrames)
-        : songTracks(trackCount), countIn(Timbre::Drums, rate), countInBuffer(maxFrames, 0.0f),
-          faders(trackCount) {}
+        : songTracks(trackCount), sampleRate(rate), countIn(Timbre::Drums, rate),
+          countInBuffer(maxFrames, 0.0f), faders(trackCount) {}
 
     std::size_t songTracks = 0;
+    double sampleRate = 48000.0;
     // The song's tracks with something to play, then the metronome's if any.
     std::vector<Track> tracks{};
     Synth countIn; // the clicks before playback starts
@@ -127,16 +140,28 @@ struct Player::Loaded {
         faders[t].audible.store(audible, std::memory_order_relaxed);
     }
 
-    // A track's level at `seconds` into the song: its fader, moved by its mix
-    // changes (ADR-0191); the metronome's is fixed.
-    [[nodiscard]] detail::TrackLevel level(const Track& track, double seconds) const noexcept {
+    // A track's fader as it stands; the metronome has none.
+    [[nodiscard]] Heard heard(const Track& track) const noexcept {
+        if (track.index >= songTracks) {
+            return {};
+        }
+        const Fader& fader = faders[track.index];
+        return {.volume = fader.volume.load(std::memory_order_relaxed),
+                .pan = fader.pan.load(std::memory_order_relaxed),
+                .audible = track.audible};
+    }
+
+    // A track's level at the song's `frame` with its fader at `fader`, moved
+    // by its mix changes (ADR-0191), as the offline render computes it; the
+    // metronome's is fixed.
+    [[nodiscard]] detail::TrackLevel level(const Track& track, const Heard& fader,
+                                           std::int64_t frame) const noexcept {
         if (track.index >= songTracks) {
             return detail::kMetronomeLevel;
         }
-        const Fader& fader = faders[track.index];
-        const core::TrackMix mix{.volume = fader.volume.load(std::memory_order_relaxed),
-                                 .pan = fader.pan.load(std::memory_order_relaxed)};
-        return track.curve.levelAt(seconds, mix, track.audible, headroom);
+        return track.curve.levelAt(static_cast<double>(frame) / sampleRate,
+                                   {.volume = fader.volume, .pan = fader.pan}, fader.audible,
+                                   headroom);
     }
 
     // Reads whether each song track is heard in the block about to play
@@ -293,6 +318,9 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
                                   .right = std::vector<float>(stereo ? maxBlockFrames : 0, 0.0f),
                                   .applied = level,
                                   .curve = std::move(curve),
+                                  .heard = {.volume = song.track(t).mix().volume,
+                                            .pan = song.track(t).mix().pan,
+                                            .audible = song.audible(t)},
                                   .program = instrument.midiProgram});
         Player::Loaded::Track& added = loaded->tracks.back();
         added.held.setProgram(instrument.midiProgram);
@@ -630,6 +658,26 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
         }
     };
 
+    // Where each piece of the block is in the song, for the mix: the song's
+    // frames from `frame` on, or frames held at `frame` (counting in, paused,
+    // past the end). A block of more pieces than kept mixes as a fader's move.
+    struct Piece {
+        std::size_t at = 0;
+        std::size_t count = 0;
+        std::int64_t frame = 0;
+        bool held = false;
+    };
+    std::array<Piece, 8> pieces{};
+    std::size_t pieceCount = 0;
+    bool pieced = true;
+    const auto mark = [&](std::size_t at, std::size_t count, bool held) {
+        if (pieceCount == pieces.size()) {
+            pieced = false;
+            return;
+        }
+        pieces[pieceCount++] = {.at = at, .count = count, .frame = frame_, .held = held};
+    };
+
     // The block in pieces: the count-in, the song up to the end of the loop,
     // the song again from its start... A song handed over for the loop's next
     // pass ends the block where that pass starts.
@@ -637,6 +685,7 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
     for (std::size_t done = 0; done < n;) {
         const std::size_t rest = n - done;
         if (!wasPlaying_) {
+            mark(done, rest, true);
             ring(done, rest);
             current_->countIn.render(slice(current_->countInBuffer, done, rest));
             break;
@@ -644,6 +693,7 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
         if (countedIn_ < countInEnd_) {
             const auto count = static_cast<std::size_t>(
                 std::min<std::int64_t>(static_cast<std::int64_t>(rest), countInEnd_ - countedIn_));
+            mark(done, count, true);
             ring(done, count);
             renderClicks(current_->countIn, countedIn_, slice(current_->countInBuffer, done, count),
                          interval_, clicks_);
@@ -655,6 +705,7 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
         const auto count = static_cast<std::size_t>(
             looping ? std::min<std::int64_t>(static_cast<std::int64_t>(rest), loopTo - frame_)
                     : static_cast<std::int64_t>(rest));
+        mark(done, count, false);
         for (Loaded::Track& track : current_->tracks) {
             if (track.silent) {
                 track.skip(frame_ + static_cast<std::int64_t>(count));
@@ -702,10 +753,28 @@ std::size_t Player::renderBlock(std::span<float> left, std::span<float> right) n
         if (track.silent) {
             continue; // mixed at silence, and staying there
         }
-        const detail::TrackLevel target =
-            current_->level(track, static_cast<double>(frame_) / sampleRate_);
-        detail::mixInto(slice(track.buffer, 0, n), slice(track.right, 0, n), track.applied, target,
-                        mixLeft, mixRight);
+        const Loaded::Heard heard = current_->heard(track);
+        const detail::TrackLevel target = current_->level(track, heard, frame_);
+        if (heard != track.heard || !pieced || track.curve.empty()) {
+            // A fader moved: over the block, so that nothing clicks. A level
+            // that holds still mixes the same either way.
+            detail::mixInto(slice(track.buffer, 0, n), slice(track.right, 0, n), track.applied,
+                            target, mixLeft, mixRight);
+        } else {
+            // Along its mix changes as the offline render mixes them.
+            const auto levelAt = [&](std::int64_t frame) {
+                return current_->level(track, heard, frame);
+            };
+            for (const Piece& piece : std::span(pieces).first(pieceCount)) {
+                detail::mixAlong(levelAt, slice(track.buffer, piece.at, piece.count),
+                                 slice(track.right, piece.at, piece.count), piece.frame,
+                                 piece.held ? piece.frame
+                                            : std::numeric_limits<std::int64_t>::max(),
+                                 mixLeft.subspan(piece.at, piece.count),
+                                 mixRight.subspan(piece.at, piece.count));
+            }
+        }
+        track.heard = heard;
         track.applied = target;
     }
     detail::mixInto(slice(current_->countInBuffer, 0, n), detail::kMetronomeLevel,
