@@ -2656,50 +2656,56 @@ QString exportPath(const QUrl& file, std::initializer_list<QLatin1StringView> ex
 
 } // namespace
 
-bool ScoreDocument::exportMusicXml(const QUrl& file) {
-    if (!song_) {
-        return false;
-    }
+void ScoreDocument::exportMusicXml(const QUrl& file) {
     const QString local = exportPath(file, {QLatin1StringView(".musicxml"),
                                             QLatin1StringView(".xml"), QLatin1StringView(".mxl")});
-    try {
-        // Written by io (compressed for .mxl), straight from the parts it
-        // writes, without the whole file in memory at once.
-        reportExport(local,
-                     io::exportMusicXmlFile(*song_, std::filesystem::path(local.toStdU16String())),
-                     tr("MusicXML"));
-        return true;
-    } catch (const std::exception& error) {
-        emit editFailed(tr("Could not export %1: %2").arg(local, qstring(error.what())));
-        return false;
-    }
+    // Written by io (compressed for .mxl), straight from the parts it writes,
+    // without the whole file in memory at once.
+    exportSong(local, tr("MusicXML"),
+               [](const core::Song& song, const std::filesystem::path& path) {
+                   return io::exportMusicXmlFile(song, path);
+               });
 }
 
-bool ScoreDocument::exportMidi(const QUrl& file) {
-    if (!song_) {
-        return false;
-    }
+void ScoreDocument::exportMidi(const QUrl& file) {
     const QString local = exportPath(file, {QLatin1StringView(".mid"), QLatin1StringView(".midi")});
-    try {
-        return writeExport(local, io::exportMidi(*song_), tr("MIDI"));
-    } catch (const std::exception& error) {
-        emit editFailed(tr("Could not export %1: %2").arg(local, qstring(error.what())));
-        return false;
-    }
+    exportSong(local, tr("MIDI"), io::exportMidiFile);
 }
 
-// Writes an export whole or not at all, then tells what its format left out.
-bool ScoreDocument::writeExport(const QString& local, const io::ExportResult& result,
-                                const QString& format) {
-    QSaveFile out(local);
-    const auto size = static_cast<qint64>(result.data.size());
-    if (!out.open(QIODevice::WriteOnly) || out.write(result.data.data(), size) != size ||
-        !out.commit()) {
-        emit editFailed(tr("Could not export %1: %2").arg(local, out.errorString()));
-        return false;
+void ScoreDocument::exportSong(const QString& local, const QString& format,
+                               std::vector<std::string> (*write)(const core::Song&,
+                                                                 const std::filesystem::path&)) {
+    if (!song_) {
+        failLater(&ScoreDocument::exportFinished, local,
+                  tr("Could not export %1: %2").arg(local, tr("There is no song to export.")));
+        return;
     }
-    reportExport(local, result.warnings, format);
-    return true;
+    struct Written {
+        std::vector<std::string> leftOut; // what the format left out
+        QString error;                    // why nothing was written
+    };
+    // The song shown is shared with the worker, not copied (edited() makes a
+    // new one for the next edit). io writes the file whole or not at all:
+    // flushed under a temporary name, then renamed over `local`.
+    whenDone(QtConcurrent::run(&exportQueue_,
+                               [song = song_, local, write] {
+                                   Written written;
+                                   try {
+                                       written.leftOut = write(
+                                           *song, std::filesystem::path(local.toStdU16String()));
+                                   } catch (const std::exception& error) {
+                                       written.error = qstring(error.what());
+                                   }
+                                   return written;
+                               }),
+             this, [this, local, format](const Written& written) {
+                 if (written.error.isEmpty()) {
+                     reportExport(local, written.leftOut, format);
+                 } else {
+                     emit editFailed(tr("Could not export %1: %2").arg(local, written.error));
+                 }
+                 emit exportFinished(QUrl::fromLocalFile(local), written.error.isEmpty());
+             });
 }
 
 void ScoreDocument::reportExport(const QString& local, const std::vector<std::string>& warnings,
