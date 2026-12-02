@@ -210,6 +210,7 @@ one that replaces them.
 | [0257](0257-a-midi-guitar-read-a-channel-a-string.md) | A MIDI guitar read a channel a string | Accepted |
 | [0258](0258-midi-export-a-channel-a-string.md) | MIDI export a channel a string | Accepted |
 | [0260](0260-test-sources-found-by-name-warnings-from-targets.md) | Test sources are found by their names, our sources' warnings from their targets | Accepted |
+| [0261](0261-the-apps-command-line-read-in-one-module.md) | The app's command line is read in one module | Accepted |
 | [0275](0275-guitar-pro-6-to-8-whammy-bar.md) | The whammy bar of Guitar Pro 6 to 8 files | Accepted |
 | [0278](0278-musicxml-transposition-changes.md) | MusicXML transposition changes | Accepted |
 

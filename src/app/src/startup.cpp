@@ -66,7 +66,22 @@ Q_GUI_EXPORT void qt_handleKeyEvent(QWindow* window, QEvent::Type type, int key,
 
 namespace ghostnote::app {
 
+static_assert(StartupOptions::kAllTracks == ScoreDocument::kAllTracks);
+
 namespace {
+
+// The view the command line names, as the document knows it.
+ScoreDocument::View documentView(notation::TrackView view) {
+    switch (view) {
+    case notation::TrackView::Standard:
+        return ScoreDocument::View::Standard;
+    case notation::TrackView::Tablature:
+        return ScoreDocument::View::Tablature;
+    case notation::TrackView::Both:
+        break;
+    }
+    return ScoreDocument::View::Both;
+}
 
 // How long one step may take to be laid out and painted.
 constexpr qint64 kStepTimeoutMilliseconds = 30000;
@@ -281,61 +296,56 @@ void Startup::start() {
     timer_.start();
 }
 
-bool Startup::checking() const {
-    return options_.smokeTest || !options_.screenshot.isEmpty() || options_.hold.has_value() ||
-           options_.typeNotes > 0 || options_.cycles > 0;
-}
-
 void Startup::queueSteps() {
     using View = ScoreDocument::View;
     if (score_ == nullptr) {
         return;
     }
     if (options_.file.isEmpty()) {
-        if (options_.smokeTest && options_.crashAfterRecoveryCopy) {
+        if (!options_.smokeTest) {
+            return;
+        }
+        // Without a file the smoke test edits a new song, or makes the one
+        // check of its own the command line named.
+        switch (options_.smokeCheck) {
+        case SmokeCheck::CrashAfterRecoveryCopy:
             queueCrashAfterRecoveryCopy();
             return;
-        }
-        if (options_.smokeTest && !options_.recoveryFolder.isEmpty()) {
+        case SmokeCheck::Recover:
             queueRecover();
             return;
-        }
-        if (options_.smokeTest && !options_.windowState.isEmpty()) {
+        case SmokeCheck::WindowState:
             queueWindowState();
             return;
-        }
-        if (options_.smokeTest && options_.holdStill) {
+        case SmokeCheck::HoldStill:
             queueHoldStill();
             return;
-        }
-        if (options_.smokeTest && options_.follow) {
+        case SmokeCheck::Follow:
             queueFollow();
             return;
-        }
-        if (options_.smokeTest && !options_.updatesFrom.isEmpty()) {
+        case SmokeCheck::Updates:
             queueUpdates();
             return;
+        case SmokeCheck::NewSong:
+            break;
         }
-        // Without a file the smoke test edits a new song.
-        if (options_.smokeTest) {
-            queueMadeOnFirstUse();
-            steps_.emplace_back([this] {
-                score_->newSong(QStringLiteral("electric-guitar"));
-                return true;
-            });
-            queueSave();
-            queueAudioExport();
-            queueTrackRow();
-            queueSymbols();
-            queueLyricsPopup();
-            queueEffectsPalette();
-            queueCommands();
-            queueLayoutSettings();
-            queueLayoutMenu();
-            queueLayoutIssues();
-            queueChosenKeys();
-            queueTabOrder();
-        }
+        queueMadeOnFirstUse();
+        steps_.emplace_back([this] {
+            score_->newSong(QStringLiteral("electric-guitar"));
+            return true;
+        });
+        queueSave();
+        queueAudioExport();
+        queueTrackRow();
+        queueSymbols();
+        queueLyricsPopup();
+        queueEffectsPalette();
+        queueCommands();
+        queueLayoutSettings();
+        queueLayoutMenu();
+        queueLayoutIssues();
+        queueChosenKeys();
+        queueTabOrder();
         return;
     }
     if (options_.smokeTest && options_.files.size() > 1) {
@@ -490,7 +500,7 @@ void Startup::queueSteps() {
         show(View::Tablature);
     }
     if (options_.view) {
-        steps_.emplace_back([this, view = *options_.view] {
+        steps_.emplace_back([this, view = documentView(*options_.view)] {
             if (score_->view() == view) {
                 return false;
             }
@@ -2684,7 +2694,7 @@ void Startup::tick() {
             audio->togglePlayback();
         }
     }
-    if (!checking()) {
+    if (!options_.checking()) {
         timer_.stop();
         return;
     }
@@ -2824,11 +2834,13 @@ bool Startup::measureFirst() {
 // caret or a menu can: they close first. False while one was still there, and
 // the step runs again once it is gone.
 bool Startup::uncoverScore() {
-    for (const QString& name :
-         {QStringLiteral("measurePopup"), QStringLiteral("chordPopup"), QStringLiteral("textPopup"),
-          QStringLiteral("lyricsPopup"), QStringLiteral("symbolCard"), QStringLiteral("fileMenu"),
-          QStringLiteral("editMenu"), QStringLiteral("viewMenu"), QStringLiteral("soundMenu"),
-          QStringLiteral("helpMenu")}) {
+    QStringList covering{QStringLiteral("measurePopup"), QStringLiteral("chordPopup"),
+                         QStringLiteral("textPopup"), QStringLiteral("lyricsPopup"),
+                         QStringLiteral("symbolCard")};
+    for (const QString& menu : menuNames()) {
+        covering.append(menu + QStringLiteral("Menu"));
+    }
+    for (const QString& name : covering) {
         if (auto* popup = window_->findChild<QObject*>(name);
             popup != nullptr && popup->property("visible").toBool()) {
             QMetaObject::invokeMethod(popup, "close");
