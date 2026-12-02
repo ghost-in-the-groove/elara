@@ -1619,7 +1619,7 @@ void Startup::queueTuningFields() {
 // then kept (START-1, ADR-0247): none of it is there before the first song.
 void Startup::queueMadeOnFirstUse() {
     steps_.emplace_back([this] {
-        static constexpr std::array kMadeOnFirstUse{"songPane"};
+        static constexpr std::array kMadeOnFirstUse{"songPane", "commandPalette"};
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {
@@ -2253,7 +2253,11 @@ void Startup::queueCommands() {
         return commandPalette_ != nullptr ? commandPalette_->property("chosenId").toString()
                                           : QString();
     };
+    // The palette is made the first time it opens (START-1).
     const auto shows = [this] {
+        if (commandPalette_ == nullptr) {
+            commandPalette_ = window_->findChild<QObject*>(QStringLiteral("commandPalette"));
+        }
         return commandPalette_ != nullptr && commandPalette_->property("visible").toBool();
     };
     // Another popup holds the window's shortcuts while it shows, fading out
@@ -2288,11 +2292,8 @@ void Startup::queueCommands() {
                  popups.isEmpty() ? QStringLiteral("none") : popups.join(QStringLiteral(", ")));
     };
     // A note of its own, typed once the wait for a second digit has ended.
-    steps_.emplace_back([this, check] {
-        commandPalette_ = window_->findChild<QObject*>(QStringLiteral("commandPalette"));
-        check(commandPalette_ != nullptr, "the window has none");
-        commanding_ =
-            commandPalette_ != nullptr && score_->caretPage() >= 0 && editor_->caretFretted();
+    steps_.emplace_back([this] {
+        commanding_ = score_->caretPage() >= 0 && editor_->caretFretted();
         if (!commanding_) {
             return false;
         }
