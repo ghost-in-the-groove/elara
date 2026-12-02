@@ -213,6 +213,7 @@ one that replaces them.
 | [0261](0261-the-apps-command-line-read-in-one-module.md) | The app's command line is read in one module | Accepted |
 | [0262](0262-reading-options-show-what-was-asked-last.md) | Reading options show what was asked last | Accepted |
 | [0263](0263-values-read-from-words-once-measures-first-and-last.md) | Values read from words once, `--measures` first and last | Accepted |
+| [0264](0264-readmes-held-to-what-the-code-declares.md) | READMEs held to what the code declares | Accepted |
 | [0275](0275-guitar-pro-6-to-8-whammy-bar.md) | The whammy bar of Guitar Pro 6 to 8 files | Accepted |
 | [0276](0276-guitar-pro-7-and-8-fermatas.md) | The fermatas of Guitar Pro 7 and 8 files | Accepted |
 | [0277](0277-what-guitar-pro-import-still-drops.md) | What Guitar Pro import still drops, and why | Accepted |
