@@ -6,6 +6,8 @@
 # two entry points:
 #   ghostnote_target_warnings(<target>)      - every source of a target we own
 #   ghostnote_source_warnings(<file>...)     - selected files of a mixed target
+#   ghostnote_own_source_warnings(<target>)  - the files of a mixed target that are
+#                                              in its source folder (ADR-0260)
 
 function(_ghostnote_warning_flags out_var)
   if(MSVC)
@@ -62,4 +64,28 @@ function(ghostnote_source_warnings)
   set_source_files_properties(${ARGN}
     DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     PROPERTIES COMPILE_OPTIONS "${flags}")
+endfunction()
+
+# The warnings for the .cpp files of <target> that are in its source folder, read
+# from the target's sources: called once they are all added, it names each file
+# once, where the target lists it. Files generated in the build folder (moc,
+# qmlcache, resources) are left out (ADR-0260).
+function(ghostnote_own_source_warnings target)
+  get_target_property(sources ${target} SOURCES)
+  get_target_property(folder ${target} SOURCE_DIR)
+  set(own)
+  foreach(source IN LISTS sources)
+    if(NOT source MATCHES "\\.cpp$" OR source MATCHES "^\\$<")
+      continue()
+    endif()
+    cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${folder}" NORMALIZE OUTPUT_VARIABLE path)
+    cmake_path(IS_PREFIX folder "${path}" NORMALIZE inside)
+    if(inside AND EXISTS "${path}")
+      list(APPEND own "${path}")
+    endif()
+  endforeach()
+  if(NOT own)
+    message(FATAL_ERROR "ghostnote_own_source_warnings: ${target} has no source of ours")
+  endif()
+  ghostnote_source_warnings(${own})
 endfunction()

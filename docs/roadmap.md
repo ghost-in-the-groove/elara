@@ -973,7 +973,7 @@ limits.
           to 19 of `docs/architecture-review.md`): 8 to 14 done, each in a
           change of its own with its figures; 15 to 18 left to what their
           sections name, 19 rejected
-      - [ ] Test sources found by their names, and our sources given the
+      - [x] Test sources found by their names, and our sources given the
             project's warnings from their targets, `document_set.cpp` among
             them (candidate 8)
       - [ ] The app's command line read in one module that tests reach, its
