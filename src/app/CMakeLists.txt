@@ -127,6 +127,7 @@ qt_add_qml_module(ghostnote
     qml/ReadingOptionsDialog.qml
     qml/LowerPanel.qml
     qml/KeysDialog.qml
+    qml/AudioExportDialog.qml
     qml/KeyboardGuide.qml
     qml/SongTabs.qml
     qml/ProgramMenu.qml
@@ -222,7 +223,8 @@ target_link_libraries(ghostnote PRIVATE
   ghostnote::notation
   ghostnote::core
   ghostnote::audio_juce
-  ghostnote::audio_fluid)
+  ghostnote::audio_fluid
+  ghostnote::audio_sndfile)
 
 # Strict warnings for our sources only, not for moc/qmlcache output.
 ghostnote_own_source_warnings(ghostnote)

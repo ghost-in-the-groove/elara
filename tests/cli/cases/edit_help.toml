@@ -78,3 +78,10 @@ name = 'edit_changes_nothing'
 run = 'edit --in {out}/changes.ghost --changes "caret 0 2 0"'
 stdout = '^changed: nothing\n'
 absent = ['raised', 'cleared']
+
+# The README's synopsis names every option of every subcommand, and its prose
+# writes out every form of every step as edit --help lists it.
+[[case]]
+name = 'readme_names_what_is_declared'
+script = 'readme_names.py {build} {src}/../../src/cli/README.md'
+stdout = '^\d+ subcommands, \d+ options, \d+ step forms\n$'

@@ -110,9 +110,9 @@ struct FretOptions {
 };
 
 int runFret(bool json, const FretOptions& options) {
-    const auto tuning = tuningFromOption(options.tuning);
+    const auto tuning = readTuning(options.tuning);
     if (!tuning) {
-        return usageError(unknownTuning(options.tuning));
+        return usageError(tuning.error());
     }
     if (options.string < 1 || options.string > tuning->stringCount()) {
         return usageError(std::format("string {} does not exist on a {}-string tuning",
@@ -150,9 +150,9 @@ struct PositionsOptions {
 };
 
 int runPositions(bool json, const PositionsOptions& options) {
-    const auto tuning = tuningFromOption(options.tuning);
+    const auto tuning = readTuning(options.tuning);
     if (!tuning) {
-        return usageError(unknownTuning(options.tuning));
+        return usageError(tuning.error());
     }
     const auto pitch = Pitch::parse(options.pitch);
     if (!pitch) {
@@ -283,9 +283,9 @@ std::string stepWithAlter(core::Step step, int alter) {
 }
 
 int runKey(bool json, const std::string& name) {
-    const auto key = KeySignature::parse(name);
+    const auto key = readKey(name);
     if (!key) {
-        return usageError(unknownKey(name));
+        return usageError(key.error());
     }
     std::vector<std::string> accidentals;
     for (const auto step : key->alteredSteps()) {
@@ -325,9 +325,9 @@ int runSpell(bool json, const SpellOptions& options) {
     if (!midi) {
         return usageError(std::format("MIDI number out of range 0..127: {}", options.midi));
     }
-    const auto key = KeySignature::parse(options.key);
+    const auto key = readKey(options.key);
     if (!key) {
-        return usageError(unknownKey(options.key));
+        return usageError(key.error());
     }
     const auto pitch = key->spell(*midi);
     if (json) {
@@ -376,10 +376,9 @@ std::optional<core::Duration> beatUnitFromName(std::string_view name) {
 }
 
 int runMeter(bool json, const MeterOptions& options) {
-    const auto time = core::TimeSignature::parse(options.time);
+    const auto time = readTimeSignature(options.time);
     if (!time) {
-        return usageError(
-            std::format("not a time signature (expected e.g. 4/4, 6/8): {}", options.time));
+        return usageError(time.error());
     }
     const auto beatUnit = beatUnitFromName(options.beatUnit);
     if (!beatUnit) {
@@ -434,17 +433,15 @@ std::string_view fillName(core::VoiceFill fill) {
 }
 
 int runRests(bool json, const RestsOptions& options) {
-    const auto time = core::TimeSignature::parse(options.time);
+    const auto time = readTimeSignature(options.time);
     if (!time) {
-        return usageError(
-            std::format("not a time signature (expected e.g. 4/4, 6/8): {}", options.time));
+        return usageError(time.error());
     }
     core::Voice voice;
     for (const auto& text : options.durations) {
-        const auto duration = core::Duration::parse(text);
+        const auto duration = readDuration(text);
         if (!duration) {
-            return usageError(
-                std::format("not a duration (expected e.g. 4, 8., 16*3:2): {}", text));
+            return usageError(duration.error());
         }
         voice.beats.push_back(core::Beat{.duration = *duration, .notes = {core::Note{}}});
     }

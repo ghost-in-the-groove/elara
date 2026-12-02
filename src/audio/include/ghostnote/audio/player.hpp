@@ -68,6 +68,7 @@ public:
     /// Prepares a song for playback (sounds, events in frames) and hands it to
     /// the audio thread, which takes it at its next render() and goes on from
     /// the same position. Notes of the previous song stop at once. A track
+    /// with nothing to play gets no sound until it has something. A track
     /// whose instrument (kind and program) has not changed since the last
     /// load keeps its sound, so reloading after an edit reads no samples.
     void load(const core::Song& song, const Sequence& sequence);

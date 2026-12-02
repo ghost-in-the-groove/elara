@@ -7,15 +7,23 @@ one pull request, with a test that proves it. Tick the box in the same PR.
 
 The milestones below group the tasks by subject. Take the open ones in this
 order instead, set on 2026-12-01 when the piano roll, the effects, the rig and
-the chat joined 1.0: first what measures the app and what the new panels build
-on, then each task after the ones it needs, and the translations and the last
-checks at the end. Within a step, take the tasks in the order they have below.
+the chat joined 1.0, the lab's tasks placed in it on 2026-12-02: first what
+measures the app and what the new panels build on, then each task after the
+ones it needs, and the translations and the last checks at the end. Within a
+step, take the tasks in the order they have below.
 
 1. **Foundations**, before four large panels are added, so that each is
    measured and built against the app as it is:
    - the measurements still missing (Milestone 7: what the resource study of
      2026-12-01 could not measure, what the measurement cannot see yet, the
      start-up split), which give every later task its baseline;
+   - the measuring tool trusted (The lab, its first task): a run that fails
+     or hangs said, the macOS package found, each counter named for what it
+     measures, since every later task is measured with it; then the systems
+     and processors Ghostnote is offered for named (The lab), and the costs
+     of `ghostnote-cli` counted in instructions on each pull request (The
+     lab), so that the new panels are held to them from their first pull
+     request;
    - each step of `ghostnote-cli edit` declared in one place (under the chat's
      tool list), which the piano roll's gestures and the effects' steps need
      as well;
@@ -40,7 +48,9 @@ checks at the end. Within a step, take the tasks in the order they have below.
    strip of panels at the right edge and "Simple first, deep on demand" (the
    interface), each panel built to it; the fretboard and the keyboard
    (Milestone 6), drawn from the same played notes.
-4. **Mixing effects** (Milestone 8), their chain in the lower panel beside the
+4. **The audio thread checked** (The lab) before the first effect: the player
+   under RealtimeSanitizer and each block timed against its budget; then
+   **mixing effects** (Milestone 8), their chain in the lower panel beside the
    piano roll and their parameters in its lanes; then **the guitar rig**
    (Milestone 9), built on that chain and the saturation core.
 5. **Playing along with the song's recording** (Milestone 6), its sync points
@@ -49,9 +59,12 @@ checks at the end. Within a step, take the tasks in the order they have below.
    be tried earlier.
 7. **Before 1.0**: more languages and keys from other programs (Milestone 5),
    once the new panels' strings and commands are in; the resource study's
-   findings of low impact; Guitar Pro and MusicXML files opened with nothing
-   lost; the screen-reader checks; the whole app measured again (Milestone 7).
-   Tasks marked "After 1.0" do not hold 1.0 back.
+   findings of low impact, and the smaller tasks found beside it (Milestone 5:
+   saving at its edges, the first page before the sequence); Guitar Pro and
+   MusicXML files opened with nothing lost; the screen-reader checks; the
+   packages installed, upgraded and removed as a person does, on the systems
+   named (The lab); the whole app measured again (Milestone 7). Tasks marked
+   "After 1.0" do not hold 1.0 back.
 
 ## Milestone 0 - Foundation
 
@@ -324,6 +337,16 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [ ] After 1.0: rasgueado: a strum of each finger in turn, in the model,
       played, drawn and set at the caret, read from Guitar Pro instead of
       dropped (ADR-0277)
+- [ ] After 1.0: tremolos between two notes: two notes or chords alternated
+      for the length of both, in the model, played, drawn and set at the
+      caret, read from MusicXML instead of dropped (ADR-0279)
+- [ ] After 1.0: accents written as dynamics (`sf`, `sfz`, `fz`, `rf`, `fp`,
+      `sfp`...): the note stressed, and after `fp` the level falling back, in
+      the model, played, drawn and set at the caret, read from MusicXML
+      instead of dropped (ADR-0279)
+- [ ] After 1.0: common and cut time: a 4/4 or 2/2 time signature drawn as C
+      or ¢, kept by the native format, read from and written to MusicXML
+      (ADR-0279)
 
 ## Milestone 4 - Playback  -> usable as a player
 
@@ -388,7 +411,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         rate, from the same place in the music
 - [x] Transport, playback cursor and click-to-seek in the app, `ghostnote-cli render --cursor-at`
   and `--time-at`
-- [ ] Export as audio: File ▸ Export as audio… and `ghostnote-cli render-audio`,
+- [x] Export as audio: File ▸ Export as audio… and `ghostnote-cli render-audio`,
       rendering what the app plays, its effects and rigs included, through the
       same code as playback
   - [x] Written to the file as it is made, so its memory does not grow with
@@ -402,21 +425,34 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         the interface thread for 0.02 ms (ADR-0250)
   - [x] WAV in 16 and 24 bits, with TPDF dither from a fixed seed
         (`--no-dither` to leave it out), and 32-bit float: `--format`
-  - [ ] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
-        AGPL-3.0 (LAME, libvorbis), in `THIRD_PARTY_NOTICES.md`
+  - [x] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
+        AGPL-3.0 (LAME, libvorbis), in `THIRD_PARTY_NOTICES.md`: through
+        libsndfile, which decodes them too for Milestone 6, from the CLI and
+        the window; the whole large song in 5.0 s as FLAC, 6.5 s as MP3 and
+        7.7 s as Ogg Vorbis, the encoder beside the render (ADR-0251)
   - [x] In `ghostnote-cli`: the range (`--measures`, `--loop-named`), the sample
         rate, each track heard to a file of its own (`--stems`, mute and solo
         kept), and `--json` naming what was written
-  - [ ] Simple: one button that writes the whole song as the mixer has it, in
+  - [x] Simple: one button that writes the whole song as the mixer has it, in
         the last format chosen; deep on demand: the range (the song, the
         selection, the A-B loop or a saved loop), the sample rate, the stems,
         with or without the master's chain (each stem goes through the
-        master's limiter today), normalised to a peak or a loudness (LUFS)
-  - [ ] Stems rendered side by side instead of one after another (20 stems of
-        a minute take 3.2 s)
-  - [ ] Tested: a render matches playback's output for the same song,
+        master's limiter today), normalised to a peak or a loudness (LUFS):
+        File > Export as audio (WAV) and Export as audio…, `render-audio
+        --no-master --normalize peak|loudness --target`; normalising the
+        large song costs 1.0 s more than its plain 2.8 s, with no second
+        render and at the same 71 MiB (ADR-0252)
+  - [x] Stems rendered side by side instead of one after another (20 stems of
+        a minute take 3.2 s): a stem on each thread, each making only its own
+        track's sound and events, the same bytes; 0.33 s instead of 1.53 s
+        (five minutes 1.18 s instead of 6.87 s), at 81 MiB instead of 71
+        (ADR-0253)
+  - [x] Tested: a render matches playback's output for the same song,
         sample by sample, with the built-in synthesizer (it matches the
-        offline render held in memory today)
+        offline render held in memory today): the file an export writes, the
+        whole song, a range and each stem, at two sample rates and three
+        device block sizes; playback now moves mix changes along the render's
+        grid, held where it pauses or ends (ADR-0191)
 
 ## Milestone 5 - Editor
 
@@ -486,14 +522,26 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       each change, offered back at the next start (ADR-0106)
 - [x] Saving and PDF export on workers: the window goes on while they are
       written, and edits made meanwhile stay unsaved (ADR-0107)
+- [ ] Saving and PDF export checked at their edges: two saves asked one after
+      the other, a PDF exported while the song plays, and a save from the app
+      that fails at its destination, the file before kept whole and the edits
+      still unsaved
 - [x] One layout and one sequence at a time, only the newest request waiting,
       with counts the smoke test prints (ADR-0110)
+- [ ] A song opened shows its first page before its sequence is made: the page
+      and the sequence handed over apart, for the same document and revision,
+      Play waiting for that sequence, and a second song opened meanwhile the
+      only one left; kept only if the time to the first page shows it
+      (sequencing the large song takes 22.3 ms, `docs/performance.md`)
 - [x] Edits say what they change: a mix change runs no layout or sequence,
       credits, chords, texts, lyrics and sections no sequence (ADR-0111)
 - [x] The player prepared on a worker after edits, a new song or a new sound
       bank: events, buffers and new sounds off the interface thread (ADR-0112)
   - [x] The first Play and a device's new sample rate too: playback starts once
         the song's sounds are made, a second with MuseScore General (ADR-0148)
+- [x] A track with nothing to play gets no sound until its first note: no
+      SoundFont preset or SFZ instrument made for it, live or offline, and the
+      mixer still reaching each track by its place in the song
 - [x] Layout adjustments: the automatic layout first, then what a writer may
       change where it is not enough, stored on what it adjusts
   - [x] Layout issues: overlapping noteheads, accidentals, fret numbers,
@@ -904,6 +952,16 @@ limits.
             Measured 2026-12-02: loading the window is 63 % to 74 % of the
             start, and a person's cold start loads it 94 ms more slowly than
             the checks' start, not yet explained
+      - [ ] SFZ libraries as people use them, in the release build: a library
+            of mono and stereo WAV and FLAC samples shared by several tracks, a
+            sample missing and a change of library; the peak committed and the
+            working set recorded apart with the time to load, and the render
+            the same before and after (the figures recorded so far are from a
+            debug build and a made library)
+      - [ ] Playback on a real output device: the time from the first Play to
+            the first sample out, the longest audio callback against its
+            block's time, and the dropouts, idle and while editing, with the
+            built-in synthesizer, a SoundFont and an SFZ library
     - [ ] The resource study's findings each done, or closed with the
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
@@ -983,10 +1041,10 @@ limits.
             added or QML is to receive named values, its smaller step (the
             tuning and the mix at the caret moved to `CaretEditor`) when that
             code is next touched
-    - [ ] The second pass of the architecture review (2026-12-02, candidates 8
+    - [x] The second pass of the architecture review (2026-12-02, candidates 8
           to 19 of `docs/architecture-review.md`): 8 to 14 done, each in a
-          change of its own with its figures; 15 to 18 left to what their
-          sections name, 19 rejected
+          change of its own with its figures; 15 to 18 not started, left to
+          what their sections name, 19 rejected
       - [x] Test sources found by their names, and our sources given the
             project's warnings from their targets, `document_set.cpp` among
             them (candidate 8)
@@ -996,18 +1054,18 @@ limits.
             without the window (candidate 10)
       - [x] A text tab's reading options in a module of their own, a change
             made while a read runs no longer lost (candidate 11)
-      - [ ] The CLI's song file declared and opened one way, its warnings
+      - [x] The CLI's song file declared and opened one way, its warnings
             kept (candidate 12)
-      - [ ] Values read from words once in the CLI, and `--measures` meaning
+      - [x] Values read from words once in the CLI, and `--measures` meaning
             the same in every subcommand (candidate 13)
-      - [ ] The READMEs checked against the steps and options the code
-            declares (candidate 14)
-    - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
+      - [x] The READMEs checked against the steps and options the code
+            declares (candidate 14, ADR-0264)
+    - [x] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Ghostnote holds after
           import (`ghostnote-cli import --json`), over the self-made corpus and a
           sweep of public files; each warning still given either a task or a
           recorded decision (Ghostnote to Guitar Pro is not needed); MusicXML the
-          same way
+          same way (ADR-0277, ADR-0279)
     - [ ] Accessible: every control named and reached from the keyboard,
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of
@@ -1021,6 +1079,89 @@ limits.
             themes' contrast measured
   - [ ] 1.0, once every open task before Milestone 10 not marked "After 1.0" is
         done and these checks pass
+
+## The lab
+
+Ghostnote's packages and costs checked on machines and systems like the
+players', by the scripts, CTest and CI that already build, test and measure
+it, with no one watching and no agent needed. Added on 2026-12-02 after an
+outside study of such a lab, its findings read again against the code
+(`docs/lab-study.md`, LAB-1 to LAB-15). Built small: a queue, a service, a
+fleet of machines or a simulator only when a need shows, the problem it
+solves named first; gem5 left out (`docs/lab-study.md`, section 7). The
+packages never need the lab, and the lab never needs an agent.
+
+- [ ] Results to trust: `scripts/usage.py`, with which every "as light as" of
+      the roadmap is measured, says what went wrong instead of hiding it,
+      each case held by a test with a small fake program
+  - [ ] Every run kept: the runs asked for, done and failed with the reason;
+        a scenario with one failed run fails, and so does a selection of
+        none (LAB-1, LAB-6, LAB-7)
+  - [ ] A deadline on every system: a run that hangs stopped with every
+        process it started, on Linux and macOS as on Windows, and reported as
+        timed out, not as failed (LAB-2)
+  - [ ] Each counter named for what it measures and where the system gives
+        it, one it does not give left empty with the reason, never 0; the
+        processor's share said to count one core as 100 % (LAB-4)
+  - [ ] The programs found where each package installs them, the macOS
+        bundle among them, in one place the smoke test and the measurement
+        share (LAB-3)
+  - [ ] The tests' parallelism taken from `CTEST_PARALLEL_LEVEL` when it is
+        set (LAB-5)
+- [ ] The systems and processors Ghostnote is offered for, named in an ADR
+      before the packages are checked on them: the oldest Windows, macOS and
+      Linux distributions, and whether macOS gets a native build for Apple
+      Silicon or stays on Intel with the date that stops working said (Apple
+      keeps Rosetta 2 whole through macOS 27, GitHub its last Intel macOS
+      runner until fall 2027; LAB-9, LAB-10)
+- [ ] Costs counted on each pull request, since shared runners are too noisy
+      to time (`docs/lab-study.md`, section 6; LAB-13)
+  - [ ] Callgrind over `ghostnote-cli` workloads of a few seconds each, on a
+        release build for Linux in a job of its own: importing each format,
+        laying out, sequencing, rendering audio, transposing, `read` and
+        `find`; each count taken twice first, and held only if it repeats
+  - [ ] The counts held by a reviewed file, as the reply bytes are
+        (ADR-0234): a rise beyond a margin fails with the functions that
+        rose, the file is raised with `--record`, and the commit that raises
+        it says why
+- [ ] The audio thread checked, not only promised (`CONTRIBUTING.md`, rule
+      3), before the first effect of Milestone 8 (LAB-12)
+  - [ ] `Player::render`, which the device's callback calls, run by a test
+        with no device under RealtimeSanitizer (Clang 20 or later), with all
+        it calls, FluidSynth and the sampler included: an allocation, a lock
+        or a system call there fails the test
+  - [ ] Each block timed against its budget, its frames over the sample
+        rate: the median, the 99th percentile and the worst, with the sample
+        rate and block size the device gave; counted in slots kept
+        beforehand and read off the audio thread, printed by `ghostnote-cli
+        play` and the app, read by `usage.py`
+- [ ] The packages checked as a person gets them, on the systems the ADR
+      names (`docs/lab-study.md`, section 5)
+  - [ ] The MSI installed on the Windows runner, the app started from where
+        it installed, the version before upgraded with the player's settings
+        and recent scores kept, and the whole removed; the administrative
+        extraction kept for its files (LAB-8)
+  - [ ] The tarball and the AppImage started on the oldest Linux
+        distributions named, in containers on the Linux runner (LAB-9)
+  - [ ] If Apple Silicon is named: macOS built, packaged and smoke-tested on
+        an arm64 runner, its vcpkg packages included (LAB-10)
+  - [ ] The graphics backend Qt Quick chose written by the smoke test and in
+        `usage`'s report, and the smoke test run once on a real backend where
+        the runner gives one, besides `offscreen` (LAB-11)
+  - [ ] Each package's identity kept with its results: version, system,
+        processor, SHA-256
+- [ ] After 1.0: what the lab adds only when a need shows, the problem it
+      solves named first (`docs/lab-study.md`, section 9)
+  - [ ] ThreadSanitizer over the tests without a window, in a job of its own
+        (LAB-15)
+  - [ ] Fuzzing guided by coverage of the binary readers (Guitar Pro 3-5,
+        GPX, MIDI), each crash kept as a case of the corpus (LAB-14)
+  - [ ] `usage` under limits of memory and processor (control groups on
+        Linux, job objects on Windows): the large song opened in 4 GiB
+  - [ ] Physical machines, each recording its GPU, driver and audio device;
+        virtual machines from clean images; a server of the lab's own over
+        MCP; gem5 for a question about the processor that no measurement on
+        a real machine answers
 
 ## Milestone 8 - Mixing effects
 

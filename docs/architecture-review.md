@@ -97,6 +97,8 @@ together.
   tests and its figures; 15 to 18 wait for what their sections name; 19 is
   rejected. Candidate 2 is unchanged: no member of the caret's measure was
   added, and the range guard is still written 14 times.
+- **Stopped (2026-12-02):** at the owner's request the pass ended once 8 to
+  14 were done; 15 to 18 are not started.
 
 ### Noted for other tasks
 
@@ -1064,6 +1066,21 @@ fails with the path and the extensions, and passes the warnings on.
 
 **Decision.** Now.
 
+**Done (2026-12-02).** `addSongFile(command, file)` declares the song file of
+7 of the 8 subcommands with one help text (`render-audio` keeps its own line,
+which reads the same, for the audio export work to take: #417 changes the line
+after it), and `openSong(file)` gives the song or a
+`Failure`: a file of another kind names the extensions read (as `hint` and
+`valid`, ADR-0230), a missing one says "no such file" whatever its format
+(Guitar Pro and MIDI named the path themselves, the others did not), and
+every failure starts with the file. What the file could not give goes to
+stderr, `warning: <file>: ...` as `edit` writes it, which leaves `--json`'s
+reply alone. Five cases failed before the change and pass after; one case
+that wanted its error on stderr's first line now looks for it at the start of
+a line. Of the 50 songs of the test corpus, 23 now say something, 38 lines in
+all, at most 4 (703 bytes) for one; `read band.gp` takes 47.2 ms against 48.3
+before (dev build, median of 22 runs).
+
 ## 13. Values read from words once, and one convention for ranges
 
 **Strength:** Worth doing · **Dependencies:** in-process
@@ -1088,6 +1105,26 @@ does.
 
 **Decision.** Now, after candidate 12.
 
+**Done (2026-12-02).** `src/cli/src/values.hpp`, in the steps library, reads
+a time signature, a tuning, a key and a duration from words, and the range of
+`--measures`, each giving the value or a `Failure`, which moved there from
+`common.hpp`; a step throws it as a `StepSyntaxError` (a new constructor), a
+command prints it (ADR-0263). The five readings of a time signature, the
+three of a tuning, the three of a key and the two of a duration are one each;
+`tuningFromOption()`, `unknownTuning()`, `unknownKey()` and the steps' two
+hints are gone. The failures read alike ("unknown tuning: lute" in a command
+became "not a tuning: lute", as the step said; `meter`, `rests` and the `time`
+step gained the hint). `fretting --measures` is FIRST LAST, from 0, as `read`
+and `find` take it. Eight CLI cases failed on the binary before the
+change (three new failures, the fretting range, the texts that changed);
+`tests/cli/test_values.cpp` reaches the readers without the executable.
+Release build: reading a tuning by its strings takes 169 ns against 161 ns
+parsed inline as before, a time signature 17 ns, a key 28 ns, a duration
+18 ns, and a tuning that is none 643 ns with the presets listed. Left as they
+are, for their owners: `render-audio --measures` counts from 1 (audio
+export), and the steps `transpose`, `fretting` and `copy` take `<m> <n>` as
+the first measure and how many, as their forms say.
+
 ## 14. The READMEs checked against what the code declares
 
 **Strength:** Worth doing · **Dependencies:** local-substitutable
@@ -1109,9 +1146,26 @@ steps declare; the copies brought up to date.
 
 **Decision.** Now.
 
+**Done (2026-12-02).** Three checks, each red on the copies as they were
+(ADR-0264). `cli.readme_names_what_is_declared` (`tests/cli/readme_names.py`)
+wants every subcommand in the CLI's synopsis with every option it takes, and
+every form `edit --help` lists written out in backticks: it found six options
+and 20 forms missing. A test in `tests/app/test_command_line.cpp` wants every
+option `declareOptions()` declares in the summary of the app's command line:
+13 were missing, `--hold-still` now has its line. The steps column of
+`app-commands` is fitted to the forms, not only its verbs: a word among a
+value's choices, a value of its own whose choices are among them, a group left
+out or kept, never `...`; four steps of `edit.measure` were written as `...`.
+The three steps the review called wrong (`pitch`, `insert-measures`,
+`mix-change`) fit their forms with some values given, as the table means
+them. The copy of the 98
+forms in `test_edit_steps.cpp` is gone, the README holding their words. Tests
+only: the README check takes 3.0 s (46 runs of the CLI), the table's 111 steps
+13 ms; `app-commands` grew 42 bytes.
+
 ## 15. Paged replies in one module
 
-**Strength:** Later · **Dependencies:** in-process
+**Strength:** Later · **Dependencies:** in-process · **Status:** not started
 
 The steps of a reply cut into pages (ADR-0234) are written three times
 (`read_commands.cpp:113-143` and `:441-483`, `edit_commands.cpp:310-419`),
@@ -1121,7 +1175,7 @@ code. **Decision:** when a fourth paged reply comes.
 
 ## 16. The app's CTest cases through one function
 
-**Strength:** Later · **Dependencies:** local-substitutable
+**Strength:** Later · **Dependencies:** local-substitutable · **Status:** not started
 
 44 `app.*` cases are written as `add_test`, with the offscreen environment
 repeated 11 times and a list of 23 names that a new smoke case joins by hand.
@@ -1130,7 +1184,7 @@ Only 5 cases were added in 46 commits, and the list holds `app.smoke_mix`.
 
 ## 17. The start-up scenarios, each with its own state
 
-**Strength:** Later · **Dependencies:** in-process
+**Strength:** Later · **Dependencies:** in-process · **Status:** not started
 
 `Startup` (3840 lines) queues 142 steps from 32 `queue*` functions that share
 66 members, about 40 of them used by one scenario; its tests read 29 printed
@@ -1142,7 +1196,7 @@ the audio export, SoundFont, SFZ and track-row scenarios of other tasks.
 
 ## 18. One module for the music font
 
-**Strength:** Later · **Dependencies:** in-process
+**Strength:** Later · **Dependencies:** in-process · **Status:** not started
 
 `Bravura.otf` is read twice (`score_document.cpp:155`, `score_painter.cpp:268`)
 and `ScoreDocument::painter()` is on the document's interface for

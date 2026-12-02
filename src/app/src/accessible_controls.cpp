@@ -9,6 +9,8 @@
 #include <QObject>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQmlIncubationController>
+#include <QQuickWindow>
 #include <QUrl>
 #include <QVariant>
 
@@ -209,7 +211,42 @@ QVariant AccessibleControls::accessible(const QObject* attached, int Type::* pro
                                : QVariant();
 }
 
+namespace {
+
+// The engine that made `root` or what it shows, if any did.
+QQmlEngine* engineOf(QQuickItem* root) {
+    if (QQmlEngine* engine = qmlEngine(root)) {
+        return engine;
+    }
+    if (QQmlEngine* engine = root->window() != nullptr ? qmlEngine(root->window()) : nullptr) {
+        return engine;
+    }
+    for (QQuickItem* child : root->childItems()) {
+        if (QQmlEngine* engine = engineOf(child)) {
+            return engine;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
 void AccessibleControls::walk(QQuickItem* root) {
+    // A view makes the rows it holds in reserve a little at a time between
+    // frames, and puts each in place before its bindings run: one judged
+    // then would have no words yet. They are finished first, as the next
+    // frames would.
+    if (root != nullptr) {
+        if (const QQmlEngine* engine = engineOf(root)) {
+            if (QQmlIncubationController* incubation = engine->incubationController()) {
+                QElapsedTimer waited;
+                waited.start();
+                while (incubation->incubatingObjectCount() > 0 && waited.elapsed() < 5000) {
+                    incubation->incubateFor(5);
+                }
+            }
+        }
+    }
     QElapsedTimer clock;
     clock.start();
     if (root != nullptr) {

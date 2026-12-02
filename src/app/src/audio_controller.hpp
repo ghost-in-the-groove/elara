@@ -74,6 +74,8 @@ class AudioController : public QObject {
     Q_PROPERTY(QString bassSfzName READ bassSfzName NOTIFY sfzChanged)
     Q_PROPERTY(bool loadingSoundFont READ loadingSoundFont NOTIFY loadingSoundFontChanged)
     Q_PROPERTY(bool rememberSound MEMBER rememberSound_ NOTIFY rememberSoundChanged)
+    // The format an audio export in one click writes (ADR-0252).
+    Q_PROPERTY(QString audioFormat READ audioFormat WRITE setAudioFormat NOTIFY audioFormatChanged)
     // The SoundFont that comes with Ghostnote, empty for none (ADR-0069).
     Q_PROPERTY(QString includedSoundFont READ includedSoundFont CONSTANT)
     // The guitar SFZ instrument that comes with Ghostnote, empty for none
@@ -238,6 +240,26 @@ public:
     /// tracks play with now (ScoreDocument::exportAudio()): the SoundFont or
     /// the SFZ instruments chosen, or the built-in synthesizer.
     Q_INVOKABLE void exportAudio(const QUrl& file);
+    /// The format an audio export in one click writes, as the CLI names it:
+    /// wav16, wav24, wav32f, flac16, flac24, mp3 or ogg; the one
+    /// exportAudioAs() chose last, wav16 at first. Remembered with the sound
+    /// when rememberSound is on.
+    [[nodiscard]] QString audioFormat() const { return audioFormat_; }
+    /// Chooses `format`; one it does not know leaves the one chosen.
+    void setAudioFormat(const QString& format);
+    /// Simple first (ADR-0252): exports the whole song as the mixer has it,
+    /// through the master's chain, at 48 kHz, in audioFormat(), beside its
+    /// file (ScoreDocument::exportFile()), over the one written there before.
+    Q_INVOKABLE void exportAudioNow();
+    /// In depth (ADR-0252): exports the song into `file` as `choices` say,
+    /// each of them left out taking what exportAudioNow() does: "format" (as
+    /// audioFormat(), which it chooses), "quality" (0 to 1, MP3 and Ogg),
+    /// "range" ("song", "selection", "loop" for the A-B loop, where it is in
+    /// the music, or "named" for the saved loop called "loop"), "sampleRate"
+    /// (44100, 48000, 88200 or 96000), "stems" (a file a track heard),
+    /// "master" (through the master's chain) and "normalise" ("off", "peak"
+    /// to "peak" dBFS, or "loudness" to "loudness" LUFS).
+    Q_INVOKABLE void exportAudioAs(const QUrl& file, const QVariantMap& choices);
 
     Q_INVOKABLE void playTestTone(double frequencyHz = 440.0, double seconds = 1.5);
 
@@ -260,6 +282,7 @@ signals:
     void sfzChanged();
     void loadingSoundFontChanged();
     void rememberSoundChanged();
+    void audioFormatChanged();
 
 private:
     [[nodiscard]] bool deviceReady() const;
@@ -378,6 +401,7 @@ private:
     QString includedGuitarSfz_;
     int loading_ = 0; // SoundFonts and SFZ instruments opening
     bool rememberSound_ = false;
+    QString audioFormat_ = QStringLiteral("wav16");
     QString deviceDescription_;
     QString errorMessage_;
 };

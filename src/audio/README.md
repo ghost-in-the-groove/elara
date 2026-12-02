@@ -1,12 +1,13 @@
-# ghostnote_audio / ghostnote_audio_juce / ghostnote_audio_fluid
+# ghostnote_audio / ghostnote_audio_juce / ghostnote_audio_fluid / ghostnote_audio_sndfile
 
-Three targets with different rules:
+Four targets with different rules:
 
 | Target | Files | May depend on | Must not include |
 |---|---|---|---|
 | `ghostnote_audio` | `include/`, `src/` | std, `ghostnote_core` | Qt, JUCE |
 | `ghostnote_audio_juce` | `backend_juce/` | std, `ghostnote_core`, `ghostnote_audio`, JUCE | Qt; JUCE types in its public header |
 | `ghostnote_audio_fluid` | `backend_fluid/` | std, `ghostnote_core`, `ghostnote_audio`, FluidSynth | Qt, JUCE; FluidSynth types in its public header |
+| `ghostnote_audio_sndfile` | `backend_sndfile/` | std, `ghostnote_core`, `ghostnote_audio`, libsndfile | Qt, JUCE, FluidSynth; libsndfile types in its public header |
 
 `ghostnote_audio` holds code that is easy to test without a sound card:
 
@@ -43,11 +44,29 @@ Three targets with different rules:
   byte for byte (ADR-0222); its mix changes move them as it plays, from the
   sequence's `mixPoints()` and `mixValueAt()` (ADR-0191). It renders a range
   as playback plays it from its start, paused at its end, or one track alone
-  as a stem (`RenderOptions::range`, `track`, ADR-0210);
+  as a stem (`RenderOptions::range`, `track`, ADR-0210), making only that
+  track's sound (ADR-0253); `renderedLength()` says how many frames it
+  renders before one is made;
 - export as audio (ADR-0210): `renderInto()` writes what a renderer has left
-  into a `WavFileWriter` a block at a time, so memory stays flat however
+  into an `AudioSink`, a `WavFileWriter` or a file `ghostnote_audio_sndfile`
+  encodes (ADR-0251), a block at a time, each block written on a thread of
+  its own while the next renders, so memory stays flat however
   long the song, with its progress and a stop; `stemPath()` names a track's
-  file beside the mix's;
+  file beside the mix's. `exportAudio()` writes the mix or a file a track
+  heard (`exportFiles()`) as `RenderOptions` says, with or without the
+  master's chain (`RenderOptions::master`), normalised to a peak or to a
+  loudness when asked (`Normalisation`): measured as it renders into a
+  scratch file of floats, then read back, scaled by one gain (the mix's for
+  stems) and encoded, so the song renders once. Several files render side
+  by side, a stem on each core, the same bytes as one after another
+  (ADR-0253). Each file is written under a temporary name and renamed once
+  every one is whole; a stop or a failure leaves none (`ExportProgress`,
+  ADR-0252);
+- loudness (ADR-0252): `LoudnessMeter` measures the integrated loudness of
+  ITU-R BS.1770-4, gated as EBU R 128 says (K-weighting, blocks of 400 ms
+  every 100 ms, -70 LUFS and 10 LU below), holding a number every 100 ms,
+  not the audio; `peakGain()` and `loudnessGain()` give the gain that brings
+  a render to a peak, or to a loudness with its peak kept under a ceiling;
 - sound banks (ADR-0043): a `SoundBank` gives each track a `TrackSound`, the
   real-time-safe interface the renderer and the player strike notes on.
   `builtinBank()` wraps the built-in `Synth`; `RenderOptions::bank` and
@@ -100,7 +119,10 @@ Three targets with different rules:
   be prepared on another thread (`preparer()`, `PreparedSong`) and published
   on the control thread (`publish()`, ADR-0112); and
   `updateMix()` changes the track levels while it plays, from a song or from
-  the tracks' mixes alone (a moving fader, ADR-0039). For practice it counts
+  the tracks' mixes alone (a moving fader, ADR-0039). While a track's fader
+  stands still, its mix changes move it along the offline renderer's grid,
+  held where playback pauses or ends (`detail::mixAlong()`, ADR-0191), so a
+  render, or an export, is what it plays, sample by sample. For practice it counts
   in before it starts (`play(CountIn)`, from `Sequence::countInAt()`) and
   loops a passage (`setLoop()`, ADR-0024), counting the passes
   (`loopPasses()`); a song handed over with `publishAtLoop()` takes over as
@@ -122,7 +144,8 @@ Three targets with different rules:
   card; the app tests play through one of their own;
 - the tone generator, fade envelope and the WAV writers (whole buffers, or
   block by block with `WavFileWriter`; 16 or 24 bits, with TPDF dither or
-  without, or 32-bit floats, ADR-0210), `readWav()`/`decodeWav()` for
+  without, or 32-bit floats, ADR-0210, and `PcmQuantizer`, which rounds
+  samples as they do for another file to encode, ADR-0251), `readWav()`/`decodeWav()` for
   PCM and float WAV files, `readFlac()`/`decodeFlac()` for FLAC files, decoded
   by Ghostnote from RFC 9639 (ADR-0067), and `readAudioFile()` for either;
 - the tuner's `PitchDetector` (YIN, ADR-0028) and `tunerReading()`, which names
@@ -154,6 +177,16 @@ stereo, as the SoundFont pans its zones (ADR-0207). FluidSynth comes
 from the overlay port in `cmake/vcpkg-ports/fluidsynth`, built without audio
 drivers and patched so that synths on different threads can share a font.
 
+`ghostnote_audio_sndfile` encodes and decodes audio files through libsndfile
+(ADR-0251): `createAudioFile()` opens a WAV, FLAC, MP3 (LAME) or Ogg Vorbis
+file by its extension or as asked, an `AudioSink` that `renderInto()` fills a
+block at a time. WAV stays `WavFileWriter`; FLAC is rounded by `PcmQuantizer`
+first, so it decodes to the WAV file's very samples; MP3 and Vorbis encode at
+a variable bit rate from a quality between 0 and 1. `readRecording()` decodes
+any of them into floats, for a recording played under the score
+(Milestone 6). libsndfile, with libFLAC, libvorbis, Opus, LAME and mpg123,
+comes from vcpkg.
+
 ## Real-time rule
 
 Code that runs inside the audio callback (`ToneGenerator`, `fadeGain`,
@@ -177,7 +210,9 @@ count-in, and `play` takes `--count-in` and `--loop FROM TO`. `ghostnote-cli tun
 FILE.wav --json [--tuning guitar]` reports the pitch a tuner would show for a
 recording. Tests in
 `tests/audio/` check pitch, glides, envelopes, touches, voice stealing, event frames and the
-player's transport by calling `render()` as an audio callback would; tests in
+player's transport by calling `render()` as an audio callback would, and that
+the files an export writes hold what the player plays, the whole song, a
+range and each stem, with the built-in synthesizer; tests in
 `tests/cli/` run the commands on corpus files. SoundFont tests write a tiny
 SoundFont of their own (`tests/audio/test_soundfont.hpp`): one sine wave
 that each preset plays from a different root key, so the pitch shows which

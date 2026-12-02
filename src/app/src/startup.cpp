@@ -1343,6 +1343,38 @@ void Startup::queueAudioExport() {
                 QStringLiteral("audio export check failed: %1").arg(QLatin1StringView(what));
         }
     };
+    // The export in depth asks first (ADR-0252): each of its choices is
+    // walked once it is open, the quality of a lossy format and the loudness
+    // included; Cancel writes nothing.
+    steps_.emplace_back([this, check] {
+        auto* dialog = made(QStringLiteral("audioExportDialog"));
+        check(dialog != nullptr, "there is no audio export dialog");
+        if (dialog == nullptr) {
+            return false;
+        }
+        QMetaObject::invokeMethod(dialog, "open");
+        check(dialog->property("visible").toBool(), "the audio export dialog did not open");
+        QMetaObject::invokeMethod(dialog, "set", Q_ARG(QString, QStringLiteral("format")),
+                                  Q_ARG(QVariant, QStringLiteral("mp3")));
+        QMetaObject::invokeMethod(dialog, "set", Q_ARG(QString, QStringLiteral("normalise")),
+                                  Q_ARG(QVariant, QStringLiteral("loudness")));
+        check(dialog->property("suffix").toString() == QStringLiteral("mp3"),
+              "choosing MP3 in the audio export dialog did not take");
+        return false;
+    });
+    steps_.emplace_back([this] {
+        if (auto* dialog = window_->findChild<QObject*>(QStringLiteral("audioExportDialog"))) {
+            QMetaObject::invokeMethod(dialog, "reject");
+        }
+        return false;
+    });
+    steps_.emplace_back([this, check] {
+        const auto* dialog = window_->findChild<QObject*>(QStringLiteral("audioExportDialog"));
+        check(dialog != nullptr && !dialog->property("opened").toBool(),
+              "Cancel did not close the audio export dialog");
+        check(!score_->audioExporting(), "Cancel in the audio export dialog exported");
+        return false;
+    });
     steps_.emplace_back([this, check] {
         if (!scratch_) {
             scratch_.emplace();
@@ -1661,6 +1693,21 @@ void Startup::queueWindowState() {
             return false;
         });
     }
+    if (restored) {
+        // A zoom chosen by hand is put back at once, not zoomed into as it was
+        // when chosen: each frame of that would paint the pages again. (A fit
+        // follows the view's width as it settles.)
+        steps_.emplace_back([this, view] {
+            const double shown = view->property("shownZoom").toDouble();
+            const double zoom = view->property("zoom").toDouble();
+            if (view->property("fit").toString().isEmpty() && std::abs(shown - zoom) > 1e-9) {
+                failure_ = QStringLiteral("the zoom put back shows at %1 %, zooming to %2 %")
+                               .arg(shown * 100.0)
+                               .arg(zoom * 100.0);
+            }
+            return false;
+        });
+    }
     steps_.emplace_back([this, view, palette, restored] {
         const QRect place = window_->geometry();
         const bool byHand = view->property("fit").toString().isEmpty();
@@ -1873,12 +1920,19 @@ void Startup::queueTuningFields() {
 void Startup::queueMadeOnFirstUse() {
     steps_.emplace_back([this] {
         static constexpr std::array kMadeOnFirstUse{
-            "songPane",          "pedalDialog",          "recoveryDialog", "layoutSettingsDialog",
-            "keysDialog",        "keyboardGuide",        "updatesDialog",  "measurePopup",
-            "symbolCard",        "chordPopup",           "textPopup",      "gripCard",
-            "mixPopup",          "lyricsPopup",          "detailsDialog",  "measureIssuesDialog",
-            "saveLoopDialog",    "layoutIssuesDialog",   "unsavedDialog",  "aboutDialog",
-            "clearLayoutDialog", "readingOptionsDialog", "lowerPanel"};
+            "songPane",          "pedalDialog",
+            "recoveryDialog",    "layoutSettingsDialog",
+            "keysDialog",        "keyboardGuide",
+            "updatesDialog",     "measurePopup",
+            "symbolCard",        "chordPopup",
+            "textPopup",         "gripCard",
+            "mixPopup",          "lyricsPopup",
+            "detailsDialog",     "measureIssuesDialog",
+            "saveLoopDialog",    "layoutIssuesDialog",
+            "unsavedDialog",     "aboutDialog",
+            "clearLayoutDialog", "readingOptionsDialog",
+            "audioExportDialog", "lowerPanel",
+        };
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {

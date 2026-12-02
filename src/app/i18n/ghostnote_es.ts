@@ -24,6 +24,149 @@
     </message>
 </context>
 <context>
+    <name>AudioExportDialog</name>
+    <message>
+        <source>WAV, 16 bits</source>
+        <translation>WAV, 16 bits</translation>
+    </message>
+    <message>
+        <source>WAV, 24 bits</source>
+        <translation>WAV, 24 bits</translation>
+    </message>
+    <message>
+        <source>WAV, 32-bit floats</source>
+        <translation>WAV, coma flotante de 32 bits</translation>
+    </message>
+    <message>
+        <source>FLAC, 16 bits</source>
+        <translation>FLAC, 16 bits</translation>
+    </message>
+    <message>
+        <source>FLAC, 24 bits</source>
+        <translation>FLAC, 24 bits</translation>
+    </message>
+    <message>
+        <source>MP3</source>
+        <translation>MP3</translation>
+    </message>
+    <message>
+        <source>Ogg Vorbis</source>
+        <translation>Ogg Vorbis</translation>
+    </message>
+    <message>
+        <source>The whole song</source>
+        <translation>La canción entera</translation>
+    </message>
+    <message>
+        <source>Measures %1 to %2, selected</source>
+        <translation>Compases %1 a %2, seleccionados</translation>
+    </message>
+    <message>
+        <source>The A-B loop</source>
+        <translation>El bucle A-B</translation>
+    </message>
+    <message>
+        <source>The loop “%1”</source>
+        <translation>El bucle «%1»</translation>
+    </message>
+    <message>
+        <source>Export as audio</source>
+        <translation>Exportar como audio</translation>
+    </message>
+    <message>
+        <source>Format</source>
+        <translation>Formato</translation>
+    </message>
+    <message>
+        <source>Quality (%)</source>
+        <translation>Calidad (%)</translation>
+    </message>
+    <message>
+        <source>Quality</source>
+        <translation>Calidad</translation>
+    </message>
+    <message>
+        <source>Higher sounds closer to the song and makes a larger file</source>
+        <translation>Más alta suena más fiel a la canción y da un archivo mayor</translation>
+    </message>
+    <message>
+        <source>Range</source>
+        <translation>Rango</translation>
+    </message>
+    <message>
+        <source>Sample rate</source>
+        <translation>Frecuencia de muestreo</translation>
+    </message>
+    <message>
+        <source>%1 kHz</source>
+        <translation>%1 kHz</translation>
+    </message>
+    <message>
+        <source>Tracks</source>
+        <translation>Pistas</translation>
+    </message>
+    <message>
+        <source>A file each</source>
+        <translation>Un archivo cada una</translation>
+    </message>
+    <message>
+        <source>A file for each track heard, named after the song&apos;s</source>
+        <translation>Un archivo por cada pista que se oye, con el nombre del de la canción</translation>
+    </message>
+    <message>
+        <source>Master</source>
+        <translation>Máster</translation>
+    </message>
+    <message>
+        <source>Through the limiter</source>
+        <translation>Con el limitador</translation>
+    </message>
+    <message>
+        <source>The soft limiter every mix goes through as it plays; off, the tracks only summed</source>
+        <translation>El limitador suave por el que pasa toda mezcla al sonar; sin él, las pistas solo sumadas</translation>
+    </message>
+    <message>
+        <source>Normalise</source>
+        <translation>Normalizar</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>No</translation>
+    </message>
+    <message>
+        <source>To a peak</source>
+        <translation>A un pico</translation>
+    </message>
+    <message>
+        <source>To a loudness</source>
+        <translation>A una sonoridad</translation>
+    </message>
+    <message>
+        <source>Peak (dBFS)</source>
+        <translation>Pico (dBFS)</translation>
+    </message>
+    <message>
+        <source>Peak</source>
+        <translation>Pico</translation>
+    </message>
+    <message>
+        <source>The loudest sample, under full scale</source>
+        <translation>La muestra más fuerte, bajo la escala completa</translation>
+    </message>
+    <message>
+        <source>Loudness (LUFS)</source>
+        <translation>Sonoridad (LUFS)</translation>
+    </message>
+    <message>
+        <source>Loudness</source>
+        <translation>Sonoridad</translation>
+    </message>
+    <message>
+        <source>-14 for most streaming services, -23 for broadcast; the peak stays at -1 dBFS at most</source>
+        <translation>-14 para la mayoría de los servicios de streaming, -23 para emisión; el pico se queda en -1 dBFS como mucho</translation>
+    </message>
+</context>
+<context>
     <name>CommandBar</name>
     <message>
         <source>Pause</source>
@@ -1021,6 +1164,46 @@
         <translation>Audio WAV (*.wav)</translation>
     </message>
     <message>
+        <source>FLAC audio (*.flac)</source>
+        <translation>Audio FLAC (*.flac)</translation>
+    </message>
+    <message>
+        <source>WAV, 24 bits</source>
+        <translation>WAV, 24 bits</translation>
+    </message>
+    <message>
+        <source>WAV, 32-bit floats</source>
+        <translation>WAV, coma flotante de 32 bits</translation>
+    </message>
+    <message>
+        <source>FLAC</source>
+        <translation>FLAC</translation>
+    </message>
+    <message>
+        <source>FLAC, 24 bits</source>
+        <translation>FLAC, 24 bits</translation>
+    </message>
+    <message>
+        <source>MP3</source>
+        <translation>MP3</translation>
+    </message>
+    <message>
+        <source>Ogg Vorbis</source>
+        <translation>Ogg Vorbis</translation>
+    </message>
+    <message>
+        <source>WAV</source>
+        <translation>WAV</translation>
+    </message>
+    <message>
+        <source>MP3 audio (*.mp3)</source>
+        <translation>Audio MP3 (*.mp3)</translation>
+    </message>
+    <message>
+        <source>Ogg Vorbis audio (*.ogg)</source>
+        <translation>Audio Ogg Vorbis (*.ogg)</translation>
+    </message>
+    <message>
         <source>Measures that do not add up</source>
         <translation>Compases que no cuadran</translation>
     </message>
@@ -1128,6 +1311,10 @@
     <message>
         <source>Export as MIDI, a channel a string…</source>
         <translation>Exportar como MIDI, un canal por cuerda…</translation>
+    </message>
+    <message>
+        <source>Export as audio (%1)</source>
+        <translation>Exportar como audio (%1)</translation>
     </message>
     <message>
         <source>Export as audio…</source>
@@ -4676,6 +4863,21 @@
     <message>
         <source>Stopped exporting %1: nothing was written.</source>
         <translation>Exportación de %1 detenida: no se escribió nada.</translation>
+    </message>
+    <message>
+        <source>Normalised by %1 dB: %2 LUFS, the peak at %3 dBFS.</source>
+        <translation>Normalizado en %1 dB: %2 LUFS, el pico a %3 dBFS.</translation>
+    </message>
+    <message>
+        <source>Normalised by %1 dB: the peak at %2 dBFS.</source>
+        <translation>Normalizado en %1 dB: el pico a %2 dBFS.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n file(s), one a track.</source>
+        <translation>
+            <numerusform>Exportado %n archivo, uno por pista.</numerusform>
+            <numerusform>Exportados %n archivos, uno por pista.</numerusform>
+        </translation>
     </message>
     <message>
         <source>That goes on a note: put the caret on one.</source>

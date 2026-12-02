@@ -37,7 +37,10 @@ test that runs the app twice.
 - The window restores the panels, the zoom, the page and the view at start,
   then binds `WindowState` to them. What the command line asks for wins
   (`--song-pane`, `--tuner`). The tuner is not kept: it opens the microphone,
-  which a start should not do unasked.
+  which a start should not do unasked. A zoom chosen by hand comes back at
+  once, without the motion of a zoom being changed: each frame of that motion
+  painted the pages again, and kept the first note typed at 400 % from showing
+  until it ended (2026-12-02).
 - A song opens at the zoom chosen last, within a run too: its page across the
   view by default (ADR-0133), its width after "Fit the page width", or the
   level chosen by hand, kept instead of fitted again.

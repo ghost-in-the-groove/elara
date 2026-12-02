@@ -28,7 +28,8 @@ guitar tablature and scores, on Windows, macOS and Linux.
   (2026-12-01).
 - Import text tablature (ASCII), from a file or pasted (2026-12-01).
 - Export as audio: WAV, FLAC, MP3 and Ogg Vorbis, the whole mix or each track
-  on its own (2026-12-01).
+  on its own (2026-12-01); in one click, or a range, with or without the
+  master's limiter, normalised to a peak or a loudness (2026-12-02).
 - Export the score as PDF (planned for 1.1, written early: ADR-0074).
 - Versioned native project format.
 - Several songs open at once, in tabs, with measures copied from one to
@@ -77,6 +78,9 @@ guitar tablature and scores, on Windows, macOS and Linux.
 
 **Platforms**
 - Windows, macOS and Linux with CI and installers for all three.
+- The systems and processors offered named, and each package installed,
+  started, upgraded and removed on them as a person does before release
+  (2026-12-02: `docs/lab-study.md`).
 
 **Throughout**
 - Simple first, deep on demand: every feature usable from its face, with full
@@ -93,6 +97,9 @@ guitar tablature and scores, on Windows, macOS and Linux.
 - Advanced orchestral notation: parts/cues, cue notes, cross-staff beaming.
 - A model of Ghostnote's own, an account or a server: the chat uses the agent or
   the model the player already has (`docs/chat-study.md`).
+- A lab of physical or virtual machines, or a simulator such as gem5, as a
+  condition of a release: the lab grows after 1.0 as needs show
+  (2026-12-02: `docs/lab-study.md`).
 
 ## Constraints
 

@@ -4,7 +4,10 @@
 // plays the source as the audio thread would, a number of seconds at a time.
 // Paused on a song to edit, it keeps its place in the music, and the A-B
 // loop's, through practice (ADR-0024) and edits.
+#include <ghostnote/audio/audio_files.hpp>
 #include <ghostnote/audio/audio_source.hpp>
+#include <ghostnote/audio/loudness.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
 #include <ghostnote/audio/output_device.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/sound_bank.hpp>
@@ -26,14 +29,18 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -88,19 +95,25 @@ public:
     /// The device restarts at another rate, as when headphones are plugged in.
     void restartAt(double rate) { rate_.store(rate); }
 
-    /// Plays `seconds` of the source, in blocks, as the audio thread would.
-    void play(double seconds) {
+    /// Plays `seconds` of the source, in blocks, as the audio thread would,
+    /// and returns the loudest sample of its left channel.
+    float play(double seconds) {
         if (source_ == nullptr) {
-            return;
+            return 0.0f;
         }
         auto frames = static_cast<std::size_t>(std::lround(seconds * rate_.load()));
         std::vector<float> left(256);
         std::vector<float> right(256);
+        float peak = 0.0f;
         while (frames > 0) {
             const std::size_t count = std::min(frames, left.size());
             source_->render(std::span(left.data(), count), std::span(right.data(), count));
+            for (const float sample : std::span(left).first(count)) {
+                peak = std::max(peak, std::abs(sample));
+            }
             frames -= count;
         }
+        return peak;
     }
 
     // ---- OutputDevice -------------------------------------------------------
@@ -196,6 +209,20 @@ struct Rig {
     bool deviceSettled() {
         return settle([this] { return !audio.openingDevice(); });
     }
+    // Types a fret at the caret of the song laid out last and waits for the
+    // edit to be sequenced. A track with nothing to play has no sound to make,
+    // so a song of rests gets a note where a test is about making its sounds.
+    bool typeANote() {
+        if (!settle([this] { return !score.busy() && score.sequence() != nullptr; })) {
+            return false;
+        }
+        const auto before = score.sequence();
+        score.typeDigit(5);
+        return settle([this, &before] {
+            return !score.busy() && score.sequence() != before &&
+                   !score.sequence()->trackEvents(0).empty();
+        });
+    }
     // The device is open and the song's sounds are made: the song plays.
     bool startsPlaying() {
         return deviceSettled() && settle([this] { return audio.playingSong(); });
@@ -264,6 +291,7 @@ TEST_CASE("transport: Play opens the device on a worker and starts once it is op
 
 TEST_CASE("transport: the first Play makes the song's sounds on a worker, then plays") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     bank->hold = true;
@@ -277,6 +305,7 @@ TEST_CASE("transport: the first Play makes the song's sounds on a worker, then p
 
     bank->hold = false;
     REQUIRE(settle([&rig] { return rig.audio.playingSong(); }));
+    CHECK(bank->made() == 1);
     CHECK_FALSE(bank->madeOnInterfaceThread());
     CHECK(rig.device.hasSource());
     // From where the transport was moved meanwhile.
@@ -284,10 +313,32 @@ TEST_CASE("transport: the first Play makes the song's sounds on a worker, then p
     CHECK(rig.reaches(1.5));
 }
 
+TEST_CASE("transport: a track with nothing to play gets its sound with its first note") {
+    // A new song is all rests: its track has no sound to make, so Play starts
+    // at once, silent. The first note typed makes the track's sound, on a
+    // worker, and is heard.
+    Rig rig;
+    const auto bank = std::make_shared<SlowBank>();
+    rig.audio.setSoundBank(bank);
+    rig.audio.togglePlayback();
+    REQUIRE(rig.startsPlaying());
+    CHECK(rig.device.play(0.1) == 0.0f);
+    CHECK(bank->made() == 0);
+
+    rig.score.typeDigit(5);
+    REQUIRE(settle([&rig] {
+        rig.audio.seek(0.0);
+        return rig.device.play(0.1) > 0.01f;
+    }));
+    CHECK(bank->made() == 1);
+    CHECK_FALSE(bank->madeOnInterfaceThread());
+}
+
 TEST_CASE("transport: an audio export plays the tracks through the sound chosen, on a worker") {
     // The SoundFont or SFZ instruments the tracks play with now: the export
     // makes the sounds of its own, on the export queue's worker.
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     pump(100);
@@ -309,8 +360,120 @@ TEST_CASE("transport: an audio export plays the tracks through the sound chosen,
     CHECK(QFile::exists(folder.filePath(QStringLiteral("song.wav"))));
 }
 
+// ADR-0252: simple first. One click writes the whole song beside its file as
+// the mixer has it, in the format the export in depth chose last.
+TEST_CASE("transport: one click exports the whole song beside it, in the format chosen last") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString riff = folder.filePath(QStringLiteral("riff.gp"));
+    REQUIRE(QFile::copy(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/gp/band.gp"), riff));
+    ScoreDocument score;
+    score.open(QUrl::fromLocalFile(riff));
+    REQUIRE(settle([&score] {
+        return score.status() == ScoreDocument::Status::Ready && !score.busy() &&
+               score.sequence() != nullptr;
+    }));
+    AudioController audio([] { return std::make_unique<FakeDevice>(); });
+    audio.setDocument(&score);
+    const auto written = [&score](const std::function<void()>& start) {
+        std::optional<bool> done;
+        const auto onFinished =
+            QObject::connect(&score, &ScoreDocument::exportFinished,
+                             [&done](const QUrl& /*file*/, bool ok) { done = ok; });
+        start();
+        settle([&done] { return done.has_value(); });
+        QObject::disconnect(onFinished);
+        return done.value_or(false);
+    };
+    const auto rateOf = [&folder](const QString& name) {
+        const auto decoded = ghostnote::audio::readRecording(
+            std::filesystem::path(folder.filePath(name).toStdU16String()));
+        return decoded ? decoded->format.sampleRate : 0U;
+    };
+
+    // WAV until another format is chosen.
+    CHECK(audio.audioFormat() == QStringLiteral("wav16"));
+    REQUIRE(written([&audio] { audio.exportAudioNow(); }));
+    CHECK(rateOf(QStringLiteral("riff.wav")) == 48000);
+
+    // The export in depth chooses MP3, at 44.1 kHz; one click then writes
+    // MP3 again, at the mixer's 48 kHz.
+    REQUIRE(written([&] {
+        audio.exportAudioAs(QUrl::fromLocalFile(folder.filePath(QStringLiteral("part"))),
+                            {{QStringLiteral("format"), QStringLiteral("mp3")},
+                             {QStringLiteral("sampleRate"), 44100}});
+    }));
+    CHECK(rateOf(QStringLiteral("part.mp3")) == 44100);
+    CHECK(audio.audioFormat() == QStringLiteral("mp3"));
+    REQUIRE(written([&audio] { audio.exportAudioNow(); }));
+    CHECK(rateOf(QStringLiteral("riff.mp3")) == 48000);
+
+    // A format it does not know leaves the one chosen.
+    audio.setAudioFormat(QStringLiteral("aiff"));
+    CHECK(audio.audioFormat() == QStringLiteral("mp3"));
+    CHECK_FALSE(score.modified());
+}
+
+// The A-B loop is marked in what plays, at the practice speed; it is exported
+// where it is in the music, at the song's own tempo, as a saved loop is.
+TEST_CASE("transport: the A-B loop and a saved loop export where they are in the music") {
+    namespace audio = ghostnote::audio;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    Paused paused("band.gp");
+    ScoreDocument& score = paused.song.score;
+    const auto before = score.sequence();
+    score.setSpeed(50);
+    REQUIRE(paused.sequencedAfter(before));
+    // The band's second measure.
+    const QVariantList span = score.loopSpan(1, 1);
+    REQUIRE(span.size() == 2);
+    paused.audio.setLoop(span[0].toDouble(), span[1].toDouble());
+    REQUIRE(paused.audio.looping());
+
+    const audio::Sequence asWritten(*score.song());
+    audio::OfflineRenderer renderer(*score.song(), asWritten,
+                                    {.sampleRate = 44100.0, .range = asWritten.passage(1, 1)});
+    const auto exportedAs = [&](const QString& name, const QVariantMap& choices) {
+        std::optional<bool> done;
+        const auto onFinished =
+            QObject::connect(&score, &ScoreDocument::exportFinished,
+                             [&done](const QUrl& /*file*/, bool ok) { done = ok; });
+        paused.audio.exportAudioAs(QUrl::fromLocalFile(folder.filePath(name)), choices);
+        settle([&done] { return done.has_value(); });
+        QObject::disconnect(onFinished);
+        REQUIRE(done == true);
+        auto decoded =
+            audio::readRecording(std::filesystem::path(folder.filePath(name).toStdU16String()));
+        REQUIRE(decoded);
+        CHECK(decoded->format.sampleRate == 44100);
+        // The same frames, but for a hair of rounding carrying the loop over.
+        CHECK(std::abs(static_cast<std::int64_t>(decoded->frames()) - renderer.length()) <= 1);
+        return std::move(*decoded);
+    };
+
+    // Brought to -23 LUFS (EBU R128), measured as the file reads back.
+    const audio::WavAudio loop = exportedAs(
+        QStringLiteral("loop.wav"), {{QStringLiteral("format"), QStringLiteral("wav24")},
+                                     {QStringLiteral("range"), QStringLiteral("loop")},
+                                     {QStringLiteral("sampleRate"), 44100},
+                                     {QStringLiteral("normalise"), QStringLiteral("loudness")},
+                                     {QStringLiteral("loudness"), -23.0}});
+    audio::LoudnessMeter meter(44100.0);
+    meter.add(loop.samples);
+    CHECK(std::abs(meter.integrated() - -23.0) < 0.05);
+
+    // The same measures saved as a loop, by its name.
+    score.saveLoop(QStringLiteral("Bridge"), 1, 1);
+    exportedAs(QStringLiteral("bridge.wav"), {{QStringLiteral("range"), QStringLiteral("named")},
+                                              {QStringLiteral("loop"), QStringLiteral("Bridge")},
+                                              {QStringLiteral("sampleRate"), 44100}});
+    score.undo();
+}
+
 TEST_CASE("transport: a second Play while the song's sounds are made takes the first back") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     bank->hold = true;
@@ -329,6 +492,7 @@ TEST_CASE("transport: a second Play while the song's sounds are made takes the f
 
 TEST_CASE("transport: Play after another song opens waits for that song's sounds") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     rig.audio.togglePlayback();
@@ -336,10 +500,15 @@ TEST_CASE("transport: Play after another song opens waits for that song's sounds
     REQUIRE(settle([&rig] { return rig.audio.playingSong(); }));
     rig.audio.stopPlayback();
 
-    // The bass needs a sound of its own: the song that was open does not play
-    // meanwhile.
+    // A file opened: its nylon guitar needs a sound of its own, and the song
+    // that was open does not play meanwhile.
     bank->hold = true;
-    rig.score.newSong(QStringLiteral("electric-bass"));
+    const auto before = rig.score.sequence();
+    rig.score.open(QUrl::fromLocalFile(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/gp/melody.gp3")));
+    REQUIRE(settle([&rig, &before] {
+        return !rig.score.busy() && rig.score.sequence() != nullptr &&
+               rig.score.sequence() != before;
+    }));
     rig.audio.togglePlayback();
     CHECK_FALSE(rig.audio.playingSong());
     bank->hold = false;
@@ -450,6 +619,7 @@ TEST_CASE("transport: a device that restarts at another rate keeps the place in 
 
 TEST_CASE("transport: the player for a device's new rate makes its sounds on a worker") {
     Rig rig;
+    REQUIRE(rig.typeANote());
     const auto bank = std::make_shared<SlowBank>();
     rig.audio.setSoundBank(bank);
     rig.audio.togglePlayback();

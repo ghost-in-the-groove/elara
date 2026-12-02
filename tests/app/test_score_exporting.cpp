@@ -6,6 +6,7 @@
 // stoppable. Each suggests the song's file with its own extension, writes the
 // song as it was when asked for, and none changes the song.
 #include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/audio_files.hpp>
 #include <ghostnote/audio/offline_renderer.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/wav_writer.hpp>
@@ -17,6 +18,7 @@
 #include <ghostnote/notation/font_outlines.hpp>
 #include <ghostnote/notation/pdf.hpp>
 
+#include "audio_file_export.hpp"
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
 #include <QByteArray>
@@ -37,11 +39,14 @@
 #include <catch2/generators/catch_generators_range.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -394,6 +399,114 @@ TEST_CASE("exporting: audio is the song as written, through the mixer, rendered 
     CHECK(filesIn(folder) ==
           QStringList{QStringLiteral("expected.wav"), QStringLiteral("song.wav")});
     score.undo();
+    CHECK(song.unchanged());
+}
+
+TEST_CASE("exporting: audio is written in the format its name says") {
+    // ADR-0251: FLAC holds the very samples the WAV file holds; MP3 and Ogg
+    // Vorbis as many frames, in far fewer bytes.
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("band.gp");
+    ScoreDocument& score = song.score;
+    const auto exportAs = [&](const QString& name) {
+        const QString path = folder.filePath(name);
+        const Finished done =
+            exported(score, [&] { score.exportAudio(QUrl::fromLocalFile(path)); });
+        CHECK(done.told == QStringList{QStringLiteral("report"), QStringLiteral("finished")});
+        REQUIRE(done.written == true);
+        CHECK(done.file == QUrl::fromLocalFile(path));
+        auto decoded = ghostnote::audio::readRecording(pathOf(path));
+        REQUIRE(decoded);
+        CHECK(decoded->format.sampleRate == 48000);
+        CHECK(decoded->format.channels == 2);
+        return std::pair{std::move(*decoded), QFileInfo(path).size()};
+    };
+    const auto [wav, wavBytes] = exportAs(QStringLiteral("song.wav"));
+    const auto [flac, flacBytes] = exportAs(QStringLiteral("song.FLAC"));
+    CHECK(flac.samples == wav.samples);
+    CHECK(flacBytes < wavBytes);
+    for (const QString& name : {QStringLiteral("song.mp3"), QStringLiteral("song.ogg")}) {
+        INFO(name.toStdString());
+        const auto [lossy, bytes] = exportAs(name);
+        CHECK(lossy.frames() == wav.frames());
+        CHECK(bytes < wavBytes / 4);
+    }
+    // Nothing else is left beside them.
+    CHECK(filesIn(folder) == QStringList{QStringLiteral("song.FLAC"), QStringLiteral("song.mp3"),
+                                         QStringLiteral("song.ogg"), QStringLiteral("song.wav")});
+}
+
+TEST_CASE("exporting: audio in depth: measures, a file a track, without the master, normalised") {
+    // ADR-0252: only the measures chosen, as they first play; a file for each
+    // track heard, named after the mix's; the tracks summed without the
+    // master's limiter; the mix brought to a peak, each stem taking its gain,
+    // so that the stems still add up to it.
+    namespace audio = ghostnote::audio;
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("band.gp");
+    ScoreDocument& score = song.score;
+    const ghostnote::core::Song asked = *score.song();
+    const audio::Sequence sequence(asked);
+    const auto passage = sequence.passage(1, 1);
+    REQUIRE(passage);
+    const ghostnote::app::AudioExportChoice choice{
+        .format = "flac24",
+        .measures = std::pair<std::size_t, std::size_t>{1, 1},
+        .stems = true,
+        .master = false,
+        .normalisation = {.kind = audio::Normalisation::Kind::Peak, .target = -3.0}};
+    Reports reports(score);
+    const QString mix = folder.filePath(QStringLiteral("band.flac"));
+    // The format's extension is added.
+    const Finished done = exported(score, [&] {
+        score.exportAudio(QUrl::fromLocalFile(folder.filePath(QStringLiteral("band"))), {}, choice);
+        CHECK(score.audioExportName() == QStringLiteral("band.flac"));
+    });
+    CHECK(done.told == QStringList{QStringLiteral("report"), QStringLiteral("finished")});
+    REQUIRE(done.written == true);
+    CHECK(done.file == QUrl::fromLocalFile(mix));
+
+    QStringList stems;
+    for (std::size_t t = 0; t < asked.trackCount(); ++t) {
+        if (asked.audible(t)) {
+            stems.append(QString::fromStdU16String(
+                audio::stemPath(pathOf(mix), t + 1, asked.track(t).name()).filename().u16string()));
+        }
+    }
+    REQUIRE(stems.size() > 1);
+    QStringList sorted = stems;
+    sorted.sort();
+    CHECK(filesIn(folder) == sorted);
+    // The report names each file, then the gain.
+    CHECK(reports.count == 1);
+    CHECK(reports.last.mid(0, stems.size()) == stems);
+    CHECK(reports.last.size() == stems.size() + 1);
+
+    audio::OfflineRenderer renderer(asked, sequence, {.sampleRate = 48000.0, .range = passage});
+    std::vector<double> sum;
+    bool finer = false;
+    for (const QString& stem : stems) {
+        INFO(stem.toStdString());
+        auto decoded = audio::readRecording(pathOf(folder.filePath(stem)));
+        REQUIRE(decoded);
+        CHECK(decoded->format.sampleRate == 48000);
+        CHECK(static_cast<std::int64_t>(decoded->frames()) == renderer.length());
+        sum.resize(decoded->samples.size());
+        for (std::size_t i = 0; i < sum.size(); ++i) {
+            const float sample = decoded->samples[i];
+            sum[i] += static_cast<double>(sample);
+            // 24 bits: samples between the steps of 16.
+            finer = finer || std::abs((sample * 32768.0F) - std::round(sample * 32768.0F)) > 0.01F;
+        }
+    }
+    CHECK(finer);
+    double peak = 0.0;
+    for (const double sample : sum) {
+        peak = std::max(peak, std::abs(sample));
+    }
+    CHECK(std::abs(peak - std::pow(10.0, -3.0 / 20.0)) < 1e-4);
     CHECK(song.unchanged());
 }
 

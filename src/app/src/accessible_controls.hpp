@@ -33,7 +33,8 @@ namespace ghostnote::app {
 class AccessibleControls {
 public:
     /// Looks at every control `root` shows, itself included, and keeps those
-    /// lacking a name, a role or the Tab key.
+    /// lacking a name, a role or the Tab key. The rows a view is still making
+    /// (put in place before their bindings run) are made first.
     void walk(QQuickItem* root);
 
     /// The controls found lacking, each once, in the order found: what and

@@ -6,17 +6,20 @@
 flowchart TD
     app["app (Qt Quick / QML)"] --> core
     app --> audio_juce
+    app --> audio_sndfile
     app -.-> io
     app -.-> notation
     cli["cli (ghostnote-cli, headless)"] --> core
     cli --> audio_juce
     cli --> audio_fluid
+    cli --> audio_sndfile
     cli -.-> io
     cli -.-> notation
     cli --> update
     app --> update
     audio_juce["audio/backend_juce (JUCE)"] --> audio
     audio_fluid["audio/backend_fluid (FluidSynth)"] --> audio
+    audio_sndfile["audio/backend_sndfile (libsndfile)"] --> audio
     audio["audio (sequencer, synth, WAV)"] --> core
     io["io (importers/exporters)"] -.-> core
     notation["notation (layout engine)"] -.-> core
@@ -36,6 +39,7 @@ links (a module can only use what it links) and `scripts/verify_architecture.py`
 | `src/audio` | `ghostnote_audio` | Sequencer: songs as played, in seconds (ADR-0017); the built-in synthesizer, offline rendering (ADR-0018) and real-time playback (ADR-0019); WAV and FLAC reading (ADR-0067), WAV writing; the tuner's pitch detection (ADR-0028); what a foot pedal's MIDI messages ask for (ADR-0199); sound banks (ADR-0043), SFZ instruments through its own sampler (ADR-0066), with a drive for overdriven guitars (ADR-0203) | 0, 4, 6 |
 | `src/audio/backend_juce` | `ghostnote_audio_juce` | System audio devices via JUCE: output, the input the tuner listens to (ADR-0029), and the MIDI inputs foot pedals send through (ADR-0199) | 0, 4, 6 |
 | `src/audio/backend_fluid` | `ghostnote_audio_fluid` | SoundFonts (SF2, SF3) as sound banks, through FluidSynth (ADR-0043), in stereo (ADR-0207) | 4 |
+| `src/audio/backend_sndfile` | `ghostnote_audio_sndfile` | Audio files through libsndfile (ADR-0251): exports encoded as FLAC, MP3 (LAME) and Ogg Vorbis, and recordings decoded | 4, 6 |
 | `src/update` | `ghostnote_update` | Whether a newer Ghostnote is out: what to ask GitHub's API and what its answers say, the releases or, while none is published, the commits on `main` since the build; the commit the build was made from, read at every build (ADR-0192) | 7 |
 | `src/cli` | `ghostnote-cli`, `ghostnote_cli_steps` | Headless access to every feature, JSON output; the steps of `ghostnote-cli edit` in a library of their own, on core and notation only, that unit tests run against a song: each step declared once in a table, its verb, forms and the function that runs it (ADR-0218) | 0+ |
 | `src/app` | `ghostnote` | Qt Quick UI; paints the notation display list into page textures for the Qt scene graph, opens and lays out scores on worker threads (ADR-0015), saves, exports PDF and keeps recovery copies of unsaved songs on workers too (ADR-0106, ADR-0107); edits the song, enters notes and edits measures at a caret, toggles note effects and sets their kinds, bends and beat effects, selects, copies, pastes and transposes measures, also from one song open to another, a tab each (ADR-0160) (ADR-0031, ADR-0032, ADR-0033, ADR-0036, ADR-0038, ADR-0055, ADR-0056, ADR-0058, ADR-0060) | 0+ |

@@ -2,6 +2,7 @@
 // Audio subcommands: sequence, render-audio, play, trainer, soundfont, sfz, render-tone, devices,
 // tone, tune, listen.
 #include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/audio_files.hpp>
 #include <ghostnote/audio/flac_reader.hpp>
 #include <ghostnote/audio/microphone_input.hpp>
 #include <ghostnote/audio/offline_renderer.hpp>
@@ -512,18 +513,64 @@ struct RenderAudioOptions {
     std::string soundFont;
     std::vector<std::string> sfz;
     PracticeOptions practice;
-    std::string format = "wav16";
+    std::string format;            // empty: from --out's extension, else wav16
+    std::optional<double> quality; // mp3 and ogg, 0 to 1
     bool noDither = false;
     std::vector<std::size_t> measures; // first, last, from 1
     std::string loopNamed;             // or a loop of the song's, by name
     bool stems = false;
+    bool noMaster = false;        // without the master's chain (ADR-0252)
+    std::string normalize;        // empty, "peak" or "loudness"
+    std::optional<double> target; // dBFS or LUFS
 };
 
 audio::WavEncoding wavEncoding(std::string_view format) {
-    if (format == "wav24") {
+    if (format == "wav24" || format == "flac24") {
         return audio::WavEncoding::Pcm24;
     }
     return format == "wav32f" ? audio::WavEncoding::Float32 : audio::WavEncoding::Pcm16;
+}
+
+// The file format of a --format value (ADR-0251).
+audio::AudioFileFormat fileFormat(std::string_view format) {
+    if (format.starts_with("flac")) {
+        return audio::AudioFileFormat::Flac;
+    }
+    if (format == "mp3") {
+        return audio::AudioFileFormat::Mp3;
+    }
+    if (format == "ogg") {
+        return audio::AudioFileFormat::OggVorbis;
+    }
+    return audio::AudioFileFormat::Wav;
+}
+
+// The --format value written: as given, or the one --out's extension names
+// (16 bits for WAV and FLAC), wav16 for any other. An error when --out names
+// another format than the one given.
+std::expected<std::string, std::string> chosenFormat(const RenderAudioOptions& options) {
+    const auto named = options.out.empty()
+                           ? std::nullopt
+                           : audio::audioFileFormat(std::filesystem::path(options.out));
+    if (options.format.empty()) {
+        switch (named.value_or(audio::AudioFileFormat::Wav)) {
+        case audio::AudioFileFormat::Wav:
+            return std::string("wav16");
+        case audio::AudioFileFormat::Flac:
+            return std::string("flac16");
+        case audio::AudioFileFormat::Mp3:
+            return std::string("mp3");
+        case audio::AudioFileFormat::OggVorbis:
+            return std::string("ogg");
+        }
+    }
+    if (named && *named != fileFormat(options.format)) {
+        return std::unexpected(std::format("--format {} does not write {} files: name the file {}",
+                                           options.format,
+                                           std::filesystem::path(options.out).extension().string(),
+                                           audio::extensionOf(fileFormat(options.format))));
+    }
+    return options.format;
 }
 
 // A --loop-named the song has no loop of: the names of those it has
@@ -578,13 +625,10 @@ std::expected<RenderRange, Failure> renderRange(const core::Song& song,
     return RenderRange(*span);
 }
 
-// One file the render writes: the mix, or one track's stem.
-struct RenderedFile {
-    std::filesystem::path path{};       // empty when nothing is written
-    std::optional<std::size_t> track{}; // the stem's track; none for the mix
-    std::string name{};                 // the stem's track name
-    audio::RenderedAudio rendered{};
-};
+// What --normalize brings the audio to by default (ADR-0252): a peak a
+// decibel under full scale, the loudness most streaming services play at.
+constexpr double kPeakTarget = -1.0;
+constexpr double kLoudnessTarget = -14.0;
 
 int runRenderAudio(bool json, const RenderAudioOptions& options) {
     if (options.stems && options.out.empty()) {
@@ -607,83 +651,81 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
     if (!range) {
         return fail(range.error());
     }
-    const audio::WavEncoding encoding = wavEncoding(options.format);
-    const audio::Dither dither = options.noDither || encoding == audio::WavEncoding::Float32
-                                     ? audio::Dither::Off
-                                     : audio::Dither::Triangular;
+    const auto format = chosenFormat(options);
+    if (!format) {
+        return usageError(format.error());
+    }
+    const audio::AudioFileFormat fileFormatChosen = fileFormat(*format);
+    const bool lossy = fileFormatChosen == audio::AudioFileFormat::Mp3 ||
+                       fileFormatChosen == audio::AudioFileFormat::OggVorbis;
+    if (options.quality && !lossy) {
+        return usageError("--quality is for --format mp3 or ogg");
+    }
+    const audio::WavEncoding encoding = wavEncoding(*format);
+    const audio::Dither dither =
+        options.noDither || lossy || encoding == audio::WavEncoding::Float32
+            ? audio::Dither::Off
+            : audio::Dither::Triangular;
+
+    if (options.target && options.normalize.empty()) {
+        return usageError("--target needs --normalize");
+    }
+    audio::Normalisation normalisation;
+    if (options.normalize == "peak") {
+        normalisation = {.kind = audio::Normalisation::Kind::Peak,
+                         .target = options.target.value_or(kPeakTarget)};
+    } else if (options.normalize == "loudness") {
+        normalisation = {.kind = audio::Normalisation::Kind::Loudness,
+                         .target = options.target.value_or(kLoudnessTarget)};
+    }
 
     // The mix, or each track heard (mute and solo) and the metronome on a
     // stem of its own.
-    std::vector<RenderedFile> files;
-    if (options.stems) {
-        for (std::size_t t = 0; t < song->trackCount(); ++t) {
-            if (song->audible(t)) {
-                const std::string& name = song->track(t).name();
-                files.push_back(
-                    {.path = audio::stemPath(options.out, t + 1, name), .track = t, .name = name});
-            }
-        }
-        if (sequence.metronome()) {
-            const std::size_t t = sequence.metronomeTrack();
-            files.push_back({.path = audio::stemPath(options.out, t + 1, "Metronome"),
-                             .track = t,
-                             .name = "Metronome"});
-        }
-    } else {
-        files.push_back({.path = std::filesystem::path(options.out)});
-    }
+    std::vector<audio::ExportFile> files =
+        audio::exportFiles(*song, sequence, std::filesystem::path(options.out), options.stems);
 
     // Each file rendered and written a second at a time, so memory stays the
     // same however long the song (ADR-0210); the tracks render in parallel
-    // inside each block.
+    // inside each block. Each file takes its name once every one is whole;
+    // normalised, from a scratch file measured as it was rendered (ADR-0252).
     const audio::RenderOptions renderOptions{.sampleRate = static_cast<double>(options.sampleRate),
                                              .tail = options.tail,
                                              .logEvents = options.events,
                                              .bank = *bank,
-                                             .range = *range};
-    std::vector<std::string> sounds;
-    std::vector<audio::Timbre> timbres;
+                                             .range = *range,
+                                             .master = !options.noMaster};
+    const audio::AudioFileSettings settings{.format = fileFormatChosen,
+                                            .sampleRate = options.sampleRate,
+                                            .channels = 2,
+                                            .encoding = encoding,
+                                            .dither = dither,
+                                            .quality = options.quality};
+    const audio::SinkMaker makeSink = [&settings](const std::filesystem::path& path,
+                                                  std::uint64_t frames) {
+        return audio::createAudioFile(path, settings, frames);
+    };
+    audio::ExportProgress progress;
+    if (auto written = audio::exportAudio(*song, sequence, renderOptions, normalisation, files,
+                                          makeSink, progress);
+        !written) {
+        return fail(written.error());
+    }
+    const std::vector<std::string> sounds = files.back().sounds;
+    const std::vector<audio::Timbre> timbres = files.back().timbres;
     std::vector<audio::LoggedEvent> log;
     std::size_t eventCount = 0;
-    std::int64_t frames = 0;
-    for (RenderedFile& file : files) {
-        audio::RenderOptions fileOptions = renderOptions;
-        fileOptions.track = file.track;
-        audio::OfflineRenderer renderer(*song, sequence, fileOptions);
-        frames = renderer.length();
-        std::optional<audio::WavFileWriter> writer;
-        if (!file.path.empty()) {
-            auto created = audio::WavFileWriter::create(
-                file.path, {.sampleRate = options.sampleRate, .channels = 2, .encoding = encoding},
-                static_cast<std::uint64_t>(frames), dither);
-            if (!created) {
-                return fail(created.error());
-            }
-            writer.emplace(std::move(*created));
-        }
-        auto rendered = audio::renderInto(renderer, writer ? &*writer : nullptr,
-                                          static_cast<std::size_t>(options.sampleRate));
-        if (!rendered) {
-            return fail(rendered.error());
-        }
-        if (writer) {
-            if (auto finished = writer->finish(); !finished) {
-                return fail(finished.error());
-            }
-        }
-        file.rendered = *rendered;
-        sounds = renderer.sounds();
-        timbres = renderer.timbres();
-        eventCount += renderer.eventCount();
-        log.insert(log.end(), renderer.log().begin(), renderer.log().end());
+    for (const audio::ExportFile& file : files) {
+        eventCount += file.eventCount;
+        log.insert(log.end(), file.log.begin(), file.log.end());
     }
+    const std::int64_t frames = files.back().rendered.frames;
     // Each stem's events in track order, then by frame: as the mix logs them.
     std::ranges::stable_sort(log, {}, &audio::LoggedEvent::frame);
 
     const double seconds = static_cast<double>(frames) / options.sampleRate;
     float peak = 0.0f;
     double rms = 0.0;
-    for (const RenderedFile& file : files) {
+    for (const audio::ExportFile& file : files) {
         peak = std::max(peak, file.rendered.peak);
         rms = std::max(rms, file.rendered.rms);
     }
@@ -693,10 +735,27 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
         out.beginObject().field("file", options.file);
         writePath(out, "out", options.out);
         // What was written (ADR-0210), before what was there already.
-        out.field("format", options.format)
-            .field("bits", audio::bitsPerSample(encoding))
-            .field("dither", dither == audio::Dither::Triangular)
-            .key("range");
+        out.field("format", *format).key("bits");
+        if (lossy) {
+            out.null();
+        } else {
+            out.value(audio::bitsPerSample(encoding));
+        }
+        out.field("dither", dither == audio::Dither::Triangular).key("quality");
+        if (lossy) {
+            out.value(options.quality.value_or(fileFormatChosen == audio::AudioFileFormat::Mp3
+                                                   ? audio::kMp3Quality
+                                                   : audio::kVorbisQuality));
+        } else {
+            out.null();
+        }
+        out.field("master", !options.noMaster).key("normalize");
+        if (normalisation.kind == audio::Normalisation::Kind::Off) {
+            out.null().key("target").null();
+        } else {
+            out.value(options.normalize).field("target", normalisation.target);
+        }
+        out.key("range");
         if (*range) {
             out.beginObject()
                 .field("from", (*range)->first)
@@ -706,7 +765,7 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
             out.null();
         }
         out.key("files").beginArray();
-        for (const RenderedFile& file : files) {
+        for (const audio::ExportFile& file : files) {
             if (file.path.empty()) {
                 continue;
             }
@@ -720,7 +779,13 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
                 .field("frames", file.rendered.frames)
                 .field("peak", file.rendered.peak)
                 .field("rms", file.rendered.rms)
-                .endObject();
+                .key("loudness");
+            if (file.rendered.loudness) {
+                out.value(*file.rendered.loudness);
+            } else {
+                out.null();
+            }
+            out.field("gain", file.rendered.gain).endObject();
         }
         out.endArray();
         writePath(out, "soundFont", options.soundFont);
@@ -771,13 +836,28 @@ int runRenderAudio(bool json, const RenderAudioOptions& options) {
         std::cout << std::format("  from {:.3f} s to {:.3f} s\n", (*range)->first,
                                  (*range)->second);
     }
+    if (options.noMaster) {
+        std::cout << "  without the master's chain\n";
+    }
+    if (normalisation.kind != audio::Normalisation::Kind::Off) {
+        const audio::RenderedAudio& normalised = files.front().rendered;
+        std::cout << std::format("  normalized to {} {:.1f} {}: gain {:+.2f} dB", options.normalize,
+                                 normalisation.target,
+                                 normalisation.kind == audio::Normalisation::Kind::Peak ? "dBFS"
+                                                                                        : "LUFS",
+                                 20.0 * std::log10(normalised.gain));
+        if (normalised.loudness) {
+            std::cout << std::format(", {:.1f} LUFS", *normalised.loudness);
+        }
+        std::cout << '\n';
+    }
     if (options.practice.speed != 100) {
         std::cout << std::format("  at {} % speed\n", options.practice.speed);
     }
     if (sequence.metronome()) {
         std::cout << std::format("  metronome on track {}\n", sequence.metronomeTrack() + 1);
     }
-    for (const RenderedFile& file : files) {
+    for (const audio::ExportFile& file : files) {
         if (!file.path.empty()) {
             std::cout << std::format("wrote {}\n", utf8(file.path));
         }
@@ -1259,20 +1339,20 @@ std::string signedCents(double cents) {
 
 // The tuner's reading of a recording: the median pitch of the windows, half a
 // window apart, where the detector hears one clearly.
-// The tuner's --tuning: none when empty. False for text that names no tuning.
-bool tunerTuning(const std::string& text, std::optional<core::Tuning>& tuning) {
+// The tuner's --tuning: none when empty.
+std::expected<std::optional<core::Tuning>, Failure> tunerTuning(const std::string& text) {
     if (text.empty()) {
-        return true;
+        return std::nullopt;
     }
-    tuning = tuningFromOption(text);
-    return tuning.has_value();
+    return readTuning(text);
 }
 
 int runTune(bool json, const TuneOptions& options) {
-    std::optional<core::Tuning> tuning;
-    if (!tunerTuning(options.tuning, tuning)) {
-        return usageError(unknownTuning(options.tuning));
+    const auto chosen = tunerTuning(options.tuning);
+    if (!chosen) {
+        return usageError(chosen.error());
     }
+    const std::optional<core::Tuning>& tuning = *chosen;
     const auto wav = audio::readAudioFile(options.file);
     if (!wav) {
         return fail(std::format("{}: {}", options.file, wav.error()));
@@ -1370,10 +1450,11 @@ void writeReading(JsonWriter& json, double time, const std::optional<audio::Tune
 // Listens to the default input for a while and reports each change of the
 // tuner's reading as it happens.
 int runListen(bool json, const ListenOptions& options) {
-    std::optional<core::Tuning> tuning;
-    if (!tunerTuning(options.tuning, tuning)) {
-        return usageError(unknownTuning(options.tuning));
+    const auto chosen = tunerTuning(options.tuning);
+    if (!chosen) {
+        return usageError(chosen.error());
     }
+    const std::optional<core::Tuning>& tuning = *chosen;
     audio::MicrophoneInput input;
     if (auto opened = input.open(); !opened) {
         return fail(opened.error());
@@ -1448,8 +1529,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
     auto* sequence = app.add_subcommand(
         "sequence", "Play a song through the sequencer without sound: the measures in play order "
                     "(repeats unrolled), its notes and note events, in seconds");
-    sequence->add_option("file", sequenced->file, "A .ghost file or any file import reads")
-        ->required();
+    addSongFile(*sequence, sequenced->file);
     sequence->add_flag("--notes", sequenced->notes,
                        "List the notes as played, with where each is written");
     sequence->add_flag("--events", sequenced->events, "List the note events for a synthesizer");
@@ -1466,9 +1546,11 @@ void addAudioCommands(CLI::App& app, Context& context) {
                         "level and the events dispatched");
     renderAudio->add_option("file", rendering->file, "A .ghost file or any file import reads")
         ->required();
-    renderAudio->add_option("--out", rendering->out, "Output WAV path");
+    renderAudio->add_option("--out", rendering->out,
+                            "Output file: WAV, FLAC, MP3 or Ogg Vorbis, as --format says or its "
+                            "extension (.wav, .flac, .mp3, .ogg) names");
     renderAudio->add_option("--sample-rate", rendering->sampleRate, "Sample rate in Hz")
-        ->check(CLI::IsMember({44100, 48000, 96000}))
+        ->check(CLI::IsMember({44100, 48000, 88200, 96000}))
         ->capture_default_str();
     renderAudio->add_option("--tail", rendering->tail, "Seconds rendered after the last measure")
         ->check(CLI::Range(0.0, 30.0))
@@ -1480,9 +1562,15 @@ void addAudioCommands(CLI::App& app, Context& context) {
                           "List the note events dispatched, with their sample frames");
     renderAudio
         ->add_option("--format", rendering->format,
-                     "wav16 or wav24 (integers, dithered) or wav32f (32-bit floats)")
-        ->check(CLI::IsMember({"wav16", "wav24", "wav32f"}))
-        ->capture_default_str();
+                     "wav16 or wav24 (integers, dithered), wav32f (32-bit floats), flac16 or "
+                     "flac24 (lossless, dithered), mp3 or ogg (Ogg Vorbis); by default the one "
+                     "--out's extension names, else wav16")
+        ->check(CLI::IsMember({"wav16", "wav24", "wav32f", "flac16", "flac24", "mp3", "ogg"}));
+    renderAudio
+        ->add_option("--quality", rendering->quality,
+                     "mp3 and ogg: from 0 (smallest) to 1 (best); 0.8 for MP3 and 0.6 for "
+                     "Vorbis by default")
+        ->check(CLI::Range(0.0, 1.0));
     renderAudio->add_flag("--no-dither", rendering->noDither,
                           "Round to 16 or 24 bits without dither: the same samples always "
                           "make the same file");
@@ -1500,6 +1588,20 @@ void addAudioCommands(CLI::App& app, Context& context) {
     renderAudio->add_flag("--stems", rendering->stems,
                           "One file per track heard (mute and solo), named after --out and the "
                           "track, instead of the mix");
+    renderAudio->add_flag("--no-master", rendering->noMaster,
+                          "Leave out the master's chain, the soft limiter every mix goes "
+                          "through: the tracks summed and nothing else");
+    renderAudio
+        ->add_option("--normalize", rendering->normalize,
+                     "peak: the largest sample at --target dBFS (-1 by default); loudness: "
+                     "--target LUFS (-14 by default), the peak kept at -1 dBFS at most. Stems "
+                     "take the mix's gain")
+        ->check(CLI::IsMember({"peak", "loudness"}));
+    renderAudio
+        ->add_option("--target", rendering->target,
+                     "The peak in dBFS or the loudness in LUFS that --normalize brings the "
+                     "audio to")
+        ->check(CLI::Range(-70.0, 0.0));
     addPracticeOptions(*renderAudio, rendering->practice);
     renderAudio->callback(
         [&context, rendering] { context.exitCode = runRenderAudio(context.json, *rendering); });
@@ -1507,8 +1609,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
     auto playing = std::make_shared<PlayOptions>();
     auto* playCommand = app.add_subcommand(
         "play", "Play a song through the built-in synthesizer or a SoundFont on an output device");
-    playCommand->add_option("file", playing->file, "A .ghost file or any file import reads")
-        ->required();
+    addSongFile(*playCommand, playing->file);
     playCommand->add_option("--from", playing->from, "Start this many seconds into the song")
         ->check(CLI::NonNegativeNumber)
         ->capture_default_str();
@@ -1536,8 +1637,7 @@ void addAudioCommands(CLI::App& app, Context& context) {
     auto* trainerCommand = app.add_subcommand(
         "trainer", "Play a loop pass after pass with the speed trainer, with no device: each "
                    "pass at the speed the trainer gives it, and what each pass played");
-    trainerCommand->add_option("file", training->file, "A .ghost file or any file import reads")
-        ->required();
+    addSongFile(*trainerCommand, training->file);
     auto* trainerLoop =
         trainerCommand
             ->add_option("--loop", training->loop,

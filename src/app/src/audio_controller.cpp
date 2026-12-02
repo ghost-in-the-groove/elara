@@ -18,8 +18,10 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
@@ -759,6 +761,15 @@ const QString kGuitarSfzKey = QStringLiteral("audio/guitarSfz");
 const QString kBassSfzKey = QStringLiteral("audio/bassSfz");
 const QString kOutputTypeKey = QStringLiteral("audio/outputDeviceType");
 const QString kOutputNameKey = QStringLiteral("audio/outputDeviceName");
+const QString kAudioFormatKey = QStringLiteral("export/audioFormat");
+
+// The formats an audio export writes, as the CLI names them (ADR-0252).
+constexpr std::array kAudioFormats{"wav16", "wav24", "wav32f", "flac16", "flac24", "mp3", "ogg"};
+
+bool knownAudioFormat(const QString& format) {
+    return std::ranges::any_of(
+        kAudioFormats, [&format](const char* known) { return format == QLatin1StringView(known); });
+}
 
 // A local path from a path or a file URL, as file dialogs give them.
 QString localPath(const QString& file) {
@@ -908,6 +919,7 @@ void AudioController::restoreSound() {
     // Not looked for now: a device that is gone says so on the first play.
     setOutputDevice(settings.value(kOutputTypeKey).toString(),
                     settings.value(kOutputNameKey).toString());
+    setAudioFormat(settings.value(kAudioFormatKey, audioFormat_).toString());
 }
 
 void AudioController::setOutputDevice(const QString& type, const QString& name) {
@@ -942,6 +954,82 @@ void AudioController::exportAudio(const QUrl& file) {
     if (document_) {
         document_->exportAudio(file, bank_);
     }
+}
+
+void AudioController::setAudioFormat(const QString& format) {
+    if (format == audioFormat_ || !knownAudioFormat(format)) {
+        return;
+    }
+    audioFormat_ = format;
+    emit audioFormatChanged();
+    if (rememberSound_) {
+        QSettings().setValue(kAudioFormatKey, audioFormat_);
+    }
+}
+
+void AudioController::exportAudioNow() {
+    if (!document_) {
+        return;
+    }
+    ghostnote::app::AudioExportChoice choice{.format = audioFormat_.toStdString()};
+    const QUrl file =
+        document_->exportFile(QString::fromLatin1(ghostnote::app::audioSuffix(choice.format)));
+    document_->exportAudio(file, bank_, std::move(choice));
+}
+
+void AudioController::exportAudioAs(const QUrl& file, const QVariantMap& choices) {
+    if (!document_) {
+        return;
+    }
+    using ghostnote::audio::Normalisation;
+    const auto text = [&choices](const char* key, const char* otherwise) {
+        return choices.value(QLatin1StringView(key), QLatin1StringView(otherwise)).toString();
+    };
+    const auto number = [&choices](const char* key, double otherwise) {
+        return choices.value(QLatin1StringView(key), otherwise).toDouble();
+    };
+    if (const QString format = text("format", ""); knownAudioFormat(format)) {
+        setAudioFormat(format);
+    }
+    ghostnote::app::AudioExportChoice choice{.format = audioFormat_.toStdString()};
+    if (const QVariant quality = choices.value(QStringLiteral("quality"));
+        quality.isValid() && !quality.isNull()) {
+        choice.quality = std::clamp(quality.toDouble(), 0.0, 1.0);
+    }
+    const auto rate = static_cast<std::uint32_t>(number("sampleRate", 48000.0));
+    if (std::ranges::contains(std::array{44100U, 48000U, 88200U, 96000U}, rate)) {
+        choice.sampleRate = rate;
+    }
+    const QString range = text("range", "song");
+    if (range == QStringLiteral("selection") && document_->hasSelection()) {
+        choice.measures = std::pair{static_cast<std::size_t>(document_->selectionFirst()),
+                                    static_cast<std::size_t>(document_->selectionLast())};
+    } else if (range == QStringLiteral("loop") && looping()) {
+        // In what plays, at the practice speed: carried to the song as
+        // written by the export.
+        choice.seconds = std::pair{loopFrom_, loopTo_};
+        choice.playing = placed_ ? placed_ : document_->sequence();
+    } else if (range == QStringLiteral("named")) {
+        const std::string name = text("loop", "").toStdString();
+        if (const auto song = document_->song()) {
+            for (const ghostnote::core::NamedLoop& loop : song->loops()) {
+                if (loop.name == name) {
+                    choice.measures = std::pair{loop.first, loop.last};
+                }
+            }
+        }
+    }
+    choice.stems = choices.value(QStringLiteral("stems"), false).toBool();
+    choice.master = choices.value(QStringLiteral("master"), true).toBool();
+    const QString normalise = text("normalise", "off");
+    if (normalise == QStringLiteral("peak")) {
+        choice.normalisation = {.kind = Normalisation::Kind::Peak,
+                                .target = std::clamp(number("peak", -1.0), -70.0, 0.0)};
+    } else if (normalise == QStringLiteral("loudness")) {
+        choice.normalisation = {.kind = Normalisation::Kind::Loudness,
+                                .target = std::clamp(number("loudness", -14.0), -70.0, 0.0)};
+    }
+    document_->exportAudio(file, bank_, std::move(choice));
 }
 
 // `part` plays through `bank`, from `file`, from now on.

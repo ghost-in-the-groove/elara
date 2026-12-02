@@ -123,6 +123,27 @@ void appendSamples(std::vector<std::byte>& out, std::span<const float> interleav
 
 } // namespace
 
+PcmQuantizer::PcmQuantizer(WavEncoding encoding, Dither dither) noexcept
+    : encoding_(encoding == WavEncoding::Pcm16 ? WavEncoding::Pcm16 : WavEncoding::Pcm24),
+      dither_(dither), noise_(kNoiseSeed) {}
+
+void PcmQuantizer::quantize(std::span<const float> in, std::span<std::int32_t> out) noexcept {
+    const std::size_t count = std::min(in.size(), out.size());
+    const bool dithered = dither_ == Dither::Triangular;
+    // As appendSamples() rounds them, sample by sample.
+    if (encoding_ == WavEncoding::Pcm16) {
+        for (std::size_t i = 0; i < count; ++i) {
+            const float added = dithered ? static_cast<float>(triangular(noise_)) : 0.0f;
+            out[i] = toPcm16(in[i], added);
+        }
+    } else {
+        for (std::size_t i = 0; i < count; ++i) {
+            const double added = dithered ? triangular(noise_) : 0.0;
+            out[i] = toPcm24(in[i], added);
+        }
+    }
+}
+
 std::uint16_t bitsPerSample(WavEncoding encoding) noexcept {
     switch (encoding) {
     case WavEncoding::Pcm16:

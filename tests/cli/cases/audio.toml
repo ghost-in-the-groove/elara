@@ -73,7 +73,7 @@ exit = 2
 name = 'listen_rejects_unknown_tuning'
 run = 'listen --tuning banjo-9'
 exit = 2
-stderr = 'unknown tuning: banjo-9'
+stderr = 'not a tuning: banjo-9'
 
 [[case]]
 name = 'tune_rejects_unknown_tuning'
@@ -104,7 +104,7 @@ stdout = 'rendered 6\.333 s \(279300 frames @ 44100 Hz, stereo\), peak 0\.[0-9]+
 [[case]]
 name = 'render_audio_24_bits'
 run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format wav24 --out {out}/melody24.wav'
-stdout = '"format":"wav24","bits":24,"dither":true,"range":null,"files":\[{"path":"[^"]*melody24\.wav","track":null,"name":"","frames":403200,.*"frames":403200,"seconds":8\.4,'
+stdout = '"format":"wav24","bits":24,"dither":true,"quality":null,"master":true,"normalize":null,"target":null,"range":null,"files":\[{"path":"[^"]*melody24\.wav","track":null,"name":"","frames":403200,.*"frames":403200,"seconds":8\.4,'
 makes = 'melody24.wav'
 
 [[case]]
@@ -123,6 +123,76 @@ name = 'render_audio_float_file'
 read = '{out}/melody32f.wav'
 size = 3225644
 
+# FLAC, MP3 and Ogg Vorbis through libsndfile (ADR-0251), by --format or by
+# --out's extension. FLAC holds the WAV file's samples in fewer bytes.
+[[case]]
+name = 'render_audio_flac'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format flac24 --out {out}/melody24.flac'
+json_has = '{"format":"flac24","bits":24,"dither":true,"quality":null}'
+makes = 'melody24.flac'
+
+[[case]]
+name = 'render_audio_format_from_the_extension'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --out {out}/melody.ogg'
+json_has = '{"format":"ogg","bits":null,"dither":false,"quality":0.6}'
+makes = 'melody.ogg'
+
+[[case]]
+name = 'render_audio_mp3'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --quality 0.5 --out {out}/melody.mp3'
+json_has = '{"format":"mp3","bits":null,"quality":0.5}'
+makes = 'melody.mp3'
+
+[[case]]
+name = 'render_audio_format_and_extension_differ'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --format mp3 --out {out}/melody.wav'
+exit = 2
+stderr = '--format mp3 does not write .wav files: name the file .mp3'
+
+[[case]]
+name = 'render_audio_quality_needs_a_lossy_format'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --quality 0.5 --out {out}/melody.flac'
+exit = 2
+stderr = '--quality is for --format mp3 or ogg'
+
+[[case]]
+name = 'render_audio_mp3_too_fast'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --tail 0 --sample-rate 96000 --out {out}/fast.mp3'
+exit = 1
+stderr = '96000 Hz'
+
+# Normalised (ADR-0252): to a peak, the largest sample at the target; to a
+# loudness, the file as loud as asked, measured as it was rendered and
+# scaled without a second render. Without the master's chain, the tracks
+# summed. --target alone is a usage error.
+[[case]]
+name = 'render_audio_normalized_peak'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format wav32f --normalize peak --target -3 --out {out}/peak.wav'
+stdout = '"master":true,"normalize":"peak","target":-3,"range":null,"files":\[{"path":"[^"]*peak\.wav","track":null,"name":"","frames":403200,"peak":0\.7079,"rms":0\.[0-9]+,"loudness":null,"gain":[0-9.]+}\]'
+makes = 'peak.wav'
+
+[[case]]
+name = 'render_audio_normalized_loudness'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format flac16 --normalize loudness --target -20 --out {out}/loud.flac'
+stdout = '"normalize":"loudness","target":-20,"range":null,"files":\[{"path":"[^"]*loud\.flac","track":null,"name":"","frames":403200,"peak":0\.[0-9]+,"rms":0\.[0-9]+,"loudness":-20,"gain":[0-9.]+}\]'
+makes = 'loud.flac'
+
+[[case]]
+name = 'render_audio_normalized_text'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --tail 0 --normalize loudness --target -20'
+stdout = 'normalized to loudness -20\.0 LUFS: gain \+[0-9.]+ dB, -20\.0 LUFS\n'
+
+[[case]]
+name = 'render_audio_no_master'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --no-master'
+json_has = '{"master":false,"normalize":null}'
+
+[[case]]
+name = 'render_audio_target_needs_normalize'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --target -3'
+exit = 2
+stderr = '--target needs --normalize'
+
 [[case]]
 name = 'render_audio_no_dither'
 run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --no-dither'
@@ -133,7 +203,7 @@ json_has = '{"format":"wav16","bits":16,"dither":false}'
 [[case]]
 name = 'render_audio_stems'
 run = '--json render-audio {corpus}/gp/band.gp --tail 0 --stems --out {out}/band.wav'
-stdout = '"files":\[{"path":"[^"]*band-1-Bass\.wav","track":0,"name":"Bass","frames":256000,"peak":0\.[0-9]+,"rms":0\.[0-9]+},{"path":"[^"]*band-2-Piano\.wav","track":1,.*"path":"[^"]*band-3-Drums\.wav","track":2,.*"path":"[^"]*band-4-Clarinet\.wav","track":3,"name":"Clarinet",[^}]*}\],"soundFont":null,'
+stdout = '"files":\[{"path":"[^"]*band-1-Bass\.wav","track":0,"name":"Bass","frames":256000,"peak":0\.[0-9]+,"rms":0\.[0-9]+,"loudness":null,"gain":1},{"path":"[^"]*band-2-Piano\.wav","track":1,.*"path":"[^"]*band-3-Drums\.wav","track":2,.*"path":"[^"]*band-4-Clarinet\.wav","track":3,"name":"Clarinet",[^}]*}\],"soundFont":null,'
 
 [[case]]
 name = 'render_audio_stems_need_out'

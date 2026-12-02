@@ -38,6 +38,7 @@ constexpr auto kCommands = std::to_array<AppCommand>({
     inWindow("file.exportMidi", "files", "export"),
     inWindow("file.exportMidiStrings", "files", "export --string-channels"),
     inWindow("file.exportAudio", "files", "render-audio"),
+    inWindow("file.exportAudioNow", "files", "render-audio"),
     inWindow("file.quit", "files"),
     byStep("edit.undo", "undo"),
     byStep("edit.redo", "redo"),
@@ -57,11 +58,12 @@ constexpr auto kCommands = std::to_array<AppCommand>({
     byStep("edit.fillWithRests", "fill-rests <track> <first> [last]"),
     byStep("edit.chooseFrets", "fretting [measures <m> <n>] [tracks <t>...]", "fretting"),
     inWindow("edit.measureIssues", "view", "find --issues"),
-    byStep("edit.measure", "time <m> <N/D>, key <m> <key>, tempo-from <m> <bpm|none>, "
-                           "tempo-gradual <m> on|off, feel <m> <feel>, repeat <m> ..., "
-                           "ending <m> <time>..., sign <m> ..., jump <m> ..., section <m> [name], "
-                           "clef <clef>, simile <1|2|none>, tuning <track> ... from <m>, "
-                           "insert-measures <at>, remove-measures <at>"),
+    byStep("edit.measure",
+           "time <m> <N/D>, key <m> <key>, tempo-from <m> <bpm|none>, "
+           "tempo-gradual <m> <on|off>, feel <m> <feel>, repeat <m> [start] [end <times>], "
+           "ending <m> <time>..., sign <m> <sign>..., jump <m> <jump> [<then>], "
+           "section <m> [name], clef <clef>, simile <1|2|none>, tuning <track> <notes> from <m>, "
+           "insert-measures <at>, remove-measures <at>"),
     byStep("edit.chord", "chord <name|none>"),
     byStep("edit.text", "text <words|none>"),
     byStep("edit.lyrics", "lyrics <verse> <measure> <text>"),

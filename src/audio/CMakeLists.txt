@@ -20,6 +20,7 @@ add_library(ghostnote_audio STATIC
   src/tuner.cpp
   src/wav_reader.cpp
   src/flac_reader.cpp
+  src/loudness.cpp
   src/wav_writer.cpp)
 add_library(ghostnote::audio ALIAS ghostnote_audio)
 
@@ -59,6 +60,21 @@ target_compile_definitions(ghostnote_audio_juce PRIVATE
 target_compile_options(ghostnote_audio_juce PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
 # Strict warnings for our file only; JUCE's module sources compile in this target too.
 ghostnote_source_warnings(backend_juce/src/system_audio.cpp backend_juce/src/midi_input.cpp)
+
+# ghostnote_audio_sndfile: audio files through libsndfile (ADR-0251): renders
+# encoded as FLAC, MP3 (LAME) and Ogg Vorbis, and recordings decoded. Its
+# public header is plain C++; libsndfile stays in its source.
+find_package(SndFile CONFIG REQUIRED)
+add_library(ghostnote_audio_sndfile STATIC backend_sndfile/src/audio_files.cpp)
+add_library(ghostnote::audio_sndfile ALIAS ghostnote_audio_sndfile)
+
+target_include_directories(ghostnote_audio_sndfile PUBLIC backend_sndfile/include)
+target_link_libraries(ghostnote_audio_sndfile
+  PUBLIC
+    ghostnote::audio
+  PRIVATE
+    SndFile::sndfile)
+ghostnote_target_warnings(ghostnote_audio_sndfile)
 
 # ghostnote_audio_fluid: SoundFonts as sound banks, through FluidSynth (ADR-0043).
 # Its public header is plain C++; FluidSynth stays in its source.
