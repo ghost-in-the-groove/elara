@@ -425,8 +425,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         the interface thread for 0.02 ms (ADR-0250)
   - [x] WAV in 16 and 24 bits, with TPDF dither from a fixed seed
         (`--no-dither` to leave it out), and 32-bit float: `--format`
-  - [ ] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
-        AGPL-3.0 (LAME, libvorbis), in `THIRD_PARTY_NOTICES.md`
+  - [x] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
+        AGPL-3.0 (LAME, libvorbis), in `THIRD_PARTY_NOTICES.md`: through
+        libsndfile, which decodes them too for Milestone 6, from the CLI and
+        the window; the whole large song in 5.0 s as FLAC, 6.5 s as MP3 and
+        7.7 s as Ogg Vorbis, the encoder beside the render (ADR-0251)
   - [x] In `ghostnote-cli`: the range (`--measures`, `--loop-named`), the sample
         rate, each track heard to a file of its own (`--stems`, mute and solo
         kept), and `--json` naming what was written

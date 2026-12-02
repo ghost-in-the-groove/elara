@@ -2,6 +2,7 @@
 #include "audio_file_export.hpp"
 
 #include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/audio_files.hpp>
 #include <ghostnote/audio/offline_renderer.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/sound_bank.hpp>
@@ -9,7 +10,7 @@
 #include <ghostnote/core/song.hpp>
 
 #include <exception>
-#include <optional>
+#include <memory>
 #include <system_error>
 #include <utility>
 
@@ -52,19 +53,26 @@ std::expected<bool, std::string> writeSongAudio(const core::Song& song,
             {.sampleRate = static_cast<double>(kSampleRate), .bank = std::move(bank)});
         const std::int64_t start = renderer.start();
         progress.total.store(renderer.length(), std::memory_order_relaxed);
-        std::optional<audio::WavFileWriter> writer;
+        // The format is the name's, WAV when it names none (ADR-0251); the
+        // temporary name says nothing of it.
+        const audio::AudioFileFormat format =
+            audio::audioFileFormat(path).value_or(audio::AudioFileFormat::Wav);
+        std::unique_ptr<audio::AudioSink> writer;
         {
-            auto created = audio::WavFileWriter::create(
-                partial,
-                {.sampleRate = kSampleRate, .channels = 2, .encoding = audio::WavEncoding::Pcm16},
-                static_cast<std::uint64_t>(renderer.length()), audio::Dither::Triangular);
+            auto created = audio::createAudioFile(partial,
+                                                  {.format = format,
+                                                   .sampleRate = kSampleRate,
+                                                   .channels = 2,
+                                                   .encoding = audio::WavEncoding::Pcm16,
+                                                   .dither = audio::Dither::Triangular},
+                                                  static_cast<std::uint64_t>(renderer.length()));
             if (!created) {
                 return std::unexpected(created.error());
             }
-            writer.emplace(std::move(*created));
+            writer = std::move(*created);
         }
         const auto rendered = audio::renderInto(
-            renderer, &*writer, audio::kExportBlockFrames,
+            renderer, writer.get(), audio::kExportBlockFrames,
             [&progress, start](std::int64_t position) {
                 progress.rendered.store(position - start, std::memory_order_relaxed);
                 return !progress.stop.load();

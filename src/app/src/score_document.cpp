@@ -2847,7 +2847,9 @@ void ScoreDocument::reportExport(const QString& local, const std::vector<std::st
 }
 
 void ScoreDocument::exportAudio(const QUrl& file, std::shared_ptr<const audio::SoundBank> bank) {
-    const QString local = exportPath(file, {QLatin1StringView(".wav")});
+    // The format is the extension's (ADR-0251), WAV when it names none.
+    const QString local = exportPath(file, {QLatin1StringView(".wav"), QLatin1StringView(".flac"),
+                                            QLatin1StringView(".mp3"), QLatin1StringView(".ogg")});
     if (!song_) {
         failLater(&ScoreDocument::exportFinished, local,
                   tr("Could not export %1: %2").arg(local, tr("There is no song to export.")));

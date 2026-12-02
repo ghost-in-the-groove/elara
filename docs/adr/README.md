@@ -204,6 +204,7 @@ one that replaces them.
 | [0247](0247-what-the-welcome-pane-does-not-show-is-made-on-first-use.md) | What the welcome pane does not show is made on first use | Accepted |
 | [0248](0248-a-page-is-painted-in-bands-loaded-near-the-view.md) | A page is painted in bands, loaded near the view | Accepted |
 | [0250](0250-audio-exported-from-the-window-on-the-export-queue.md) | Audio exported from the window on the export queue | Accepted |
+| [0251](0251-audio-files-encoded-and-decoded-through-libsndfile.md) | Audio files encoded and decoded through libsndfile | Accepted |
 | [0254](0254-what-the-first-text-tab-reader-left.md) | What the first text tab reader left | Accepted |
 | [0255](0255-tablature-pasted-into-the-app.md) | Tablature pasted into the app | Accepted |
 | [0256](0256-reading-options-for-text-tablature.md) | Reading options for text tablature | Accepted |

@@ -104,7 +104,7 @@ stdout = 'rendered 6\.333 s \(279300 frames @ 44100 Hz, stereo\), peak 0\.[0-9]+
 [[case]]
 name = 'render_audio_24_bits'
 run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format wav24 --out {out}/melody24.wav'
-stdout = '"format":"wav24","bits":24,"dither":true,"range":null,"files":\[{"path":"[^"]*melody24\.wav","track":null,"name":"","frames":403200,.*"frames":403200,"seconds":8\.4,'
+stdout = '"format":"wav24","bits":24,"dither":true,"quality":null,"range":null,"files":\[{"path":"[^"]*melody24\.wav","track":null,"name":"","frames":403200,.*"frames":403200,"seconds":8\.4,'
 makes = 'melody24.wav'
 
 [[case]]
@@ -122,6 +122,44 @@ makes = 'melody32f.wav'
 name = 'render_audio_float_file'
 read = '{out}/melody32f.wav'
 size = 3225644
+
+# FLAC, MP3 and Ogg Vorbis through libsndfile (ADR-0251), by --format or by
+# --out's extension. FLAC holds the WAV file's samples in fewer bytes.
+[[case]]
+name = 'render_audio_flac'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format flac24 --out {out}/melody24.flac'
+json_has = '{"format":"flac24","bits":24,"dither":true,"quality":null}'
+makes = 'melody24.flac'
+
+[[case]]
+name = 'render_audio_format_from_the_extension'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --out {out}/melody.ogg'
+json_has = '{"format":"ogg","bits":null,"dither":false,"quality":0.6}'
+makes = 'melody.ogg'
+
+[[case]]
+name = 'render_audio_mp3'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --quality 0.5 --out {out}/melody.mp3'
+json_has = '{"format":"mp3","bits":null,"quality":0.5}'
+makes = 'melody.mp3'
+
+[[case]]
+name = 'render_audio_format_and_extension_differ'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --format mp3 --out {out}/melody.wav'
+exit = 2
+stderr = '--format mp3 does not write .wav files: name the file .mp3'
+
+[[case]]
+name = 'render_audio_quality_needs_a_lossy_format'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --quality 0.5 --out {out}/melody.flac'
+exit = 2
+stderr = '--quality is for --format mp3 or ogg'
+
+[[case]]
+name = 'render_audio_mp3_too_fast'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --tail 0 --sample-rate 96000 --out {out}/fast.mp3'
+exit = 1
+stderr = '96000 Hz'
 
 [[case]]
 name = 'render_audio_no_dither'

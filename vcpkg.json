@@ -11,7 +11,8 @@
       "name": "libsndfile",
       "default-features": false,
       "features": [
-        "external-libs"
+        "external-libs",
+        "mpeg"
       ]
     },
     "miniz",
