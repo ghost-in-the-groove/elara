@@ -120,7 +120,7 @@ ApplicationWindow {
             Qt.callLater(commandBar.openMenu, showMenu);
         if (showCommands && initialFiles.length === 0) {
             showCommands = false;
-            Qt.callLater(window.showCommandPalette, "");
+            Qt.callLater(commandPalette.show, "");
         }
         audio.rememberSound = rememberSettings;
         if (initialSoundFont.length > 0 || initialGuitarSfz.length > 0
@@ -194,13 +194,6 @@ ApplicationWindow {
     function made(loader: Loader) {
         loader.active = true;
         return loader.item;
-    }
-
-    /// Shows the command palette with `text` typed, made now if it has not
-    /// been yet (START-1).
-    function showCommandPalette(text: string) {
-        commandPaletteLoader.active = true;
-        (commandPaletteLoader.item as CommandPalette).show(text);
     }
 
     /// The song panel, made now if it has not been yet (START-1).
@@ -645,7 +638,7 @@ ApplicationWindow {
             }
             if (window.showCommands) {
                 window.showCommands = false;
-                window.showCommandPalette("");
+                commandPalette.show("");
             }
         }
     }
@@ -973,20 +966,16 @@ ApplicationWindow {
 
     // Every command by name, with its keys (ADR-0135): Ctrl+E, as in other
     // tablature editors, or Ctrl+Shift+P.
-    // Made the first time it opens, then kept (START-1, ADR-0247).
-    Loader {
-        id: commandPaletteLoader
+    CommandPalette {
+        id: commandPalette
 
-        active: false
-        sourceComponent: CommandPalette {
-            menus: menuBar
-            document: score
-            editor: caretEditor
-            playback: audio
-            view: scoreView
-            remember: window.rememberSettings
-            top: commandBar.height + 8
-        }
+        menus: menuBar
+        document: score
+        editor: caretEditor
+        playback: audio
+        view: scoreView
+        remember: window.rememberSettings
+        top: commandBar.height + 8
     }
 
     Loader {
@@ -1168,7 +1157,7 @@ ApplicationWindow {
             onSaveRequested: window.save()
             onSongPaneToggled: window.showSongPane = !window.showSongPane
             onTunerRequested: window.toggleTuner()
-            onCommandsRequested: window.showCommandPalette("")
+            onCommandsRequested: commandPalette.show("")
 
             /// Opens the menu named `name` (file, edit, view, layout, sound, help).
             function openMenu(name: string) {
@@ -1921,7 +1910,7 @@ ApplicationWindow {
                         // Every command by name, with its keys (ADR-0135).
                         objectName: "findCommand"
                         text: qsTr("Find a command…")
-                        onTriggered: window.showCommandPalette("")
+                        onTriggered: commandPalette.show("")
                     }
                     AppMenuItem {
                         command: "help.keyboardGuide"
