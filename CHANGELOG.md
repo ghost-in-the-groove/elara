@@ -88,6 +88,13 @@ writes songs.
   typed and played from the keys, with the keys the player chose.
 - The window opens as it was closed: its place and size, its panels, its zoom,
   its page and its view.
+- A lower panel under the score (View ▸ Piano roll, F3) on the song's time as
+  it plays, repeats unrolled: a ruler of the measures and sections that moves
+  playback on a click, zoomed and scrolled on its own, following playback
+  without ever moving by itself otherwise, and lanes for the notes, the
+  dynamics, the volume and the pan, each shown, hidden and resized. Its height
+  and its lanes are kept from one run to the next, and in a short window it
+  gives way to the score.
 - `ghostnote-cli` does from a terminal what the app does, with JSON output.
   `ghostnote-cli sequence --notes` lists the notes as played with where each is
   written: its measure, beat, note and string.

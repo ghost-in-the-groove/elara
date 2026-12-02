@@ -741,12 +741,12 @@ limits.
         (strum, whammy bar, text, lyrics); what the new place cannot hold, such
         as a natural harmonic on a fret without one, is said rather than
         dropped in silence, and undo brings it all back
-- [ ] The lower panel: under the score, opened from the View menu, the tool row
+- [x] The lower panel: under the score, opened from the View menu, the tool row
       and its keys, its height kept from one run to the next; a ruler of the
       measures and sections, zoomed and scrolled on its own, following playback
       as the score does and never moving by itself otherwise; lanes stacked
       under it, each named, shown or hidden and resized, kept as they were; in a
-      short window it gives way to the score
+      short window it gives way to the score (ADR-0265)
 - [ ] Volume and pan in the lower panel: the caret's track's changes (ADR-0191)
       as lines over the measures; a click adds a point, a drag moves it, a key
       or the context menu removes it, a gradual change is drawn as a ramp; each

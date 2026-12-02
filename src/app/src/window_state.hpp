@@ -46,6 +46,12 @@ class WindowState : public QObject {
     Q_PROPERTY(bool effects MEMBER effects_ NOTIFY stateChanged)
     /// The song panel, at the right of the score.
     Q_PROPERTY(bool songPane MEMBER songPane_ NOTIFY stateChanged)
+    /// The lower panel, under the score (ADR-0265), its height in pixels
+    /// (kLowerPanelHeight at first; read back within kLowestPanel and
+    /// kHighestPanel) and its lanes (LowerLanes::state()).
+    Q_PROPERTY(bool lowerPanel MEMBER lowerPanel_ NOTIFY stateChanged)
+    Q_PROPERTY(int lowerPanelHeight MEMBER lowerPanelHeight_ NOTIFY stateChanged)
+    Q_PROPERTY(QString lowerLanes MEMBER lowerLanes_ NOTIFY stateChanged)
     /// What the zoom follows: "page" (the page across the view up to the
     /// reading zoom, ADR-0133), "width", or "" for `zoom`, chosen by hand.
     Q_PROPERTY(QString zoomFit READ zoomFit WRITE setZoomFit NOTIFY stateChanged)
@@ -67,6 +73,11 @@ public:
     static constexpr int kSettleMilliseconds = 250;
     /// Room left around a window placed again for its frame and title bar.
     static constexpr QSize kFrameRoom{16, 48};
+    /// The lower panel's height at first, and the least and the most read
+    /// back.
+    static constexpr int kLowerPanelHeight = 300;
+    static constexpr int kLowestPanel = 120;
+    static constexpr int kHighestPanel = 4000;
 
     explicit WindowState(QObject* parent = nullptr);
 
@@ -86,6 +97,9 @@ public:
 
     [[nodiscard]] bool effects() const noexcept { return effects_; }
     [[nodiscard]] bool songPane() const noexcept { return songPane_; }
+    [[nodiscard]] bool lowerPanel() const noexcept { return lowerPanel_; }
+    [[nodiscard]] int lowerPanelHeight() const noexcept { return lowerPanelHeight_; }
+    [[nodiscard]] QString lowerLanes() const { return lowerLanes_; }
     [[nodiscard]] QString zoomFit() const { return zoomFit_; }
     void setZoomFit(const QString& fit);
     [[nodiscard]] double zoom() const noexcept { return zoom_; }
@@ -129,6 +143,9 @@ private:
     bool maximized_ = false;
     bool effects_ = true;
     bool songPane_ = false;
+    bool lowerPanel_ = false;
+    int lowerPanelHeight_ = kLowerPanelHeight;
+    QString lowerLanes_;
     QString zoomFit_ = QStringLiteral("page");
     double zoom_ = 1.0;
     bool darkPage_ = true;

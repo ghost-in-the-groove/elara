@@ -8,6 +8,7 @@
 #include <QtQml/qqmlregistration.h>
 #include <command_search.hpp>
 #include <key_map.hpp>
+#include <lower_panel.hpp>
 #include <recent_scores.hpp>
 #include <updates.hpp>
 #include <window_state.hpp>
@@ -31,6 +32,13 @@ struct KeyMapForeign {
 
 public:
     static KeyMap* create(QQmlEngine*, QJSEngine*) { return new KeyMap; }
+};
+
+/// LowerLanes, as `LowerLanes` in Ghostnote.App (ADR-0265).
+struct LowerLanesForeign {
+    Q_GADGET
+    QML_FOREIGN(LowerLanes)
+    QML_NAMED_ELEMENT(LowerLanes)
 };
 
 /// RecentScores, as `RecentScores` in Ghostnote.App.

@@ -41,6 +41,10 @@ public:
 
     void start();
 
+protected:
+    /// Counts, in the smoke test, the signals QML takes from another thread.
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void tick();
     void queueSteps();
@@ -50,6 +54,10 @@ private:
     void queueLyricsPopup();
     void queueEffectsPalette();
     void queueMadeOnFirstUse();
+    void queueLowerPanel();
+    [[nodiscard]] QVariant lowerPanel(const char* name) const;
+    void setLowerPanel(const char* name, const QVariant& value);
+    [[nodiscard]] QString renderSignalHops();
     [[nodiscard]] QObject* made(const QString& name) const;
     void queueTrackRow();
     void queueSymbols();
@@ -155,6 +163,7 @@ private:
     std::optional<QTemporaryDir> scratch_; ///< where checks save, made once
     std::optional<bool> saved_;            ///< what ScoreDocument::saveFinished() last said
     AccessibleControls controls_;          ///< the controls each step shows, held to ADR-0235
+    int threadHops_ = 0;                   ///< signals QML took from another thread (ADR-0265)
     QString tabOrder_;                     ///< how the Tab key went round the window, once it did
 };
 

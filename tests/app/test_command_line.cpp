@@ -307,6 +307,7 @@ TEST_CASE("The window is driven only for what needs a hand once it has loaded",
     CHECK(drives({"--view", "tab"}));
     CHECK(drives({"--seek", "1"}));
     CHECK(drives({"--continuous"}));
+    CHECK(drives({"--lower-panel"}));
     CHECK(drives({"--every-view"}));
     CHECK(drives({"--size", "760x480"}));
     CHECK(drives({"--play"}));

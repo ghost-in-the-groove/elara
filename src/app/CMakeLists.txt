@@ -14,6 +14,7 @@ add_library(ghostnote_app_view STATIC
   src/key_map.cpp
   src/keyboard_guide.cpp
   src/layout_memories.cpp
+  src/lower_panel.cpp
   src/mix_changes.cpp
   src/page_bands.cpp
   src/recent_scores.cpp
@@ -25,7 +26,7 @@ add_library(ghostnote_app_view STATIC
   src/window_state.cpp)
 target_include_directories(ghostnote_app_view PUBLIC src)
 # Qt Network asks GitHub whether a newer Ghostnote is out (ADR-0192).
-target_link_libraries(ghostnote_app_view PUBLIC Qt6::Gui ghostnote::notation ghostnote::update PRIVATE ghostnote::io Qt6::Network)
+target_link_libraries(ghostnote_app_view PUBLIC Qt6::Gui ghostnote::notation ghostnote::update PRIVATE ghostnote::audio ghostnote::io Qt6::Network)
 ghostnote_own_source_warnings(ghostnote_app_view)
 
 # The app icon (ADR-0064), drawn from icons/ghostnote.svg (and icons/ghostnote-small.svg
@@ -124,6 +125,7 @@ qt_add_qml_module(ghostnote
     qml/PracticeControls.qml
     qml/PedalDialog.qml
     qml/ReadingOptionsDialog.qml
+    qml/LowerPanel.qml
     qml/KeysDialog.qml
     qml/AudioExportDialog.qml
     qml/KeyboardGuide.qml
@@ -151,6 +153,8 @@ qt_add_qml_module(ghostnote
     src/measuring.cpp
     src/score_page.hpp
     src/score_page.cpp
+    src/time_ruler.hpp
+    src/time_ruler.cpp
     src/start_times.hpp
     src/start_times.cpp
     src/startup.hpp

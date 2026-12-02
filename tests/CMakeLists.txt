@@ -100,7 +100,7 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
-    app/test_layout_memories.cpp app/test_page_bands.cpp
+    app/test_layout_memories.cpp app/test_lower_panel.cpp app/test_page_bands.cpp
     app/test_start_times.cpp app/test_command_line.cpp app/test_text_readings.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
@@ -346,7 +346,7 @@ if(TARGET ghostnote)
   # opens the song panel, zooms in by hand, lightens the page and shows the
   # continuous view, and quits; the next run opens the window as it was left.
   set(_window_state "${CMAKE_CURRENT_BINARY_DIR}/window-state-check.ini")
-  set(_window_state_line "760x480 at 20,40, effects closed, song panel open, zoom 125 % by hand, light page, continuous view")
+  set(_window_state_line "760x480 at 20,40, effects closed, song panel open, zoom 125 % by hand, light page, continuous view, lower panel open at 260, lanes notes dynamics pan")
   add_test(NAME app.smoke_window_state_clean
     COMMAND "${CMAKE_COMMAND}" -E rm -f "${_window_state}")
   add_test(NAME app.smoke_window_state_keep

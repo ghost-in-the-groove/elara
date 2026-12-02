@@ -39,6 +39,8 @@ constexpr std::array kDeclared{
              QT_TRANSLATE_NOOP("main", "Save the window as an image once shown, and quit."), "png"},
     Declared{"tuner", QT_TRANSLATE_NOOP("main", "Open the tuner at start.")},
     Declared{"song-pane", QT_TRANSLATE_NOOP("main", "Open the song and tracks panel at start.")},
+    Declared{"lower-panel",
+             QT_TRANSLATE_NOOP("main", "Open the lower panel, the piano roll, at start.")},
     Declared{"measure", QT_TRANSLATE_NOOP("main", "Open the caret's measure at start.")},
     Declared{"lyrics", QT_TRANSLATE_NOOP("main", "Open the lyrics of the caret's staff at start.")},
     Declared{"mix",
@@ -189,7 +191,8 @@ bool StartupOptions::checking() const {
 
 bool CommandLine::drivesWindow() const {
     return startup.checking() || startup.track || startup.view || startup.seek ||
-           startup.continuous || startup.everyView || startup.size || startup.play;
+           startup.continuous || startup.everyView || startup.size || startup.play ||
+           startup.lowerPanel;
 }
 
 QVariantMap CommandLine::windowProperties(const QString& recoveryFolder) const {
@@ -354,6 +357,7 @@ std::expected<CommandLine, QString> readCommandLine(const QCommandLineParser& pa
         options.size = size;
     }
     options.continuous = isSet("continuous");
+    options.lowerPanel = isSet("lower-panel");
     options.everyView = isSet("every-view");
     options.smokeTest = isSet("smoke-test");
     options.effects = isSet("effects");

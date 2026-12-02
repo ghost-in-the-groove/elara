@@ -72,6 +72,7 @@ struct StartupOptions {
     std::optional<notation::TrackView> view;
     std::optional<double> seek; ///< seconds to move the transport to, paused
     bool continuous = false;    ///< show the continuous view (ADR-0057)
+    bool lowerPanel = false;    ///< open the lower panel (`--lower-panel`, ADR-0265)
     /// Show the tracks shown in each view in turn, the continuous ones last,
     /// before holding (`--every-view`): what the views kept laid out cost is
     /// measured from outside (scripts/usage.py, ADR-0242).

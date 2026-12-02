@@ -182,6 +182,9 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(bool inputDotted READ inputDotted NOTIFY inputChanged)
     Q_PROPERTY(int inputTuplet READ inputTuplet NOTIFY inputChanged)
     // The caret's measure.
+    /// The caret's track, from 0; -1 without a caret (the lower panel shows it,
+    /// ADR-0265).
+    Q_PROPERTY(int caretTrack READ caretTrack NOTIFY caretChanged)
     Q_PROPERTY(int caretMeasure READ caretMeasure NOTIFY caretChanged)
     Q_PROPERTY(int caretVoice READ caretVoice NOTIFY caretChanged)
     Q_PROPERTY(int caretTimeNumerator READ caretTimeNumerator NOTIFY caretChanged)
@@ -831,6 +834,7 @@ public:
 
     /// The caret's measure, 0-based, and its signatures.
     [[nodiscard]] int caretMeasure() const { return static_cast<int>(session_.caret().measure); }
+    [[nodiscard]] int caretTrack() const;
     [[nodiscard]] int caretTimeNumerator() const;
     [[nodiscard]] int caretTimeDenominator() const;
     [[nodiscard]] int caretKeyFifths() const;

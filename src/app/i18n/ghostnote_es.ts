@@ -909,6 +909,49 @@
     </message>
 </context>
 <context>
+    <name>LowerPanel</name>
+    <message>
+        <source>Height of the lower panel</source>
+        <translation>Altura del panel inferior</translation>
+    </message>
+    <message>
+        <source>Piano roll</source>
+        <translation>Piano roll</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Alejar</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Acercar</translation>
+    </message>
+    <message>
+        <source>The whole song</source>
+        <translation>Toda la canción</translation>
+    </message>
+    <message>
+        <source>Lanes</source>
+        <translation>Carriles</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <source>Hide the %1 lane</source>
+        <translation>Ocultar el carril %1</translation>
+    </message>
+    <message>
+        <source>Height of the %1 lane</source>
+        <translation>Altura del carril %1</translation>
+    </message>
+    <message>
+        <source>No lane is shown: choose some under Lanes.</source>
+        <translation>No se muestra ningún carril: elige alguno en Carriles.</translation>
+    </message>
+</context>
+<context>
     <name>LyricsPopup</name>
     <message>
         <source>Lyrics</source>
@@ -1424,6 +1467,34 @@
     <message>
         <source>Tuner</source>
         <translation>Afinador</translation>
+    </message>
+    <message>
+        <source>Piano roll</source>
+        <translation>Piano roll</translation>
+    </message>
+    <message>
+        <source>Lower panel</source>
+        <translation>Panel inferior</translation>
+    </message>
+    <message>
+        <source>The whole song</source>
+        <translation>Toda la canción</translation>
+    </message>
+    <message>
+        <source>Notes</source>
+        <translation>Notas</translation>
+    </message>
+    <message>
+        <source>Dynamics</source>
+        <translation>Dinámicas</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volumen</translation>
+    </message>
+    <message>
+        <source>Pan</source>
+        <translation>Panorama</translation>
     </message>
     <message>
         <source>Next song</source>
@@ -4170,6 +4241,18 @@
         <translation>La letra bajo el pentagrama</translation>
     </message>
     <message>
+        <source>The piano roll under the score</source>
+        <translation>El piano roll bajo la partitura</translation>
+    </message>
+    <message>
+        <source>Zoom the piano roll in</source>
+        <translation>Acercar el piano roll</translation>
+    </message>
+    <message>
+        <source>Zoom the piano roll out</source>
+        <translation>Alejar el piano roll</translation>
+    </message>
+    <message>
         <source>Find any command by its name</source>
         <translation>Buscar cualquier comando por su nombre</translation>
     </message>
@@ -4192,6 +4275,25 @@
     <message>
         <source>Playing and the window</source>
         <translation>Reproducción y ventana</translation>
+    </message>
+</context>
+<context>
+    <name>ghostnote::app::LowerLanes</name>
+    <message>
+        <source>Notes</source>
+        <translation>Notas</translation>
+    </message>
+    <message>
+        <source>Dynamics</source>
+        <translation>Dinámicas</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volumen</translation>
+    </message>
+    <message>
+        <source>Pan</source>
+        <translation>Panorama</translation>
     </message>
 </context>
 <context>
@@ -4942,6 +5044,10 @@
     <message>
         <source>Open the tuner at start.</source>
         <translation>Abrir el afinador al iniciar.</translation>
+    </message>
+    <message>
+        <source>Open the lower panel, the piano roll, at start.</source>
+        <translation>Abrir al inicio el panel inferior, el piano roll.</translation>
     </message>
     <message>
         <source>Open the song and tracks panel at start.</source>

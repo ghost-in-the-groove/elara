@@ -137,6 +137,13 @@ constexpr std::array kWindow{
          .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "A text over the beat")},
     Line{.command = "edit.lyrics",
          .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Lyrics under the staff")},
+    Line{.command = "view.pianoRoll",
+         .what =
+             QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "The piano roll under the score")},
+    Line{.command = "panel.zoomIn",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Zoom the piano roll in")},
+    Line{.command = "panel.zoomOut",
+         .what = QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Zoom the piano roll out")},
     Line{.command = "help.findCommand",
          .what =
              QT_TRANSLATE_NOOP("ghostnote::app::KeyboardGuide", "Find any command by its name")},

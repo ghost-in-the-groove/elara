@@ -21,6 +21,9 @@ const QString kGeometry = QStringLiteral("geometry");
 const QString kMaximized = QStringLiteral("maximized");
 const QString kEffects = QStringLiteral("effects");
 const QString kSongPane = QStringLiteral("songPane");
+const QString kLowerPanel = QStringLiteral("lowerPanel");
+const QString kLowerPanelHeightKey = QStringLiteral("lowerPanelHeight");
+const QString kLowerLanes = QStringLiteral("lowerLanes");
 const QString kZoomFit = QStringLiteral("zoomFit");
 const QString kZoom = QStringLiteral("zoom");
 const QString kDarkPage = QStringLiteral("darkPage");
@@ -104,6 +107,10 @@ void WindowState::read() {
     maximized_ = settings->value(kMaximized, false).toBool();
     effects_ = settings->value(kEffects, effects_).toBool();
     songPane_ = settings->value(kSongPane, songPane_).toBool();
+    lowerPanel_ = settings->value(kLowerPanel, lowerPanel_).toBool();
+    lowerPanelHeight_ = std::clamp(settings->value(kLowerPanelHeightKey, lowerPanelHeight_).toInt(),
+                                   kLowestPanel, kHighestPanel);
+    lowerLanes_ = settings->value(kLowerLanes, lowerLanes_).toString();
     const QString fit = settings->value(kZoomFit, zoomFit_).toString();
     zoomFit_ = knownFit(fit) ? fit : QStringLiteral("page");
     zoom_ = settings->value(kZoom, zoom_).toDouble();
@@ -131,6 +138,9 @@ void WindowState::save() const {
     settings->setValue(kMaximized, maximized_);
     settings->setValue(kEffects, effects_);
     settings->setValue(kSongPane, songPane_);
+    settings->setValue(kLowerPanel, lowerPanel_);
+    settings->setValue(kLowerPanelHeightKey, lowerPanelHeight_);
+    settings->setValue(kLowerLanes, lowerLanes_);
     settings->setValue(kZoomFit, zoomFit_);
     settings->setValue(kZoom, zoom_);
     settings->setValue(kDarkPage, darkPage_);
