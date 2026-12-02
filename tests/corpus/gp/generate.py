@@ -627,6 +627,35 @@ def double_coda() -> str:
         tempos=[(0, 0, "120 2", False)], tracks=[guitar], master_bars=master_bars)
 
 
+# ---- slurs.gp ---------------------------------------------------------------------
+
+def slurs() -> str:
+    """Slurs as Guitar Pro 7-8 write them, a beat's <Legato>: origin on the
+    beats a slur leaves, destination on those it reaches. Bar 1: a slur over
+    three quarters, then one not slurred. Bar 2: two halves slurred."""
+    flute = Track("Flute", set_type="flute", set_name="Flute", program=73,
+                  staves=[{}])
+
+    def legato(origin: bool, destination: bool) -> str:
+        return (f'<Legato origin="{str(origin).lower()}" '
+                f'destination="{str(destination).lower()}" />')
+
+    def note(midi: int) -> Note:
+        return Note(midi=midi)
+
+    bar1 = [[Beat("Quarter", [note(72)], elements=[legato(True, False)]),
+             Beat("Quarter", [note(74)], elements=[legato(True, True)]),
+             Beat("Quarter", [note(76)], elements=[legato(False, True)]),
+             Beat("Quarter", [note(77)])]]
+    bar2 = [[Beat("Half", [note(79)], elements=[legato(True, False)]),
+             Beat("Half", [note(77)], elements=[legato(False, True)])]]
+    return score(
+        info={"Title": "Corpus Slurs", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "80 2", False)], tracks=[flute],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
 # ---- simile.gp --------------------------------------------------------------------
 
 def simile() -> str:
@@ -858,6 +887,7 @@ FILES = {
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
+    "slurs.gp": lambda: gp_file(slurs()),
     "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,

@@ -684,7 +684,7 @@ std::optional<Finger> fingerOf(std::string_view text) {
 /// one over its properties rather than a search for each.
 struct BeatFields {
     pugi::xml_node graceNotes, rhythm, dynamic, notes, tremolo, pickStroke, brush, arpeggio,
-        hairpin, chord, freeText, lyrics, ottava, whammy, barVibrato;
+        hairpin, chord, freeText, lyrics, ottava, legato, whammy, barVibrato;
     CurveNumbers whammyBarNumbers; // Guitar Pro 6's, behind a WhammyBar property
     bool fading = false, wah = false, whammyBar = false, slapped = false, popped = false;
 
@@ -715,6 +715,8 @@ struct BeatFields {
                 lyrics = child;
             } else if (name == "Ottavia") {
                 ottava = child;
+            } else if (name == "Legato") {
+                legato = child;
             } else if (name == "Whammy") {
                 whammy = child;
             } else {
@@ -1110,6 +1112,10 @@ private:
         } else if (fields.whammyBar) {
             effects.whammyBar = fields.whammyBarNumbers.curve();
         }
+        // <Legato origin="true" destination="false"/>: a slur starts or goes
+        // on from the beat (origin) or ends on it (destination). The model
+        // slurs a beat to the next one (ADR-0086).
+        effects.slur = fields.legato.attribute("origin").as_bool(false);
         if (fields.slapped) {
             effects.bassTechnique = core::BassTechnique::Slap;
         } else if (fields.popped) {
