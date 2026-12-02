@@ -108,6 +108,7 @@ private:
     void queueSteps();
     void queueMeasurePopup();
     void queueTuningFields();
+    void queueReadingOptions();
     void queueLyricsPopup();
     void queueEffectsPalette();
     void queueMadeOnFirstUse();

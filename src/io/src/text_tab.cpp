@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +21,7 @@
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string>
@@ -564,7 +566,10 @@ struct TrackData {
 
 class Reader {
 public:
-    explicit Reader(std::string_view text) { splitLines(text); }
+    Reader(std::string_view text, const TextTabOptions& options)
+        : options_(options), time_(options.time), timeWritten_(options.time.has_value()) {
+        splitLines(text);
+    }
 
     std::expected<ImportResult, FormatError> read();
 
@@ -582,6 +587,7 @@ private:
               std::span<const NoteBeat> beats, std::size_t measure);
     char at(std::size_t string, std::size_t column) const;
 
+    const TextTabOptions& options_;
     std::vector<std::string_view> lines_;
     // The block being read: its lines, and their music from column origin_.
     std::vector<StringLine> strings_;
@@ -623,8 +629,10 @@ void Reader::readProse(std::string_view line) {
         return;
     }
     if (const auto time = timeSignatureOf(line)) {
-        time_ = time;
-        timeWritten_ = true;
+        if (!options_.time) {
+            time_ = time;
+            timeWritten_ = true;
+        }
         return;
     }
     if (readCredit(line, info_)) {
@@ -657,16 +665,28 @@ char Reader::at(std::size_t string, std::size_t column) const {
 // one does; any other new track starts at the first measure, said.
 TrackData& Reader::trackFor(const std::vector<StringLine>& strings, std::size_t first, Run& run) {
     std::optional<core::Tuning> tuning;
-    std::vector<Letter> letters;
-    for (const StringLine& line : strings) {
-        if (line.label) {
-            letters.push_back(*line.label);
+    bool flats = false;
+    // A tuning the options give for as many strings wins over the letters.
+    const auto given = std::ranges::find_if(options_.tunings, [&](const core::Tuning& t) {
+        return std::cmp_equal(t.stringCount(), strings.size());
+    });
+    if (given != options_.tunings.end()) {
+        tuning = *given;
+        for (int s = 1; s <= given->stringCount(); ++s) {
+            flats = flats || given->openString(s).alter() < 0;
         }
-    }
-    std::ranges::reverse(letters);
-    bool flats = std::ranges::any_of(letters, [](const Letter& l) { return l.alter < 0; });
-    if (letters.size() == strings.size()) {
-        tuning = tuningFromLetters(letters);
+    } else {
+        std::vector<Letter> letters;
+        for (const StringLine& line : strings) {
+            if (line.label) {
+                letters.push_back(*line.label);
+            }
+        }
+        std::ranges::reverse(letters);
+        flats = std::ranges::any_of(letters, [](const Letter& l) { return l.alter < 0; });
+        if (letters.size() == strings.size()) {
+            tuning = tuningFromLetters(letters);
+        }
     }
     bool assumed = false;
     if (!tuning && writtenTuning_ && writtenTuning_->size() == strings.size()) {
@@ -1183,6 +1203,59 @@ Placement placeBySpacing(const std::vector<std::size_t>& columns, std::size_t fr
     return placement;
 }
 
+// The rhythm a measure's columns give when a beat takes `beatColumns` of them
+// (ADR-0256): each column is that part of a beat. Some of the dashes before
+// the first note may be padding (tabs put one or two after a bar line): as
+// many as put the notes on the coarsest grid, and among those as leave the
+// beats ending nearest the next bar line, the fewest on a tie. Notes inside a
+// beat of three or six columns are triplets. std::nullopt when no padding
+// keeps every note inside the measure's beats, or no value can be written on
+// the grid.
+std::optional<Placement> placeByColumns(const std::vector<std::size_t>& columns, std::size_t from,
+                                        std::size_t to, const core::TimeSignature& time,
+                                        int beatColumns) {
+    const core::Fraction column(1, std::int64_t{time.denominator()} * beatColumns);
+    const std::int64_t count = (time.measureLength() / column).numerator();
+    const auto width = static_cast<std::int64_t>(to - from);
+    const auto lead = static_cast<std::int64_t>(columns.front() - from);
+    const auto last = static_cast<std::int64_t>(columns.back() - from);
+    std::optional<std::int64_t> padding;
+    std::int64_t step = 0;
+    for (std::int64_t p = std::max<std::int64_t>(0, last - count + 1); p <= lead; ++p) {
+        std::int64_t grid = count;
+        for (const std::size_t at : columns) {
+            grid = std::gcd(grid, static_cast<std::int64_t>(at - from) - p);
+        }
+        const auto miss = [&](std::int64_t q) {
+            return std::abs(width - q - count);
+        };
+        if (!padding || grid > step || (grid == step && miss(p) < miss(*padding))) {
+            padding = p;
+            step = grid;
+        }
+    }
+    if (!padding) {
+        return std::nullopt;
+    }
+    // The notes on the coarsest grid they lie on: plain values, or triplets.
+    std::vector<std::int64_t> slots;
+    slots.reserve(columns.size());
+    for (const std::size_t at : columns) {
+        slots.push_back((static_cast<std::int64_t>(at - from) - *padding) / step);
+    }
+    Placement placement{
+        .grid = column * core::Fraction(step), .slots = std::move(slots), .count = count / step};
+    const auto d = static_cast<std::uint64_t>(placement.grid.denominator());
+    if (std::has_single_bit(d)) {
+        return d <= 64 ? std::optional(std::move(placement)) : std::nullopt;
+    }
+    placement.triplets = true;
+    const bool written = d % 3 == 0 && std::has_single_bit(d / 3) && d <= 96;
+    return written && placement.count % 3 == 0 && fitsTriplets(placement)
+               ? std::optional(std::move(placement))
+               : std::nullopt;
+}
+
 // A letter of a word: ASCII letters, and any byte of a UTF-8 sequence.
 bool wordLetter(char c) noexcept {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
@@ -1604,8 +1677,16 @@ void Reader::readBlock(std::size_t first, std::size_t count, const Annotations& 
             for (const Cluster& cluster : clusters) {
                 onsets.push_back(cluster.column);
             }
-            const Placement placement = placeBySpacing(onsets, segment.from, segment.to, length);
-            if (letters.empty()) {
+            std::optional<Placement> placed;
+            if (options_.beatColumns > 0) {
+                placed =
+                    placeByColumns(onsets, segment.from, segment.to, time, options_.beatColumns);
+            }
+            const bool guessed = !placed;
+            const Placement placement =
+                placed ? std::move(*placed)
+                       : placeBySpacing(onsets, segment.from, segment.to, length);
+            if (letters.empty() && guessed) {
                 warnings_.add(who, "rhythm guessed from the spacing", m);
             }
             if (placement.slots.front() > 0) {
@@ -1965,21 +2046,29 @@ std::expected<ImportResult, FormatError> Reader::read() {
 
 } // namespace
 
-std::expected<ImportResult, FormatError> importTextTab(std::string_view text) {
+std::expected<ImportResult, FormatError> importTextTab(std::string_view text,
+                                                       const TextTabOptions& options) {
     if (text.size() > kMaxTextBytes) {
         return std::unexpected(FormatError{"text tablature: the text is over 64 MB"});
     }
+    if (options.beatColumns != 0 &&
+        std::ranges::find(TextTabOptions::kBeatColumns, options.beatColumns) ==
+            TextTabOptions::kBeatColumns.end()) {
+        return std::unexpected(
+            FormatError{"text tablature: a beat takes 1, 2, 3, 4, 6, 8, 12 or 16 columns"});
+    }
     try {
-        return Reader(text).read();
+        return Reader(text, options).read();
     } catch (const std::exception& error) {
         return std::unexpected(FormatError{std::format("text tablature: {}", error.what())});
     }
 }
 
-std::expected<ImportResult, FormatError> importTextTabFile(const std::filesystem::path& path) {
-    return detail::readFile(path).and_then([](const std::vector<std::uint8_t>& bytes) {
+std::expected<ImportResult, FormatError> importTextTabFile(const std::filesystem::path& path,
+                                                           const TextTabOptions& options) {
+    return detail::readFile(path).and_then([&options](const std::vector<std::uint8_t>& bytes) {
         return importTextTab(
-            std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
+            std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()), options);
     });
 }
 

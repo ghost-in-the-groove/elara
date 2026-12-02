@@ -194,6 +194,27 @@ name = 'import_text_tab_text'
 run = 'import {corpus}/text/rhythm-line.txt'
 stdout = 'imported [^\n]*rhythm-line\.txt \(text tablature\).*warning: Electric Guitar: rhythm guessed from the spacing \(measure 3\)'
 
+# Reading options (ADR-0256): the tuning, the meter and a beat's columns told
+# instead of guessed.
+[[case]]
+name = 'import_text_tab_reading_options'
+run = '--json import {corpus}/text/riff.txt --tuning guitar-drop-d --time 4/4 --beat-columns 4'
+json_has = [
+  '{"tuning":"D2 A2 D3 G3 B3 E4"}',
+  '{"warnings":["Electric Guitar: repeat with no start written: repeated from the first measure of its staff (measure 2)"]}',
+]
+
+[[case]]
+name = 'import_reading_options_only_for_text_tab'
+run = 'import {corpus}/musicxml/melody.musicxml --time 3/4'
+exit = 2
+stderr = 'hint: they tell how to read text tablature'
+
+[[case]]
+name = 'import_rejects_beat_columns_without_values'
+run = 'import {corpus}/text/riff.txt --beat-columns 5'
+exit = 2
+
 [[case]]
 name = 'import_text_tab_without_staff'
 run = 'import {out}/no-staff.txt'
