@@ -909,10 +909,12 @@ limits.
             song (LAYOUT-2, DESIGN-1): 128 MiB besides the six views, the
             one shown last always kept; the six views of every track held
             idle in 360 MiB of working set instead of 546 (ADR-0242)
-      - [ ] A view's geometry held once: the pages an edit left alone handed
+      - [x] A view's geometry held once: the pages an edit left alone handed
             back as they are, so they are told apart by address (LAYOUT-1,
             LAYOUT-4); the continuous view's relayout recorded, then stacked
-            straight into strips if it shows (LAYOUT-3)
+            straight into strips if it shows (LAYOUT-3: every track in strips
+            laid out again after a one-note edit in 3.7 to 3.9 ms instead of
+            30.7 to 31.5, its view keeping 46.6 MB instead of 102.5; ADR-0245)
         - [x] Before the strips change, one entry to lay out a view on pages
               or strips, shared by the app, the PDF export and `ghostnote-cli`, so
               LAYOUT-3 changes one place (`docs/architecture-review.md`,

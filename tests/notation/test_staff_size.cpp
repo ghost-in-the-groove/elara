@@ -7,6 +7,7 @@
 #include <ghostnote/notation/staff_layout.hpp>
 #include <ghostnote/notation/staff_size.hpp>
 
+#include "restacked.hpp"
 #include "shared_pages.hpp"
 #include <catch2/catch_test_macros.hpp>
 
@@ -32,7 +33,6 @@ using ghostnote::core::Staff;
 using ghostnote::core::TimeSignature;
 using ghostnote::core::Track;
 using ghostnote::core::Tuning;
-using ghostnote::notation::cutIntoStrips;
 using ghostnote::notation::EngravingFont;
 using ghostnote::notation::FittedPages;
 using ghostnote::notation::fittedStaffSpace;
@@ -58,6 +58,8 @@ using ghostnote::notation::ViewOptions;
 using ghostnote::notation::ViewPages;
 using ghostnote::notation::WidthOverflow;
 using ghostnote::notation::widthOverflow;
+using ghostnote::notation::test::restacked;
+using ghostnote::notation::test::snappedTo;
 using ghostnote::notation::test::values;
 
 namespace {
@@ -362,7 +364,7 @@ TEST_CASE("A view on pages: the paper and options of the settings, the staff spa
     CHECK(asked.pages == layoutPages(song, staves, bravura(), pageOptions(settings)));
 }
 
-TEST_CASE("A view in strips: one endless page cut as high as a page at its staff space",
+TEST_CASE("A view in strips: stacked straight, as high as a page at its staff space",
           "[notation]") {
     const Song song = guitars(12, 24);
     const auto staves = both(song);
@@ -375,15 +377,20 @@ TEST_CASE("A view in strips: one endless page cut as high as a page at its staff
     const FittedPages strips =
         layoutView(song, staves, bravura(), settings, {.flow = Flow::Strips});
     CHECK(strips.staffSpace == page.staffSpace);
-    CHECK(strips.options == page.options);
-    const double height = pageOptions(kA4, page.staffSpace, settings.margin).height;
-    CHECK(strips.pages == cutIntoStrips(page.pages.front(), height));
+    PageLayoutOptions cut = page.options;
+    cut.stripHeight = pageOptions(kA4, page.staffSpace, settings.margin).height;
+    CHECK(strips.options == cut);
+    CHECK(strips.pages == layoutPages(song, staves, bravura(), cut));
     CHECK(strips.pages.size() > 1);
+    // The endless page, to the rounding of the sums.
+    CHECK(snappedTo(restacked(strips.pages), page.pages.front()) == page.pages.front());
 
     // As high as asked.
     const FittedPages low =
         layoutView(song, staves, bravura(), settings, {.flow = Flow::Strips, .stripHeight = 40.0});
-    CHECK(low.pages == cutIntoStrips(page.pages.front(), 40.0));
+    cut.stripHeight = 40.0;
+    CHECK(low.options == cut);
+    CHECK(low.pages == layoutPages(song, staves, bravura(), cut));
 }
 
 TEST_CASE("A view as a scroll: one endless page, as wide as asked", "[notation]") {
@@ -443,11 +450,11 @@ TEST_CASE("View layout: a layout is the view's, on pages and in strips, also aft
         CHECK(first.staffSpace == whole.staffSpace);
         CHECK(first.options == whole.options);
 
-        // The song laid out last, again: the very pages it gave (ADR-0244);
-        // strips are cut again from the one endless page.
+        // The song laid out last, again: the very pages or strips it gave
+        // (ADR-0244, ADR-0245).
         const ViewPages same = view.layout(song, staves, bravura(), settings, options);
         CHECK(values(same.pages) == whole.pages);
-        CHECK((same.pages == first.pages) == (flow == Flow::Pages));
+        CHECK(same.pages == first.pages);
 
         // Another fret in one measure: only what it changed laid out again.
         auto edited = std::make_shared<Song>(*song);

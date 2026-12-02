@@ -22,7 +22,11 @@ struct PageLayoutOptions {
     std::size_t measureCount = kAllMeasures; ///< clipped to the end of the song
     double width = 120.0;                    ///< of the page: A4 with staff spaces 1.75 mm apart
     double height = 169.7;                   ///< of the page; 0 gives one page as long as the music
-    double margin = 8.6;                     ///< on every side of the page
+    /// With `height` 0, the music in strips at most this high, cut halfway
+    /// between systems (unless a system is higher), instead of one page; each
+    /// strip holds its systems moved down from its own top (ADR-0245).
+    double stripHeight = 0.0;
+    double margin = 8.6; ///< on every side of the page
     /// Measures in every system; 0 picks the breaks that space the systems most
     /// evenly.
     std::size_t measuresPerSystem = 0;
@@ -101,8 +105,18 @@ lockedBreaks(std::span<const std::shared_ptr<const DisplayList>> pages, std::siz
 /// starts with as many systems as fit; a system taller than a page gets a page
 /// of its own.
 ///
+/// With a `height` of 0 and a `stripHeight`, the systems are stacked as on one
+/// endless page and come in strips, which is how a view shows the music as one
+/// continuous scroll without one texture as long as the song (ADR-0057,
+/// ADR-0245). A strip holds whole systems, cut halfway between the ink of one
+/// system and the next, as many as fit in `stripHeight`; a system higher than
+/// that gets a strip of its own. Each strip has its origin at its own top,
+/// the width of the page and `bottom` at its height: stacked without gaps, the
+/// strips are the endless page, to the rounding of the sums. The title is on
+/// the first strip, the copyright on the last; strips have no numbers.
+///
 /// Throws like layoutSystem(), and std::invalid_argument when the margins leave
-/// no room.
+/// no room or strips are asked of pages, or with a negative height.
 [[nodiscard]] std::vector<DisplayList> layoutPages(const core::Song& song,
                                                    std::span<const StaffSelection> staves,
                                                    const EngravingFont& font,
@@ -172,18 +186,5 @@ private:
     std::unique_ptr<State> state_;
     Reuse reuse_;
 };
-
-/// Cuts a page into strips at most `height` tall between its systems (ADR-0057):
-/// how a view shows the music as one continuous scroll without one texture as
-/// long as the song. Each strip holds whole systems, cut halfway between the
-/// ink of one system and the next, and as many as fit; a system taller than
-/// `height` gets a strip of its own. Every item goes to the strip that holds
-/// its anchor (a glyph's or text's origin, the middle of a line, beam or curve)
-/// and keeps its place: stacked without gaps, the strips are the page. Each
-/// strip has the page's width, its origin at its own top and `bottom` at its
-/// height.
-///
-/// Throws std::invalid_argument unless `height` is positive.
-[[nodiscard]] std::vector<DisplayList> cutIntoStrips(const DisplayList& page, double height);
 
 } // namespace ghostnote::notation

@@ -212,10 +212,10 @@ leave two systems a page, as the app does for every track at once (ADR-0171),
 or when a measure would be wider than the page (ADR-0176), and reports it as
 `"staffSpace"`;
 `--layout scroll` stacks the systems on one page as long as the music,
-`--width` staff spaces wide (ADR-0014); `--layout strips` cuts that page into
-strips of whole systems no higher than `--strip-height` staff spaces (the
-paper's height by default), one display list and, with `--svg`, one file each
-(ADR-0057). `--measures-per-system` fixes how many
+`--width` staff spaces wide (ADR-0014); `--layout strips` stacks the systems
+straight into strips of whole systems no higher than `--strip-height` staff
+spaces (the paper's height by default), that stacked are that page, one
+display list and, with `--svg`, one file each (ADR-0057, ADR-0245). `--measures-per-system` fixes how many
 measures each system holds. `--json` prints `{"file", "track", "staff",
 "first", "count", "svg", "pdf", "view", "layout", ...}` (`"tracks"` instead of
 `"track"` and `"staff"` with `--tracks`) followed, for a line, by the display

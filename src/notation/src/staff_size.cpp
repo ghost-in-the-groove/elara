@@ -132,16 +132,16 @@ PageLayoutOptions optionsAt(const PaperFit& fit, double staffSpace, const PageLa
     return options;
 }
 
-// Lays out with `layOut` at `start` mm and, when fitting and a measure runs
-// past the margin, once more at the narrowed staff space; sets `narrowedBy` to
-// that measure.
-template <class Result, class LayOut>
-Result fitPages(const LayOut& layOut, const PaperFit& fit, const PageLayoutOptions& rest,
+// Lays out with `layOut` at `start` mm, with the options `optionsFor` gives
+// that staff space, and, when fitting and a measure runs past the margin, once
+// more at the narrowed staff space; sets `narrowedBy` to that measure.
+template <class Result, class LayOut, class OptionsFor>
+Result fitPages(const LayOut& layOut, const OptionsFor& optionsFor, const PaperFit& fit,
                 double start, std::size_t& narrowedBy) {
     Result result;
     result.staffSpace = start;
     for (int pass = 0;; ++pass) {
-        result.options = optionsAt(fit, result.staffSpace, rest);
+        result.options = optionsFor(result.staffSpace);
         result.pages = layOut(result.options);
         if (!fit.fit || pass > 0) {
             return result;
@@ -204,32 +204,17 @@ std::pair<PaperFit, PageLayoutOptions> viewPaper(const core::LayoutSettings& set
     return {fit, rest};
 }
 
-// How high the strips of `view` are: a page at `staffSpace`, or as asked.
-double stripHeight(const PaperFit& fit, double staffSpace, const ViewOptions& view) {
-    return view.stripHeight > 0.0 ? view.stripHeight
+// The options `view` lays out with at `staffSpace`: strips as high as a page
+// at that staff space, or as asked (ADR-0245).
+PageLayoutOptions viewOptionsAt(const PaperFit& fit, double staffSpace,
+                                const PageLayoutOptions& rest, const ViewOptions& view) {
+    PageLayoutOptions options = optionsAt(fit, staffSpace, rest);
+    if (view.flow == Flow::Strips) {
+        options.stripHeight = view.stripHeight > 0.0
+                                  ? view.stripHeight
                                   : pageOptions(fit.paper, staffSpace, fit.margin).height;
-}
-
-// `laidOut` as `view` flows: for strips, its one endless page cut into strips.
-FittedPages flowed(FittedPages laidOut, const PaperFit& fit, const ViewOptions& view) {
-    if (view.flow == Flow::Strips) {
-        laidOut.pages =
-            cutIntoStrips(laidOut.pages.front(), stripHeight(fit, laidOut.staffSpace, view));
     }
-    return laidOut;
-}
-
-ViewPages flowed(ViewPages laidOut, const PaperFit& fit, const ViewOptions& view) {
-    if (view.flow == Flow::Strips) {
-        std::vector<DisplayList> strips =
-            cutIntoStrips(*laidOut.pages.front(), stripHeight(fit, laidOut.staffSpace, view));
-        laidOut.pages.clear();
-        laidOut.pages.reserve(strips.size());
-        for (DisplayList& strip : strips) {
-            laidOut.pages.push_back(std::make_shared<const DisplayList>(std::move(strip)));
-        }
-    }
-    return laidOut;
+    return options;
 }
 
 } // namespace
@@ -247,14 +232,19 @@ FittedPages layoutFitted(const core::Song& song, std::span<const StaffSelection>
     std::size_t narrowedBy = 0;
     return fitPages<FittedPages>(
         [&](const PageLayoutOptions& options) { return layoutPages(song, staves, font, options); },
-        fit, rest, staffSpaceOf(song, staves, fit), narrowedBy);
+        [&](double staffSpace) { return optionsAt(fit, staffSpace, rest); }, fit,
+        staffSpaceOf(song, staves, fit), narrowedBy);
 }
 
 FittedPages layoutView(const core::Song& song, std::span<const StaffSelection> staves,
                        const EngravingFont& font, const core::LayoutSettings& settings,
                        const ViewOptions& view) {
     const auto [fit, rest] = viewPaper(settings, view);
-    return flowed(layoutFitted(song, staves, font, fit, rest), fit, view);
+    std::size_t narrowedBy = 0;
+    return fitPages<FittedPages>(
+        [&](const PageLayoutOptions& options) { return layoutPages(song, staves, font, options); },
+        [&](double staffSpace) { return viewOptionsAt(fit, staffSpace, rest, view); }, fit,
+        staffSpaceOf(song, staves, fit), narrowedBy);
 }
 
 ViewPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
@@ -274,12 +264,13 @@ ViewPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
         [&](const PageLayoutOptions& options) {
             return cache_.layout(song, staves, font, options);
         },
-        fit, rest, start, narrowedBy_);
+        [&](double staffSpace) { return viewOptionsAt(fit, staffSpace, rest, view); }, fit, start,
+        narrowedBy_);
     narrowed_ = result.staffSpace < byStaves ? result.staffSpace : 0.0;
     staves_.assign(staves.begin(), staves.end());
     fit_ = fit;
     song_ = std::move(song);
-    return flowed(std::move(result), fit, view);
+    return result;
 }
 
 } // namespace ghostnote::notation
