@@ -529,6 +529,9 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
       bank: events, buffers and new sounds off the interface thread (ADR-0112)
   - [x] The first Play and a device's new sample rate too: playback starts once
         the song's sounds are made, a second with MuseScore General (ADR-0148)
+- [x] A track with nothing to play gets no sound until its first note: no
+      SoundFont preset or SFZ instrument made for it, live or offline, and the
+      mixer still reaching each track by its place in the song
 - [x] Layout adjustments: the automatic layout first, then what a writer may
       change where it is not enough, stored on what it adjusts
   - [x] Layout issues: overlapping noteheads, accidentals, fret numbers,
