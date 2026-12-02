@@ -6,14 +6,17 @@
 #include <ghostnote/core/song.hpp>
 
 #include "edit_steps.hpp"
+#include "names.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <format>
 #include <initializer_list>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -62,6 +65,23 @@ Failure failureOf(Run& run, std::string_view step) {
         return Failure::Rejected;
     }
     return Failure::None;
+}
+
+/// The error a malformed step throws; none for a step that runs or that the
+/// song rejects.
+std::optional<StepSyntaxError> syntaxErrorOf(Run& run, std::string_view step) {
+    try {
+        runStep(run.doc, step, run.state);
+    } catch (const StepSyntaxError& error) {
+        return error;
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+bool holds(const std::vector<std::string>& names, std::string_view name) {
+    return std::ranges::find(names, name) != names.end();
 }
 
 } // namespace
@@ -138,6 +158,69 @@ TEST_CASE("Edit steps: malformed steps and steps the song rejects fail apart", "
     Run empty;
     CHECK(failureOf(empty, "undo") == Failure::Rejected);
     CHECK(failureOf(empty, "fret 3") == Failure::Rejected);
+}
+
+TEST_CASE("Edit steps: a malformed step says how it is written and the words allowed",
+          "[cli][edit]") {
+    // ADR-0230: the step's forms, then what else puts it right; the words
+    // allowed where it has another.
+    Run run = runSteps({"add-track electric-guitar", "append-measures 1", "caret 0 0 0"});
+
+    const auto missing = syntaxErrorOf(run, "note 0 0 6 3");
+    REQUIRE(missing);
+    CHECK(std::string_view(missing->what()) == "note: missing argument 5");
+    CHECK(missing->hint() == "note <track> <m> <string> <fret> <duration>");
+    CHECK(missing->valid().empty());
+
+    const auto sign = syntaxErrorOf(run, "sign 0");
+    REQUIRE(sign);
+    CHECK(sign->hint().starts_with("sign <m> <segno|"));
+    CHECK(sign->hint().ends_with(">... or sign <m> none"));
+
+    const auto strum = syntaxErrorOf(run, "strum sideways");
+    REQUIRE(strum);
+    CHECK(strum->hint() == "strum <down|up|none>");
+    CHECK(strum->valid() == std::vector<std::string>{"none", "down", "up"});
+
+    const auto clef = syntaxErrorOf(run, "clef soprano");
+    REQUIRE(clef);
+    CHECK(holds(clef->valid(), "treble-8vb"));
+    CHECK_FALSE(holds(clef->valid(), "percussion")); // drums keep their clef
+
+    const auto tuning = syntaxErrorOf(run, "tuning 0 lute");
+    REQUIRE(tuning);
+    CHECK(tuning->hint().starts_with("tuning <track> [<preset>|<notes>|none]"));
+    CHECK(tuning->hint().ends_with("; a preset, or the open strings from the lowest, such as "
+                                   "D2 A2 D3 G3 B3 E4"));
+    CHECK(holds(tuning->valid(), "guitar-drop-d"));
+
+    const auto preset = syntaxErrorOf(run, "add-track guitar");
+    REQUIRE(preset);
+    CHECK(preset->valid() == ghostnote::cli::instrumentPresetIds());
+
+    const auto key = syntaxErrorOf(run, "key 0 H major");
+    REQUIRE(key);
+    CHECK(key->valid() == ghostnote::cli::keyNames());
+
+    const auto duration = syntaxErrorOf(run, "duration 3");
+    REQUIRE(duration);
+    CHECK(duration->hint().starts_with("duration <d>; a duration is 1, 2, 4, 8"));
+
+    // An unknown verb: the nearest verbs, and where every step is listed.
+    const auto unknown = syntaxErrorOf(run, "fret-number 3");
+    REQUIRE(unknown);
+    CHECK(unknown->hint() == "ghostnote-cli edit --help lists the steps");
+    CHECK(holds(unknown->valid(), "fret"));
+    CHECK(syntaxErrorOf(run, "explode")->valid().empty());
+
+    // Every verb the help lists, and only those.
+    for (const std::string_view verb : ghostnote::cli::stepVerbs()) {
+        CAPTURE(verb);
+        CHECK(std::ranges::count_if(stepForms(), [verb](std::string_view form) {
+                  return form.starts_with(verb) &&
+                         (form.size() == verb.size() || form[verb.size()] == ' ');
+              }) >= 1);
+    }
 }
 
 // ---- The session the steps share with the app (ADR-0127) -----------------------

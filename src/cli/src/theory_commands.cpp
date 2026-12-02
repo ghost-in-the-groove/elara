@@ -110,7 +110,7 @@ struct FretOptions {
 int runFret(bool json, const FretOptions& options) {
     const auto tuning = tuningFromOption(options.tuning);
     if (!tuning) {
-        return usageError(std::format("unknown tuning: {}", options.tuning));
+        return usageError(unknownTuning(options.tuning));
     }
     if (options.string < 1 || options.string > tuning->stringCount()) {
         return usageError(std::format("string {} does not exist on a {}-string tuning",
@@ -150,7 +150,7 @@ struct PositionsOptions {
 int runPositions(bool json, const PositionsOptions& options) {
     const auto tuning = tuningFromOption(options.tuning);
     if (!tuning) {
-        return usageError(std::format("unknown tuning: {}", options.tuning));
+        return usageError(unknownTuning(options.tuning));
     }
     const auto pitch = Pitch::parse(options.pitch);
     if (!pitch) {
@@ -212,8 +212,7 @@ std::string stepWithAlter(core::Step step, int alter) {
 int runKey(bool json, const std::string& name) {
     const auto key = KeySignature::parse(name);
     if (!key) {
-        return usageError(
-            std::format("not a key (expected e.g. \"D major\", \"Bb minor\"): {}", name));
+        return usageError(unknownKey(name));
     }
     std::vector<std::string> accidentals;
     for (const auto step : key->alteredSteps()) {
@@ -255,7 +254,7 @@ int runSpell(bool json, const SpellOptions& options) {
     }
     const auto key = KeySignature::parse(options.key);
     if (!key) {
-        return usageError(std::format("not a key: {}", options.key));
+        return usageError(unknownKey(options.key));
     }
     const auto pitch = key->spell(*midi);
     if (json) {
@@ -311,7 +310,10 @@ int runMeter(bool json, const MeterOptions& options) {
     }
     const auto beatUnit = beatUnitFromName(options.beatUnit);
     if (!beatUnit) {
-        return usageError(std::format("unknown beat unit: {}", options.beatUnit));
+        return usageError(Failure{.message = std::format("unknown beat unit: {}", options.beatUnit),
+                                  .valid = {"whole", "half", "quarter", "eighth", "sixteenth",
+                                            "dotted-whole", "dotted-half", "dotted-quarter",
+                                            "dotted-eighth", "dotted-sixteenth"}});
     }
     const core::Tempo tempo(options.bpm, *beatUnit);
     const double seconds = tempo.secondsFor(time->measureLength());
