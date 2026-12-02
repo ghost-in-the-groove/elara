@@ -1800,13 +1800,12 @@ void Startup::queueTuningFields() {
 void Startup::queueMadeOnFirstUse() {
     steps_.emplace_back([this] {
         static constexpr std::array kMadeOnFirstUse{
-            "songPane",          "pedalDialog",         "recoveryDialog", "layoutSettingsDialog",
-            "keysDialog",        "keyboardGuide",       "updatesDialog",  "measurePopup",
-            "symbolCard",        "chordPopup",          "textPopup",      "gripCard",
-            "mixPopup",          "lyricsPopup",         "detailsDialog",  "measureIssuesDialog",
-            "saveLoopDialog",    "layoutIssuesDialog",  "unsavedDialog",  "aboutDialog",
-            "clearLayoutDialog", "readingOptionsDialog",
-            "audioExportDialog"};
+            "songPane",          "pedalDialog",          "recoveryDialog",   "layoutSettingsDialog",
+            "keysDialog",        "keyboardGuide",        "updatesDialog",    "measurePopup",
+            "symbolCard",        "chordPopup",           "textPopup",        "gripCard",
+            "mixPopup",          "lyricsPopup",          "detailsDialog",    "measureIssuesDialog",
+            "saveLoopDialog",    "layoutIssuesDialog",   "unsavedDialog",    "aboutDialog",
+            "clearLayoutDialog", "readingOptionsDialog", "audioExportDialog"};
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {
