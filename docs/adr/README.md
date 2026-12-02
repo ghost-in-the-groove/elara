@@ -184,6 +184,8 @@ one that replaces them.
 | [0213](0213-ghostnote-cli-cases-as-data.md) | The ghostnote-cli cases are data | Accepted |
 | [0218](0218-the-edit-steps-declared-in-one-table.md) | The edit steps declared in one table | Accepted |
 | [0222](0222-a-quiet-track-runs-no-sound.md) | A track kept quiet by mute or solo runs no sound | Accepted |
+| [0226](0226-the-app-is-called-ghostnote.md) | The app is called Ghostnote | Accepted |
+| [0227](0227-the-logo-with-engraved-parentheses.md) | The logo with engraved parentheses | Accepted |
 
 ## Template
 

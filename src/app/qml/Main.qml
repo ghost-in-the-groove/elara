@@ -970,6 +970,21 @@ ApplicationWindow {
                 text: qsTr("Music font: Bravura (SIL OFL). Text font: Arimo (SIL OFL).")
                 color: Theme.inkSoft
             }
+            // The publisher's ghost beside the copyright (ADR-0227).
+            RowLayout {
+                Layout.topMargin: 6
+                spacing: 8
+
+                PublisherLogo {
+                    Layout.preferredHeight: 22
+                    Layout.preferredWidth: 22 * aspect
+                    color: Theme.ink
+                }
+                Label {
+                    text: "© 2026 Ghost in the Groove"
+                    color: Theme.inkSoft
+                }
+            }
         }
     }
 
