@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -49,6 +50,7 @@ using core::ChordSymbol;
 using core::Clef;
 using core::Duration;
 using core::Dynamic;
+using core::Fermata;
 using core::Finger;
 using core::Fraction;
 using core::HarmonicKind;
@@ -678,6 +680,31 @@ std::optional<Finger> fingerOf(std::string_view text) {
     return found->second;
 }
 
+/// Whether two names have the same letters, in whatever case.
+bool sameLetters(std::string_view text, std::string_view name) noexcept {
+    return std::ranges::equal(text, name, [](unsigned char a, unsigned char b) {
+        return std::tolower(a) == std::tolower(b);
+    });
+}
+
+/// The harmonic a note's <HType> names, in whatever case; nullopt for none
+/// the model has.
+std::optional<HarmonicKind> harmonicNamed(std::string_view kind) noexcept {
+    static constexpr std::array<std::pair<std::string_view, HarmonicKind>, 5> kKinds{{
+        {"Natural", HarmonicKind::Natural},
+        {"Artificial", HarmonicKind::Artificial},
+        {"Pinch", HarmonicKind::Pinch},
+        {"Tap", HarmonicKind::Tapped},
+        {"Semi", HarmonicKind::Semi},
+    }};
+    for (const auto& [name, value] : kKinds) {
+        if (sameLetters(kind, name)) {
+            return value;
+        }
+    }
+    return std::nullopt;
+}
+
 /// The pitch of a Guitar Pro 6 note without strings, which names its pitch
 /// class (`Tone`, 0 to 11 from C) and its octave (`Octave`, counted from MIDI
 /// 0) rather than a MIDI number. It is spelled with the accidental the note is
@@ -715,15 +742,43 @@ std::optional<Pitch> tonePitchOf(pugi::xml_node tone, pugi::xml_node octave,
     return key.spell(midi);
 }
 
+/// The fermata a Guitar Pro 7-8 <Fermata> names by its <Type> (ADR-0276).
+std::optional<Fermata> fermataNamed(std::string_view type) {
+    if (type == "Short") {
+        return Fermata::Short;
+    }
+    if (type == "Medium") {
+        return Fermata::Normal;
+    }
+    if (type == "Long") {
+        return Fermata::Long;
+    }
+    return std::nullopt;
+}
+
+/// An offset in quarter notes written as a fraction ("3/1", "1/2"), in whole
+/// notes; nullopt for anything else and for a negative one.
+std::optional<Fraction> quartersOf(std::string_view text) {
+    const std::size_t slash = text.find('/');
+    const auto numerator = intOf(text.substr(0, slash));
+    const auto denominator =
+        slash == std::string_view::npos ? std::optional(1) : intOf(text.substr(slash + 1));
+    if (!numerator || !denominator || *numerator < 0 || *denominator <= 0) {
+        return std::nullopt;
+    }
+    return Fraction(*numerator, 4 * static_cast<std::int64_t>(*denominator));
+}
+
 // ---- The score -----------------------------------------------------------------
 
 /// What the reader uses of a <Beat>, found in one pass over its children and
 /// one over its properties rather than a search for each.
 struct BeatFields {
     pugi::xml_node graceNotes, rhythm, dynamic, notes, tremolo, pickStroke, brush, arpeggio,
-        hairpin, chord, freeText, lyrics, ottava, whammy, barVibrato;
+        hairpin, chord, freeText, lyrics, ottava, legato, whammy, barVibrato;
     CurveNumbers whammyBarNumbers; // Guitar Pro 6's, behind a WhammyBar property
-    bool fading = false, wah = false, whammyBar = false, slapped = false, popped = false;
+    bool fading = false, wah = false, whammyBar = false, slapped = false, popped = false,
+         rasgueado = false;
 
     explicit BeatFields(pugi::xml_node beat) {
         for (const pugi::xml_node child : beat.children()) {
@@ -752,6 +807,8 @@ struct BeatFields {
                 lyrics = child;
             } else if (name == "Ottavia") {
                 ottava = child;
+            } else if (name == "Legato") {
+                legato = child;
             } else if (name == "Whammy") {
                 whammy = child;
             } else {
@@ -775,6 +832,7 @@ private:
                 whammyBar = whammyBar || name == "WhammyBar";
                 slapped = slapped || name == "Slapped";
                 popped = popped || name == "Popped";
+                rasgueado = rasgueado || name == "Rasgueado";
             }
         }
     }
@@ -1112,6 +1170,9 @@ private:
         if (fields.wah) {
             warnings_.add(who, "wah dropped", m);
         }
+        if (fields.rasgueado) {
+            warnings_.add(who, "rasgueado dropped", m); // as in Guitar Pro 3-5 (ADR-0277)
+        }
     }
 
     void readBeatEffects(const BeatFields& fields, core::BeatEffects& effects,
@@ -1154,6 +1215,10 @@ private:
         } else if (fields.whammyBar) {
             effects.whammyBar = fields.whammyBarNumbers.curve();
         }
+        // <Legato origin="true" destination="false"/>: a slur starts or goes
+        // on from the beat (origin) or ends on it (destination). The model
+        // slurs a beat to the next one (ADR-0086).
+        effects.slur = fields.legato.attribute("origin").as_bool(false);
         if (fields.slapped) {
             effects.bassTechnique = core::BassTechnique::Slap;
         } else if (fields.popped) {
@@ -1318,18 +1383,14 @@ private:
             const double fret = fields.harmonicFret.child("HFret").text().as_double(12.0);
             const auto tenths =
                 static_cast<std::int16_t>(std::clamp(std::lround(fret * 10.0), 0L, 300L));
-            if (kind == "Natural") {
-                effects.harmonic = {.kind = HarmonicKind::Natural, .fretTenths = tenths};
-            } else if (kind == "Artificial") {
-                effects.harmonic = {.kind = HarmonicKind::Artificial, .fretTenths = tenths};
-            } else if (kind == "Pinch") {
-                effects.harmonic = {.kind = HarmonicKind::Pinch, .fretTenths = tenths};
-            } else if (kind == "Tap") {
-                effects.harmonic = {.kind = HarmonicKind::Tapped, .fretTenths = tenths};
-            } else if (kind == "Semi") {
-                effects.harmonic = {.kind = HarmonicKind::Semi, .fretTenths = tenths};
-            } else if (!kind.empty() && kind != "NoHarmonic") {
+            // Guitar Pro writes the kind capitalised, but files from other
+            // programs write it in lower case.
+            if (const auto known = harmonicNamed(kind)) {
+                effects.harmonic = {.kind = *known, .fretTenths = tenths};
+            } else if (sameLetters(kind, "Feedback")) {
                 warnings_.add(who, "feedback harmonics dropped", m);
+            } else if (!kind.empty() && !sameLetters(kind, "NoHarmonic")) {
+                warnings_.add(who, "unknown harmonics dropped", m);
             }
         }
         // The fingers of the fretting and the plucking hand (ADR-0093).
@@ -1390,6 +1451,7 @@ public:
         readTempos(song);
         readMixChanges(song);
         readStaves(song, threads);
+        placeFermatas(song);
         placeVerses(song);
         return song;
     }
@@ -1521,7 +1583,9 @@ private:
             song.measureHeader(m).tripletFeel = tripletFeel(bar, m);
             readDirections(bar, song.measureHeader(m), m);
             readSection(bar, song.measureHeader(m));
-            warnMasterBar(bar, m);
+            if (const pugi::xml_node fermatas = bar.child("Fermatas")) {
+                fermatas_.emplace_back(m, fermatas);
+            }
         }
     }
 
@@ -1576,10 +1640,50 @@ private:
         }
     }
 
-    void warnMasterBar(pugi::xml_node bar, std::size_t m) {
-        if (bar.child("Fermatas")) {
-            warnings_.add({}, "fermatas dropped", m);
+    // <Fermatas> (ADR-0276): fermatas on the master bar, standing over every
+    // track, each at an offset in quarter notes. They go on the beats that
+    // start there or, when none does, on the beats that hold the offset.
+    void placeFermatas(Song& song) {
+        for (const auto& [m, fermatas] : fermatas_) {
+            for (const pugi::xml_node item : fermatas.children("Fermata")) {
+                const auto kind = fermataNamed(trimmed(textOf(item.child("Type"))));
+                const auto at = quartersOf(trimmed(textOf(item.child("Offset"))));
+                if (!kind || !at) {
+                    warnings_.add({}, "unknown fermatas dropped", m);
+                } else if (!holdBeats(song, m, *at, *kind, false) &&
+                           !holdBeats(song, m, *at, *kind, true)) {
+                    warnings_.add({}, "fermatas on no beat dropped", m);
+                }
+            }
         }
+    }
+
+    /// Gives the beats of measure `m` that start at `at`, in whole notes, or
+    /// with `within` those that hold it, the fermata `kind`, keeping a longer
+    /// one a beat has; false when no beat does.
+    static bool holdBeats(Song& song, std::size_t m, Fraction at, Fermata kind, bool within) {
+        bool held = false;
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            core::Track& track = song.track(t);
+            for (std::size_t s = 0; s < track.staffCount(); ++s) {
+                for (Voice& voice : track.staff(s).measure(m).voices) {
+                    Fraction start;
+                    for (Beat& beat : voice.beats) {
+                        const Fraction end = start + beat.duration.length();
+                        if (start == at || (within && start < at && at < end)) {
+                            beat.effects.fermata = std::max(beat.effects.fermata, kind);
+                            held = true;
+                            break;
+                        }
+                        if (at < end) {
+                            break; // no beat of the voice starts there
+                        }
+                        start = end;
+                    }
+                }
+            }
+        }
+        return held;
     }
 
     // <TripletFeel> (ADR-0104): how the bar plays its pairs of eighths or
@@ -1889,6 +1993,8 @@ private:
     Warnings& warnings_;
     std::vector<std::uint8_t> parts_; // per track, what the full score shows
     std::vector<pugi::xml_node> masterBars_;
+    // The master bars' <Fermatas>, placed once the staves are read.
+    std::vector<std::pair<std::size_t, pugi::xml_node>> fermatas_;
     std::vector<TrackLayout> layouts_;
     std::vector<StaffRef> staves_; // every staff of every track, in score order
     std::size_t staffOffset_ = 0;

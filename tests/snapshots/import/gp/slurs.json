@@ -1,0 +1,110 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Slurs",
+   "artist": "Ghost in the Groove",
+   "copyright": "CC0 1.0",
+   "transcriber": "Ghostnote contributors"
+  },
+  "tempo": {
+   "bpm": 80
+  },
+  "measures": [
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Flute",
+    "instrument": {
+     "name": "Flute",
+     "kind": "pitched",
+     "midiProgram": 73
+    },
+    "mix": {
+     "volume": 0.795
+    },
+    "staves": [
+     {
+      "clef": "treble",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C5"
+           }
+          ],
+          "effects": {
+           "slur": true
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D5"
+           }
+          ],
+          "effects": {
+           "slur": true
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E5"
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "F5"
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "G5"
+           }
+          ],
+          "effects": {
+           "slur": true
+          }
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "F5"
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 6,
+ "issues": []
+}

@@ -659,6 +659,133 @@ def double_coda() -> str:
         tempos=[(0, 0, "120 2", False)], tracks=[guitar], master_bars=master_bars)
 
 
+# ---- fermatas.gp ------------------------------------------------------------------
+
+def fermata(kind: str, offset: str, length: float = 0.5) -> str:
+    """A Guitar Pro 7-8 master bar's <Fermata>: Short, Medium or Long, at an
+    offset in quarter notes written as a fraction."""
+    return (f"<Fermata><Type>{kind}</Type><Offset>{offset}</Offset>"
+            f"<Length>{length}</Length></Fermata>")
+
+
+def fermatas() -> str:
+    """Fermatas on the master bar (ADR-0276), over a guitar in quarters and a
+    bass in eighths. Bar 1: short at the start, medium half-way through the
+    first quarter (where only the bass starts a beat), long on the last
+    quarter. Bar 2, a guitar in halves and a bass whole note: short at the
+    start and medium on the second quarter, where no beat starts, and a long
+    one past the end of the bar."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+    bass_tuning = [28, 33, 38, 43]
+    bass = Track("Bass", set_type="electricBass", set_name="Electric Bass", program=33,
+                 transpose=(0, -1), staves=[{"tuning": bass_tuning}])
+
+    def string(tuning: list[int], index: int, fret: int) -> Note:
+        return Note(string=index, fret=fret, midi=tuning[index] + fret)
+
+    guitar1 = [[Beat("Quarter", [string(GUITAR, 3, fret)]) for fret in (0, 2, 4, 5)]]
+    bass1 = [[Beat("Eighth", [string(bass_tuning, 1, fret)])
+              for fret in (0, 0, 2, 2, 4, 4, 5, 5)]]
+    guitar2 = [[Beat("Half", [string(GUITAR, 3, 2)]), Beat("Half", [string(GUITAR, 3, 0)])]]
+    bass2 = [[Beat("Whole", [string(bass_tuning, 1, 0)])]]
+
+    def held(*items: str) -> str:
+        return "<Fermatas>" + "".join(items) + "</Fermatas>"
+
+    return score(
+        info={"Title": "Corpus Fermatas", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "90 2", False)], tracks=[guitar, bass],
+        master_bars=[
+            {"time": "4/4", "bars": [("G2", guitar1), ("F4", bass1)],
+             "extra": held(fermata("Short", "0/1"), fermata("Medium", "1/2"),
+                           fermata("Long", "3/1", 1))},
+            {"time": "4/4", "bars": [("G2", guitar2), ("F4", bass2)],
+             "extra": held(fermata("Short", "0/1", 0), fermata("Medium", "1/1"),
+                           fermata("Long", "9/2"))},
+        ])
+
+
+# ---- slurs.gp ---------------------------------------------------------------------
+
+def slurs() -> str:
+    """Slurs as Guitar Pro 7-8 write them, a beat's <Legato>: origin on the
+    beats a slur leaves, destination on those it reaches. Bar 1: a slur over
+    three quarters, then one not slurred. Bar 2: two halves slurred."""
+    flute = Track("Flute", set_type="flute", set_name="Flute", program=73,
+                  staves=[{}])
+
+    def legato(origin: bool, destination: bool) -> str:
+        return (f'<Legato origin="{str(origin).lower()}" '
+                f'destination="{str(destination).lower()}" />')
+
+    def note(midi: int) -> Note:
+        return Note(midi=midi)
+
+    bar1 = [[Beat("Quarter", [note(72)], elements=[legato(True, False)]),
+             Beat("Quarter", [note(74)], elements=[legato(True, True)]),
+             Beat("Quarter", [note(76)], elements=[legato(False, True)]),
+             Beat("Quarter", [note(77)])]]
+    bar2 = [[Beat("Half", [note(79)], elements=[legato(True, False)]),
+             Beat("Half", [note(77)], elements=[legato(False, True)])]]
+    return score(
+        info={"Title": "Corpus Slurs", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "80 2", False)], tracks=[flute],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
+# ---- harmonic-case.gp ------------------------------------------------------------
+
+def harmonic_case() -> str:
+    """Harmonic kinds in whatever case, as programs other than Guitar Pro write
+    them: natural, ARTIFICIAL, pinch and tap, then semi, a feedback harmonic
+    the model has no kind for, a kind no program writes, and a plain note."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def harmonic(string: int, fret: int, kind: str, at: float) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret,
+                    props=[prop("HarmonicType", f"<HType>{kind}</HType>"),
+                           prop("HarmonicFret", f"<HFret>{at}</HFret>")])
+
+    bar1 = [[Beat("Quarter", [harmonic(5, 12, "natural", 12)]),
+             Beat("Quarter", [harmonic(4, 5, "ARTIFICIAL", 17)]),
+             Beat("Quarter", [harmonic(3, 7, "pinch", 19)]),
+             Beat("Quarter", [harmonic(2, 2, "tap", 14)])]]
+    bar2 = [[Beat("Quarter", [harmonic(5, 3, "semi", 15)]),
+             Beat("Quarter", [harmonic(4, 7, "Feedback", 12)]),
+             Beat("Quarter", [harmonic(3, 5, "squeal", 12)]),
+             Beat("Quarter", [Note(string=2, fret=4, midi=GUITAR[2] + 4)])]]
+    return score(
+        info={"Title": "Corpus Harmonic Case", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "100 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
+# ---- rasgueado.gp -----------------------------------------------------------------
+
+def rasgueado() -> str:
+    """A rasgueado, which the model has no place for (ADR-0277): a chord strummed
+    finger by finger, then the same chord plain."""
+    guitar = Track("Guitar", set_type="classicalGuitar", set_name="Nylon Guitar",
+                   program=24, transpose=(0, -1), staves=[{"tuning": GUITAR}])
+    chord = [(1, 3), (2, 2), (3, 0), (4, 1)]
+
+    def notes() -> list[Note]:
+        return [Note(string=s, fret=f, midi=GUITAR[s] + f) for s, f in chord]
+
+    bar = [[Beat("Half", notes(), props=[prop("Rasgueado", "<Rasgueado>ii_1</Rasgueado>")]),
+            Beat("Half", notes())]]
+    return score(
+        info={"Title": "Corpus Rasgueado", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "90 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]}])
+
+
 # ---- simile.gp --------------------------------------------------------------------
 
 def simile() -> str:
@@ -890,6 +1017,10 @@ FILES = {
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
+    "rasgueado.gp": lambda: gp_file(rasgueado()),
+    "fermatas.gp": lambda: gp_file(fermatas()),
+    "slurs.gp": lambda: gp_file(slurs()),
+    "harmonic-case.gp": lambda: gp_file(harmonic_case()),
     "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,

@@ -489,6 +489,82 @@ TEST_CASE("Guitar Pro: a master bar's TripletFeel is its triplet feel", "[io][gu
     CHECK(imported->warnings == std::vector<std::string>{"triplet feel dropped (measure 9)"});
 }
 
+TEST_CASE("Guitar Pro: a master bar's fermatas hold the beats at their offsets",
+          "[io][guitarpro]") {
+    // ADR-0276: fermatas stand over every track at an offset in quarter
+    // notes, on the beats that start there, or on those holding it when none
+    // does; Medium is a normal fermata, and two on one beat keep the longer.
+    const ImportResult result = load("fermatas.gp");
+    CHECK(result.warnings == std::vector<std::string>{"fermatas on no beat dropped (measure 2)"});
+    CHECK(core::validate(result.song).empty());
+    using core::Fermata;
+    const auto held = [&](std::size_t track, std::size_t m) {
+        std::vector<Fermata> found;
+        for (const core::Beat& beat :
+             result.song.track(track).staff(0).measure(m).voices[0].beats) {
+            found.push_back(beat.effects.fermata);
+        }
+        return found;
+    };
+    CHECK(held(0, 0) == std::vector{Fermata::Short, Fermata::None, Fermata::None, Fermata::Long});
+    CHECK(held(1, 0) == std::vector{Fermata::Short, Fermata::Normal, Fermata::None, Fermata::None,
+                                    Fermata::None, Fermata::None, Fermata::Long, Fermata::None});
+    CHECK(held(0, 1) == std::vector{Fermata::Normal, Fermata::None});
+    CHECK(held(1, 1) == std::vector{Fermata::Normal});
+}
+
+TEST_CASE("Guitar Pro: a beat's Legato is its slur", "[io][guitarpro]") {
+    // ADR-0086: a beat a slur leaves (origin) is slurred to the next one.
+    const ImportResult result = load("slurs.gp");
+    CHECK(result.warnings.empty());
+    const core::Staff& staff = result.song.track(0).staff(0);
+    const auto slurred = [&](std::size_t m) {
+        std::vector<bool> found;
+        for (const core::Beat& beat : staff.measure(m).voices[0].beats) {
+            found.push_back(beat.effects.slur);
+        }
+        return found;
+    };
+    CHECK(slurred(0) == std::vector{true, true, false, false});
+    CHECK(slurred(1) == std::vector{true, false});
+}
+
+TEST_CASE("Guitar Pro: a harmonic's kind is read in whatever case", "[io][guitarpro]") {
+    // Other programs write HType in lower case; a feedback harmonic and a kind
+    // no program writes are dropped, each with its own warning.
+    const ImportResult result = load("harmonic-case.gp");
+    CHECK(result.warnings ==
+          std::vector<std::string>{"Guitar: feedback harmonics dropped (measure 2)",
+                                   "Guitar: unknown harmonics dropped (measure 2)"});
+    const core::Staff& staff = result.song.track(0).staff(0);
+    using core::HarmonicKind;
+    const auto harmonic = [&](std::size_t m, std::size_t b) {
+        return staff.measure(m).voices[0].beats.at(b).notes.at(0).effects.harmonic;
+    };
+    CHECK(harmonic(0, 0) == core::Harmonic{.kind = HarmonicKind::Natural, .fretTenths = 120});
+    CHECK(harmonic(0, 1) == core::Harmonic{.kind = HarmonicKind::Artificial, .fretTenths = 170});
+    CHECK(harmonic(0, 2) == core::Harmonic{.kind = HarmonicKind::Pinch, .fretTenths = 190});
+    CHECK(harmonic(0, 3) == core::Harmonic{.kind = HarmonicKind::Tapped, .fretTenths = 140});
+    CHECK(harmonic(1, 0) == core::Harmonic{.kind = HarmonicKind::Semi, .fretTenths = 150});
+    for (std::size_t b = 1; b < 4; ++b) {
+        CHECK(harmonic(1, b).kind == HarmonicKind::None);
+    }
+}
+
+TEST_CASE("Guitar Pro: a rasgueado and a mix table's wah are told, not lost silently",
+          "[io][guitarpro]") {
+    // ADR-0277: the model has neither; the notes stay as written.
+    const ImportResult strummed = load("rasgueado.gp");
+    CHECK(strummed.warnings == std::vector<std::string>{"Guitar: rasgueado dropped (measure 1)"});
+    const auto& beats = strummed.song.track(0).staff(0).measure(0).voices[0].beats;
+    REQUIRE(beats.size() == 2);
+    CHECK(beats[0].notes == beats[1].notes);
+    const ImportResult wah = load("wah.gp5");
+    CHECK(wah.warnings ==
+          std::vector<std::string>{"Guitar: wah dropped (2 times, first in measure 1)"});
+    CHECK(wah.song.track(0).staff(0).measure(0).voices[0].beats.size() == 4);
+}
+
 TEST_CASE("Guitar Pro: a simile mark makes a measure repeat", "[io][guitarpro][simile]") {
     // ADR-0102: Simple repeats the bar before, FirstOfDouble and
     // SecondOfDouble the two bars before; the bar's own beats (Guitar Pro
