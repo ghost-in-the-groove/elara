@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -130,6 +132,16 @@ TEST_CASE("MusicXML import benchmarks", "[benchmark][io]") {
     BENCHMARK("import the large song from MusicXML") {
         return ghostnote::io::importMusicXml(xml)->song.measureCount();
     };
+
+    // A file is parsed part by part, each part's tree freed once read (ADR-0239).
+    const std::filesystem::path file =
+        std::filesystem::temp_directory_path() / "ghostnote-bench-large.musicxml";
+    std::ofstream(file, std::ios::binary) << xml;
+    REQUIRE(ghostnote::io::importMusicXmlFile(file)->song == imported->song);
+    BENCHMARK("import the large song from a MusicXML file") {
+        return ghostnote::io::importMusicXmlFile(file)->song.measureCount();
+    };
+    std::filesystem::remove(file);
 }
 
 TEST_CASE("MusicXML export benchmarks", "[benchmark][io]") {

@@ -892,8 +892,10 @@ limits.
             written on the export queue as PDF is, under 1 ms left on the
             interface thread (UI-1, IO-1: 0.07 ms at most, from 100 to 389 ms
             on the large song; ADR-0238)
-      - [ ] The track list built once for an edit, not once more for every row
-            of the song panel, and the tuning presets parsed once (UI-2)
+      - [x] The track list built once for an edit, not once more for every row
+            of the song panel, and the tuning presets parsed once (UI-2: 23
+            builds an edit down to 1, the change signal 4.3 to 5.9 ms down to
+            0.65 to 0.93 ms on the large song)
       - [x] A muted or soloed-out track costs nothing while it stays silent: a
             note held when it comes back still heard, the offline render the
             same byte for byte (AUDIO-1); a track with no voice sounding
@@ -915,9 +917,10 @@ limits.
               staff space as the view does (`layoutView()`, ADR-0243;
               `lock-breaks` laid out unfitted and now locks the systems the
               view shows)
-      - [ ] Importing MusicXML frees each part's tree once the part is read,
-            the 412 MiB recorded for the huge song taken again (IO-4); `.mxl`
-            export reserves what compact text needs (IO-2)
+      - [x] Importing MusicXML frees each part's tree once the part is read,
+            the 412 MiB recorded for the huge song taken again (IO-4: 413 to
+            181 MiB, ADR-0239); `.mxl` export reserves what compact text needs
+            (IO-2: 373 to 222 MiB committed)
       - [ ] The SoundFont's cost known before any setting changes: the voices
             sounding on each track recorded over the large song; a change kept
             only if nothing is heard to differ (AUDIO-4)
