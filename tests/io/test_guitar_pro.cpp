@@ -396,6 +396,31 @@ TEST_CASE("Guitar Pro: frets count from the capo", "[io][guitarpro]") {
     CHECK(note.pitch.midiNumber() == 40 + 5 + 3);
 }
 
+TEST_CASE("Guitar Pro 6: a note without strings is its pitch class and octave", "[io][guitarpro]") {
+    // Tone and Octave, spelled with the note's Accidental, or in the key for
+    // a natural that is not a white key and for a note without one.
+    const ImportResult result = load("pitched-v6.gpx");
+    CHECK(result.warnings.empty());
+    CHECK(core::validate(result.song).empty());
+    const core::Staff& staff = result.song.track(0).staff(0);
+    CHECK_FALSE(staff.isFretted());
+    const auto pitches = [&](std::size_t m) {
+        std::vector<core::Pitch> found;
+        for (const core::Beat& beat : staff.measure(m).voices[0].beats) {
+            REQUIRE(beat.notes.size() == 1);
+            CHECK_FALSE(beat.notes[0].position.has_value());
+            found.push_back(beat.notes[0].pitch);
+        }
+        return found;
+    };
+    using core::Pitch;
+    using core::Step;
+    CHECK(pitches(0) == std::vector{Pitch(Step::C, 0, 5), Pitch(Step::E, -1, 5),
+                                    Pitch(Step::F, 1, 5), Pitch(Step::A, 0, 4)});
+    CHECK(pitches(1) == std::vector{Pitch(Step::B, -1, 4), Pitch(Step::C, -1, 5),
+                                    Pitch(Step::B, 1, 4), Pitch(Step::G, 0, 4)});
+}
+
 TEST_CASE("Guitar Pro: a bar whose clef differs from the bar before changes it",
           "[io][guitarpro][clef]") {
     // ADR-0087: the change keeps the staff's octave (the guitar's treble clef
