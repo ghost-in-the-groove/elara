@@ -37,6 +37,11 @@ class ScorePage : public QQuickItem {
 
 public:
     explicit ScorePage(QQuickItem* parent = nullptr);
+    ~ScorePage() override;
+    ScorePage(const ScorePage&) = delete;
+    ScorePage& operator=(const ScorePage&) = delete;
+    ScorePage(ScorePage&&) = delete;
+    ScorePage& operator=(ScorePage&&) = delete;
 
     [[nodiscard]] ScoreDocument* document() const { return document_; }
     void setDocument(ScoreDocument* document);
@@ -56,6 +61,10 @@ public:
     /// Relayouts that left a page as it was, so that its texture was kept
     /// instead of painted again (for `ghostnote --smoke-test`).
     [[nodiscard]] static int keptCount();
+    /// Pages being painted on a worker now: once none is, the next frame
+    /// shows every page as the last layout left it (for the checks that time
+    /// an edit to the frame showing it, scripts/usage.py).
+    [[nodiscard]] static int paintingCount();
 
 signals:
     void documentChanged();
@@ -76,6 +85,7 @@ private:
     int index_ = -1;
     QTimer settle_;
     std::uint64_t ticket_ = 0;
+    int painting_ = 0; ///< paints of this page still on a worker
     /// The page last sent to the painter, and the scale and pixel ratio it was
     /// painted at: what the texture shows, or soon will.
     std::shared_ptr<const notation::DisplayList> shown_;

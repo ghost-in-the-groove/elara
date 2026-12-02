@@ -58,6 +58,20 @@ struct StartupOptions {
     std::optional<double> hold;
     /// Start playback once the window is ready (`--play`).
     bool play = false;
+    /// Stop playback this many seconds after `--play` started it, before the
+    /// hold (`--stop-after`).
+    std::optional<double> stopAfter;
+    /// Type this many frets at the caret once the window is ready (and
+    /// playing), timing each from its key to the frame that shows it
+    /// (`--type-notes`, KeyTimes).
+    int typeNotes = 0;
+    /// Open `cycleFiles` in turn this many times, each time editing the song,
+    /// showing it in every view, undoing and closing it (`--cycles`,
+    /// UseCycles). The files are not opened as the window loads.
+    int cycles = 0;
+    QList<QUrl> cycleFiles;
+    /// Minimise the window once it is ready, before the hold (`--minimised`).
+    bool minimised = false;
     /// The smoke test edits a new song a page long above the caret and checks
     /// that the caret holds still on screen (`--hold-still`).
     bool holdStill = false;
@@ -107,6 +121,10 @@ private:
     void queueChosenKeys();
     void queueTunerFollowsTrack();
     void finish(bool ok, const QString& detail);
+    /// What a measuring check does once the window is ready and before the
+    /// hold: stops playback, types notes, runs the cycles or minimises the
+    /// window, each once. True while one of them runs, the timer stopped.
+    [[nodiscard]] bool measureFirst();
     void clickCursor();
     [[nodiscard]] bool uncoverScore();
     void queueCursorAfterEdit();
@@ -149,6 +167,10 @@ private:
     bool queued_ = false;
     bool played_ = false;               ///< `--play` started playback
     bool held_ = false;                 ///< `--hold` has held the window open
+    bool stopped_ = false;              ///< `--stop-after` has stopped playback
+    bool typed_ = false;                ///< `--type-notes` has typed its notes
+    bool cycled_ = false;               ///< `--cycles` has run its cycles
+    bool minimised_ = false;            ///< `--minimised` has minimised the window
     QPointer<QObject> effectsPanel_;    ///< the note effects palette, watched for `--effects`
     bool effectsOpened_ = false;        ///< whether it has opened
     bool menuOpened_ = false;           ///< whether the menu `--menu` names has opened

@@ -26,6 +26,7 @@ constexpr double kMaxPixels = 32.0 * 1024 * 1024;
 
 std::atomic<int> paints{0};
 std::atomic<int> kept{0};
+std::atomic<int> painting{0};
 
 } // namespace
 
@@ -42,6 +43,17 @@ int ScorePage::paintCount() {
 
 int ScorePage::keptCount() {
     return kept.load();
+}
+
+int ScorePage::paintingCount() {
+    return painting.load();
+}
+
+// A page deleted while a worker paints it never hears back from the paint.
+ScorePage::~ScorePage() {
+    if (painting_ != 0) {
+        painting -= painting_;
+    }
 }
 
 void ScorePage::setDocument(ScoreDocument* document) {
@@ -150,10 +162,14 @@ void ScorePage::repaint() {
     shownRatio_ = ratio;
     shownColours_ = colours_;
     const std::uint64_t ticket = ++ticket_;
+    ++painting_;
+    ++painting;
     whenDone(QtConcurrent::run([page = std::move(page), scale, ratio, colours = colours_] {
                  return ScoreDocument::painter().render(*page, scale, ratio, colours);
              }),
              this, [this, ticket, opaque = colours_.paper.alpha() == 255](const QImage& image) {
+                 --painting_;
+                 --painting;
                  if (ticket != ticket_) {
                      return;
                  }

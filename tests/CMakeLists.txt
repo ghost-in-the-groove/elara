@@ -145,7 +145,7 @@ if(TARGET ghostnote)
     app/test_when_done.cpp app/test_app_icon.cpp app/test_included_sound.cpp
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
-    app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp
+    app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
@@ -262,6 +262,24 @@ if(TARGET ghostnote)
   # CI) playback does not start, and the window must still close cleanly.
   add_test(NAME app.hold
     COMMAND ghostnote --hold 1 --play "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+  # What scripts/usage.py measures besides the hold: the wake-ups and frames
+  # counted over its second half, after playback stopped and minimised; notes
+  # typed at the caret, each timed to the frame that shows it; and cycles of
+  # open, edit, every view, undo and close, with a mark after each.
+  add_test(NAME app.hold_after_playback
+    COMMAND ghostnote --hold 1 --play --stop-after 0.3 --minimised
+      "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+  add_test(NAME app.type_notes
+    COMMAND ghostnote --type-notes 5 "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
+  add_test(NAME app.cycles
+    COMMAND ghostnote --cycles 3 "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp"
+      "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/melody.gp3")
+  set_tests_properties(app.hold_after_playback PROPERTIES
+    PASS_REGULAR_EXPRESSION "hold: 1 s[\r\n]+held: 0.5 s, [0-9]+ wake-ups, [0-9]+ frames[\r\n]+.*smoke-test: ok")
+  set_tests_properties(app.type_notes PROPERTIES
+    PASS_REGULAR_EXPRESSION "keys: 5 typed, 5 shown; to the frame: median [0-9.]+ ms, 95th percentile [0-9.]+ ms, worst [0-9.]+ ms; to the layout: median [0-9.]+ ms")
+  set_tests_properties(app.cycles PROPERTIES
+    PASS_REGULAR_EXPRESSION "mark: start[\r\n]+mark: cycle 1 open[\r\n]+mark: cycle 1 closed[\r\n]+mark: cycle 2 open.*mark: cycle 3 closed[\r\n]+cycles: 3 cycles[\r\n]+smoke-test: ok")
   # The check for a newer Ghostnote against GitHub's answers saved in a folder
   # (ADR-0192): nothing released, main a change ahead. A notice tells it, its
   # button opens the dialog with main's newest change, and asked again, the
@@ -273,7 +291,8 @@ if(TARGET ghostnote)
   set_tests_properties(app.smoke app.smoke_narrow app.smoke_menu app.smoke_open_tracks
     app.smoke_open_views app.smoke_open_missing app.smoke_songs
     app.smoke_tuner app.smoke_tuner_track app.smoke_song_pane app.smoke_measure app.smoke_lyrics
-    app.smoke_mix app.smoke_effects app.hold app.smoke_hold_still app.smoke_follow app.smoke_updates
+    app.smoke_mix app.smoke_effects app.hold app.hold_after_playback app.type_notes app.cycles
+    app.smoke_hold_still app.smoke_follow app.smoke_updates
     PROPERTIES
       ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
       ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
@@ -312,7 +331,8 @@ if(TARGET ghostnote)
   set_tests_properties(app.smoke_open_missing PROPERTIES WILL_FAIL TRUE)
   set_tests_properties(app.smoke_songs PROPERTIES
     PASS_REGULAR_EXPRESSION "songs: 2 open: [^\r\n]+ \\| [^\r\n]+[\r\n]+songs: pasted measure 1 of [^\r\n]+ into measure 2 of [^\r\n]+[\r\n]+songs: closed the second, 1 open[\r\n]+.*smoke-test: ok")
-  set_tests_properties(app.hold PROPERTIES PASS_REGULAR_EXPRESSION "hold: 1 s[\r\n]+.*smoke-test: ok")
+  set_tests_properties(app.hold PROPERTIES PASS_REGULAR_EXPRESSION
+    "hold: 1 s[\r\n]+held: 0.5 s, [0-9]+ wake-ups, [0-9]+ frames[\r\n]+.*smoke-test: ok")
   set_tests_properties(app.smoke_tuner_track PROPERTIES
     PASS_REGULAR_EXPRESSION "tuner: E1 A1 D2 G2[\r\n]+tuner: D1 G1 C2 F2[\r\n]+tuner: E1 A1 D2 G2[\r\n]+.*smoke-test: ok")
 
