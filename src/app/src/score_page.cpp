@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 namespace ghostnote::app {
 
@@ -107,6 +108,26 @@ void ScorePage::setIndex(int index) {
     repaint();
 }
 
+void ScorePage::setBand(int band) {
+    if (band == band_) {
+        return;
+    }
+    band_ = band;
+    emit bandChanged();
+    repaint();
+}
+
+std::shared_ptr<const notation::DisplayList> ScorePage::shownList() const {
+    if (band_ < 0) {
+        return document_->page(index_);
+    }
+    const auto cut = document_->bands(index_);
+    if (!cut || std::cmp_greater_equal(band_, cut->bands.size())) {
+        return nullptr;
+    }
+    return cut->bands[static_cast<std::size_t>(band_)].list;
+}
+
 void ScorePage::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() != oldGeometry.size()) {
@@ -140,7 +161,7 @@ void ScorePage::repaint() {
     if (document_ == nullptr || window() == nullptr || width() <= 0.0 || height() <= 0.0) {
         return;
     }
-    auto page = document_->page(index_);
+    auto page = shownList();
     if (!page || page->width <= 0.0) {
         return;
     }
@@ -149,9 +170,10 @@ void ScorePage::repaint() {
     const double side = std::max(page->width, page->bottom - page->top) * scale * ratio;
     const double pixels = page->width * (page->bottom - page->top) * scale * scale * ratio * ratio;
     scale *= std::min({1.0, kMaxSide / side, std::sqrt(kMaxPixels / pixels)});
-    // The texture already shows this page at this size: an edit elsewhere in
-    // the song hands back the same page (ADR-0244), or one laid out again the
-    // same, which costs a comparison here, not a paint.
+    // The texture already shows this page or band at this size: an edit
+    // elsewhere in the song hands back the same page (ADR-0244) and its bands,
+    // or one laid out again the same, which costs a comparison here, not a
+    // paint; so does a band that only moved down the page.
     if (shown_ && scale == shownScale_ && ratio == shownRatio_ && colours_ == shownColours_ &&
         (page == shown_ || *page == *shown_)) {
         shown_ = std::move(page); // lets the previous layout go

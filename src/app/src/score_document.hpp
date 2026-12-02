@@ -18,6 +18,7 @@
 
 #include "job_lane.hpp"
 #include "layout_memories.hpp"
+#include "page_bands.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
 #include "track_list.hpp"
@@ -847,6 +848,14 @@ public:
 
     /// Page `index`, shared with the painting threads; null when out of range.
     [[nodiscard]] std::shared_ptr<const notation::DisplayList> page(int index) const;
+    /// The bands page `index` is painted in (ADR-0248), shared with the
+    /// painting threads; null when out of range. They are cut when first asked
+    /// for, once for each page laid out: a page a relayout left as it was keeps
+    /// them.
+    [[nodiscard]] std::shared_ptr<const PageBands> bands(int index) const;
+    /// Where the bands of page `index` lie: the top and the bottom of each, in
+    /// staff spaces from the top of the page, top to bottom (ADR-0248).
+    Q_INVOKABLE QList<qreal> bandEdges(int index) const;
     /// The painter of every page.
     [[nodiscard]] static const ScorePainter& painter();
 
@@ -1032,6 +1041,8 @@ private:
     std::optional<core::Document> document_; ///< the song being edited
     std::shared_ptr<const notation::SharedPages> pages_;
     std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
+    /// The bands of each of pages_ cut so far (bands()).
+    mutable std::vector<std::shared_ptr<const PageBands>> bands_;
     /// What the last layouts of each view shown laid out and found, so that an
     /// edit lays out and checks only what it changed (ADR-0052, ADR-0150) and
     /// a view shown before comes back as it was (ADR-0175); shared with the

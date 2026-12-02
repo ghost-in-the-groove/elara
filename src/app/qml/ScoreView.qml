@@ -800,15 +800,16 @@ Item {
         zooming = false;
     }
 
-    // The pages, each where pageY() puts it. A page is loaded only near the
-    // view, so that only those near it hold a texture.
+    // The pages, each where pageY() puts it. A page, and each band of it, is
+    // loaded only near the view, so that only those near it hold a texture.
     Flickable {
         id: list
         objectName: "pages"
 
-        // How far above and below the view pages stay loaded: a page, but no
-        // more than the view's own height, so that at a high zoom only the
-        // pages in and next to the view hold a texture (up to 128 MiB each).
+        // How far above and below the view pages and their bands stay
+        // loaded: a page, but no more than the view's own height, so that at
+        // a high zoom only the bands in and next to the view hold a texture
+        // (ADR-0248).
         readonly property real buffer: Math.max(0, Math.min(root.pageHeight, height))
 
         anchors.fill: parent
@@ -926,18 +927,75 @@ Item {
                             // commands do from the keyboard (ADR-0235).
                             Accessible.ignored: true
 
-                            ScorePage {
-                                anchors.fill: parent
-                                document: root.document
-                                index: sheet.index
-                                paper: root.paper
-                                ink: root.ink
-                                staff: root.staffInk
-                                opacity: painted ? 1.0 : 0.0
+                            // The page in bands, one a system (ADR-0248): only
+                            // the bands near the view are loaded and hold a
+                            // texture, and an edit paints again only the bands
+                            // it changed. Between them the paper shows.
+                            Repeater {
+                                id: bands
 
-                                Behavior on opacity {
-                                    NumberAnimation {
-                                        duration: 160
+                                // The top and the bottom of each band, in staff
+                                // spaces from the top of the page, as the last
+                                // layout cut them.
+                                readonly property var edges: root.document.pageCount > 0
+                                                             ? root.document.bandEdges(sheet.index)
+                                                             : []
+
+                                // One slot a band. Bands come and go at the end,
+                                // so that the others keep their textures when a
+                                // system joins or leaves the page.
+                                function fit(): void {
+                                    const count = edges.length / 2;
+                                    if (slots.count > count)
+                                        slots.remove(count, slots.count - count);
+                                    while (slots.count < count)
+                                        slots.append({});
+                                }
+
+                                onEdgesChanged: fit()
+                                Component.onCompleted: fit()
+
+                                model: ListModel {
+                                    id: slots
+                                }
+
+                                delegate: Item {
+                                    id: bandSlot
+
+                                    required property int index
+                                    // A staff space in pixels, and where the band
+                                    // starts in staff spaces.
+                                    readonly property real staffSpace: root.unit * root.shownZoom
+                                    readonly property real topEdge: bands.edges[2 * index] ?? 0
+
+                                    y: topEdge * staffSpace
+                                    width: paper.width
+                                    height: ((bands.edges[2 * index + 1] ?? topEdge) - topEdge)
+                                            * staffSpace
+
+                                    Loader {
+                                        anchors.fill: parent
+                                        active: sheet.y + bandSlot.y + bandSlot.height
+                                                >= list.contentY - list.buffer
+                                                && sheet.y + bandSlot.y
+                                                <= list.contentY + list.height + list.buffer
+
+                                        sourceComponent: ScorePage {
+                                            document: root.document
+                                            index: sheet.index
+                                            // Its own `band` is not the slot: named by id.
+                                            band: bandSlot.index
+                                            paper: root.paper
+                                            ink: root.ink
+                                            staff: root.staffInk
+                                            opacity: painted ? 1.0 : 0.0
+
+                                            Behavior on opacity {
+                                                NumberAnimation {
+                                                    duration: 160
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

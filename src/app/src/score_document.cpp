@@ -1024,6 +1024,41 @@ std::shared_ptr<const notation::DisplayList> ScoreDocument::page(int index) cons
     return (*pages_)[static_cast<std::size_t>(index)];
 }
 
+std::shared_ptr<const PageBands> ScoreDocument::bands(int index) const {
+    auto page = this->page(index);
+    if (!page) {
+        return nullptr;
+    }
+    bands_.resize(pages_->size());
+    std::shared_ptr<const PageBands>& cut = bands_[static_cast<std::size_t>(index)];
+    if (!cut || cut->page != page) {
+        PageBands made;
+        if (const notation::EngravingFont* font = musicMetrics()) {
+            made.bands = pageBands(*page, *font);
+        } else {
+            // Without the glyphs' extents the page is one band.
+            made.bands.push_back(PageBand{.top = page->top, .bottom = page->bottom, .list = page});
+        }
+        made.page = std::move(page);
+        cut = std::make_shared<const PageBands>(std::move(made));
+    }
+    return cut;
+}
+
+QList<qreal> ScoreDocument::bandEdges(int index) const {
+    QList<qreal> edges;
+    const auto cut = bands(index);
+    if (!cut) {
+        return edges;
+    }
+    edges.reserve(static_cast<qsizetype>(2 * cut->bands.size()));
+    for (const PageBand& band : cut->bands) {
+        edges.append(band.top - cut->page->top);
+        edges.append(band.bottom - cut->page->top);
+    }
+    return edges;
+}
+
 const ScorePainter& ScoreDocument::painter() {
     static const ScorePainter painter(ScoreFonts::fromDirectory(QStringLiteral(":/fonts")));
     return painter;
@@ -1089,6 +1124,13 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     }
     pages_ = layout.pages;
     pagesSong_ = layout.song;
+    // The bands of a page left as it was stay cut; those of the others go.
+    bands_.resize(pages_->size());
+    for (std::size_t p = 0; p < bands_.size(); ++p) {
+        if (bands_[p] && bands_[p]->page != (*pages_)[p]) {
+            bands_[p].reset();
+        }
+    }
     showsStrips_ = layout.continuous;
     pageTops_.clear();
     pageTops_.reserve(static_cast<qsizetype>(pages_->size()) + 1);
