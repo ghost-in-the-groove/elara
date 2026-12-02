@@ -927,9 +927,12 @@ limits.
             the 412 MiB recorded for the huge song taken again (IO-4: 413 to
             181 MiB, ADR-0239); `.mxl` export reserves what compact text needs
             (IO-2: 373 to 222 MiB committed)
-      - [ ] The SoundFont's cost known before any setting changes: the voices
+      - [x] The SoundFont's cost known before any setting changes: the voices
             sounding on each track recorded over the large song; a change kept
-            only if nothing is heard to differ (AUDIO-4)
+            only if nothing is heard to differ (AUDIO-4: 12.8 voices a guitar
+            track, 34 a piano track, 0.29 ms of a core a voice each second;
+            fewer voices and linear interpolation change the render, not kept;
+            ADR-0240)
       - [ ] What the welcome pane does not show made on first use, a step at a
             time, each kept only if the start-up split shows it (START-1)
       - [ ] Page textures bounded by the window, a page painted and loaded in
