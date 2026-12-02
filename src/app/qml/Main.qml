@@ -748,6 +748,15 @@ ApplicationWindow {
 
                 width: ListView.view.width
                 implicitHeight: measureIssueLabel.implicitHeight + 12
+                // Tab reaches each line, and Space or Enter shows it (ADR-0235).
+                activeFocusOnTab: true
+                Keys.onSpacePressed: window.showMeasureIssue(measureIssueRow.index)
+                Keys.onReturnPressed: window.showMeasureIssue(measureIssueRow.index)
+                Keys.onEnterPressed: window.showMeasureIssue(measureIssueRow.index)
+                onActiveFocusChanged: {
+                    if (activeFocus)
+                        ListView.view.positionViewAtIndex(index, ListView.Contain);
+                }
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData
 
@@ -765,6 +774,8 @@ ApplicationWindow {
                     anchors.fill: parent
                     radius: Theme.radiusSmall
                     color: measureIssueHover.hovered ? Theme.hover : "transparent"
+                    border.width: measureIssueRow.activeFocus ? 2 : 0
+                    border.color: Theme.accentInk
                 }
 
                 Label {
@@ -854,6 +865,15 @@ ApplicationWindow {
 
                 width: ListView.view.width
                 implicitHeight: issueLabel.implicitHeight + 12
+                // Tab reaches each line, and Space or Enter shows it (ADR-0235).
+                activeFocusOnTab: true
+                Keys.onSpacePressed: window.showLayoutIssue(issueRow.index)
+                Keys.onReturnPressed: window.showLayoutIssue(issueRow.index)
+                Keys.onEnterPressed: window.showLayoutIssue(issueRow.index)
+                onActiveFocusChanged: {
+                    if (activeFocus)
+                        ListView.view.positionViewAtIndex(index, ListView.Contain);
+                }
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData
 
@@ -871,6 +891,8 @@ ApplicationWindow {
                     anchors.fill: parent
                     radius: Theme.radiusSmall
                     color: issueHover.hovered ? Theme.hover : "transparent"
+                    border.width: issueRow.activeFocus ? 2 : 0
+                    border.color: Theme.accentInk
                 }
 
                 Label {
@@ -1071,6 +1093,7 @@ ApplicationWindow {
         CommandBar {
             id: commandBar
 
+            objectName: "commandBar"
             width: parent.width
             document: score
             playback: audio
@@ -1869,10 +1892,41 @@ ApplicationWindow {
             }
         }
 
+        SongString {
+            id: songString
+
+            objectName: "songString"
+            // Under the command bar for the Tab key, as a person reads it,
+            // and drawn over the tool row (ADR-0235).
+            z: 1
+            width: parent.width
+            // Its line is the last two pixels of the command bar.
+            y: commandBar.height - height / 2 - 1
+            enabled: window.hasScore
+            position: audio.position
+            duration: score.duration
+            loopMarked: audio.loopMarked
+            looping: audio.looping
+            loopFrom: audio.loopFrom
+            loopTo: audio.loopTo
+            sections: score.sectionMarks
+            measureStarts: score.measureStarts
+            caretSeconds: window.hasScore && score.measureStarts.length > 0
+                          ? score.measureStart(score.caretMeasure) : -1
+            marker: window.hasScore ? commandBar.playingMeasure : ""
+            // Moved on the string, playback shows its cursor on the score.
+            onSeekRequested: seconds => {
+                scoreView.cursorParked = false;
+                audio.seek(seconds);
+            }
+        }
+
         // The tool row: what typing uses at the left, what the score shows at
         // the right.
         Rectangle {
             id: toolRow
+
+            objectName: "toolRow"
 
             /// What is left for the track picker once the tools and the view
             /// switch have their room.
@@ -1981,32 +2035,6 @@ ApplicationWindow {
             songs: documents
             onCloseRequested: index => window.closeSongAt(index, null)
         }
-
-        SongString {
-            id: songString
-
-            objectName: "songString"
-            width: parent.width
-            // Its line is the last two pixels of the command bar.
-            y: commandBar.height - height / 2 - 1
-            enabled: window.hasScore
-            position: audio.position
-            duration: score.duration
-            loopMarked: audio.loopMarked
-            looping: audio.looping
-            loopFrom: audio.loopFrom
-            loopTo: audio.loopTo
-            sections: score.sectionMarks
-            measureStarts: score.measureStarts
-            caretSeconds: window.hasScore && score.measureStarts.length > 0
-                          ? score.measureStart(score.caretMeasure) : -1
-            marker: window.hasScore ? commandBar.playingMeasure : ""
-            // Moved on the string, playback shows its cursor on the score.
-            onSeekRequested: seconds => {
-                scoreView.cursorParked = false;
-                audio.seek(seconds);
-            }
-        }
     }
 
     Item {
@@ -2026,6 +2054,38 @@ ApplicationWindow {
             onForgetRequested: file => recent.remove(file)
 
             Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.calm
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+
+        // The note effects (ADR-0109): slides in from the left; the score
+        // makes room for it.
+        EffectsPalette {
+            id: palette
+
+            objectName: "effectsPanel"
+            // Before the score for the Tab key, as a person reads them, and
+            // drawn over it as it slides (ADR-0235).
+            z: 1
+
+            readonly property bool shown: opened && window.hasScore
+
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            width: shown ? fullWidth : 0
+            visible: width > 0
+            document: score
+            editor: caretEditor
+            onOpenedChanged: {
+                if (opened)
+                    window.keepOneSide(false);
+            }
+
+            Behavior on width {
                 NumberAnimation {
                     duration: Theme.calm
                     easing.type: Easing.OutCubic
@@ -2067,35 +2127,6 @@ ApplicationWindow {
             }
         }
 
-        // The note effects (ADR-0109): slides in from the left; the score
-        // makes room for it.
-        EffectsPalette {
-            id: palette
-
-            objectName: "effectsPanel"
-
-            readonly property bool shown: opened && window.hasScore
-
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            width: shown ? fullWidth : 0
-            visible: width > 0
-            document: score
-            editor: caretEditor
-            onOpenedChanged: {
-                if (opened)
-                    window.keepOneSide(false);
-            }
-
-            Behavior on width {
-                NumberAnimation {
-                    duration: Theme.calm
-                    easing.type: Easing.OutCubic
-                }
-            }
-        }
-
         // The right of the score: the song panel or the tuner, one at a
         // time. It slides in and the score makes room for it.
         Item {
@@ -2130,6 +2161,7 @@ ApplicationWindow {
             SongPane {
                 id: songPane
 
+                objectName: "songPane"
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
@@ -2143,6 +2175,7 @@ ApplicationWindow {
             TunerPane {
                 id: tunerPane
 
+                objectName: "tunerPane"
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
@@ -2266,6 +2299,8 @@ ApplicationWindow {
             color: error ? Theme.dangerSurface : Theme.surface
             border.color: error ? Theme.danger : Theme.line
             visible: y < parent.height
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: message
 
             Elevation {
                 radius: parent.radius
@@ -2295,8 +2330,11 @@ ApplicationWindow {
                 }
             }
 
+            // A click puts it away sooner; it goes by itself, so the keyboard
+            // needs no way to it (ADR-0235).
             MouseArea {
                 anchors.fill: parent
+                Accessible.ignored: true
                 onClicked: toast.shown = false
             }
 
@@ -2339,6 +2377,7 @@ ApplicationWindow {
     }
 
     footer: StatusBar {
+        objectName: "statusBar"
         visible: window.hasScore
         document: score
         editor: caretEditor

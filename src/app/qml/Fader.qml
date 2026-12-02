@@ -15,7 +15,8 @@ T.Slider {
     property bool centred: false
     property string tip
 
-    /// The handle was let go, or the groove clicked.
+    /// The handle was let go, the groove clicked, or a key moved the handle:
+    /// the value to keep.
     signal released
 
     implicitWidth: 120
@@ -24,6 +25,11 @@ T.Slider {
     focusPolicy: Qt.TabFocus
     opacity: enabled ? 1.0 : 0.38
     onPressedChanged: {
+        if (!pressed)
+            released();
+    }
+    // A key moves it a step at a time, each kept (ADR-0235).
+    onMoved: {
         if (!pressed)
             released();
     }
