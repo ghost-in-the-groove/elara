@@ -142,7 +142,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         keyswitches of the SFZ library chosen for the track (ADR-0068, ADR-0070)
         or General MIDI's muted guitar and harmonics programs; what neither
         carries told
-- [ ] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
+- [x] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
       file opened or text pasted into the app (Edit ▸ Paste tablature) becomes
       a song; `ghostnote-cli import` reads it, with snapshot tests and a fuzz test
       as the other importers have, on files of a self-made corpus
@@ -150,8 +150,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] `ghostnote-cli import` reads `.txt` files, with a self-made corpus, its
         snapshots and a fuzz test (ADR-0209)
   - [x] As light as reading a text: one pass over the lines, the time and
-        memory of a long file recorded in `docs/performance.md` (debug build;
-        the release figure still to take)
+        memory of a long file recorded in `docs/performance.md` (release
+        build: 20,000 measures in 0.17 s and 38 MiB)
   - [x] Staves found among the prose: blocks of four to eight lines of dashes
         and frets, bar lines, the tuning from the letters at their start (or
         standard tuning, said), the capo and a tuning written above them; chord
