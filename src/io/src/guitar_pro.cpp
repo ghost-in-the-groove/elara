@@ -49,6 +49,7 @@ using core::ChordSymbol;
 using core::Clef;
 using core::Duration;
 using core::Dynamic;
+using core::Finger;
 using core::Fraction;
 using core::HarmonicKind;
 using core::Instrument;
@@ -568,42 +569,113 @@ std::optional<Pitch> pitchOf(pugi::xml_node pitch) {
     }
 }
 
-/// Bends: values in hundredths of a tone (100 = a full step), offsets in
-/// percent of the note.
-BendCurve bendOf(pugi::xml_node note) {
-    const auto value = [&](std::string_view name) -> std::optional<double> {
-        const pugi::xml_node node = property(note, name);
-        if (!node) {
+/// The seven numbers of a curve as Guitar Pro 6-8 write them, for a note's
+/// bend or a beat's whammy bar (ADR-0275): values in hundredths of a tone (100
+/// = a full step), offsets in percent of the note or beat.
+struct CurveNumbers {
+    std::optional<double> originValue, originOffset, middleValue, middleOffset1, middleOffset2,
+        destinationValue, destinationOffset;
+
+    /// Keeps the number a property holds when its name is `prefix` and one of
+    /// the seven ("BendOriginValue", "WhammyBarMiddleOffset1"); false for any
+    /// other name.
+    bool read(std::string_view prefix, std::string_view name, pugi::xml_node property) {
+        if (!name.starts_with(prefix)) {
+            return false;
+        }
+        name.remove_prefix(prefix.size());
+        const std::array<std::pair<std::string_view, std::optional<double>*>, 7> numbers{{
+            {"OriginValue", &originValue},
+            {"OriginOffset", &originOffset},
+            {"MiddleValue", &middleValue},
+            {"MiddleOffset1", &middleOffset1},
+            {"MiddleOffset2", &middleOffset2},
+            {"DestinationValue", &destinationValue},
+            {"DestinationOffset", &destinationOffset},
+        }};
+        for (const auto& [suffix, number] : numbers) {
+            if (suffix == name) {
+                *number = property.child("Float").text().as_double(0.0);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// The curve through them. An offset left out is at its default: the
+    /// origin at 0, the middle half-way, the destination at 100. A point that
+    /// does not come after the one before is skipped, and a curve that never
+    /// leaves 0 is none.
+    [[nodiscard]] BendCurve curve() const {
+        std::vector<BendPoint> points;
+        points.reserve(4);
+        const auto add = [&](double offset, double value) {
+            const int position = std::clamp(static_cast<int>(std::lround(offset)), 0, 100);
+            const int cents = std::clamp(static_cast<int>(std::lround(value * 2.0)),
+                                         -BendCurve::kMaxCents, BendCurve::kMaxCents);
+            if (points.empty() || position > points.back().position) {
+                points.push_back(BendPoint{.position = position, .cents = cents});
+            }
+        };
+        add(originOffset.value_or(0.0), originValue.value_or(0.0));
+        if (middleValue) {
+            if (!middleOffset1 && !middleOffset2) {
+                add(50.0, *middleValue);
+            }
+            for (const std::optional<double>& offset : {middleOffset1, middleOffset2}) {
+                if (offset) {
+                    add(*offset, *middleValue);
+                }
+            }
+        }
+        add(destinationOffset.value_or(100.0), destinationValue.value_or(0.0));
+        if (std::ranges::all_of(points, [](const BendPoint& point) { return point.cents == 0; })) {
+            return {};
+        }
+        return BendCurve(std::move(points));
+    }
+};
+
+/// A Guitar Pro 7-8 <Whammy>: the seven numbers as its attributes (ADR-0275).
+CurveNumbers whammyOf(pugi::xml_node whammy) {
+    const auto number = [&](const char* name) -> std::optional<double> {
+        const pugi::xml_attribute attribute = whammy.attribute(name);
+        if (!attribute) {
             return std::nullopt;
         }
-        return node.child("Float").text().as_double(0.0);
+        return attribute.as_double(0.0);
     };
-    std::vector<std::pair<double, double>> raw; // (offset, value)
-    raw.emplace_back(value("BendOriginOffset").value_or(0.0),
-                     value("BendOriginValue").value_or(0.0));
-    if (const auto middle = value("BendMiddleValue")) {
-        if (const auto first = value("BendMiddleOffset1")) {
-            raw.emplace_back(*first, *middle);
-        }
-        if (const auto second = value("BendMiddleOffset2")) {
-            raw.emplace_back(*second, *middle);
-        }
+    return CurveNumbers{
+        .originValue = number("originValue"),
+        .originOffset = number("originOffset"),
+        .middleValue = number("middleValue"),
+        .middleOffset1 = number("middleOffset1"),
+        .middleOffset2 = number("middleOffset2"),
+        .destinationValue = number("destinationValue"),
+        .destinationOffset = number("destinationOffset"),
+    };
+}
+
+/// The finger a <LeftFingering> or <RightFingering> names (ADR-0093): P, I, M,
+/// A or C from the thumb to the little finger. "Open", an open string, names
+/// none; nullopt for anything else.
+std::optional<Finger> fingerOf(std::string_view text) {
+    if (text.empty() || text == "Open") {
+        return Finger::None;
     }
-    raw.emplace_back(value("BendDestinationOffset").value_or(100.0),
-                     value("BendDestinationValue").value_or(0.0));
-    std::vector<BendPoint> points;
-    for (const auto& [offset, amount] : raw) {
-        const int position = std::clamp(static_cast<int>(std::lround(offset)), 0, 100);
-        const int cents = std::clamp(static_cast<int>(std::lround(amount * 2.0)),
-                                     -BendCurve::kMaxCents, BendCurve::kMaxCents);
-        if (points.empty() || position > points.back().position) {
-            points.push_back(BendPoint{.position = position, .cents = cents});
-        }
+    static constexpr std::array<std::pair<std::string_view, Finger>, 5> kFingers{{
+        {"P", Finger::Thumb},
+        {"I", Finger::Index},
+        {"M", Finger::Middle},
+        {"A", Finger::Ring},
+        {"C", Finger::Little},
+    }};
+    const auto found =
+        std::ranges::find(kFingers, text, &std::pair<std::string_view, Finger>::first);
+    if (found == kFingers.end()) {
+        return std::nullopt;
     }
-    if (std::ranges::all_of(points, [](const BendPoint& point) { return point.cents == 0; })) {
-        return {};
-    }
-    return BendCurve(std::move(points));
+    return found->second;
 }
 
 /// The pitch of a Guitar Pro 6 note without strings, which names its pitch
@@ -649,7 +721,8 @@ std::optional<Pitch> tonePitchOf(pugi::xml_node tone, pugi::xml_node octave,
 /// one over its properties rather than a search for each.
 struct BeatFields {
     pugi::xml_node graceNotes, rhythm, dynamic, notes, tremolo, pickStroke, brush, arpeggio,
-        hairpin, chord, freeText, lyrics, ottava;
+        hairpin, chord, freeText, lyrics, ottava, whammy, barVibrato;
+    CurveNumbers whammyBarNumbers; // Guitar Pro 6's, behind a WhammyBar property
     bool fading = false, wah = false, whammyBar = false, slapped = false, popped = false;
 
     explicit BeatFields(pugi::xml_node beat) {
@@ -679,6 +752,8 @@ struct BeatFields {
                 lyrics = child;
             } else if (name == "Ottavia") {
                 ottava = child;
+            } else if (name == "Whammy") {
+                whammy = child;
             } else {
                 fading = fading || name == "Fadding";
                 wah = wah || name == "Wah";
@@ -694,7 +769,9 @@ private:
                 pickStroke = node;
             } else if (name == "Brush") {
                 brush = node;
-            } else {
+            } else if (name == "VibratoWTremBar") {
+                barVibrato = node;
+            } else if (!whammyBarNumbers.read("WhammyBar", name, node)) {
                 whammyBar = whammyBar || name == "WhammyBar";
                 slapped = slapped || name == "Slapped";
                 popped = popped || name == "Popped";
@@ -708,7 +785,9 @@ private:
 struct NoteFields {
     pugi::xml_node tie, vibrato, accent, articulation;
     pugi::xml_node string, fret, midi, concertPitch, slide, harmonicType, harmonicFret;
-    pugi::xml_node trill, ornament, element, variation, tone, octave, accidental;
+    pugi::xml_node trill, ornament, element, variation, leftFingering, rightFingering;
+    pugi::xml_node tone, octave, accidental;
+    CurveNumbers bend;
     bool letRing = false, ghost = false;
     bool palmMuted = false, muted = false, hopoDestination = false, bended = false, tapped = false;
 
@@ -729,6 +808,10 @@ struct NoteFields {
                 trill = child;
             } else if (name == "Ornament") {
                 ornament = child;
+            } else if (name == "LeftFingering") {
+                leftFingering = child;
+            } else if (name == "RightFingering") {
+                rightFingering = child;
             } else if (name == "Accidental") {
                 accidental = child;
             } else {
@@ -764,7 +847,7 @@ private:
                 tone = node;
             } else if (name == "Octave") {
                 octave = node;
-            } else {
+            } else if (!bend.read("Bend", name, node)) {
                 palmMuted = palmMuted || name == "PalmMuted";
                 muted = muted || name == "Muted";
                 hopoDestination = hopoDestination || name == "HopoDestination";
@@ -988,6 +1071,17 @@ private:
                 beat.notes.push_back(std::move(*note));
             }
         }
+        // Vibrato with the bar shakes every note of the beat (ADR-0275).
+        if (fields.barVibrato) {
+            const Vibrato vibrato = trimmed(textOf(fields.barVibrato.child("Strength"))) == "Wide"
+                                        ? Vibrato::Wide
+                                        : Vibrato::Slight;
+            for (Note& note : beat.notes) {
+                if (note.effects.vibrato == Vibrato::None) {
+                    note.effects.vibrato = vibrato;
+                }
+            }
+        }
         // Guitar Pro taps notes, the model beats (ADR-0060): one tapped note
         // taps its beat, unless the beat is slapped or popped.
         if (tapped && beat.effects.bassTechnique == core::BassTechnique::None) {
@@ -1017,9 +1111,6 @@ private:
         }
         if (fields.wah) {
             warnings_.add(who, "wah dropped", m);
-        }
-        if (fields.whammyBar) {
-            warnings_.add(who, "whammy bar dropped", m);
         }
     }
 
@@ -1055,6 +1146,13 @@ private:
             effects.ottava = core::Ottava::QuindicesimaBassa;
         } else if (!ottava.empty()) {
             warnings_.add(who, "unknown octave lines dropped", m);
+        }
+        // The whammy bar (ADR-0275): Guitar Pro 7-8 write a <Whammy>, 6 its
+        // numbers as properties behind a WhammyBar one.
+        if (fields.whammy) {
+            effects.whammyBar = whammyOf(fields.whammy).curve();
+        } else if (fields.whammyBar) {
+            effects.whammyBar = fields.whammyBarNumbers.curve();
         }
         if (fields.slapped) {
             effects.bassTechnique = core::BassTechnique::Slap;
@@ -1157,7 +1255,7 @@ private:
             note.pitch = written && written->midiNumber() == *midi ? *written : key.spell(*midi);
             note.position = position;
         }
-        readNoteEffects(node, fields, note.effects, who, m);
+        readNoteEffects(fields, note.effects, who, m);
         // A trill names the MIDI key of its other note; Guitar Pro plays it
         // in sixteenths (ADR-0090).
         if (fields.trill) {
@@ -1173,7 +1271,7 @@ private:
         return note;
     }
 
-    void readNoteEffects(pugi::xml_node node, const NoteFields& fields, core::NoteEffects& effects,
+    void readNoteEffects(const NoteFields& fields, core::NoteEffects& effects,
                          const std::string& who, std::size_t m) {
         effects.tiedFromPrevious = fields.tie.attribute("destination").as_bool(false);
         effects.letRing = fields.letRing;
@@ -1213,7 +1311,7 @@ private:
             }
         }
         if (fields.bended) {
-            effects.bend = bendOf(node);
+            effects.bend = fields.bend.curve();
         }
         if (const pugi::xml_node type = fields.harmonicType) {
             const std::string kind = trimmed(textOf(type.child("HType")));
@@ -1232,6 +1330,15 @@ private:
                 effects.harmonic = {.kind = HarmonicKind::Semi, .fretTenths = tenths};
             } else if (!kind.empty() && kind != "NoHarmonic") {
                 warnings_.add(who, "feedback harmonics dropped", m);
+            }
+        }
+        // The fingers of the fretting and the plucking hand (ADR-0093).
+        for (const auto& [hand, finger] : {std::pair{fields.leftFingering, &effects.fingering},
+                                           std::pair{fields.rightFingering, &effects.pluck}}) {
+            if (const auto read = fingerOf(trimmed(textOf(hand)))) {
+                *finger = *read;
+            } else {
+                warnings_.add(who, "unknown fingerings dropped", m);
             }
         }
         // Mordents and turns (ADR-0091).
