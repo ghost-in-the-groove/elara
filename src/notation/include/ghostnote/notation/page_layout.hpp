@@ -74,6 +74,11 @@ inline constexpr Paper kLetter{.width = 215.9, .height = 279.4};
 lockedBreaks(std::span<const DisplayList> pages, std::size_t first, std::size_t last,
              std::span<const core::MeasureLayout> current = {});
 
+/// The same for pages a layout shares (ADR-0244).
+[[nodiscard]] std::vector<std::pair<std::size_t, core::Break>>
+lockedBreaks(std::span<const std::shared_ptr<const DisplayList>> pages, std::size_t first,
+             std::size_t last, std::span<const core::MeasureLayout> current = {});
+
 /// Lays out the selected staves on pages: the measures are broken into systems
 /// as wide as the page between its margins and stacked from the top margin to
 /// the bottom one. Notes keep the spacing of layoutSystem(), stretched or
@@ -112,16 +117,28 @@ lockedBreaks(std::span<const DisplayList> pages, std::size_t first, std::size_t 
 /// whose names, instruments or tunings differ, or another number of measures
 /// start again.
 ///
+/// The cache keeps the pages it hands back, shared with whoever shows them,
+/// and of each system only where it is on them, so the geometry is held once
+/// (ADR-0244). A page whose systems are all reused at the places they had,
+/// with its credits or number as they were, is handed back as the same page.
+/// A reused system copies its items from its page when it lands where it was,
+/// and is laid out again when stacking moves it.
+///
 /// Calls from several threads run one at a time.
 class PageLayoutCache {
 public:
-    /// What the last layout() did: measures measured of those laid out, and
-    /// systems laid out of those on its pages.
+    /// What the last layout() did: measures measured of those laid out,
+    /// systems laid out of those on its pages, besides those reused but laid
+    /// out again where stacking moved them (`moved`), and pages handed back as
+    /// they were of those it gave.
     struct Reuse {
         std::size_t measures = 0;
         std::size_t measured = 0;
         std::size_t systems = 0;
         std::size_t laidOut = 0;
+        std::size_t moved = 0;
+        std::size_t pages = 0;
+        std::size_t kept = 0;
     };
 
     PageLayoutCache();
@@ -131,19 +148,23 @@ public:
     PageLayoutCache(PageLayoutCache&&) = delete;
     PageLayoutCache& operator=(PageLayoutCache&&) = delete;
 
-    /// The pages layoutPages() gives `song`. Keeps `song` until the next call.
-    /// Throws like layoutPages(); the cache then starts again.
-    [[nodiscard]] std::vector<DisplayList> layout(std::shared_ptr<const core::Song> song,
-                                                  std::span<const StaffSelection> staves,
-                                                  const EngravingFont& font,
-                                                  const PageLayoutOptions& options = {});
+    /// The pages layoutPages() gives `song`, shared with the cache. Keeps
+    /// `song` and the pages until the next call. Throws like layoutPages();
+    /// the cache then starts again.
+    [[nodiscard]] SharedPages layout(std::shared_ptr<const core::Song> song,
+                                     std::span<const StaffSelection> staves,
+                                     const EngravingFont& font,
+                                     const PageLayoutOptions& options = {});
 
     [[nodiscard]] Reuse lastReuse() const;
 
-    /// The bytes the cache keeps for the next layout: the systems it laid out
-    /// last, each as heldBytes() counts a display list, and their measures'
-    /// widths. 0 before a layout and after one that threw.
-    [[nodiscard]] std::size_t heldBytes() const;
+    /// The bytes the cache keeps for the next layout: the pages it handed
+    /// back last, each as heldBytes() counts a display list, where its systems
+    /// are on them and their measures' widths; and those of the pages of
+    /// `shown` it does not keep, so that a page shared with it counts once.
+    /// Only `shown`'s before a layout and after one that threw.
+    [[nodiscard]] std::size_t
+    heldBytes(std::span<const std::shared_ptr<const DisplayList>> shown = {}) const;
 
 private:
     struct State;

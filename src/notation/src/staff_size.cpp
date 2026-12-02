@@ -3,8 +3,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <span>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace ghostnote::notation {
 
@@ -62,9 +65,21 @@ double fittedStaffSpace(const core::Song& song, std::span<const StaffSelection> 
     return std::min(staffSpace, std::floor(space * 100.0) / 100.0);
 }
 
-WidthOverflow widthOverflow(std::span<const DisplayList> pages, const PageLayoutOptions& options) {
+namespace {
+
+const DisplayList& pageOf(const DisplayList& page) noexcept {
+    return page;
+}
+
+const DisplayList& pageOf(const std::shared_ptr<const DisplayList>& page) noexcept {
+    return *page;
+}
+
+template <class Page>
+WidthOverflow widestOf(std::span<const Page> pages, const PageLayoutOptions& options) {
     WidthOverflow widest;
-    for (const DisplayList& page : pages) {
+    for (const Page& each : pages) {
+        const DisplayList& page = pageOf(each);
         const double limit = page.width - options.margin;
         for (const SystemBox& system : page.systems) {
             const double past = system.x + system.width - limit;
@@ -74,6 +89,17 @@ WidthOverflow widthOverflow(std::span<const DisplayList> pages, const PageLayout
         }
     }
     return widest;
+}
+
+} // namespace
+
+WidthOverflow widthOverflow(std::span<const DisplayList> pages, const PageLayoutOptions& options) {
+    return widestOf(pages, options);
+}
+
+WidthOverflow widthOverflow(std::span<const std::shared_ptr<const DisplayList>> pages,
+                            const PageLayoutOptions& options) {
+    return widestOf(pages, options);
 }
 
 double narrowedStaffSpace(const Paper& paper, double asked, double laidOut, double overflow,
@@ -109,10 +135,10 @@ PageLayoutOptions optionsAt(const PaperFit& fit, double staffSpace, const PageLa
 // Lays out with `layOut` at `start` mm and, when fitting and a measure runs
 // past the margin, once more at the narrowed staff space; sets `narrowedBy` to
 // that measure.
-template <class LayOut>
-FittedPages fitPages(const LayOut& layOut, const PaperFit& fit, const PageLayoutOptions& rest,
-                     double start, std::size_t& narrowedBy) {
-    FittedPages result;
+template <class Result, class LayOut>
+Result fitPages(const LayOut& layOut, const PaperFit& fit, const PageLayoutOptions& rest,
+                double start, std::size_t& narrowedBy) {
+    Result result;
     result.staffSpace = start;
     for (int pass = 0;; ++pass) {
         result.options = optionsAt(fit, result.staffSpace, rest);
@@ -120,7 +146,7 @@ FittedPages fitPages(const LayOut& layOut, const PaperFit& fit, const PageLayout
         if (!fit.fit || pass > 0) {
             return result;
         }
-        const WidthOverflow over = widthOverflow(result.pages, result.options);
+        const WidthOverflow over = widthOverflow(std::span(result.pages), result.options);
         const double narrower = narrowedStaffSpace(fit.paper, fit.staffSpace, result.staffSpace,
                                                    over.amount, fit.margin);
         if (narrower >= result.staffSpace) {
@@ -178,14 +204,30 @@ std::pair<PaperFit, PageLayoutOptions> viewPaper(const core::LayoutSettings& set
     return {fit, rest};
 }
 
-// `laidOut` as `view` flows: for strips, its one endless page cut into strips
-// as high as a page at the staff space laid out, or as asked.
+// How high the strips of `view` are: a page at `staffSpace`, or as asked.
+double stripHeight(const PaperFit& fit, double staffSpace, const ViewOptions& view) {
+    return view.stripHeight > 0.0 ? view.stripHeight
+                                  : pageOptions(fit.paper, staffSpace, fit.margin).height;
+}
+
+// `laidOut` as `view` flows: for strips, its one endless page cut into strips.
 FittedPages flowed(FittedPages laidOut, const PaperFit& fit, const ViewOptions& view) {
     if (view.flow == Flow::Strips) {
-        const double height = view.stripHeight > 0.0
-                                  ? view.stripHeight
-                                  : pageOptions(fit.paper, laidOut.staffSpace, fit.margin).height;
-        laidOut.pages = cutIntoStrips(laidOut.pages.front(), height);
+        laidOut.pages =
+            cutIntoStrips(laidOut.pages.front(), stripHeight(fit, laidOut.staffSpace, view));
+    }
+    return laidOut;
+}
+
+ViewPages flowed(ViewPages laidOut, const PaperFit& fit, const ViewOptions& view) {
+    if (view.flow == Flow::Strips) {
+        std::vector<DisplayList> strips =
+            cutIntoStrips(*laidOut.pages.front(), stripHeight(fit, laidOut.staffSpace, view));
+        laidOut.pages.clear();
+        laidOut.pages.reserve(strips.size());
+        for (DisplayList& strip : strips) {
+            laidOut.pages.push_back(std::make_shared<const DisplayList>(std::move(strip)));
+        }
     }
     return laidOut;
 }
@@ -203,7 +245,7 @@ FittedPages layoutFitted(const core::Song& song, std::span<const StaffSelection>
                          const EngravingFont& font, const PaperFit& fit,
                          const PageLayoutOptions& rest) {
     std::size_t narrowedBy = 0;
-    return fitPages(
+    return fitPages<FittedPages>(
         [&](const PageLayoutOptions& options) { return layoutPages(song, staves, font, options); },
         fit, rest, staffSpaceOf(song, staves, fit), narrowedBy);
 }
@@ -215,9 +257,9 @@ FittedPages layoutView(const core::Song& song, std::span<const StaffSelection> s
     return flowed(layoutFitted(song, staves, font, fit, rest), fit, view);
 }
 
-FittedPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
-                               std::span<const StaffSelection> staves, const EngravingFont& font,
-                               const core::LayoutSettings& settings, const ViewOptions& view) {
+ViewPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
+                             std::span<const StaffSelection> staves, const EngravingFont& font,
+                             const core::LayoutSettings& settings, const ViewOptions& view) {
     const auto [fit, rest] = viewPaper(settings, view);
     // Until this layout is done nothing is kept: one that throws starts again.
     const std::shared_ptr<const core::Song> before = std::move(song_);
@@ -228,7 +270,7 @@ FittedPages ViewLayout::layout(std::shared_ptr<const core::Song> song,
         std::ranges::equal(staves, staves_) && sameMeasure(*before, *song, staves, narrowedBy_)) {
         start = narrowed_;
     }
-    FittedPages result = fitPages(
+    ViewPages result = fitPages<ViewPages>(
         [&](const PageLayoutOptions& options) {
             return cache_.layout(song, staves, font, options);
         },

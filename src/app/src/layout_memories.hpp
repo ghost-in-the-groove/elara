@@ -20,16 +20,17 @@ namespace ghostnote::app {
 /// it was keeps the same list.
 using PageIssues = std::shared_ptr<const std::vector<notation::LayoutIssue>>;
 
-/// What the layout worker keeps of one view from one layout to the next: the
-/// systems it laid out and the staff space it fitted (ADR-0052, ADR-0176), and
-/// the pages it laid out last with their layout issues (ADR-0150), so that the
-/// next layout checks only the pages it changed. Used by one layout at a time:
-/// the layout lane runs one job at once.
+/// What the layout worker keeps of one view from one layout to the next: where
+/// the systems it laid out are and the staff space it fitted (ADR-0052,
+/// ADR-0176), and the pages it laid out last, shared with `layout` (ADR-0244),
+/// with their layout issues (ADR-0150), so that the next layout checks only
+/// the pages it changed. Used by one layout at a time: the layout lane runs
+/// one job at once.
 struct LayoutMemory {
     notation::ViewLayout layout;
     /// The song `pages` are the layout of; empty until a layout succeeds.
     std::shared_ptr<const core::Song> song;
-    std::shared_ptr<const std::vector<notation::DisplayList>> pages;
+    std::shared_ptr<const notation::SharedPages> pages;
     std::vector<PageIssues> issues; ///< of each of pages
     int issueCount = 0;
     /// The song whose short and long voices `measureIssues` are, kept so that
@@ -39,9 +40,10 @@ struct LayoutMemory {
     double staffSpace = 0.0;
     bool hasTablature = false;
 
-    /// The bytes of geometry it holds: the systems `layout` keeps and the
-    /// pages, as notation::heldBytes() counts them. The songs are not counted:
-    /// they share their measures with the song shown (ADR-0129).
+    /// The bytes of geometry it holds: what `layout` keeps and the pages, as
+    /// notation::heldBytes() counts them, a page they share counted once. The
+    /// songs are not counted: they share their measures with the song shown
+    /// (ADR-0129).
     [[nodiscard]] std::size_t heldBytes() const;
 };
 

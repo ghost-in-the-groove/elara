@@ -5,6 +5,7 @@
 #include <ghostnote/notation/display_list.hpp>
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 
@@ -25,6 +26,11 @@ struct Cursor {
 /// moves on to the next one (or to the barline) as time passes.
 [[nodiscard]] std::optional<Cursor> cursorAt(std::span<const DisplayList> pages,
                                              std::size_t measure, double fraction) noexcept;
+
+/// The same on pages a layout shares (ADR-0244).
+[[nodiscard]] std::optional<Cursor>
+cursorAt(std::span<const std::shared_ptr<const DisplayList>> pages, std::size_t measure,
+         double fraction) noexcept;
 
 /// A time in a written measure, `fraction` of the way through it.
 struct MeasurePosition {

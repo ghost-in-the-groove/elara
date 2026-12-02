@@ -1023,7 +1023,7 @@ private:
     std::vector<core::TrackMix> previewMixes_;        // previewTrackMix()
     TrackList trackList_{this};                       ///< tracks(), kept up to date
     std::optional<core::Document> document_;          ///< the song being edited
-    std::shared_ptr<const std::vector<notation::DisplayList>> pages_;
+    std::shared_ptr<const notation::SharedPages> pages_;
     std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
     /// What the last layouts of each view shown laid out and found, so that an
     /// edit lays out and checks only what it changed (ADR-0052, ADR-0150) and
