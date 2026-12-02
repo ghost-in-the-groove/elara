@@ -1,0 +1,135 @@
+# Failures said so that the call can be put right (ADR-0230): with --json one
+# object {"error": {"message", "hint", "valid"}} on stdout and the same exit
+# codes; a name not known answered with the names allowed, a wrong step with
+# its right form. One [[case]] per test; the keys are described in
+# tests/cli/cli_cases.py (ADR-0213).
+
+# An instrument preset not known: every preset, as JSON, with exit 2.
+[[case]]
+name = 'error_json_unknown_preset'
+run = '--json new {out}/error-preset.ghost --track guitar'
+exit = 2
+json_has = '{"error":{"message":"unknown instrument preset: guitar","hint":"--track takes an instrument preset"}}'
+stdout = '"valid":\[[^]]*"electric-guitar"[^]]*"drum-kit"'
+absent = 'error: '
+
+# The same as text on stderr, the names on a line of their own.
+[[case]]
+name = 'error_text_unknown_preset'
+run = 'new {out}/error-preset-text.ghost --track guitar'
+exit = 2
+stderr = 'error: unknown instrument preset: guitar[\r\n]+hint: --track takes an instrument preset[\r\n]+valid: electric-guitar, distortion-guitar, '
+
+# A failure that is not a bad argument keeps its exit code: 1.
+[[case]]
+name = 'error_json_runtime_failure'
+run = '--json dump {out}/no-such-song-json.ghost'
+exit = 1
+json = '{"error":{"hint":null,"valid":null}}'
+stdout = '"message":"[^"]*no-such-song-json.ghost'
+
+# A step missing a word: its right form.
+[[case]]
+name = 'error_json_step_form'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "note 0 0 6 3"'
+exit = 2
+json = '{"error":{"message":"step 3 (note 0 0 6 3): note: missing argument 5","hint":"note <track> <m> <string> <fret> <duration>","valid":null}}'
+
+# A step's word not known: the words allowed, and the step's form.
+[[case]]
+name = 'error_json_step_word'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "caret 0 0 0" "strum sideways"'
+exit = 2
+json = '{"error":{"message":"step 4 (strum sideways): strum: down, up or none, not sideways","hint":"strum <down|up|none>","valid":["none","down","up"]}}'
+
+# A tuning not known: the presets, the step's form and how strings are written.
+[[case]]
+name = 'error_json_step_tuning'
+run = '--json edit "add-track electric-guitar" "tuning 0 lute"'
+exit = 2
+json_has = '{"error":{"message":"step 2 (tuning 0 lute): not a tuning: lute"}}'
+stdout = ['"hint":"tuning <track> \[<preset>\|<notes>\|none\][^"]*; a preset, or the open strings from the lowest, such as D2 A2 D3 G3 B3 E4"', '"valid":\[[^]]*"guitar-drop-d"']
+
+# A key not known: every key.
+[[case]]
+name = 'error_json_step_key'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "key 0 H major"'
+exit = 2
+stdout = '"valid":\["Cb major",[^]]*"D major",[^]]*"A# minor"\]'
+
+# A step not known: the nearest steps, and the command that lists them all.
+[[case]]
+name = 'error_json_unknown_step'
+run = '--json edit "fret-number 3"'
+exit = 2
+json = '{"error":{"message":"step 1 (fret-number 3): unknown step: fret-number","hint":"ghostnote-cli edit --help lists the steps"}}'
+stdout = '"valid":\["fret"'
+
+# --tuning of the theory commands: the presets, and how strings are written.
+[[case]]
+name = 'error_json_unknown_tuning'
+run = '--json fret --string 1 --fret 0 --tuning lute'
+exit = 2
+json_has = '{"error":{"message":"unknown tuning: lute","hint":"a tuning is a preset, or the open strings from the lowest, such as \"D2 A2 D3 G3 B3 E4\""}}'
+stdout = '"valid":\["guitar",'
+
+[[case]]
+name = 'error_json_unknown_key'
+run = '--json key "H major"'
+exit = 2
+json_has = '{"error":{"message":"not a key: H major"}}'
+stdout = '"valid":\["Cb major",'
+
+[[case]]
+name = 'error_json_unknown_beat_unit'
+run = '--json meter 6/8 --beat-unit crotchet'
+exit = 2
+stdout = '"valid":\[[^]]*"dotted-quarter"'
+
+# A choice the parser checks: its names.
+[[case]]
+name = 'error_json_parser_choice'
+run = '--json render {corpus}/musicxml/melody.musicxml --view sideways'
+exit = 2
+json_has = '{"error":{"hint":"ghostnote-cli render --help shows how it is called","valid":["standard","tab","both"]}}'
+stdout = '"message":"--view: sideways not in'
+
+# A call the parser refuses: the command's help.
+[[case]]
+name = 'error_json_parser_missing'
+run = '--json new'
+exit = 2
+json_has = '{"error":{"hint":"ghostnote-cli new --help shows how it is called","valid":null}}'
+
+# --json after the command fails as JSON too.
+[[case]]
+name = 'error_json_flag_after_command'
+run = 'new --json'
+exit = 2
+json_has = '{"error":{"hint":"ghostnote-cli new --help shows how it is called"}}'
+
+# A command not known: the commands there are.
+[[case]]
+name = 'error_json_unknown_command'
+run = '--json engrave song.ghost'
+exit = 2
+json_has = '{"error":{"hint":"ghostnote-cli --help lists the commands"}}'
+stdout = '"valid":\[[^]]*"edit"[^]]*"render"'
+
+# A song's loop not known: the loops it has.
+[[case]]
+name = 'error_json_loop_named'
+run = '--json render-audio {out}/error-loops.ghost --loop-named Chorus'
+exit = 1
+json = '{"error":{"message":"the song has no loop named \"Chorus\"","hint":null,"valid":["Verse","Solo"]}}'
+
+[[case]]
+name = 'error_loops_song'
+run = 'edit --out {out}/error-loops.ghost "add-track electric-guitar" "append-measures 4" "loop 0 1 Verse" "loop 2 3 Solo"'
+makes = 'error-loops.ghost'
+
+# --help stays help, --json or not.
+[[case]]
+name = 'error_json_help_is_help'
+run = '--json key --help'
+stdout = 'Show a key signature'

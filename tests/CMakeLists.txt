@@ -118,7 +118,7 @@ target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="
   GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 
 # The steps of `ghostnote-cli edit` against a song, without the executable.
-ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp
+ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
   LIBRARIES ghostnote_cli_steps ghostnote_cli_json)
 
 # Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).

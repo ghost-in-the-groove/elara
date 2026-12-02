@@ -9,8 +9,13 @@
 #include "common.hpp"
 #include <CLI/CLI.hpp>
 
+#include <algorithm>
 #include <exception>
+#include <format>
 #include <iostream>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -38,6 +43,43 @@ int runVersion(bool json) {
     return ghostnote::cli::kExitOk;
 }
 
+// The names a choice of CLI11's (IsMember) allows, from its message
+// "--view: x not in {standard,tab,both}"; empty for other messages.
+std::vector<std::string> namesInMessage(std::string_view message) {
+    constexpr std::string_view kNotIn = " not in {";
+    const auto open = message.find(kNotIn);
+    const auto close = message.rfind('}');
+    std::vector<std::string> names;
+    if (open == std::string_view::npos || close == std::string_view::npos || close < open) {
+        return names;
+    }
+    std::string_view set = message.substr(open + kNotIn.size(), close - open - kNotIn.size());
+    while (!set.empty()) {
+        const auto comma = std::min(set.find(','), set.size());
+        names.emplace_back(set.substr(0, comma));
+        set.remove_prefix(std::min(comma + 1, set.size()));
+    }
+    return names;
+}
+
+// What a call the parser refuses says with --json (ADR-0230): the parser's
+// message, the help of the command it was calling, and, when it named no
+// command, the commands there are.
+ghostnote::cli::Failure parseFailure(const CLI::App& app, const CLI::ParseError& error) {
+    ghostnote::cli::Failure failure{.message = error.what(), .valid = namesInMessage(error.what())};
+    const auto called = app.get_subcommands();
+    if (called.empty()) {
+        failure.hint = "ghostnote-cli --help lists the commands";
+        for (const CLI::App* command : app.get_subcommands({})) {
+            failure.valid.push_back(command->get_name());
+        }
+    } else {
+        failure.hint = std::format("ghostnote-cli {} --help shows how it is called",
+                                   called.front()->get_name());
+    }
+    return failure;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -52,7 +94,16 @@ int main(int argc, char** argv) {
     app.fallthrough();
 
     Context context;
-    app.add_flag("--json", context.json, "Print one machine-readable JSON object on stdout");
+    // Read as soon as it is parsed, so that a call refused later in parsing
+    // fails as JSON too.
+    app.add_flag_callback(
+           "--json",
+           [&context] {
+               context.json = true;
+               printFailuresAsJson(true);
+           },
+           "Print one machine-readable JSON object on stdout, a failure too")
+        ->trigger_on_parse();
 
     app.add_subcommand("version", "Print the Ghostnote version")->callback([&context] {
         context.exitCode = runVersion(context.json);
@@ -69,6 +120,10 @@ int main(int argc, char** argv) {
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& error) {
+        // --help is a ParseError that succeeds: its text is the answer.
+        if (context.json && error.get_exit_code() != 0) {
+            return usageError(parseFailure(app, error));
+        }
         const int code = app.exit(error);
         return code == 0 ? kExitOk : kExitUsage;
     } catch (const std::exception& error) {
