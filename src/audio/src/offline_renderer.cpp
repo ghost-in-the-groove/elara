@@ -44,6 +44,10 @@ void rampInto(std::span<const float> track, std::span<const float> trackRight,
 } // namespace
 
 struct OfflineRenderer::TrackPlayer {
+    // Its place in the song, which the log and a stem name it by, also after
+    // tracks with nothing to play; the song's track count for the metronome.
+    std::size_t index = 0;
+    detail::TrackLevel level{}; // its level while its mix does not change (ADR-0020)
     std::unique_ptr<TrackSound> sound;
     std::vector<detail::FrameEvent> events{};
     std::size_t next = 0;
@@ -77,7 +81,7 @@ struct OfflineRenderer::TrackPlayer {
     }
 
     // Counts `event` as dispatched, and logs it when asked.
-    void record(const detail::FrameEvent& event, std::size_t track, bool log) {
+    void record(const detail::FrameEvent& event, bool log) {
         ++played;
         if (log) {
             dispatched.push_back({.frame = event.frame,
@@ -85,13 +89,13 @@ struct OfflineRenderer::TrackPlayer {
                                   .touch = event.touch,
                                   .cents = event.cents,
                                   .glide = event.glide,
-                                  .track = track,
+                                  .track = index,
                                   .key = event.key,
                                   .velocity = event.velocity});
         }
     }
 
-    void render(std::int64_t from, std::size_t count, std::size_t track, bool log) {
+    void render(std::int64_t from, std::size_t count, bool log) {
         const auto playable = std::span<const detail::FrameEvent>(events).first(stop);
         const std::int64_t end = from + static_cast<std::int64_t>(count);
         if (!audible) {
@@ -99,7 +103,7 @@ struct OfflineRenderer::TrackPlayer {
             // silence: its sound need not run (ADR-0222). Its events are
             // still counted and logged, as dispatched.
             for (; next < playable.size() && playable[next].frame < end; ++next) {
-                record(playable[next], track, log);
+                record(playable[next], log);
             }
             return;
         }
@@ -112,7 +116,7 @@ struct OfflineRenderer::TrackPlayer {
                 right.empty() ? std::span<float>() : std::span(right).subspan(offset, frames);
             detail::playTrack(*sound, playable, next, at, std::span(buffer).subspan(offset, frames),
                               rightPart,
-                              [&](const detail::FrameEvent& event) { record(event, track, log); });
+                              [&](const detail::FrameEvent& event) { record(event, log); });
         };
         if (releaseAt < from || releaseAt >= end) {
             play(from, 0, count);
@@ -147,12 +151,6 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
     const std::size_t tracks = song.trackCount();
     auto events = detail::eventsByTrack(sequence, tracks + 1, rate); // the metronome's last
     const float headroom = detail::headroom(std::span(events).first(tracks));
-    levels_.reserve(2 * (tracks + 1));
-    for (std::size_t t = 0; t < tracks; ++t) {
-        const detail::TrackLevel level = detail::levelOf(song, t, headroom);
-        levels_.push_back(level.left);
-        levels_.push_back(level.right);
-    }
     const std::shared_ptr<const SoundBank> bank = options_.bank ? options_.bank : builtinBank();
     timbres_.reserve(tracks);
     sounds_.reserve(tracks);
@@ -161,9 +159,14 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
         const core::Instrument& instrument = song.track(t).instrument();
         timbres_.push_back(timbreFor(instrument));
         sounds_.push_back(bank->soundName(instrument));
+        if (events[t].empty()) {
+            continue; // nothing to play: no sound made for it, silent in the mix
+        }
         const std::vector<int> programs =
             detail::programsOf(instrument, sequence.mixPoints(t, core::MixParameter::Program));
-        players_.push_back(TrackPlayer{.sound = detail::soundFor(*bank, instrument, programs, rate),
+        players_.push_back(TrackPlayer{.index = t,
+                                       .level = detail::levelOf(song, t, headroom),
+                                       .sound = detail::soundFor(*bank, instrument, programs, rate),
                                        .events = std::move(events[t]),
                                        .curve = detail::MixCurve::of(sequence, t),
                                        .mix = song.track(t).mix(),
@@ -172,15 +175,14 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
     }
     // The metronome plays after the tracks, so its index is its track's.
     if (!events[tracks].empty()) {
-        levels_.push_back(detail::kMetronomeLevel.left);
-        levels_.push_back(detail::kMetronomeLevel.right);
         players_.push_back(TrackPlayer{
+            .index = tracks,
+            .level = detail::kMetronomeLevel,
             .sound = builtinBank()->sound({.kind = core::InstrumentKind::Percussion}, rate),
             .events = std::move(events[tracks])});
     }
-    for (std::size_t t = 0; t < players_.size(); ++t) {
-        TrackPlayer& player = players_[t];
-        player.included = !options_.track || *options_.track == t;
+    for (TrackPlayer& player : players_) {
+        player.included = !options_.track || *options_.track == player.index;
         player.stop = stopAt < 0 ? player.events.size() : detail::firstAt(player.events, stopAt);
         player.releaseAt = stopAt;
         if (start_ > 0) {
@@ -207,7 +209,7 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
         core::threadsFor(options_.threads, count * sounding, kParallelFrames, sounding);
     core::forEachIndex(0, players_.size(), threads, [&](std::size_t t) {
         if (players_[t].included) {
-            players_[t].render(position_, count, t, options_.logEvents);
+            players_[t].render(position_, count, options_.logEvents);
         }
     });
 
@@ -215,14 +217,12 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
     mix_.assign(2 * count, 0.0f);
     const std::span<float> left(mix_.data(), count);
     const std::span<float> right(mix_.data() + count, count);
-    for (std::size_t t = 0; t < players_.size(); ++t) {
-        const TrackPlayer& player = players_[t];
+    for (const TrackPlayer& player : players_) {
         if (!player.included || !player.audible) {
             continue; // a quiet track mixes at silence, adding nothing
         }
         if (player.curve.empty()) {
-            const detail::TrackLevel level{.left = levels_[2 * t], .right = levels_[(2 * t) + 1]};
-            detail::mixInto(player.buffer, player.right, level, level, left, right);
+            detail::mixInto(player.buffer, player.right, player.level, player.level, left, right);
             continue;
         }
         // Along its mix changes, in straight lines between the levels at the
