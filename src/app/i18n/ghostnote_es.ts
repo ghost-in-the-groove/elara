@@ -1109,6 +1109,10 @@
         <translation>Abrir partituras</translation>
     </message>
     <message>
+        <source>Export the song as MIDI, a channel a string</source>
+        <translation>Exportar la canción como MIDI, un canal por cuerda</translation>
+    </message>
+    <message>
         <source>Export the song as audio</source>
         <translation>Exportar la canción como audio</translation>
     </message>
@@ -1260,6 +1264,10 @@
     <message>
         <source>Export as MIDI…</source>
         <translation>Exportar como MIDI…</translation>
+    </message>
+    <message>
+        <source>Export as MIDI, a channel a string…</source>
+        <translation>Exportar como MIDI, un canal por cuerda…</translation>
     </message>
     <message>
         <source>Export as audio (%1)</source>

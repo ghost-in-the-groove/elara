@@ -8,6 +8,7 @@
 #include <ghostnote/core/fraction.hpp>
 #include <ghostnote/core/parallel.hpp>
 #include <ghostnote/core/performance.hpp>
+#include <ghostnote/core/pitch_line.hpp>
 #include <ghostnote/core/signature.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/core/tempo.hpp>
@@ -37,15 +38,9 @@ constexpr int kKeys = 128;
 constexpr std::size_t kParallelNotes = 20'000; // notes from which work goes on several threads
 constexpr std::size_t kNotesPerBlock = 8192;   // written notes timed together on one thread
 constexpr int kDynamicStep = 16;               // velocity between two dynamics (mf 80, f 96)
-constexpr double kVibratoRate = 5.5;           // Hz
-constexpr double kSlightVibrato = 20.0;        // cents either side
-constexpr double kWideVibrato = 50.0;
-constexpr double kSlideCents = 500.0; // slides in and off the string span five frets
-constexpr double kSlideIn = 0.1;      // seconds a slide into a note takes at most
-constexpr double kSlideOut = 0.2;     // seconds a slide out of a note takes at most
-constexpr double kClick = 0.05;       // seconds a metronome click is held at most
-constexpr double kStrumStep = 0.01;   // seconds between the strings of a strum
-constexpr int kAccentClick = 100;     // velocity of the first click of a measure
+constexpr double kClick = 0.05;                // seconds a metronome click is held at most
+constexpr double kStrumStep = 0.01;            // seconds between the strings of a strum
+constexpr int kAccentClick = 100;              // velocity of the first click of a measure
 constexpr int kClickVelocity = 80;
 
 // The tempo of every written measure, times `speed`, as segments: from an
@@ -361,112 +356,13 @@ int strumPlace(const core::Beat& beat, const core::Note& note, core::Strum strum
     return place;
 }
 
-// A point of a note's pitch line: seconds from its start, cents from its key.
-struct PitchPoint {
-    double time = 0.0;
-    double cents = 0.0;
-};
+using core::PitchPoint;
 
 // When a note's pitch line starts and ends, in seconds.
 struct Span {
     double start = 0.0;
     double end = 0.0;
 };
-
-// A bend curve at `fraction` of the note (0 to 1), interpolated.
-double curveAt(const core::BendCurve& curve, double fraction) {
-    const std::vector<core::BendPoint>& points = curve.points();
-    if (points.empty()) {
-        return 0.0;
-    }
-    const double position = fraction * 100.0;
-    if (position <= points.front().position) {
-        return points.front().cents;
-    }
-    for (std::size_t i = 1; i < points.size(); ++i) {
-        if (position <= points[i].position) {
-            const core::BendPoint& a = points[i - 1];
-            const core::BendPoint& b = points[i];
-            return a.cents + ((b.cents - a.cents) * (position - a.position) /
-                              static_cast<double>(b.position - a.position));
-        }
-    }
-    return points.back().cents;
-}
-
-// A triangle wave of `depth` cents either side at kVibratoRate, rising first.
-double vibratoAt(double depth, double time) {
-    if (depth == 0.0) {
-        return 0.0;
-    }
-    const double quarters = time * kVibratoRate * 4.0;
-    const double whole = std::floor(quarters);
-    constexpr std::array<double, 4> kCorners{0.0, 1.0, 0.0, -1.0};
-    const auto corner = static_cast<std::size_t>(whole) % 4;
-    const double from = kCorners[corner];
-    const double to = kCorners[(corner + 1) % 4];
-    return depth * (from + ((to - from) * (quarters - whole)));
-}
-
-// The pitch of a note over its `length` seconds as a line through `out`, in
-// cents from its key; empty when it does not move. A slide out goes
-// `slideOut` cents (none when 0) over the end of the note.
-void pitchLine(const Articulation& articulation, double length, double slideOut,
-               std::vector<double>& times, std::vector<PitchPoint>& out) {
-    out.clear();
-    if (length <= 0.0) {
-        return;
-    }
-    const core::NoteEffects& effects = *articulation.effects;
-    const core::BendCurve& whammy = articulation.beat->whammyBar;
-    const double depth = effects.vibrato == core::Vibrato::Wide     ? kWideVibrato
-                         : effects.vibrato == core::Vibrato::Slight ? kSlightVibrato
-                                                                    : 0.0;
-    const double slideIn = effects.slideIn == core::SlideIn::FromBelow   ? -kSlideCents
-                           : effects.slideIn == core::SlideIn::FromAbove ? kSlideCents
-                                                                         : 0.0;
-    const double in = std::min(length / 2.0, kSlideIn);
-    const double out0 = length - std::min(length / 2.0, kSlideOut);
-
-    times.assign({0.0, length});
-    for (const core::BendCurve* curve : {&effects.bend, &whammy}) {
-        for (const core::BendPoint& point : curve->points()) {
-            times.push_back(length * point.position / 100.0);
-        }
-    }
-    if (slideIn != 0.0) {
-        times.push_back(in);
-    }
-    if (slideOut != 0.0) {
-        times.push_back(out0);
-    }
-    if (depth != 0.0) {
-        const double quarter = 1.0 / (4.0 * kVibratoRate);
-        for (double t = quarter; t < length; t += quarter) {
-            times.push_back(t);
-        }
-    }
-    std::ranges::sort(times);
-    const auto [first, last] = std::ranges::unique(times);
-    times.erase(first, last);
-
-    bool moves = false;
-    for (const double t : times) {
-        double cents =
-            curveAt(effects.bend, t / length) + curveAt(whammy, t / length) + vibratoAt(depth, t);
-        if (t < in) {
-            cents += slideIn * (1.0 - (t / in));
-        }
-        if (t > out0) {
-            cents += slideOut * (t - out0) / (length - out0);
-        }
-        moves = moves || cents != 0.0;
-        out.push_back({.time = t, .cents = cents});
-    }
-    if (!moves) {
-        out.clear();
-    }
-}
 
 // Keeps the part of `line` from `from` to `to` seconds, timed from `from`:
 // each attack of a tremolo-picked note takes its part of the note's line.
@@ -1105,14 +1001,12 @@ Sequence::Sequence(const core::Song& song, SequenceOptions options)
                     (!articulation.moves && note.struck && slideTo[p] < 0)) {
                     continue;
                 }
-                const core::SlideOut slide = articulation.effects->slideOut;
-                const double slideOut = slide == core::SlideOut::Downwards ? -kSlideCents
-                                        : slide == core::SlideOut::Upwards ? kSlideCents
-                                        : slideTo[p] >= 0 ? 100.0 * (slideTo[p] - note.key)
-                                                          : 0.0;
+                const double slideOut =
+                    core::slideOutCents(articulation.effects->slideOut, note.key, slideTo[p]);
                 const Span span =
                     tremolo ? spans[p] : Span{.start = note.start, .end = writtenEnds[p]};
-                pitchLine(articulation, span.end - span.start, slideOut, times, line);
+                core::pitchLine(*articulation.effects, articulation.beat->whammyBar,
+                                span.end - span.start, slideOut, times, line);
                 clipLine(line, note.start - span.start, writtenEnds[p] - span.start, part);
                 const double base = 100.0 * (note.key - key);
                 if (!note.struck) {

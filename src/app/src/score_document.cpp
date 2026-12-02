@@ -1108,6 +1108,58 @@ std::shared_ptr<const notation::DisplayList> ScoreDocument::page(int index) cons
     return (*pages_)[static_cast<std::size_t>(index)];
 }
 
+std::shared_ptr<const PageBands> ScoreDocument::bands(int index) const {
+    auto page = this->page(index);
+    if (!page) {
+        return nullptr;
+    }
+    bands_.resize(pages_->size());
+    std::shared_ptr<const PageBands>& cut = bands_[static_cast<std::size_t>(index)];
+    if (!cut || cut->page != page) {
+        // The cuts no band shown holds go, those of the pages scrolled away.
+        letBandsGo();
+        PageBands made;
+        if (const notation::EngravingFont* font = musicMetrics()) {
+            made.bands = pageBands(*page, *font);
+        } else {
+            // Without the glyphs' extents the page is one band.
+            made.bands.push_back(PageBand{.top = page->top, .bottom = page->bottom, .list = page});
+        }
+        made.page = std::move(page);
+        cut = std::make_shared<const PageBands>(std::move(made));
+    }
+    return cut;
+}
+
+void ScoreDocument::letBandsGo() const {
+    if (bandsLetGo_) {
+        return;
+    }
+    bandsLetGo_ = true;
+    QTimer::singleShot(0, this, [this] {
+        bandsLetGo_ = false;
+        for (std::shared_ptr<const PageBands>& cut : bands_) {
+            if (cut.use_count() == 1) {
+                cut.reset();
+            }
+        }
+    });
+}
+
+QList<qreal> ScoreDocument::bandEdges(int index) const {
+    QList<qreal> edges;
+    const auto cut = bands(index);
+    if (!cut) {
+        return edges;
+    }
+    edges.reserve(static_cast<qsizetype>(2 * cut->bands.size()));
+    for (const PageBand& band : cut->bands) {
+        edges.append(band.top - cut->page->top);
+        edges.append(band.bottom - cut->page->top);
+    }
+    return edges;
+}
+
 const ScorePainter& ScoreDocument::painter() {
     static const ScorePainter painter(ScoreFonts::fromDirectory(QStringLiteral(":/fonts")));
     return painter;
@@ -1173,6 +1225,15 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     }
     pages_ = layout.pages;
     pagesSong_ = layout.song;
+    // The bands of a page left as it was stay cut while shown; those of a
+    // changed page go now, and those not shown once the events turn.
+    bands_.resize(pages_->size());
+    for (std::size_t p = 0; p < bands_.size(); ++p) {
+        if (bands_[p] && bands_[p]->page != (*pages_)[p]) {
+            bands_[p].reset();
+        }
+    }
+    letBandsGo();
     showsStrips_ = layout.continuous;
     pageTops_.clear();
     pageTops_.reserve(static_cast<qsizetype>(pages_->size()) + 1);
@@ -2824,9 +2885,19 @@ void ScoreDocument::exportMusicXml(const QUrl& file) {
                });
 }
 
-void ScoreDocument::exportMidi(const QUrl& file) {
+void ScoreDocument::exportMidi(const QUrl& file, bool stringChannels) {
     const QString local = exportPath(file, {QLatin1StringView(".mid"), QLatin1StringView(".midi")});
-    exportSong(local, tr("MIDI"), io::exportMidiFile);
+    if (stringChannels) {
+        exportSong(local, tr("MIDI"),
+                   [](const core::Song& song, const std::filesystem::path& path) {
+                       return io::exportMidiFile(song, path, {.stringChannels = true});
+                   });
+    } else {
+        exportSong(local, tr("MIDI"),
+                   [](const core::Song& song, const std::filesystem::path& path) {
+                       return io::exportMidiFile(song, path);
+                   });
+    }
 }
 
 void ScoreDocument::exportSong(const QString& local, const QString& format,

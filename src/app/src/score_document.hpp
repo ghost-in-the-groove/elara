@@ -21,6 +21,7 @@
 #include "audio_file_export.hpp"
 #include "job_lane.hpp"
 #include "layout_memories.hpp"
+#include "page_bands.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
 #include "track_list.hpp"
@@ -733,10 +734,12 @@ public:
     /// editFailed() why it could not be written, then exportFinished().
     Q_INVOKABLE void exportMusicXml(const QUrl& file);
     /// Writes the song as a Standard MIDI File to `file` (".mid" is added when
-    /// it ends in neither ".mid" nor ".midi"), as it plays. On the export
-    /// queue as exportMusicXml(): report() tells what MIDI left out, or
-    /// editFailed() why it could not be written, then exportFinished().
-    Q_INVOKABLE void exportMidi(const QUrl& file);
+    /// it ends in neither ".mid" nor ".midi"), as it plays; with
+    /// `stringChannels`, each fretted track's strings on a channel of their
+    /// own, as MIDI guitars send them (ADR-0258). On the export queue as
+    /// exportMusicXml(): report() tells what MIDI left out, or editFailed()
+    /// why it could not be written, then exportFinished().
+    Q_INVOKABLE void exportMidi(const QUrl& file, bool stringChannels = false);
     /// The file an export suggests for `extension` ("pdf", "musicxml",
     /// "mid"): the song's file with that extension, or the song's title (or
     /// "Untitled") in the documents folder for a song without a file.
@@ -904,6 +907,15 @@ public:
 
     /// Page `index`, shared with the painting threads; null when out of range.
     [[nodiscard]] std::shared_ptr<const notation::DisplayList> page(int index) const;
+    /// The bands page `index` is painted in (ADR-0248), shared with the
+    /// painting threads; null when out of range. They are cut when first asked
+    /// for, once for each page laid out: a page a relayout left as it was keeps
+    /// them while a band of it is shown (`ScorePage` holds them), and those of
+    /// the others go once the events turn after the next relayout or page cut.
+    [[nodiscard]] std::shared_ptr<const PageBands> bands(int index) const;
+    /// Where the bands of page `index` lie: the top and the bottom of each, in
+    /// staff spaces from the top of the page, top to bottom (ADR-0248).
+    Q_INVOKABLE QList<qreal> bandEdges(int index) const;
     /// The painter of every page.
     [[nodiscard]] static const ScorePainter& painter();
 
@@ -1064,6 +1076,10 @@ private:
     /// Takes in a layout; `preview` when it is the layout of a preview's song,
     /// which leaves the song being edited, its sequence and its view alone.
     void apply(const ScoreLayout& layout, bool edit, bool preview = false);
+    /// Lets the cuts no band shown holds go once the events turn, when every
+    /// band shown has taken the cut of its page: so the pages a layout changed
+    /// are cut once, though each is cut before any of its bands holds it.
+    void letBandsGo() const;
     /// Lays out `song`, a preview of the song being edited, as an edit's
     /// layout is laid out.
     void requestPreview(std::shared_ptr<const core::Song> song);
@@ -1101,6 +1117,9 @@ private:
     std::optional<core::Document> document_; ///< the song being edited
     std::shared_ptr<const notation::SharedPages> pages_;
     std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
+    /// The bands of each of pages_ cut so far (bands()).
+    mutable std::vector<std::shared_ptr<const PageBands>> bands_;
+    mutable bool bandsLetGo_ = false; ///< letBandsGo() is waiting for the events
     /// What the last layouts of each view shown laid out and found, so that an
     /// edit lays out and checks only what it changed (ADR-0052, ADR-0150) and
     /// a view shown before comes back as it was (ADR-0175); shared with the

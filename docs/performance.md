@@ -146,6 +146,7 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 | 2026-12-01 | what a sequence of the large song holds, from `bench -- "[memory]"` (notes and measures by capacity, events by count): as it is; with every four measures repeated | `PlayedNote` 64 B before and after, `NoteEvent` 32 B; 160k played notes 10.2 MB, 320k events 10.2 MB, 20.5 MB in all; 320k notes and 640k events, 41.0 MB | each played note knows where it is written (ADR-0211): measure, beat, grace, note and string fit in what four 64-bit indices and the 6 bytes after `struck` left, as 32-bit indices, so the link costs a note no memory. Sizes from the `dev` build, which optimisation does not change. Its time, a `repeatSource()` per written note and four more fields per played one, is still to be measured with `bench -- "[audio]"` |
 | 2026-12-01 | import a 2.8 MB text tab with `ghostnote-cli import` (5,000 six-string staves of four measures, 20,000 measures, each with a PM line, chord names and a line of prose): processor time; peak working set | 4.0 s; 115 MiB (opening the same song from `.ghost`, with the same report: 1.8 s; 152 MiB) | first version (ADR-0209), one pass over the lines, which stay views into the text; what each column holds is counted once per staff. Time and memory grow in step with the file: 5,000, 10,000, 20,000 and 40,000 measures take 1.2, 2.4, 5.4 and 11.7 s and 40, 65, 115 and 214 MiB (a busier run). Measured with the debug build, the others' builds running |
 | 2026-12-02 | import a 3 MB text tab with `ghostnote-cli import` (5,000 six-string staves of four measures, each with a PM line, chord names and a line of prose): as it is; with a verse under every staff (80,000 syllables); with a four-string bass under every guitar, written as runs of ten lines, and the same staves with a blank line between: processor time; peak working set | 2.7 s, 99.6 MiB (the build before: 3.2 s, 99.2 MiB); 3.4 s, 127.6 MiB; 5.2 s, 171.6 MiB against 4.9 s, 171.5 MiB | what the first version left (ADR-0254): each string is read once across its whole staff, bar lines included, so the reader is still one pass over the lines. The verse costs what the song holds of it: the same song opened from `.ghost` takes 34 MiB more with its lyrics than without. Parting the runs compares the pitch classes of the letters with the tuning presets (a first try built a tuning for every parting it scored and took 1.8 s more). Debug build, lowest of two or three runs, the machine busy with other builds |
+| 2026-12-02 | import the 3 MB text tab of the row above with `ghostnote-cli import`, release build: as it is; placed by a beat of four columns (`--beat-columns 4`, ADR-0256); with a verse under every staff; with a bass under every guitar as runs of ten lines, and the same staves apart; twice as long (10,000 staves, 40,000 measures, 5.9 MB). Opening the same song from `.ghost` (`dump`), without and with the verse: processor time; peak working set | 0.17 s, 38.1 MiB; 0.16 s, 38.1 MiB; 0.22 s, 45.5 MiB; 0.36 s and 0.33 s, 61.4 MiB; 0.34 s, 66.9 MiB. From `.ghost`: 0.06 s, 54.5 MiB; 0.08 s, 66.1 MiB | the release figures the debug rows left to take (ADR-0209, ADR-0254): 16 times faster and 2.6 times lighter than the debug build. Time and memory grow in step with the file (twice the staves, twice the time and 29 MiB more): the reader is still one pass over the lines. Reading the text costs about three times what opening its `.ghost` does, and holds less at its peak. Processor time and peak working set read from the process's handle once it ends (Windows counts the time in 15.6 ms steps), lowest time and highest peak of seven runs, another session's tests running |
 | 2026-12-02 | the large song of the benchmarks (33 MB of MusicXML) imported from a file; written as a `.ghost` file; exported as `.mxl` (`bench -- "[io]"`, the two builds run alternately three times, the machine busy with other builds) | 90 to 105 ms; 71 to 73 ms; 360 to 438 ms before. Now 80.6 ms (one run of three 185 ms); 70 to 72 ms (one 80 ms); 363 to 393 ms | IO-4 and IO-2 of the resource study. A file is read part by part, each part parsed on its own on the thread that reads it and freed once read, at most four at a time (ADR-0239): the parsing that ran on one thread before any part was read is now spread over four. Finding the parts takes 3 ms for the 33 MB; walking through every tag of each part took 32 ms and was not kept. The `.mxl` export reserves 150 bytes of text per beat or note for the compact text archives get (measured 148, against 258 for indented text), and the zip buffer starts at a 32nd of what it packs instead of a quarter; the archive written is the same, entry for entry. The text import (`import the large song from MusicXML`) still parses the text whole and did not change |
 | 2026-12-01 | export the large song of Heavy use (20 guitar tracks, 1000 s) with `ghostnote-cli render-audio --out`, built-in synthesizer, release build: one minute of it (`--measures 1 30`) as 16-bit WAV; the same as 32-bit floats; as 20 stems; the whole song (wall, processor; peak working set / private) | 0.52 s, 1.72 s; 0.50 s, 1.73 s; 3.23 s, 3.58 s; 5.53 s, 30.1 s. 68.7 / 63.6 MiB; 68.3 / 63.2; 68.7 / 64.0; 68.5 / 63.8 | first version (ADR-0210): the file is written a second at a time as it renders, so a minute and the whole song peak at the same memory (the debug build: 110 MiB for one minute and for five). A minute renders 115 times faster than real time. The whole song committed 75 MiB on 2026-11-27, when every event dispatched was logged; it is logged now only with `--events`. The stems render one after another, each its track alone on one thread, and each renderer sequences every track: rendering them side by side, or all from one renderer, is where to look when stems are slow. Median of three, with other builds running on the machine |
 | 2026-12-01 | one second of the large song playing in the player, 512-frame blocks, built-in synthesizer: all 20 tracks heard; 19 of them muted | 10.58 ms; 10.45 ms before. Now 10.66 ms; 0.58 ms | a track that mute or solo keeps quiet runs no sound once it is mixed at silence (ADR-0222, AUDIO-1): its events are only followed, so that the notes it holds are struck again when it is heard again. Soloing one track of twenty costs about what that track does alone (18x less than before). The offline renderer leaves such a track out too; 76 WAV files of corpus songs with tracks muted and soloed, whole, one measure and as stems, are the same bytes before and after. Before and after run alternately, three rounds, lowest mean of each |
@@ -777,6 +778,53 @@ What the numbers point at next:
 - **The 31 ms from a key to its note on one track, 60 ms on all tracks.** The
   layout is under a third of it on one track, about 40 % on all; the rest is
   the page's paint and the frame.
+
+**2026-12-02, PAINT-1 and PAINT-2: a page painted in bands (ADR-0248).** The
+release builds of the branch base (c25b26b6: `main` with START-1) and of the
+branch with bands (c291bda2), side by side, measured in turns (base, bands, bands,
+base) under the measurement lock, 07:27 to 07:51 UTC; a case taken while
+the machine was over 30 % busy was taken again. The large song of Heavy
+use, one track, in a window of 1200 x 600 (Qt's units): held 12 s, its
+memory read 6 s after the first frame, and typed into
+(`--type-notes 40`), at 100, 200 and 400 % on three pixel ratios. The
+reference machine's main screen is 5160 x 2160 at 150 %, measured at its
+own ratio of 1.5 and at 1 (`QT_SCALE_FACTOR`); its second screen is
+2880 x 1800 at 225 %, a ratio of 2.25. Medians of the two runs of each
+build.
+
+| Case | Key to frame, median; 95th percentile | Private bytes | Graphics memory, dedicated; shared |
+|---|---|---|---|
+| ratio 1, 100 % | 19.6 to 13.7 ms; 22.6 to 18.2 ms | 164.5 to 164.1 MiB | 25.0 to 25.6; 6.7 to 7.7 MiB |
+| ratio 1, 200 % | 25.9 to 15.6 ms; 29.5 to 20.5 ms | 190.0 to 178.5 MiB | 35.3 to 26.3; 16.7 to 8.7 MiB |
+| ratio 1, 400 % | 43.3 to 20.4 ms; 47.5 to 23.4 ms | 271.7 to 204.7 MiB | 77.6 to 34.8; 56.7 to 14.7 MiB |
+| ratio 1.5, 100 % | 22.1 to 14.9 ms; 26.8 to 20.0 ms | 179.0 to 181.5 MiB | 44.3 to 43.6; 10.7 to 11.7 MiB |
+| ratio 1.5, 200 % | 33.9 to 17.0 ms; 38.7 to 21.8 ms | 226.5 to 211.7 MiB | 66.5 to 49.8; 32.7 to 14.7 MiB |
+| ratio 1.5, 400 % | 74.3 to 24.3 ms; 95.5 to 29.4 ms | 416.1 to 253.0 MiB | 162.0 to 66.8; 124.7 to 28.7 MiB |
+| ratio 2.25, 100 % | 30.8 to 16.1 ms; 53.9 to 21.2 ms | 208.2 to 214.5 MiB | 78.3 to 77.2; 20.7 to 18.7 MiB |
+| ratio 2.25, 200 % | 54.5 to 21.1 ms; 61.1 to 28.1 ms | 314.9 to 280.7 MiB | 130.8 to 90.1; 72.7 to 28.7 MiB |
+| ratio 2.25, 400 % | 75.4 to 35.5 ms; 79.9 to 46.8 ms | 439.4 to 302.0 MiB | 193.4 to 127.6; 132.7 to 52.7 MiB |
+
+The layout stays at 2.5 to 3.3 ms of each key. `bench` (the painting
+benchmarks, the same release build): an A4 page of notation and tablature
+at 200 % on a high-density screen paints in 21.0 ms, one band of it (a
+system, 22.6 of the page's 169.7 staff spaces) in 3.3 ms, and cutting the
+page into its seven bands takes 0.04 ms.
+
+What it shows:
+- **A typed note paints one band**, a system, instead of its page: a run of
+  40 notes painted 45 to 54 bands, those loaded at the start included,
+  where the base painted 40 or 41 pages. From a key to its frame takes 21 ms
+  at 200 % on the dense screen, about as long as a plain screen at 100 %
+  took before.
+- **The textures follow the window.** At 200 % and 400 % the bands loaded
+  hold far less than the pages did: on the dense screen 34 to 137 MiB less
+  of private bytes and 41 to 66 MiB less on the graphics card.
+- **At 100 % nothing is saved**, since a page is inside the view: on the
+  dense screen the window holds 6 MiB more, the items of the pages shown
+  being held as their bands' too.
+- **The worst key of a run** at 200 % and 400 % took 163 to 308 ms in the
+  base. With bands it takes 26 to 45 ms at 200 %; at 400 % 28 to 55 ms in
+  four runs of six and 166 to 191 ms in the other two, not traced.
 
 ## The start, moment by moment
 
