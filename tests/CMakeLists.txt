@@ -146,6 +146,7 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
+    app/test_start_times.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
@@ -170,9 +171,10 @@ if(TARGET ghostnote)
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/audio_controller.cpp"
-    "${PROJECT_SOURCE_DIR}/src/app/src/pedal_controller.cpp")
+    "${PROJECT_SOURCE_DIR}/src/app/src/pedal_controller.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/src/start_times.cpp")
   set_target_properties(ghostnote_app_tests PROPERTIES AUTOMOC ON)
-  target_link_libraries(ghostnote_app_tests PRIVATE Qt6::Qml ghostnote::notation ghostnote::core
+  target_link_libraries(ghostnote_app_tests PRIVATE Qt6::Qml Qt6::Quick ghostnote::notation ghostnote::core
     ghostnote::audio_juce ghostnote::audio_fluid)
   # The fonts the document lays scores out with, where the app has them.
   qt_add_resources(ghostnote_app_tests "test_fonts"
@@ -274,6 +276,13 @@ if(TARGET ghostnote)
   add_test(NAME app.cycles
     COMMAND ghostnote --cycles 3 "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp"
       "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/melody.gp3")
+  # A start with settings of its own, as a person's start reads and writes
+  # them, reports its moments from the process to the first frame (START-5,
+  # START-2); a check never turns on the update check at start.
+  add_test(NAME app.start_times
+    COMMAND ghostnote --hold 1 --settings "${CMAKE_CURRENT_BINARY_DIR}/app_start_settings")
+  set_tests_properties(app.start_times PROPERTIES
+    PASS_REGULAR_EXPRESSION "start: main [0-9.]+ ms, application [0-9.]+ ms, engine [0-9.]+ ms, loaded [0-9.]+ ms, first frame [0-9.]+ ms [(]from (the process|main)[)].*smoke-test: ok")
   set_tests_properties(app.hold_after_playback PROPERTIES
     PASS_REGULAR_EXPRESSION "hold: 1 s[\r\n]+held: 0.5 s, [0-9]+ wake-ups, [0-9]+ frames[\r\n]+.*smoke-test: ok")
   set_tests_properties(app.type_notes PROPERTIES
@@ -291,7 +300,7 @@ if(TARGET ghostnote)
   set_tests_properties(app.smoke app.smoke_narrow app.smoke_menu app.smoke_open_tracks
     app.smoke_open_views app.smoke_open_missing app.smoke_songs
     app.smoke_tuner app.smoke_tuner_track app.smoke_song_pane app.smoke_measure app.smoke_lyrics
-    app.smoke_mix app.smoke_effects app.hold app.hold_after_playback app.type_notes app.cycles
+    app.smoke_mix app.smoke_effects app.hold app.hold_after_playback app.type_notes app.cycles app.start_times
     app.smoke_hold_still app.smoke_follow app.smoke_updates
     PROPERTIES
       ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
