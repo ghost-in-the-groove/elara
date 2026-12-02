@@ -998,7 +998,7 @@ limits.
             made while a read runs no longer lost (candidate 11)
       - [x] The CLI's song file declared and opened one way, its warnings
             kept (candidate 12)
-      - [ ] Values read from words once in the CLI, and `--measures` meaning
+      - [x] Values read from words once in the CLI, and `--measures` meaning
             the same in every subcommand (candidate 13)
       - [ ] The READMEs checked against the steps and options the code
             declares (candidate 14)
