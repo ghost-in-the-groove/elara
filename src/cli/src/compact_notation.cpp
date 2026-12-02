@@ -118,28 +118,77 @@ constexpr std::array<std::pair<std::string_view, BendForm>, 4> kWhammyForms{{
 }};
 
 // A note's marks that are on or off, in the order they are written.
+enum class Flag : std::uint8_t {
+    PalmMute,
+    DeadNote,
+    Ghost,
+    LetRing,
+    Staccato,
+    Staccatissimo,
+    Tenuto
+};
+
 struct FlagMark {
     std::string_view name;
-    bool (*has)(const NoteEffects&);
-    void (*set)(NoteEffects&);
+    Flag flag = Flag::PalmMute;
 };
 
 constexpr std::array<FlagMark, 7> kFlagMarks{{
-    {"pm", [](const NoteEffects& e) -> bool { return e.palmMute; },
-     [](NoteEffects& e) { e.palmMute = true; }},
-    {"x", [](const NoteEffects& e) -> bool { return e.deadNote; },
-     [](NoteEffects& e) { e.deadNote = true; }},
-    {"g", [](const NoteEffects& e) -> bool { return e.ghost; },
-     [](NoteEffects& e) { e.ghost = true; }},
-    {"lr", [](const NoteEffects& e) -> bool { return e.letRing; },
-     [](NoteEffects& e) { e.letRing = true; }},
-    {"st", [](const NoteEffects& e) -> bool { return e.staccato; },
-     [](NoteEffects& e) { e.staccato = true; }},
-    {"sti", [](const NoteEffects& e) -> bool { return e.staccatissimo; },
-     [](NoteEffects& e) { e.staccatissimo = true; }},
-    {"ten", [](const NoteEffects& e) -> bool { return e.tenuto; },
-     [](NoteEffects& e) { e.tenuto = true; }},
+    {"pm", Flag::PalmMute},
+    {"x", Flag::DeadNote},
+    {"g", Flag::Ghost},
+    {"lr", Flag::LetRing},
+    {"st", Flag::Staccato},
+    {"sti", Flag::Staccatissimo},
+    {"ten", Flag::Tenuto},
 }};
+
+// The effects' bit of a flag: its value, or set.
+bool hasFlag(const NoteEffects& e, Flag flag) {
+    switch (flag) {
+    case Flag::PalmMute:
+        return e.palmMute;
+    case Flag::DeadNote:
+        return e.deadNote;
+    case Flag::Ghost:
+        return e.ghost;
+    case Flag::LetRing:
+        return e.letRing;
+    case Flag::Staccato:
+        return e.staccato;
+    case Flag::Staccatissimo:
+        return e.staccatissimo;
+    case Flag::Tenuto:
+        return e.tenuto;
+    }
+    return false;
+}
+
+void setFlag(NoteEffects& e, Flag flag) {
+    switch (flag) {
+    case Flag::PalmMute:
+        e.palmMute = true;
+        break;
+    case Flag::DeadNote:
+        e.deadNote = true;
+        break;
+    case Flag::Ghost:
+        e.ghost = true;
+        break;
+    case Flag::LetRing:
+        e.letRing = true;
+        break;
+    case Flag::Staccato:
+        e.staccato = true;
+        break;
+    case Flag::Staccatissimo:
+        e.staccatissimo = true;
+        break;
+    case Flag::Tenuto:
+        e.tenuto = true;
+        break;
+    }
+}
 
 // A note's marks that name one value of a kind, the kind's "none" written as
 // no mark.
@@ -337,7 +386,7 @@ void writeNoteMarks(std::string& out, const NoteEffects& e, Dynamic dynamic) {
         mark(nameIn(kVibratos, e.vibrato));
     }
     for (const FlagMark& flag : kFlagMarks) {
-        if (flag.has(e)) {
+        if (hasFlag(e, flag.flag)) {
             mark(flag.name);
         }
     }
@@ -733,7 +782,7 @@ private:
             e.accent = *accent;
         } else if (const auto flag = std::ranges::find(kFlagMarks, mark, &FlagMark::name);
                    flag != kFlagMarks.end()) {
-            flag->set(e);
+            setFlag(e, flag->flag);
         } else if (const auto ornament = parseName<core::Ornament>(mark);
                    ornament && *ornament != core::Ornament::None) {
             e.ornament = *ornament;
