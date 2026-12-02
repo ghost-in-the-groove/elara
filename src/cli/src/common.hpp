@@ -18,7 +18,8 @@
 
 namespace CLI {
 class App;
-}
+class Option;
+} // namespace CLI
 
 namespace ghostnote::cli {
 
@@ -42,9 +43,6 @@ struct Context {
 
 /// The SMuFL metadata of the music font shipped next to ghostnote-cli.
 [[nodiscard]] std::filesystem::path defaultFontMetadata();
-
-/// A song from a .ghost file or any file `import` reads; the error says why not.
-[[nodiscard]] std::expected<core::Song, std::string> openSong(const std::filesystem::path& path);
 
 /// A --tuning value: a preset name ("guitar", "bass-5") or open strings
 /// ("D2 A2 D3 G3 B3 E4"); std::nullopt for neither.
@@ -75,6 +73,17 @@ int printFailure(const Failure& failure, int exitCode);
 
 /// A key that is none: every key there is.
 [[nodiscard]] Failure unknownKey(std::string_view text);
+
+/// Declares the song file a subcommand reads, `file`, with the same help in
+/// every subcommand.
+CLI::Option* addSongFile(CLI::App& command, std::string& file);
+
+/// The song in `file`: a .ghost file or any file `import` reads. What opening
+/// it could not keep (what a newer Ghostnote added, ADR-0139, or what the
+/// format imported holds and a song does not) goes to stderr, a line
+/// "warning: <file>: ..." each, which leaves --json's output alone. A failure
+/// names the file, and the extensions read when it has another.
+[[nodiscard]] std::expected<core::Song, Failure> openSong(const std::string& file);
 
 /// A reply that may be long, cut into pages (ADR-0234): the bytes it may take
 /// (--max-bytes) and the item its page starts from (--from).

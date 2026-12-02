@@ -1006,7 +1006,7 @@ limits.
             without the window (candidate 10)
       - [x] A text tab's reading options in a module of their own, a change
             made while a read runs no longer lost (candidate 11)
-      - [ ] The CLI's song file declared and opened one way, its warnings
+      - [x] The CLI's song file declared and opened one way, its warnings
             kept (candidate 12)
       - [ ] Values read from words once in the CLI, and `--measures` meaning
             the same in every subcommand (candidate 13)

@@ -678,7 +678,7 @@ void addEditCommands(CLI::App& app, Context& context) {
         "fretting",
         "Show the strings and frets that keep the fretting hand from jumping, and how "
         "far it moves before and after (ADR-0196); the edit step fretting applies them");
-    frettingCommand->add_option("file", fretting->file, "A song file")->required();
+    addSongFile(*frettingCommand, fretting->file);
     frettingCommand
         ->add_option("--measures", fretting->measures,
                      "The first measure (0 = first) and how many (default: every measure)")
