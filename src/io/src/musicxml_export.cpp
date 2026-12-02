@@ -2439,7 +2439,9 @@ Document writeDocument(const Song& original, const MusicXmlExportOptions& option
         partWork[t] = songScan.work[t] * (tab ? 2 : 1);
         work += partWork[t];
     }
-    constexpr std::size_t kBytesPerItem = 260;    // measured on the benchmark song
+    // Bytes of text per beat or note, measured on the benchmark song: 258 for
+    // indented text, 148 for the compact text archives get.
+    const std::size_t bytesPerItem = options.compressed ? 150 : 260;
     constexpr std::size_t kParallelWork = 20'000; // beats + notes; measured
     const unsigned threads =
         parts.size() <= 1 ? 1U
@@ -2447,7 +2449,7 @@ Document writeDocument(const Song& original, const MusicXmlExportOptions& option
     Document document;
     std::string& xml = document.text;
     if (threads <= 1) {
-        xml.reserve(work * kBytesPerItem + 4096);
+        xml.reserve(work * bytesPerItem + 4096);
     }
     XmlWriter writer(xml, 0, !options.compressed);
     writeHeader(writer, xml, song.info());
@@ -2467,7 +2469,7 @@ Document writeDocument(const Song& original, const MusicXmlExportOptions& option
         // text, and the texts stay apart (see Document).
         document.parts.resize(parts.size());
         detail::forEachIndex(0, parts.size(), threads, [&](std::size_t i) {
-            document.parts[i].reserve(partWork[i] * kBytesPerItem);
+            document.parts[i].reserve(partWork[i] * bytesPerItem);
             XmlWriter partWriter(document.parts[i], 1, !options.compressed);
             parts[i].writePart(partWriter);
         });

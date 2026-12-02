@@ -923,9 +923,10 @@ limits.
               MB instead of 468.6, laying the 20 staves out again after a
               one-note edit takes 1.4 ms instead of 4.5 to 4.8, and telling
               their pages apart 10 to 17 µs instead of 2.1 to 2.4 ms
-      - [ ] Importing MusicXML frees each part's tree once the part is read,
-            the 412 MiB recorded for the huge song taken again (IO-4); `.mxl`
-            export reserves what compact text needs (IO-2)
+      - [x] Importing MusicXML frees each part's tree once the part is read,
+            the 412 MiB recorded for the huge song taken again (IO-4: 413 to
+            181 MiB, ADR-0239); `.mxl` export reserves what compact text needs
+            (IO-2: 373 to 222 MiB committed)
       - [ ] The SoundFont's cost known before any setting changes: the voices
             sounding on each track recorded over the large song; a change kept
             only if nothing is heard to differ (AUDIO-4)

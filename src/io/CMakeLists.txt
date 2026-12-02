@@ -11,6 +11,7 @@ add_library(ghostnote_io STATIC
   src/archive.cpp
   src/compression.cpp
   src/musicxml.cpp
+  src/musicxml_parts.cpp
   src/musicxml_export.cpp
   src/guitar_pro.cpp
   src/guitar_pro_binary.cpp

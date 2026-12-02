@@ -145,6 +145,7 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 | 2026-11-29 | lay out the notation of one 500-measure track of the large song on A4 pages, on one thread: as it is; with a sound change at the start of every measure | 7.7 ms; 10.2 ms | first version (ADR-0208): each measure of the track's first staff looks for its sound changes with one binary search, which finds none in a song without them; 500 names above the staff cost about 5 µs each. An edit of a sound change lays out again only its measure and the next |
 | 2026-12-01 | what a sequence of the large song holds, from `bench -- "[memory]"` (notes and measures by capacity, events by count): as it is; with every four measures repeated | `PlayedNote` 64 B before and after, `NoteEvent` 32 B; 160k played notes 10.2 MB, 320k events 10.2 MB, 20.5 MB in all; 320k notes and 640k events, 41.0 MB | each played note knows where it is written (ADR-0211): measure, beat, grace, note and string fit in what four 64-bit indices and the 6 bytes after `struck` left, as 32-bit indices, so the link costs a note no memory. Sizes from the `dev` build, which optimisation does not change. Its time, a `repeatSource()` per written note and four more fields per played one, is still to be measured with `bench -- "[audio]"` |
 | 2026-12-01 | import a 2.8 MB text tab with `ghostnote-cli import` (5,000 six-string staves of four measures, 20,000 measures, each with a PM line, chord names and a line of prose): processor time; peak working set | 4.0 s; 115 MiB (opening the same song from `.ghost`, with the same report: 1.8 s; 152 MiB) | first version (ADR-0209), one pass over the lines, which stay views into the text; what each column holds is counted once per staff. Time and memory grow in step with the file: 5,000, 10,000, 20,000 and 40,000 measures take 1.2, 2.4, 5.4 and 11.7 s and 40, 65, 115 and 214 MiB (a busier run). Measured with the debug build, the others' builds running |
+| 2026-12-02 | the large song of the benchmarks (33 MB of MusicXML) imported from a file; written as a `.ghost` file; exported as `.mxl` (`bench -- "[io]"`, the two builds run alternately three times, the machine busy with other builds) | 90 to 105 ms; 71 to 73 ms; 360 to 438 ms before. Now 80.6 ms (one run of three 185 ms); 70 to 72 ms (one 80 ms); 363 to 393 ms | IO-4 and IO-2 of the resource study. A file is read part by part, each part parsed on its own on the thread that reads it and freed once read, at most four at a time (ADR-0239): the parsing that ran on one thread before any part was read is now spread over four. Finding the parts takes 3 ms for the 33 MB; walking through every tag of each part took 32 ms and was not kept. The `.mxl` export reserves 150 bytes of text per beat or note for the compact text archives get (measured 148, against 258 for indented text), and the zip buffer starts at a 32nd of what it packs instead of a quarter; the archive written is the same, entry for entry. The text import (`import the large song from MusicXML`) still parses the text whole and did not change |
 | 2026-12-01 | export the large song of Heavy use (20 guitar tracks, 1000 s) with `ghostnote-cli render-audio --out`, built-in synthesizer, release build: one minute of it (`--measures 1 30`) as 16-bit WAV; the same as 32-bit floats; as 20 stems; the whole song (wall, processor; peak working set / private) | 0.52 s, 1.72 s; 0.50 s, 1.73 s; 3.23 s, 3.58 s; 5.53 s, 30.1 s. 68.7 / 63.6 MiB; 68.3 / 63.2; 68.7 / 64.0; 68.5 / 63.8 | first version (ADR-0210): the file is written a second at a time as it renders, so a minute and the whole song peak at the same memory (the debug build: 110 MiB for one minute and for five). A minute renders 115 times faster than real time. The whole song committed 75 MiB on 2026-11-27, when every event dispatched was logged; it is logged now only with `--events`. The stems render one after another, each its track alone on one thread, and each renderer sequences every track: rendering them side by side, or all from one renderer, is where to look when stems are slow. Median of three, with other builds running on the machine |
 | 2026-12-01 | one second of the large song playing in the player, 512-frame blocks, built-in synthesizer: all 20 tracks heard; 19 of them muted | 10.58 ms; 10.45 ms before. Now 10.66 ms; 0.58 ms | a track that mute or solo keeps quiet runs no sound once it is mixed at silence (ADR-0222, AUDIO-1): its events are only followed, so that the notes it holds are struck again when it is heard again. Soloing one track of twenty costs about what that track does alone (18x less than before). The offline renderer leaves such a track out too; 76 WAV files of corpus songs with tracks muted and soloed, whole, one measure and as stems, are the same bytes before and after. Before and after run alternately, three rounds, lowest mean of each |
 | 2026-12-01 | the same through MuseScore General | 73.7 ms; 73.9 ms before. Now 73.8 ms; 3.70 ms | 20x less with one track heard. FluidSynth ends the voices a reset silenced only as it renders, so a muted track's sound runs one more block, unmixed, before it stops; without it a paused player would never go idle |
@@ -662,6 +663,29 @@ Against the rows above:
   - playing holds 15 to 18 MiB more working set.
 
 None of these has been traced to a change yet.
+
+**2026-12-02, MusicXML files read part by part.** IO-4 and IO-2 of the
+resource study (ADR-0239). The three file scenarios of `scripts/usage.py`,
+the release CLI of `main` against the CLI with the change, run alternately
+seven times each, medians. The machine was busy with other builds, so the
+wall times varied too much to compare (the import took 0.82 to 3.51 s before
+and 0.88 to 4.81 s after); the benchmark row of 2026-12-02 in Results is the
+one for time. The memory did not vary. Times: wall s, CPU s. Memory: peak
+working set / peak private MiB.
+
+| Scenario | Before | After |
+|---|---|---|
+| CLI: import the huge MusicXML, save `.ghost` | 1.64, 1.58; 413 / 408 | 1.39, 1.17; 181 / 176 |
+| CLI: export the huge song as MusicXML | 1.41, 2.20; 337 / 333 | 1.59, 1.92; 337 / 333 |
+| CLI: export it as `.mxl` | 2.77, 3.67; 224 / 373 | 2.03, 2.61; 224 / 222 |
+
+How many parts may be in flight at once set the import's peak: 146 MiB with
+one, 159 with two, 172 with three, 179 with four, 232 with eight and 379 with
+all twenty (three to five runs each). Four was kept: on the large song of the
+benchmarks it reads the file in 89 to 106 ms, eight in 84 to 86 ms and all
+twenty in 90 to 101 ms, against 119 to 122 ms for the whole tree in the same
+runs. The `.mxl` export committed 151 MiB it never touched: each part's text
+reserved room for indented XML, and the zip buffer a quarter of its input.
 
 ## Switching tracks
 
