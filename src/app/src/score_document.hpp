@@ -1030,9 +1030,10 @@ private:
     std::vector<core::TrackMix> previewMixes_;        // previewTrackMix()
     TrackList trackList_{this};                       ///< tracks(), kept up to date
     mutable QVariantList tracks_;                     ///< tracks() of tracksOf_
-    mutable std::weak_ptr<const core::Song> tracksOf_; ///< the song tracks_ was built for
-    mutable int trackListBuilds_ = 0;                 ///< trackListBuilds()
-    std::optional<core::Document> document_;          ///< the song being edited
+    /// The song tracks_ was built for.
+    mutable std::weak_ptr<const core::Song> tracksOf_;
+    mutable int trackListBuilds_ = 0;        ///< trackListBuilds()
+    std::optional<core::Document> document_; ///< the song being edited
     std::shared_ptr<const std::vector<notation::DisplayList>> pages_;
     std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
     /// What the last layouts of each view shown laid out and found, so that an
