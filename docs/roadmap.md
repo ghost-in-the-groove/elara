@@ -943,7 +943,7 @@ limits.
             ADR-0240)
       - [x] What the welcome pane does not show made on first use, a step at a
             time, each kept only if the start-up split shows it (START-1)
-      - [ ] Page textures bounded by the window, a page painted and loaded in
+      - [x] Page textures bounded by the window, a page painted and loaded in
             bands, only if the measurement at 200 % on a high-density screen
             asks for it (PAINT-1, PAINT-2, UI-6, DESIGN-2)
       - [ ] The findings of low impact, each with its measurement first: UI-3
