@@ -142,9 +142,9 @@
     </message>
     <message numerus="yes">
         <source>Exported %n file(s), one a track.</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
+        <translation>
+            <numerusform>Exported %n file, one a track.</numerusform>
+            <numerusform>Exported %n files, one a track.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
