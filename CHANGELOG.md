@@ -20,7 +20,10 @@ writes songs.
   staves among the prose, their tuning and capo, bar lines and repeats,
   hammer-ons, pull-offs, bends, slides, vibrato, dead notes, harmonics, palm
   mutes and tapping, chord names, and the rhythm from a rhythm line or
-  guessed from the spacing, saying what it guessed.
+  guessed from the spacing, saying what it guessed. Lyrics under the staves,
+  triplets shown by the spacing, the time signature a rhythm line adds up to,
+  pre-bends written `(7)b9`, hammer-ons, slides and bends written against a
+  bar line, and a guitar and a bass typed as one run of lines are read too.
 - Saves `.ghost` files and exports MusicXML, MIDI and PDF, saying what a format
   leaves out.
 - Keeps a copy of unsaved changes and offers it back after a crash.

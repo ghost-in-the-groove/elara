@@ -1,0 +1,276 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "Electric Guitar: rhythm guessed from the spacing (3 times, first in measure 1)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Triplets"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {},
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 3,
+            "fret": 9
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 3,
+            "fret": 9
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 3,
+            "fret": 9
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 3,
+            "fret": 9
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "A#3",
+            "string": 3,
+            "fret": 3
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "8*3:2",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 3,
+            "fret": 9
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 6,
+ "issues": []
+}

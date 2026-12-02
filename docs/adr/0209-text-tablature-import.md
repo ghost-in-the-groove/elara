@@ -109,5 +109,6 @@ and checks that every result is a song the native format accepts.
   time signature taken from a rhythm line, pre-bends written as "(7)b9",
   slides and hammer-ons across a bar line, or a guitar and bass written as
   one run of ten lines without a blank line between them.
+  ADR-0254 reads them.
 - Text tabs vary without end: each new real-world habit gets a corpus file of
   its own (`tests/corpus/text/`), made by us, never copied from a tab site.
