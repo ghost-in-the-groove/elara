@@ -6,6 +6,7 @@
 #include <ghostnote/io/musicxml.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "../temporary_path.hpp"
 #include "bench_songs.hpp"
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -135,7 +136,8 @@ TEST_CASE("MusicXML import benchmarks", "[benchmark][io]") {
 
     // A file is parsed part by part, each part's tree freed once read (ADR-0239).
     const std::filesystem::path file =
-        std::filesystem::temp_directory_path() / "ghostnote-bench-large.musicxml";
+        ghostnote::testing::temporaryPath("ghostnote-bench-large.musicxml");
+    const ghostnote::testing::RemovedAfter removed(file);
     std::ofstream(file, std::ios::binary) << xml;
     REQUIRE(ghostnote::io::importMusicXmlFile(file)->song == imported->song);
     BENCHMARK("import the large song from a MusicXML file") {

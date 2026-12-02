@@ -20,6 +20,7 @@
 #include <ghostnote/core/song.hpp>
 
 #include "../audio/test_soundfont.hpp"
+#include "../temporary_path.hpp"
 #include "bench_songs.hpp"
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -41,6 +42,7 @@
 #include <numbers>
 #include <span>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -243,26 +245,52 @@ namespace {
 
 // The SoundFont the SoundFont benchmarks play: the file GHOSTNOTE_BENCH_SOUNDFONT
 // names (MuseScore General, as the packages hold it), or else the tests' small
-// one, a looped sine, written to the temporary folder.
-std::filesystem::path benchSoundFont() {
-    std::string named;
+// one, a looped sine, written to the temporary folder for this process and
+// removed after.
+class BenchSoundFont {
+public:
+    BenchSoundFont() : path_(named()) {
+        if (path_.empty()) {
+            path_ = ghostnote::testing::temporaryPath("ghostnote-bench-soundfont.sf2");
+            ghostnote::audio::test::writeTestSoundFont(
+                path_, ghostnote::audio::test::defaultTestPresets());
+            written_ = true;
+        }
+    }
+    ~BenchSoundFont() {
+        if (written_) {
+            std::error_code ignored;
+            std::filesystem::remove(path_, ignored);
+        }
+    }
+    BenchSoundFont(const BenchSoundFont&) = delete;
+    BenchSoundFont& operator=(const BenchSoundFont&) = delete;
+    BenchSoundFont(BenchSoundFont&&) = delete;
+    BenchSoundFont& operator=(BenchSoundFont&&) = delete;
+
+    [[nodiscard]] const std::filesystem::path& path() const { return path_; }
+
+private:
+    static std::filesystem::path named();
+
+    std::filesystem::path path_;
+    bool written_ = false;
+};
+
+std::filesystem::path BenchSoundFont::named() {
+    std::string path;
 #ifdef _MSC_VER
     char* value = nullptr;
     std::size_t length = 0;
     if (_dupenv_s(&value, &length, "GHOSTNOTE_BENCH_SOUNDFONT") == 0 && value != nullptr) {
-        named = value;
+        path = value;
         std::free(value);
     }
 #else
     if (const char* value = std::getenv("GHOSTNOTE_BENCH_SOUNDFONT")) {
-        named = value;
+        path = value;
     }
 #endif
-    if (!named.empty()) {
-        return named;
-    }
-    const auto path = std::filesystem::temp_directory_path() / "ghostnote-bench-soundfont.sf2";
-    ghostnote::audio::test::writeTestSoundFont(path, ghostnote::audio::test::defaultTestPresets());
     return path;
 }
 
@@ -270,7 +298,8 @@ std::filesystem::path benchSoundFont() {
 
 // The player through a SoundFont, one FluidSynth for each track (ADR-0146).
 TEST_CASE("SoundFont player benchmarks", "[benchmark][audio][player][soundfont]") {
-    const std::filesystem::path path = benchSoundFont();
+    const BenchSoundFont soundFont;
+    const std::filesystem::path& path = soundFont.path();
     const auto font = ghostnote::audio::SoundFont::open(path);
     REQUIRE(font.has_value());
     WARN("SoundFont: " << path.string());
@@ -409,7 +438,8 @@ private:
 // keeps its voices until their release ends. The first 30 s, since every
 // measure of the song plays the same.
 TEST_CASE("SoundFont voices held", "[benchmark][audio][soundfont][voices]") {
-    const std::filesystem::path path = benchSoundFont();
+    const BenchSoundFont soundFont;
+    const std::filesystem::path& path = soundFont.path();
     const auto font = ghostnote::audio::SoundFont::open(path);
     REQUIRE(font.has_value());
     WARN("SoundFont: " << path.string());
@@ -527,7 +557,8 @@ bool writeSndFile(const std::filesystem::path& path, int format, const std::vect
 
 TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
     constexpr double kRate = 48000.0;
-    const auto folder = std::filesystem::temp_directory_path() / "ghostnote-bench-sfz";
+    const auto folder = ghostnote::testing::temporaryPath("ghostnote-bench-sfz");
+    const ghostnote::testing::RemovedAfter removed(folder);
     std::filesystem::create_directories(folder);
     // 64 samples of 2 s at 48 kHz, 16-bit mono: one region per key from 30 on,
     // as a library with a sample for every fret.
@@ -597,7 +628,8 @@ TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
 }
 
 TEST_CASE("FLAC benchmarks", "[benchmark][audio][flac]") {
-    const auto folder = std::filesystem::temp_directory_path() / "ghostnote-bench-flac";
+    const auto folder = ghostnote::testing::temporaryPath("ghostnote-bench-flac");
+    const ghostnote::testing::RemovedAfter removed(folder);
     std::filesystem::create_directories(folder);
     // A minute of a plucked chord, stereo at 44.1 kHz in 16 bits, as libFLAC
     // encodes it at its default level, and the same as WAV.
