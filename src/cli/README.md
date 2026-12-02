@@ -30,13 +30,14 @@ ghostnote-cli [--json] new <FILE> [--title T] [--track PRESET]... [--measures 4]
                        [--key "C major"] [--tempo 120] [--force]
 ghostnote-cli [--json] dump <FILE>                    # with --json: the whole model
 ghostnote-cli [--json] read <FILE> [--measures FIRST LAST] [--tracks T...]  # measures as edit steps
-                       [--max-bytes N] [--from N]  # (read and find) a page and where it starts
+                       [--max-bytes N] [--from N]  # a page and where it starts
 ghostnote-cli [--json] find <FILE> [--notes N] [--technique T] [--section NAME] [--sections]
-                       [--issues] [--measures FIRST LAST] [--tracks T...]
+                       [--issues] [--measures FIRST LAST] [--tracks T...] [--max-bytes N] [--from N]
 ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force] [--tuning T]... [--time N/D] [--beat-columns N]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
 ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
                        [--string-channels]  # MIDI: each guitar's strings a channel each (ADR-0258)
-ghostnote-cli [--json] edit [--in FILE] [--out FILE] [--changes] <STEP>...   # undoable edits
+ghostnote-cli [--json] edit [--in FILE] [--out FILE] [--from FILE]... [--changes [--max-bytes N]]
+                       <STEP>...   # undoable edits
 ghostnote-cli [--json] edit --help [SECTION]       # the steps by section, or one section's forms
 ghostnote-cli [--json] app-commands               # the app's commands and the steps that do each
 ghostnote-cli [--json] fretting <FILE> [--measures FIRST LAST] [--track T]...
@@ -60,7 +61,8 @@ ghostnote-cli [--json] sfz <FILE.sfz>                             # what Ghostno
 ghostnote-cli [--json] render <FILE> [--track 0] [--staff 0 | --tracks all|0,2] [--first 0]
                            [--count N] [--view standard|tab|both] [--layout line|page|scroll|strips]
                            [--paper a4|letter] [--staff-space 1.75] [--fit-staves] [--margin 15]
-                           [--width W] [--measures-per-system N] [--no-credits] [--svg OUT] [--pdf OUT]
+                           [--width W] [--strip-height H] [--measures-per-system N] [--no-credits]
+                           [--svg OUT] [--pdf OUT] [--metadata FILE]
                            [--cursor-at SECONDS] [--time-at PAGE X Y]
                            [--symbol-at PAGE X Y] [--note-at PAGE X Y]
                            [--issues] [--marks] [--gaps]
@@ -343,16 +345,15 @@ drums; each track of the output says its `kind`, `program` and `sound`,
 ADR-0206),
 `insert-measures <at> [n]`,
 `append-measures <n>`, `remove-measures <at> [n]`, `time <m> <N/D>`,
-`key <m> <key>`, `mix <track> <volume> <pan> [mute] [solo]` (volume 0 to 1,
-pan -1 left to 1 right, ADR-0020), `mix-change <track> <m> <volume|pan|program>
+`key <m> <key>`, `mix <track> <volume 0..1> <pan -1..1> [mute] [solo]` (pan -1 left to 1
+right, ADR-0020), `mix-change <track> <m> <volume|pan|program>
 <value|none> [at <n/d>] [gradual]` (sets or removes a change of the volume or
 pan at that place, `at` whole notes into the measure, ADR-0191, or of the
 General MIDI program 0 to 127 the track plays from there, never gradual and
 not on drums, ADR-0208), `tempo <bpm> [beat <d>]`, `tempo-from <m> <bpm|none>
 [at <n/d>] [beat <d>] [gradual]` (ADR-0042: on measure 0 with neither `at`
-nor `beat`, as `tempo`, the tempo the first measure plays, in the beat the song counts in: a change at its very start when it has one, as Guitar Pro files do, otherwise the song's own; `edit --json` reports it as `"tempo"`; `at` whole notes into the measure, `beat` the duration it counts, by default the one before it, `gradual` moving on to the next, ADR-0231), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
-`title`, `subtitle`, `artist`, `album`, `words`, `music`, `copyright`,
-`transcriber` or `notes`; no text clears it, ADR-0059),
+nor `beat`, as `tempo`, the tempo the first measure plays, in the beat the song counts in: a change at its very start when it has one, as Guitar Pro files do, otherwise the song's own; `edit --json` reports it as `"tempo"`; `at` whole notes into the measure, `beat` the duration it counts, by default the one before it, `gradual` moving on to the next, ADR-0231), `tempo-gradual <m> <on|off>` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes>
+[text]` (any line of the credits; no text clears it, ADR-0059),
 `write <track>[.<staff>] <m> [<measure>]` (the staff's measure replaced by
 the one written in `read`'s notation, as one undo step "Write measure";
 nothing written empties it, ADR-0231),
@@ -370,18 +371,18 @@ short voice of the track's staves in measures first to last, as one undo step
 or `sign <m> none`, `jump <m> <da-capo|dal-segno|dal-segno-segno|none>
 [al-fine|al-coda|al-double-coda]`, `repeat <m> [start] [end <times>]` or
 `repeat <m> none`, `ending <m> <time>...` or `ending <m> none`,
-`barline <m> double|single`,
+`barline <m> <double|single>`,
 `section <m> [name]`, `loop <first> <last> <name>` (saves measures first to
 last as a named loop, in place of one of that name, "Save loop"; the JSON then
 lists the song's `"loops"` after `"measures"`, the text a line each, ADR-0197),
 `unloop <name>` (takes it away, "Remove loop"; a name the song has no loop of
-is an error), `break <m> system|page|keep|auto [track <t>]` (a system
+is an error), `break <m> <system|page|keep|auto> [track <t>]` (a system
 or page break before the measure, or keeping it beside the one before, in the
 measure layouts of the track when it is shown alone or of the song when several
-tracks are, ADR-0152), `measure-spacing <m> <percent|none> [track <t>]` (the
+tracks are, ADR-0152), `measure-spacing <m> <percent 50..200|none> [track <t>]` (the
 measure's ideal spaces at 50 to 200 percent in the same measure layouts, none
 for 100; the song report lists them as `spacing`), `reset-layout <first> <last>
-room|spacing|breaks|all [track <t>]` (clears those adjustments of measures
+<room|spacing|breaks|all> [track <t>]` (clears those adjustments of measures
 first to last in the same measure layouts, room before the beats of the
 track or of every track; the output's `cleared` counts what it cleared), `lock-breaks [<first> <last>] [track <t>]` (lays the
 song out on its layout settings as the app's view does, the track as notation
@@ -389,9 +390,10 @@ and tablature or every track, at the staff space that fits them (ADR-0243), and 
 them, where it is: a system break at its first measure and a keep at the
 others, a page break staying, as one undo step "Lock system breaks"),
 `unlock-breaks [<first> <last>] [track <t>]` (system breaks and keeps of the
-range back to auto, page breaks staying), `layout-settings <key> <value>` (the song's layout
-settings, ADR-0153: `paper a4|letter|<width>x<height>` in mm, `staff-space`
-and `margin` in mm, `density` 70 to 150 %, `staff-distance`, `staff-gap`,
+range back to auto, page breaks staying), `layout-settings paper <a4|letter|<width>x<height>>` (the song's paper, a size in
+mm, ADR-0153), `layout-settings
+<staff-space|margin|density|staff-distance|staff-gap|system-distance|system-gap|last-system-fill>
+<value>` (its other layout settings: `staff-space` and `margin` in mm, `density` 70 to 150 %, `staff-distance`, `staff-gap`,
 `system-distance` and `system-gap` in staff spaces, `last-system-fill` 0 to
 1), `undo`, `redo`,
 `save`. A malformed step exits with 2, a step the song rejects
@@ -484,8 +486,8 @@ Keyboard entry steps work at a caret, as the editor's keys do (ADR-0021):
 takes it to that voice of its measure (typing then goes there), `right`, `left`, `up`, `down`,
 `next-measure` and `previous-measure` move it, `fret <n>` types a fret on its
 string (adding a beat of the input duration on the free slot after the last
-beat of a short measure), `pitch <C..B> [add]` types a note name in the
-octave nearest the previous note (with `add`, above the beat's highest note;
+beat of a short measure), `pitch <C|D|E|F|G|A|B>[octave] [add]` types a note name, without an
+octave in the octave nearest the previous note (with `add`, above the beat's highest note;
 on tablature on the nearest string that reaches it, ADR-0034), and with an
 octave (`pitch E5 [add]`) puts the note where the staff writes it, as a
 click does, joining a chord in its place among the notes (ADR-0200), `shift
@@ -495,21 +497,23 @@ to it, the caret following, `duration <d>` sets the input duration and
 the caret beat's (moving the caret to a beat gives the input duration that
 beat's, as in the app; the free slot leaves it as it was, ADR-0127), `delete` removes the note on the caret's string (on a staff
 without strings, the beat's notes; on a rest, the rest), `delete-beat` the
-whole beat, and `insert-rest` adds a rest before it. `typing insert` makes
+whole beat, and `insert-rest` adds a rest before it. `typing <insert|overwrite>` sets how
+they type on a beat: `typing insert` makes
 `fret` and `pitch` (without `add`) on a beat put a new beat of the input
 duration before it, pushing the rest of the measure on, and `typing overwrite`
 makes them change the beat again; while insert mode is on, the JSON output has
 `"typing": "insert"` and the text a line `typing: insert`. On a percussion staff the
 caret's string is a drum lane, from the crash at the top to the hi-hat pedal
-(ADR-0035): `drum` toggles the lane's piece on the caret's beat, `drum <key>`
-that General MIDI key's lane (moving the caret to it), and `delete` removes the
-lane's piece only. `effect <name>` toggles a note effect on the caret's notes
-(ADR-0037): `tie`, `legato`, `slide`, `bend`, `vibrato`, `palm-mute`,
-`dead-note`, `let-ring`, `harmonic`, `ghost`, `accent`, `staccato`, `tenuto`
-(with `staccato`, portato: ADR-0088) or `staccatissimo` (in the place of a
-staccato: ADR-0094).
-`bend <form> [cents]` sets a bend on them (ADR-0055): `bend`, `release` (bend
-and release), `pre-bend`, `pre-release` (pre-bend and release) or `none`, up by
+(ADR-0035): `drum [key]` toggles the lane's piece on the caret's beat, with a
+key that General MIDI key's lane (moving the caret to it), and `delete` removes the
+lane's piece only. `effect
+<tie|legato|slide|bend|vibrato|palm-mute|dead-note|let-ring|harmonic|ghost|accent|staccato|tenuto|staccatissimo>`
+toggles a note effect on the caret's notes (ADR-0037): `tenuto` with
+`staccato` is portato (ADR-0088), and `staccatissimo` takes the place of a
+staccato (ADR-0094).
+`bend <none|bend|release|pre-bend|pre-release> [cents]` sets a bend on them
+(ADR-0055), `release` a bend and its release, `pre-release` a pre-bend and its
+release, up by
 `cents` (a full step, 200, by default). `strum <down|up|none>`, `pick
 <down|up|none>` and `tremolo <8|16|32|none>` set the strum, the pick stroke and
 the tremolo picking of the caret's beat (ADR-0056). `slide-in
@@ -533,7 +537,7 @@ the next step up in the key, a number that many semitones up (or down when
 negative, at most 12), at thirty-seconds unless a speed says otherwise
 (ADR-0090). `ornament <mordent|upper-mordent|turn|inverted-turn|none>` gives
 them a mordent or a turn (ADR-0091).
-`fingering <finger...>` gives the caret's notes their fingers, one for all or
+`fingering <1|2|3|4|5|t|none>...` gives the caret's notes their fingers, one for all or
 one per note from the lowest up: `1` to `5` from the thumb, or on a fretted
 staff `t` and `1` to `4` from the index, `none` for none; `pluck
 <p|i|m|a|c|none>` gives them the finger that plucks them on a fretted staff
@@ -547,17 +551,18 @@ caret's beat, whose notes then end a little early (ADR-0095).
 the caret's note (on its string on a fretted staff, the lane's hit again on a
 drum staff), an eighth before the beat unless a duration or `on` says
 otherwise, and `grace none` removes the beat's grace notes (ADR-0079).
-`chord <name>` names the caret's beat with a chord symbol, its diagram from the
-beat's frets on a fretted staff when two or more notes have one, and `chord
-none` takes it away (ADR-0080). `text <words>` writes words above the caret's
-beat and `text none` takes them away (ADR-0081). `room <spaces>` gives the
+`chord <name|none>` names the caret's beat with a chord symbol, its diagram
+from the beat's frets on a fretted staff when two or more notes have one, and
+`none` takes it away (ADR-0080). `text <words|none>` writes words above the
+caret's beat, and `none` takes them away (ADR-0081). `room <spaces|none>` gives the
 caret's beat room before its column, a multiple of 0.25 staff spaces from -2 to
-10 (less room stops at the ink), and `room none` takes it away (ADR-0152).
+10 (less room stops at the ink), and `none` takes it away (ADR-0152).
 `clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>` changes the clef of the
 caret's staff from the caret's measure on; the staff keeps its octave, so `clef
 bass` on a guitar is the octave bass clef, and the clef of the measure before
 removes the change. Drum staves keep their clef (ADR-0087).
-`simile 1` makes the caret's measure repeat the measure before it, `simile 2`
+`simile <1|2|none>` writes a repeat sign: `simile 1` makes the caret's measure
+repeat the measure before it, `simile 2`
 the caret's measure and the next repeat the two before them; their own music
 goes. `simile none` takes the sign away, from both measures of a two-measure
 repeat, and writes out the music it played. Nothing changes without enough
@@ -568,7 +573,7 @@ voice: spaces and hyphens part the syllables, one more space leaves a note
 blank, `_` after a syllable holds it and `+` is a space inside one. What the
 verse held before is replaced, syllables after the last note are dropped with a
 warning, and `lyrics <verse> none` takes the verse away (ADR-0084).
-`dynamic <ppp..fff>` sets a dynamic from the caret's beat until the next change
+`dynamic <ppp|pp|p|mp|mf|f|ff|fff>` sets a dynamic from the caret's beat until the next change
 of dynamic, over every voice of the staff (ADR-0047); notes typed later take the
 dynamic in force at the caret. The output includes `"caret"` and `"input"`.
 

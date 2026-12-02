@@ -144,7 +144,8 @@ if(TARGET ghostnote)
     GHOSTNOTE_APP_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote.svg"
     GHOSTNOTE_APP_SMALL_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote-small.svg"
     GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
-    GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
+    GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus"
+    GHOSTNOTE_APP_README="${PROJECT_SOURCE_DIR}/src/app/README.md")
   ghostnote_target_warnings(ghostnote_app_tests)
   catch_discover_tests(ghostnote_app_tests
     TEST_PREFIX "app."
