@@ -97,6 +97,7 @@ std::vector<float> renderedThroughFile(const Song& s, const RenderOptions& optio
     const Sequence sequence(s);
     OfflineRenderer renderer(s, sequence, options);
     const auto path = temporary("ghostnote-export-test.wav");
+    const ghostnote::testing::RemovedAfter removed(path);
     {
         auto writer =
             WavFileWriter::create(path, {.sampleRate = 48000, .channels = 2, .encoding = encoding},
@@ -163,6 +164,7 @@ TEST_CASE("renderInto: memory does not grow with the length of the song", "[audi
     const Sequence sequence(s);
     OfflineRenderer renderer(s, sequence, {.sampleRate = kRate, .tail = 0.0});
     const auto path = temporary("ghostnote-export-long.wav");
+    const ghostnote::testing::RemovedAfter removed(path);
     std::size_t blocks = 0;
     std::size_t heldAfterFirst = 0;
     {
@@ -329,6 +331,7 @@ TEST_CASE("WavFileWriter: 24-bit and float files", "[audio][wav][export]") {
     // Read back as written.
     for (const WavEncoding encoding : {WavEncoding::Pcm24, WavEncoding::Float32}) {
         const auto path = temporary("ghostnote-export-encoding.wav");
+        const ghostnote::testing::RemovedAfter removed(path);
         {
             auto writer = WavFileWriter::create(
                 path, {.sampleRate = 48000, .channels = 2, .encoding = encoding}, 3);
@@ -355,6 +358,7 @@ TEST_CASE("WavFileWriter: dither adds up to one step of triangular noise", "[aud
     }
     const auto written = [&](WavEncoding encoding, Dither dither) {
         const auto path = temporary("ghostnote-export-dither.wav");
+        const ghostnote::testing::RemovedAfter removed(path);
         {
             auto writer = WavFileWriter::create(
                 path, {.sampleRate = 48000, .channels = 1, .encoding = encoding}, samples.size(),

@@ -761,6 +761,7 @@ TEST_CASE("MIDI export gives drums channel 10 and skips it for other tracks", "[
 
 TEST_CASE("MIDI files are written atomically", "[io][midi]") {
     const auto folder = ghostnote::testing::temporaryPath("ghostnote-midi-test");
+    const ghostnote::testing::RemovedAfter removed(folder);
     std::filesystem::remove_all(folder);
     std::filesystem::create_directories(folder);
     Song song = pianoSong(1);

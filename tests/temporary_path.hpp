@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 #ifdef _WIN32
 #include <process.h>
@@ -34,5 +36,23 @@ namespace ghostnote::testing {
     return std::filesystem::temp_directory_path() /
            (given.stem().string() + "-" + std::to_string(processId()) + given.extension().string());
 }
+
+/// Removes `path`, with all it holds, when it goes, so that a test stopped by
+/// a failed check leaves nothing of its own behind.
+class RemovedAfter {
+public:
+    explicit RemovedAfter(std::filesystem::path path) : path_(std::move(path)) {}
+    ~RemovedAfter() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path_, ignored);
+    }
+    RemovedAfter(const RemovedAfter&) = delete;
+    RemovedAfter& operator=(const RemovedAfter&) = delete;
+    RemovedAfter(RemovedAfter&&) = delete;
+    RemovedAfter& operator=(RemovedAfter&&) = delete;
+
+private:
+    std::filesystem::path path_;
+};
 
 } // namespace ghostnote::testing

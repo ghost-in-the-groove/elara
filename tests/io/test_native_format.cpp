@@ -640,6 +640,7 @@ TEST_CASE("Text with escapes reads back the same from a native file", "[io][nati
     CHECK(*decoded == song);
 
     const auto path = tempFile("ghostnote-test-native-escapes.ghost");
+    const ghostnote::testing::RemovedAfter removed(path);
     saveNative(song, path);
     const auto opened = ghostnote::io::openNative(path);
     std::filesystem::remove(path);
@@ -649,6 +650,7 @@ TEST_CASE("Text with escapes reads back the same from a native file", "[io][nati
 
 TEST_CASE("Native files are saved atomically and loaded back", "[io][native]") {
     const auto path = tempFile("ghostnote-test-native.ghost");
+    const ghostnote::testing::RemovedAfter removed(path);
     std::filesystem::remove(path);
 
     saveNative(richSong(), path);

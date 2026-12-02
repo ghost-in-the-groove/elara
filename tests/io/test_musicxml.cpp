@@ -1817,6 +1817,7 @@ TEST_CASE("MusicXML: a file's parts are parsed one at a time, each tree freed on
     constexpr std::size_t kParts = 8;
     const std::string xml = manyParts(kParts, 60);
     const auto path = writeFile("ghostnote-io-parts-freed.musicxml", xml);
+    const ghostnote::testing::RemovedAfter removed(path);
     std::size_t whole = 0;
     {
         const CountedTrees counted;
@@ -1912,6 +1913,7 @@ TEST_CASE("MusicXML: a file reads as its text does, parsed part by part or whole
         CAPTURE(variant.name);
         const auto path =
             writeFile(std::format("ghostnote-io-{}.musicxml", variant.name), *variant.text);
+        const ghostnote::testing::RemovedAfter removed(path);
         same(path, *variant.text);
         CHECK(partsFound(*variant.text) == variant.parts);
         std::filesystem::remove(path);

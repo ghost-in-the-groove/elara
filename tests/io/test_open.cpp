@@ -62,6 +62,7 @@ TEST_CASE("Open: native files, and extensions in any case", "[io]") {
     const auto imported = ghostnote::io::openFile(kCorpus / "gp/band.gp");
     REQUIRE(imported.has_value());
     const auto native = ghostnote::testing::temporaryPath("ghostnote-open-test.GHOST");
+    const ghostnote::testing::RemovedAfter removed(native);
     ghostnote::io::saveNative(imported->song, native);
     const auto opened = ghostnote::io::openFile(native);
     REQUIRE(opened.has_value());
@@ -74,6 +75,7 @@ TEST_CASE("Open: a native file from a newer Ghostnote says what saving here lose
     const auto imported = ghostnote::io::openFile(kCorpus / "gp/band.gp");
     REQUIRE(imported.has_value());
     const auto newer = ghostnote::testing::temporaryPath("ghostnote-open-test-newer.ghost");
+    const ghostnote::testing::RemovedAfter removed(newer);
     saveAsNewer(imported->song, newer);
     const auto opened = ghostnote::io::openFile(newer);
     REQUIRE(opened.has_value());
@@ -85,6 +87,7 @@ TEST_CASE("Open: a native file from a newer Ghostnote says what saving here lose
 
 TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]") {
     const auto document = ghostnote::testing::temporaryPath("ghostnote-open-test.doc");
+    const ghostnote::testing::RemovedAfter removedDocument(document);
     std::ofstream(document) << "not music";
     const auto unsupported = ghostnote::io::openFile(document);
     REQUIRE_FALSE(unsupported.has_value());
@@ -93,6 +96,7 @@ TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]")
 
     // Text is read as tablature (ADR-0209): without a staff, it says so.
     const auto text = ghostnote::testing::temporaryPath("ghostnote-open-test.txt");
+    const ghostnote::testing::RemovedAfter removedText(text);
     std::ofstream(text) << "not music";
     const auto prose = ghostnote::io::openFile(text);
     REQUIRE_FALSE(prose.has_value());
@@ -100,6 +104,7 @@ TEST_CASE("Open: unsupported and broken files are errors with a reason", "[io]")
     std::filesystem::remove(text);
 
     const auto broken = ghostnote::testing::temporaryPath("ghostnote-open-test.gp5");
+    const ghostnote::testing::RemovedAfter removedBroken(broken);
     std::ofstream(broken) << "not a guitar pro file";
     CHECK_FALSE(ghostnote::io::openFile(broken).has_value());
     std::filesystem::remove(broken);

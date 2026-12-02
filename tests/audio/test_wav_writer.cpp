@@ -82,6 +82,7 @@ TEST_CASE("WavFileWriter writes block by block what encodeWavPcm16 writes at onc
     }
     const ghostnote::audio::WavFormat format{.sampleRate = 48000, .channels = 2};
     const auto path = ghostnote::testing::temporaryPath("ghostnote-wav-writer-test.wav");
+    const ghostnote::testing::RemovedAfter removed(path);
     {
         auto writer = ghostnote::audio::WavFileWriter::create(path, format, samples.size() / 2);
         REQUIRE(writer.has_value());
@@ -106,6 +107,7 @@ TEST_CASE("WavFileWriter writes block by block what encodeWavPcm16 writes at onc
 TEST_CASE("WavFileWriter reports a file shorter or longer than its header says", "[audio][wav]") {
     const ghostnote::audio::WavFormat format{.sampleRate = 48000, .channels = 1};
     const auto path = ghostnote::testing::temporaryPath("ghostnote-wav-writer-short.wav");
+    const ghostnote::testing::RemovedAfter removed(path);
     {
         auto writer = ghostnote::audio::WavFileWriter::create(path, format, 10);
         REQUIRE(writer.has_value());

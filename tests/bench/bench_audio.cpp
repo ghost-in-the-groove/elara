@@ -278,20 +278,20 @@ private:
 };
 
 std::filesystem::path BenchSoundFont::named() {
-    std::string named;
+    std::string path;
 #ifdef _MSC_VER
     char* value = nullptr;
     std::size_t length = 0;
     if (_dupenv_s(&value, &length, "GHOSTNOTE_BENCH_SOUNDFONT") == 0 && value != nullptr) {
-        named = value;
+        path = value;
         std::free(value);
     }
 #else
     if (const char* value = std::getenv("GHOSTNOTE_BENCH_SOUNDFONT")) {
-        named = value;
+        path = value;
     }
 #endif
-    return named;
+    return path;
 }
 
 } // namespace
@@ -558,6 +558,7 @@ bool writeSndFile(const std::filesystem::path& path, int format, const std::vect
 TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
     constexpr double kRate = 48000.0;
     const auto folder = ghostnote::testing::temporaryPath("ghostnote-bench-sfz");
+    const ghostnote::testing::RemovedAfter removed(folder);
     std::filesystem::create_directories(folder);
     // 64 samples of 2 s at 48 kHz, 16-bit mono: one region per key from 30 on,
     // as a library with a sample for every fret.
@@ -628,6 +629,7 @@ TEST_CASE("sampler benchmarks", "[benchmark][audio][sfz]") {
 
 TEST_CASE("FLAC benchmarks", "[benchmark][audio][flac]") {
     const auto folder = ghostnote::testing::temporaryPath("ghostnote-bench-flac");
+    const ghostnote::testing::RemovedAfter removed(folder);
     std::filesystem::create_directories(folder);
     // A minute of a plucked chord, stereo at 44.1 kHz in 16 bits, as libFLAC
     // encodes it at its default level, and the same as WAV.

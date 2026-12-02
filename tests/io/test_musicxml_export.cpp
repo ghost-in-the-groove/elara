@@ -1685,6 +1685,7 @@ TEST_CASE("MusicXML export: an .mxl archive starts small and grows as deflate ne
 TEST_CASE("MusicXML export: files are written by extension and atomically", "[musicxml][export]") {
     const core::Song song = everythingSong();
     const auto directory = ghostnote::testing::temporaryPath("ghostnote-musicxml-export-test");
+    const ghostnote::testing::RemovedAfter removed(directory);
     std::filesystem::remove_all(directory);
     std::filesystem::create_directories(directory);
     for (const char* name : {"song.musicxml", "song.xml", "song.mxl"}) {
@@ -1721,6 +1722,7 @@ TEST_CASE("MusicXML export: a file written from parts on several threads holds t
     const core::Song song = everythingSong();
     const ExportResult serial = exportMusicXml(song, {.threads = 1});
     const auto directory = ghostnote::testing::temporaryPath("ghostnote-musicxml-parts-test");
+    const ghostnote::testing::RemovedAfter removed(directory);
     std::filesystem::remove_all(directory);
     std::filesystem::create_directories(directory);
     for (const unsigned threads : {1U, 2U, 3U, 8U}) {
