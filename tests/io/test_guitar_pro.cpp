@@ -1013,6 +1013,8 @@ TEST_CASE("Guitar Pro: the whammy bar of Guitar Pro 6 to 8 is the beat's", "[io]
         CHECK(staff.measure(1).voices[0].beats.at(0).notes.at(0).effects.vibrato ==
               core::Vibrato::Wide);
     }
+}
+
 TEST_CASE("Guitar Pro: a note's fingerings are both hands' fingers", "[io][guitarpro]") {
     // ADR-0093: LeftFingering names the fretting hand's finger, RightFingering
     // the plucking hand's, P, I, M, A and C from the thumb to the little finger.
