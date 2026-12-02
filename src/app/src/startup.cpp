@@ -758,14 +758,18 @@ void Startup::queueLayoutMenu() {
     });
     steps_.emplace_back([this, check] {
         auto* item = window_->findChild<QObject*>(QStringLiteral("clearLayoutItem"));
-        auto* dialog = window_->findChild<QObject*>(QStringLiteral("clearLayoutDialog"));
-        auto* text = window_->findChild<QObject*>(QStringLiteral("clearLayoutCount"));
-        check(item != nullptr && dialog != nullptr && text != nullptr,
-              QStringLiteral("no clear dialog"));
-        if (item == nullptr || dialog == nullptr || text == nullptr) {
+        check(item != nullptr, QStringLiteral("no clear item"));
+        if (item == nullptr) {
             return false;
         }
+        // The menu item makes the dialog the first time (START-1).
         QMetaObject::invokeMethod(item, "triggered");
+        auto* dialog = window_->findChild<QObject*>(QStringLiteral("clearLayoutDialog"));
+        auto* text = window_->findChild<QObject*>(QStringLiteral("clearLayoutCount"));
+        check(dialog != nullptr && text != nullptr, QStringLiteral("no clear dialog"));
+        if (dialog == nullptr || text == nullptr) {
+            return false;
+        }
         check(dialog->property("visible").toBool(),
               QStringLiteral("the clear dialog did not open"));
         // The spacing left on one measure, said in the dialog's text, a number
@@ -1185,7 +1189,7 @@ void Startup::queueSave() {
             return false;
         }
         const auto* unsaved = window_->findChild<QObject*>(QStringLiteral("unsavedDialog"));
-        check(unsaved != nullptr && !unsaved->property("visible").toBool(),
+        check(unsaved == nullptr || !unsaved->property("visible").toBool(),
               "a song saved while a new one opened was asked to be saved");
         check(songs_->count() == 2 && songs_->current() != score_ &&
                   songs_->current()->song() != nullptr && !songs_->current()->modified(),
@@ -1626,7 +1630,9 @@ void Startup::queueMadeOnFirstUse() {
             "songPane",   "pedalDialog",   "recoveryDialog", "layoutSettingsDialog",
             "keysDialog", "keyboardGuide", "updatesDialog",  "measurePopup",
             "symbolCard", "chordPopup",    "textPopup",      "gripCard",
-            "mixPopup",   "lyricsPopup"};
+            "mixPopup",   "lyricsPopup",   "detailsDialog",  "measureIssuesDialog",
+            "saveLoopDialog", "layoutIssuesDialog", "unsavedDialog", "aboutDialog",
+            "clearLayoutDialog"};
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {
