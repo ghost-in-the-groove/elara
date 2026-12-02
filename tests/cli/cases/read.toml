@@ -1,0 +1,127 @@
+# read and find (ADR-0231): measures in the compact notation, one line per
+# measure and staff, each an edit step that writes it back; the beats, the
+# sections and the issues that match, and nothing else. One [[case]] per test;
+# the keys are described in tests/cli/cli_cases.py (ADR-0213).
+
+# A song's measures: the open strings and the tempo, the header where it
+# changes, then each staff's line.
+[[case]]
+name = 'read_guitar_techniques'
+run = 'read {corpus}/gp/guitar-techniques.gp'
+stdout = [
+  '^tuning 0 D2 A2 D3 G3 B3 E4 capo 2\ntempo 100\nkey 0 G major\nrepeat 0 start\n',
+  'write 0 0 4 6:0/pm\[chord="D5":000xxx\] 8\*3:2 5:0 5:2/h 4:0 4 3:2/b=0:0;60:200/v\[cresc\] 2:12/lr/hm=natural:12\[cresc\]\n',
+  'tempo-from 1 80 at 1/2\nrepeat 1 end 3\nending 1 1 2\nwrite 0 1 2 f 1:3\[chord="A":x02220@2\] 4 1:3/t ff 6:0/x/ac\n',
+  'time 2 3/4\nending 2 3\nwrite 0 2 4\. \{8,4:7\}4:5/ss/st\[pick=down,dim,chord="D5":000xxx\] 8 4:7\[dim\] 4 r\n$',
+]
+
+# A range of measures and some of the tracks: the time and key in force, a
+# tempo counted in another beat, a mix change, two staves of a piano.
+[[case]]
+name = 'read_range_tracks'
+run = 'read {corpus}/gp/band.gp --measures 1 1 --tracks 0 3'
+stdout = '^tuning 0 E1 A1 D2 G2\nkey 1 F major\ntempo-from 1 60 beat 4\. gradual\nmix-change 3 1 volume 0\.8 at 1/2\nwrite 0 1 2 4:1 3:3\nwrite 3 1 2 F5 r\n$'
+
+[[case]]
+name = 'read_json'
+run = '--json read {corpus}/gp/piano.gp5 --measures 0 0'
+json = '{"measures":2,"first":0,"last":0}'
+stdout = '"lines":\["tempo 80","write 0 0 4 f C5/ac\+E4\[strum=up\] A4 2 G4","write 0\.1 0 4 f F2\[strum=up\] r 2 C3",'
+
+[[case]]
+name = 'read_error_range'
+run = '--json read {corpus}/gp/band.gp --measures 1 5'
+exit = 2
+json = '{"error":{"message":"measures 1 to 5: the song has 2 measures","hint":"--measures FIRST LAST, counted from 0 to 1","valid":null}}'
+
+[[case]]
+name = 'read_error_track'
+run = '--json read {corpus}/gp/band.gp --tracks 9'
+exit = 2
+json = '{"error":{"message":"no track 9: the song has 4 tracks","hint":"--tracks counts them from 0","valid":["0","1","2","3"]}}'
+
+# What read prints is at most a third of what dump --json prints of the same
+# measures, and its lines, run as edit steps on the song read, change nothing.
+[[case]]
+name = 'read_budget_and_write_back'
+script = 'read_budget.py {build} {out} {corpus}/gp/band.gp {corpus}/gp/dal-segno.gp5 {corpus}/gp/double-coda.gp {corpus}/gp/duet.gpx {corpus}/gp/fade.gp5 {corpus}/gp/guitar-techniques.gp {corpus}/gp/melody.gp3 {corpus}/gp/piano.gp5 {corpus}/gp/quartet.gp4 {corpus}/gp/reported-losses.gp {corpus}/gp/simile.gp {corpus}/gp/sound-change.gp {corpus}/gp/swell.gp5 {corpus}/gp/techniques.gp5 {corpus}/musicxml/clef-changes.musicxml {corpus}/musicxml/drums.musicxml {corpus}/musicxml/fermatas.musicxml {corpus}/musicxml/guitar-tab.musicxml {corpus}/musicxml/lead-sheet.musicxml {corpus}/musicxml/piano-voices.musicxml {corpus}/musicxml/slurs.musicxml {corpus}/musicxml/transposing.musicxml {corpus}/midi/band-format0.mid {corpus}/midi/drums.mid {corpus}/midi/played-piano.mid {corpus}/midi/karaoke.kar {corpus}/text/riff.txt {corpus}/text/two-parts.txt'
+stdout = ['band\.gp: measures 0-1: read \d+ bytes, dump \d+ \(0\.\d\d\); measures 1-1: read \d+ bytes, dump \d+ \(0\.\d\d\); written back unchanged', 'two-parts\.txt: .*written back unchanged']
+absent = 'written back with'
+
+# The write step: a measure in the notation, as one undo step.
+[[case]]
+name = 'edit_write_step'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "write 0 0 4 6:0/pm 6:3 2 5:2+4:2[strum=down]"'
+json_has = ['{"undo":{"count":3,"next":"Write measure"}}', '{"name":"Electric Guitar","beats":3,"notes":4}']
+
+# A word the notation does not know: the marks it takes.
+[[case]]
+name = 'edit_write_malformed'
+run = '--json edit "add-track electric-guitar" "append-measures 1" "write 0 0 4 6:0/zz"'
+exit = 2
+json_has = '{"error":{"hint":"write <track>[.<staff>] <m> [<measure>]; measures are written as ghostnote-cli read prints them"}}'
+stdout = ['"message":"step 3 \(write 0 0 4 6:0/zz\): write: not a note.s mark: zz"', '"valid":\["t","h","b",[^]]*"pm"']
+
+# A tempo change inside a measure, in another beat, gradual.
+[[case]]
+name = 'edit_tempo_inside_measure'
+run = 'edit --out {out}/tempo-inside.ghost "add-track electric-guitar" "append-measures 2" "tempo 60 beat 4." "tempo-from 1 80 at 1/2 beat 4 gradual"'
+makes = 'tempo-inside.ghost'
+
+[[case]]
+name = 'read_tempo_inside_measure'
+run = 'read {out}/tempo-inside.ghost'
+stdout = '^tuning 0 E2 A2 D3 G3 B3 E4\ntempo 60 beat 4\.\nwrite 0 0\ntempo-from 1 80 at 1/2 beat 4 gradual\nwrite 0 1\n$'
+
+# find: the beats with a mark, in the notation, and how many there are.
+[[case]]
+name = 'find_technique'
+run = 'find {corpus}/gp/guitar-techniques.gp --technique b'
+stdout = '^0 0 4: 4 3:2/b=0:0;60:200/v\[cresc\]\n1 match\n$'
+
+# A drum's key matches the drum kit's notes only.
+[[case]]
+name = 'find_drum_key'
+run = '--json find {corpus}/gp/band.gp --notes d36'
+json_has = ['{"count":4}', '{"track":2,"staff":0,"measure":0,"voice":1,"beat":0,"text":"8 d42+d36"}']
+absent = '"track":0'
+
+# A pitch in any octave, in one section.
+[[case]]
+name = 'find_notes_in_section'
+run = 'find {corpus}/gp/double-coda.gp --section B --notes A'
+stdout = '^0 5 0: 1 1:5\n1 match\n$'
+
+[[case]]
+name = 'find_sections'
+run = 'find {corpus}/gp/double-coda.gp --sections'
+stdout = '^section 0 Intro: measures 0 to 4\nsection 5 B: measures 5 to 6\n2 matches\n$'
+
+[[case]]
+name = 'find_issues_song'
+run = 'edit --out {out}/find-issues.ghost "add-track electric-guitar" "append-measures 2" "write 0 1 4 6:0"'
+makes = 'find-issues.ghost'
+
+[[case]]
+name = 'find_issues'
+run = 'find {out}/find-issues.ghost --issues'
+stdout = '^0 1: voice-incomplete: 3/4 short, rests 4 2\n1 match\n$'
+
+[[case]]
+name = 'find_nothing_asked'
+run = '--json find {corpus}/gp/band.gp'
+exit = 2
+json_has = '{"error":{"message":"find: say what to find"}}'
+
+[[case]]
+name = 'find_unknown_technique'
+run = '--json find {corpus}/gp/band.gp --technique wah'
+exit = 2
+json_has = '{"error":{"message":"--technique: not a mark: wah"}}'
+stdout = '"valid":\[[^]]*"pm"[^]]*"cresc"'
+
+[[case]]
+name = 'find_unknown_section'
+run = '--json find {corpus}/gp/double-coda.gp --section Chorus'
+exit = 2
+json = '{"error":{"message":"--section: the song has no section Chorus","hint":"find --sections lists them","valid":["Intro","B"]}}'
