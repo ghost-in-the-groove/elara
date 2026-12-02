@@ -37,6 +37,7 @@ element written by hand following the structure of files saved by Guitar Pro
 | `double-coda.gp` | Signs and jumps (ADR-0049): segno, segno segno, coda and double coda signs, "Da Coda" and "Da Double Coda" on one bar, "Da Segno Segno al Double Coda"; played 1 2 3 4 5 3 4 7; an "Intro" section (letter A) and a section with only the letter B, after a double barline (ADR-0103) |
 | `simile.gp` | Measure repeats (ADR-0102): a bar repeating the bar before, two bars repeating the two before, each keeping the whole rest Guitar Pro writes in such a bar; 25 notes played over 7 measures |
 | `sound-change.gp` | A track's sound changing (ADR-0208): Sound automations naming the guitar's clean and overdriven sounds, one naming no sound of the track, and one changing the drums' kit |
+| `fingers.gp` | Fingerings (ADR-0093): a nylon guitar whose notes name the fretting hand's finger in `LeftFingering` and the plucking hand's in `RightFingering`, P, I, M, A and C from the thumb; a chord fingered note by note, an open string plucked only, a note fretted with the thumb and one with neither |
 | `reported-losses.gp` | What other editors' importers are reported to lose: four bends one after the other on the same string (full, full, bend and release, pre-bend), each its own; a natural harmonic with slight vibrato and an artificial one with wide; tenuto, portato (tenuto and staccato) and an accent with a tenuto; accented text in the credits, a section and a track's name |
 
 ## Guitar Pro 3-5 (`gp/`)
