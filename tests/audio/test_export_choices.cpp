@@ -166,7 +166,7 @@ TEST_CASE("export choices: without the master's chain the mix is its tracks summ
             REQUIRE(limited[i] == summed[i]);
         } else {
             REQUIRE(std::abs(limited[i]) <= std::abs(summed[i]));
-            bent += std::abs(limited[i]) < std::abs(summed[i]) ? 1 : 0;
+            bent += std::abs(limited[i]) < std::abs(summed[i]) ? 1U : 0U;
         }
     }
     CHECK(bent > 0);
