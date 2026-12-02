@@ -4667,6 +4667,10 @@
         <translation>Mostrar la partitura como un desplazamiento continuo.</translation>
     </message>
     <message>
+        <source>Show the tracks shown as notation, tablature and both, on pages and as one continuous scroll, one after the other (for measuring).</source>
+        <translation>Mostrar las pistas mostradas como notación, tablatura y ambas, en páginas y como un desplazamiento continuo, una tras otra (para medir).</translation>
+    </message>
+    <message>
         <source>Open a menu at start: file, edit, view, layout, sound or help.</source>
         <translation>Abrir un menú al iniciar: file, edit, view, layout, sound o help.</translation>
     </message>

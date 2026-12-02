@@ -11,15 +11,16 @@
 namespace ghostnote::bench {
 
 // A large score: 20 guitar tracks x 500 measures, eight eighth notes per measure,
-// a two-note chord on every beat (80 000 beats, 160 000 notes).
-inline ghostnote::core::Song largeSong() {
+// a two-note chord on every beat (80 000 beats, 160 000 notes). Other numbers
+// of tracks and measures give a song made the same way.
+inline ghostnote::core::Song largeSong(int tracks = 20, std::size_t measures = 500) {
     using namespace ghostnote::core;
     Song song;
     const auto* preset = findInstrumentPreset("electric-guitar");
-    for (int t = 0; t < 20; ++t) {
+    for (int t = 0; t < tracks; ++t) {
         song.addTrack(Track::fromPreset(*preset));
     }
-    song.appendMeasures(500);
+    song.appendMeasures(measures);
     for (std::size_t t = 0; t < song.trackCount(); ++t) {
         Staff& staff = song.track(t).staff(0);
         for (std::size_t m = 0; m < song.measureCount(); ++m) {

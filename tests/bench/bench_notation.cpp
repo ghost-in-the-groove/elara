@@ -13,6 +13,7 @@
 #include <ghostnote/notation/pdf.hpp>
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 #include <ghostnote/notation/svg.hpp>
 
 #include "bench_songs.hpp"
@@ -25,8 +26,10 @@
 #include <cstdio>
 #include <filesystem>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -50,37 +53,10 @@ const EngravingFont& bravura() {
     return font;
 }
 
-// The bytes a display list holds: its vectors by capacity, with what their
+// The bytes display lists hold: their vectors by capacity, with what their
 // items hold (onsets, text beyond the small-string buffer, polygon points).
-template <class T>
-std::size_t heldBytes(const std::vector<T>& items) {
-    return items.capacity() * sizeof(T);
-}
-
-std::size_t geometryBytes(const ghostnote::notation::DisplayList& list) {
-    std::size_t bytes = sizeof(list) + heldBytes(list.systems) + heldBytes(list.staves) +
-                        heldBytes(list.measures) + heldBytes(list.columns) +
-                        heldBytes(list.glyphs) + heldBytes(list.lines) + heldBytes(list.beams) +
-                        heldBytes(list.texts) + heldBytes(list.curves) + heldBytes(list.polygons);
-    for (const auto& measure : list.measures) {
-        bytes += heldBytes(measure.onsets);
-    }
-    const std::size_t small = std::string().capacity();
-    for (const auto& text : list.texts) {
-        bytes += text.text.capacity() > small ? text.text.capacity() + 1 : 0;
-    }
-    for (const auto& polygon : list.polygons) {
-        bytes += heldBytes(polygon.points);
-    }
-    return bytes;
-}
-
 std::size_t geometryBytes(const std::vector<ghostnote::notation::DisplayList>& pages) {
-    std::size_t bytes = 0;
-    for (const auto& page : pages) {
-        bytes += geometryBytes(page);
-    }
-    return bytes;
+    return ghostnote::notation::heldBytes(std::span(pages));
 }
 
 } // namespace
@@ -302,11 +278,31 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
             return cache.layout(flip ? after : before, staves, font, pages);
         };
         const auto reuse = cache.lastReuse();
-        std::printf("%s: %zu of %zu measures measured, %zu of %zu systems laid out\n", what,
-                    reuse.measured, reuse.measures, reuse.laidOut, reuse.systems);
+        std::printf("%s: %zu of %zu measures measured, %zu of %zu systems laid out (%zu more "
+                    "moved), %zu of %zu pages handed back as they were\n",
+                    what, reuse.measured, reuse.measures, reuse.laidOut, reuse.systems, reuse.moved,
+                    reuse.kept, reuse.pages);
     };
     relayout(both, "lay out one track on A4 pages again after an edit");
     relayout(score, "lay out all 20 staves on A4 pages again after an edit");
+
+    // The app's layout issues after an edit (ADR-0150) keep those of the pages
+    // the layout left as they were: handed back as the same pages (ADR-0244),
+    // told apart by address, and a page laid out again compared item by item.
+    {
+        ghostnote::notation::PageLayoutCache cache;
+        const auto shown = cache.layout(before, score, font, pages);
+        const auto edited = cache.layout(after, score, font, pages);
+        BENCHMARK("tell which of all 20 staves' A4 pages an edit left as they were") {
+            std::size_t same = 0;
+            for (std::size_t p = 0; p < shown.size() && p < edited.size(); ++p) {
+                if (shown[p] == edited[p] || *shown[p] == *edited[p]) {
+                    ++same;
+                }
+            }
+            return same;
+        };
+    }
 
     // Layout settings (ADR-0153): each call lays out with the other of two
     // densities, which starts the cache again, as a change of settings does.
@@ -416,6 +412,129 @@ TEST_CASE("Notation benchmarks", "[benchmark][notation]") {
             song, ghostnote::core::LayoutScope::ofTrack(0),
             ghostnote::notation::lockedBreaks(shown, 0, song.measureCount()), "Lock system breaks");
     };
+}
+
+namespace {
+
+// One view of the large song laid out as the app lays it out (ADR-0243):
+// through a view layout, on pages of the song's layout settings or in strips.
+struct LaidOutView {
+    ghostnote::notation::ViewLayout layout;
+    ghostnote::notation::SharedPages pages;
+
+    LaidOutView(const std::shared_ptr<const ghostnote::core::Song>& song,
+                std::span<const StaffSelection> staves, bool continuous)
+        : pages(layout
+                    .layout(song, staves, bravura(), song->layoutSettings(),
+                            {.flow = continuous ? ghostnote::notation::Flow::Strips
+                                                : ghostnote::notation::Flow::Pages})
+                    .pages) {}
+};
+
+} // namespace
+
+// Not a timing: the bytes the app's layout worker keeps for each view of the
+// large song (ADR-0175, ADR-0242): what its view layout keeps for the next
+// edit, the pages it gave among it (ADR-0244), and the strips cut from its one
+// page besides, vectors by capacity (notation::heldBytes), for the six views
+// of one track, of every track, and of one track of a song three times as
+// long (python scripts/ghostnote.py bench -- "[memory]").
+TEST_CASE("layout memory footprint", "[benchmark][notation][memory]") {
+    using ghostnote::notation::TrackView;
+    const auto song = std::make_shared<const ghostnote::core::Song>(ghostnote::bench::largeSong());
+    std::vector<std::size_t> every(song->trackCount());
+    for (std::size_t t = 0; t < every.size(); ++t) {
+        every[t] = t;
+    }
+    const std::array<std::size_t, 1> first{0};
+    // Notation, tablature and both, on pages and continuous; the sum.
+    const auto sixViews = [](const char* name,
+                             const std::shared_ptr<const ghostnote::core::Song>& of,
+                             std::span<const std::size_t> tracks) {
+        std::size_t all = 0;
+        for (const bool continuous : {false, true}) {
+            for (const auto& [view, what] : {std::pair{TrackView::Standard, "notation"},
+                                             std::pair{TrackView::Tablature, "tablature"},
+                                             std::pair{TrackView::Both, "both"}}) {
+                const auto staves = ghostnote::notation::selectTracks(*of, tracks, view);
+                const LaidOutView laidOut(of, staves, continuous);
+                const std::size_t kept = laidOut.layout.heldBytes();
+                const std::size_t held = laidOut.layout.heldBytes(laidOut.pages);
+                std::printf("%s, %s%s: %zu %s, kept for the next edit %.1f MB, besides %.1f MB: "
+                            "%.1f MB\n",
+                            name, what, continuous ? ", continuous" : "", laidOut.pages.size(),
+                            continuous ? "strips" : "pages", static_cast<double>(kept) / 1e6,
+                            static_cast<double>(held - kept) / 1e6,
+                            static_cast<double>(held) / 1e6);
+                all += held;
+            }
+        }
+        std::printf("the six views of %s: %.1f MB\n", name, static_cast<double>(all) / 1e6);
+    };
+    sixViews("one track", song, first);
+    sixViews("every track", song, every);
+    sixViews("one track of 1500 measures",
+             std::make_shared<const ghostnote::core::Song>(ghostnote::bench::largeSong(1, 1500)),
+             first);
+
+    // What counting them costs the layout worker after each layout: the
+    // largest view, every track as notation and tablature on pages.
+    const auto staves = ghostnote::notation::selectTracks(*song, every, TrackView::Both);
+    const LaidOutView score(song, staves, false);
+    BENCHMARK("count the bytes the view of every track holds, systems and pages") {
+        return score.layout.heldBytes(score.pages);
+    };
+}
+
+// A view laid out again after an edit (ADR-0052), as the app's layout worker
+// lays it out: through a view layout, on pages and in strips, one track and
+// every track as notation and tablature. Each call lays out the other of two
+// versions of the large song: a note of measure 250 of the first track a
+// semitone up, which leaves every system as high as it was, or two octaves
+// up, which makes its system taller and moves those under it
+// (python scripts/ghostnote.py bench -- "[relayout]").
+TEST_CASE("view relayout benchmarks", "[benchmark][notation][relayout]") {
+    using ghostnote::notation::Flow;
+    using ghostnote::notation::TrackView;
+    const auto song = std::make_shared<const ghostnote::core::Song>(ghostnote::bench::largeSong());
+    const auto raised = [&song](int semitones) {
+        ghostnote::core::Song changed = *song;
+        auto& note = changed.track(0).staff(0).measure(250).voices[0].beats[0].notes.front();
+        note.pitch = ghostnote::core::Pitch::fromMidi(note.pitch.midiNumber() + semitones);
+        return std::make_shared<const ghostnote::core::Song>(std::move(changed));
+    };
+    const auto semitone = raised(1);
+    const auto octaves = raised(24);
+    std::vector<std::size_t> every(song->trackCount());
+    std::iota(every.begin(), every.end(), std::size_t{0});
+    const std::array<std::size_t, 1> first{0};
+    for (const auto& [tracks, who] :
+         {std::pair{std::span<const std::size_t>(first), "one track"},
+          std::pair{std::span<const std::size_t>(every), "every track"}}) {
+        const auto staves = ghostnote::notation::selectTracks(*song, tracks, TrackView::Both);
+        for (const auto& [flow, where] :
+             {std::pair{Flow::Pages, "on pages"}, std::pair{Flow::Strips, "in strips"}}) {
+            for (const auto& [after, what] : {std::pair{semitone, "a note a semitone up"},
+                                              std::pair{octaves, "a note two octaves up"}}) {
+                ghostnote::notation::ViewLayout layout;
+                (void)layout.layout(song, staves, bravura(), song->layoutSettings(),
+                                    {.flow = flow});
+                bool flip = false;
+                const std::string name =
+                    std::string("lay out ") + who + " " + where + " again after " + what;
+                BENCHMARK(std::string(name)) {
+                    flip = !flip;
+                    return layout.layout(flip ? after : song, staves, bravura(),
+                                         song->layoutSettings(), {.flow = flow});
+                };
+                const auto reuse = layout.lastReuse();
+                std::printf("%s: %zu of %zu systems laid out (%zu more moved), %zu of %zu pages "
+                            "handed back as they were\n",
+                            name.c_str(), reuse.laidOut, reuse.systems, reuse.moved, reuse.kept,
+                            reuse.pages);
+            }
+        }
+    }
 }
 
 // PDF (ADR-0074): the font's outlines read once, then the A4 pages of one

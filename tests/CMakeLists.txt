@@ -80,6 +80,7 @@ set_tests_properties(audio.flac_against_libflac PROPERTIES
   PASS_REGULAR_EXPRESSION "flac check: ok")
 
 find_package(miniz CONFIG REQUIRED) # the .mxl tests build archives
+find_package(pugixml CONFIG REQUIRED) # the MusicXML import test counts its trees
 # Writes the test SoundFont for the ghostnote-cli tests that play one (ADR-0043).
 add_executable(ghostnote_make_test_soundfont audio/make_test_soundfont.cpp)
 ghostnote_target_warnings(ghostnote_make_test_soundfont)
@@ -93,7 +94,7 @@ ghostnote_add_unit_tests(io
           io/test_musicxml_marks.cpp io/test_midi.cpp io/test_guitar_pro.cpp
           io/test_guitar_pro_binary.cpp io/test_guitar_pro_gpx.cpp io/test_open.cpp
           io/test_text_tab.cpp
-  LIBRARIES ghostnote::io miniz::miniz)
+  LIBRARIES ghostnote::io miniz::miniz pugixml::pugixml)
 target_compile_definitions(ghostnote_io_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 # The MusicXML marks test walks the tables both directions share (musicxml_shared.hpp).
 target_include_directories(ghostnote_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
@@ -117,9 +118,15 @@ ghostnote_add_unit_tests(notation
 target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
   GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 
-# The steps of `ghostnote-cli edit` against a song, without the executable.
+# The steps of `ghostnote-cli edit` against a song, without the executable; the
+# compact notation read back on the corpus files (ADR-0231).
 ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
-  LIBRARIES ghostnote_cli_steps ghostnote_cli_json)
+  cli/test_compact_notation.cpp cli/test_song_changes.cpp cli/test_app_commands.cpp
+  cli/test_reply_pages.cpp
+  LIBRARIES ghostnote_cli_steps ghostnote_cli_json ghostnote::io)
+# lock-breaks lays the song out with the music font.
+target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus"
+  GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 
 # Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).
 ghostnote_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES ghostnote::update)
@@ -129,12 +136,12 @@ add_subdirectory(cli)
 
 # Benchmarks: built on demand (`python scripts/ghostnote.py bench`, release preset),
 # never part of CTest or the gate.
-add_executable(ghostnote_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_core.cpp
-  bench/bench_io.cpp bench/bench_notation.cpp)
+add_executable(ghostnote_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_cli.cpp
+  bench/bench_core.cpp bench/bench_io.cpp bench/bench_notation.cpp)
 # libsndfile encodes the sampler's and the FLAC decoder's input, as in the tests;
 # FluidSynth plays the SoundFont rows.
 target_link_libraries(ghostnote_benchmarks PRIVATE ghostnote::audio ghostnote::audio_fluid ghostnote::core ghostnote::io
-  ghostnote::notation SndFile::sndfile Catch2::Catch2WithMain)
+  ghostnote::notation ghostnote_cli_steps SndFile::sndfile Catch2::Catch2WithMain)
 target_compile_definitions(ghostnote_benchmarks PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 ghostnote_target_warnings(ghostnote_benchmarks)
 
@@ -146,6 +153,7 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
+    app/test_layout_memories.cpp
     app/test_start_times.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io

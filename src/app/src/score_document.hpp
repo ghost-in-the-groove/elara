@@ -17,6 +17,7 @@
 #include <ghostnote/notation/page_layout.hpp>
 
 #include "job_lane.hpp"
+#include "layout_memories.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
 #include "track_list.hpp"
@@ -46,12 +47,7 @@
 namespace ghostnote::app {
 
 struct ScoreLayout;
-class LayoutMemories;
 struct SequenceResult;
-
-/// The layout issues of one page (ADR-0150): a layout that leaves the page as
-/// it was keeps the same list.
-using PageIssues = std::shared_ptr<const std::vector<notation::LayoutIssue>>;
 
 /// A song opened from a file, or new, and laid out on A4 pages. Opening and
 /// laying out run on worker threads; the window keeps showing the previous
@@ -426,7 +422,10 @@ public:
     /// trackTuning() names them "fretted", "notes", "preset" and "capo") and,
     /// for a track whose volume or pan changes during the song, "mixLane"
     /// (mixLanes(), ADR-0193).
+    /// Built once for each state of the song, however many read it.
     [[nodiscard]] QVariantList tracks() const;
+    /// How many times tracks() was built so far: once per state of the song.
+    [[nodiscard]] int trackListBuilds() const noexcept { return trackListBuilds_; }
     /// tracks() as a model the song panel keeps its rows in: what changes
     /// changes only its rows. Follows songChanged.
     [[nodiscard]] QAbstractItemModel* trackList() { return &trackList_; }
@@ -1026,8 +1025,12 @@ private:
     audio::SequenceOptions practice_;                 ///< speed() and metronome()
     std::vector<core::TrackMix> previewMixes_;        // previewTrackMix()
     TrackList trackList_{this};                       ///< tracks(), kept up to date
-    std::optional<core::Document> document_;          ///< the song being edited
-    std::shared_ptr<const std::vector<notation::DisplayList>> pages_;
+    mutable QVariantList tracks_;                     ///< tracks() of tracksOf_
+    /// The song tracks_ was built for.
+    mutable std::weak_ptr<const core::Song> tracksOf_;
+    mutable int trackListBuilds_ = 0;        ///< trackListBuilds()
+    std::optional<core::Document> document_; ///< the song being edited
+    std::shared_ptr<const notation::SharedPages> pages_;
     std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
     /// What the last layouts of each view shown laid out and found, so that an
     /// edit lays out and checks only what it changed (ADR-0052, ADR-0150) and

@@ -1,6 +1,6 @@
 # 0052. Incremental relayout
 
-- Status: Accepted
+- Status: Accepted; the systems kept give way to the pages they are on, shared and handed back by address (ADR-0244)
 - Date: 2026-11-24
 
 ## Context

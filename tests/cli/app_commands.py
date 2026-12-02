@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Holds `ghostnote-cli app-commands` to the app's commands (ADR-0233): every
+command the window has (a menu item's `command:` id, a menu item without one,
+an id the command palette gives its own commands, or a family of them such as
+"effect." + a name) is in the table, by its steps or as needing the window,
+and the table has no command the window has not. Each ghostnote-cli command
+the table names is one there is.
+
+    app_commands.py BUILD QML_DIR
+
+Prints how many commands it found of each kind; exits with 1 and says which
+when the table and the window differ."""
+
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+
+def cli_path(build: pathlib.Path) -> pathlib.Path:
+    for name in ("ghostnote-cli.exe", "ghostnote-cli"):
+        path = build / "bin" / name
+        if path.is_file():
+            return path
+    raise SystemExit(f"no ghostnote-cli in {build / 'bin'}")
+
+
+def run(cli: pathlib.Path, *args: str) -> str:
+    done = subprocess.run([str(cli), *args], capture_output=True, check=False)
+    if done.returncode != 0:
+        raise SystemExit(f"ghostnote-cli {' '.join(args)} failed: {done.stderr.decode()}")
+    return done.stdout.decode("utf-8")
+
+
+def menu_items(main: str) -> tuple[set[str], int]:
+    """The `command:` ids of the menu items, and how many items have none."""
+    ids: set[str] = set()
+    unnamed = 0
+    for match in re.finditer(r"\n( *)(?:delegate: )?AppMenuItem \{", main):
+        indent = match.group(1)
+        end = main.find("\n" + indent + "}", match.end())
+        block = main[match.end():end]
+        command = re.search(r'\bcommand: "([^"]+)"', block)
+        if command:
+            ids.add(command.group(1))
+        else:
+            unnamed += 1
+    return ids, unnamed
+
+
+def palette_ids(palette: str) -> set[str]:
+    """The ids the palette gives its own commands: "effect.*" for those it
+    builds from a prefix and a name."""
+    ids: set[str] = set()
+    for match in re.finditer(r'\b(?:atCaret|choice|entry)\("([^"]+)"( \+ )?', palette):
+        if match.group(1).startswith("menu:"):
+            continue  # how the palette names a menu's items, listed by their menu
+        ids.add(match.group(1) + "*" if match.group(2) else match.group(1))
+    return ids
+
+
+def main() -> int:
+    build, qml = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    cli = cli_path(build)
+    menus, unnamed = menu_items((qml / "Main.qml").read_text(encoding="utf-8"))
+    palette = palette_ids((qml / "CommandPalette.qml").read_text(encoding="utf-8"))
+    table = json.loads(run(cli, "--json", "app-commands"))["commands"]
+    ids = [command["id"] for command in table]
+    listed_unnamed = [i for i in ids if i.startswith("menu: ")]
+    named = {i for i in ids if not i.startswith("menu: ")}
+    problems = []
+    if len(ids) != len(set(ids)):
+        problems.append("an id listed twice: "
+                        + ", ".join(sorted({i for i in ids if ids.count(i) > 1})))
+    for missing in sorted((menus | palette) - named):
+        problems.append(f"a command of the window not in the table: {missing}")
+    for stale in sorted(named - (menus | palette)):
+        problems.append(f"a command in the table the window has not: {stale}")
+    if len(listed_unnamed) != unnamed:
+        problems.append(f"{unnamed} menu items without an id, {len(listed_unnamed)} in the "
+                        "table: give the new one an id, or list it as \"menu: ...\"")
+    subcommands = set(re.findall(r"^  ([a-z][a-z-]*)\b", run(cli, "--help"), re.MULTILINE))
+    for command in table:
+        if "command" in command and command["command"].split()[0] not in subcommands:
+            problems.append(f"{command['id']}: no command {command['command']}")
+    print(f"{len(menus)} menu commands, {unnamed} menu items without an id, "
+          f"{len(palette)} of the palette; the table: {len(ids)} commands")
+    for problem in problems:
+        print(problem)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -29,9 +29,15 @@ ghostnote-cli [--json] rests <N/D> <DURATION>...      # e.g. rests 6/8 8 -> 8 8 
 ghostnote-cli [--json] new <FILE> [--title T] [--track PRESET]... [--measures 4] [--time 4/4]
                        [--key "C major"] [--tempo 120] [--force]
 ghostnote-cli [--json] dump <FILE>                    # with --json: the whole model
+ghostnote-cli [--json] read <FILE> [--measures FIRST LAST] [--tracks T...]  # measures as edit steps
+                       [--max-bytes N] [--from N]  # (read and find) a page and where it starts
+ghostnote-cli [--json] find <FILE> [--notes N] [--technique T] [--section NAME] [--sections]
+                       [--issues] [--measures FIRST LAST] [--tracks T...]
 ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force]  # .musicxml, .xml, .mxl, .mid, .midi, .smf, .kar, .gp, .gpx, .gp5, .gp4, .gp3, .txt
 ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
-ghostnote-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
+ghostnote-cli [--json] edit [--in FILE] [--out FILE] [--changes] <STEP>...   # undoable edits
+ghostnote-cli [--json] edit --help [SECTION]       # the steps by section, or one section's forms
+ghostnote-cli [--json] app-commands               # the app's commands and the steps that do each
 ghostnote-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
                                  # strings and frets that keep the hand from jumping
 ghostnote-cli [--json] font [--metadata FILE] [--glyph NAME | --glyphs]  # the notation font
@@ -94,6 +100,75 @@ or heard from an input for `--listen` seconds, `{"message", "trigger",
 "action"}`: the trigger it presses (none for a release) and the action that
 asks for (a controller presses once until it goes below 64 again).
 
+`read` prints measures in a compact notation (ADR-0231), every line an edit
+step: a `tuning` for each fretted staff, `tempo` when the range starts the song
+at another tempo than 120 to the quarter, then for each measure what its
+header holds (`time` and `key` where they change and at the first measure read,
+`feel`, `tempo-from`, `repeat`, `ending`, `sign`, `jump`, `barline`,
+`section`, the `mix-change`s of the tracks read) and a `write` step for each
+staff. `--measures` counts from 0 and includes the last; `--tracks` keeps
+those tracks. Run by `edit` on the same song, the lines change nothing; on a
+song with the same tracks and as many measures, they give the measures back.
+With `--json`: `{"measures", "first", "last", "lines"}`. On the corpus it
+prints 0.07 to 0.32 of the bytes `dump --json` takes for the same measures.
+A reply longer than 4096 bytes is cut into pages (ADR-0234): the lines that
+fit, then `more: 437 lines, 23172 bytes: --from 78`, the lines left, their
+bytes and where the next page starts; with `--json`, `"more": {"count",
+"bytes", "from"}`, there only when there is more. `--max-bytes` (512 to
+32768) asks for a larger or smaller page, `--from` for the page that starts
+at that line; `find` pages its matches the same way:
+
+```text
+$ ghostnote-cli read tests/corpus/gp/guitar-techniques.gp --measures 0 1
+tuning 0 D2 A2 D3 G3 B3 E4 capo 2
+tempo 100
+key 0 G major
+repeat 0 start
+write 0 0 4 6:0/pm[chord="D5":000xxx] 8*3:2 5:0 5:2/h 4:0 4 3:2/b=0:0;60:200/v[cresc] 2:12/lr/hm=natural:12[cresc]
+tempo-from 1 80 at 1/2
+repeat 1 end 3
+ending 1 1 2
+write 0 1 2 f 1:3[chord="A":x02220@2] 4 1:3/t ff 6:0/x/ac
+```
+
+A measure is its clef, tuning and simile changes (`clef=bass`,
+`tuning=D2,A2,D3,G3,B3,E4`, `simile=one`), then its voices, separated by
+`|`. A duration (`4`, `8.`, `8*3:2`) holds until the next, a dynamic
+(`ppp` to `fff`) too, from `mf`; a beat is `r` or its notes joined by `+`:
+`string:fret` on a fretted staff (`=A#2` after it when the pitch is spelled
+otherwise than in the key), a pitch elsewhere (`C#4`), a drum's key on a drum
+kit (`d38`); its grace notes before it in braces (`{8,5:2}`, `{8,5:2,on}`).
+A note's marks follow it after `/`, a beat's in brackets:
+
+| Note's mark | | Beat's mark | |
+| --- | --- | --- | --- |
+| `t` | tied | `pick=down` | pick stroke |
+| `h` | hammer-on, pull-off | `strum=up` | strum |
+| `b=bend:200`, `b=0:0;60:200` | bend, its curve | `tremolo=16` | tremolo picking |
+| `sib` `sia` | slide in from below, above | `whammy=dive:200` | whammy bar |
+| `ss` `sl` `sod` `sou` | slide out | `bass=slap` | slap, pop |
+| `v` `vw` | vibrato, wide | `cresc` `dim` | hairpins |
+| `pm` `x` `g` `lr` | palm mute, dead, ghost, let ring | `fermata=long` | fermata |
+| `st` `sti` `ten` `ac` `mc` | articulations | `slur` | slur |
+| `turn`, `mordent`... | ornaments | `ottava=8va` | ottava |
+| `tr=2:16` | trill | `pedal=down` | sustain pedal |
+| `hm=natural:12` | harmonic | `breath=comma` | breath |
+| `fi=1`..`fi=5`, `pl=p` | fingering | `chord="Am7":x02010@5` | chord and diagram |
+| `ff` | its dynamic | `text="let ring"`, `lyrics="Hel"-;"Oh"_` | text, a syllable a verse |
+| | | `room=0.5` | room before it |
+
+`find` prints the beats that hold `--notes` (a pitch `E4`, a pitch in any
+octave `E`, a string and fret `6:3`, a drum's key `d38`) or `--technique` (a
+mark above, a dynamic or `grace`), `--sections` (each with its measures),
+`--issues` (validation's), within `--measures`, `--tracks` and `--section
+NAME`, then how many: each beat as `<track>[.<staff>] <measure> <beat>[ v<n>]:`
+and the beat in the notation, the beat counted from 0 as the `caret` step
+counts it. With `--json`: `{"sections", "beats": [{"track", "staff",
+"measure", "voice", "beat", "text"}], "issues", "count"}`, `count` of every
+match, those of the page in the arrays. Asking for
+nothing, or a technique or section not in the song, fails with the names
+there are.
+
 `new` creates a `.ghost` song (ADR-0006) and refuses to replace a file without
 `--force`. `dump --json` prints `{"file", "warnings", "song", "durationSeconds",
 "issues"}` where `song` is the file's complete `song.json`: the model snapshot
@@ -137,10 +212,10 @@ leave two systems a page, as the app does for every track at once (ADR-0171),
 or when a measure would be wider than the page (ADR-0176), and reports it as
 `"staffSpace"`;
 `--layout scroll` stacks the systems on one page as long as the music,
-`--width` staff spaces wide (ADR-0014); `--layout strips` cuts that page into
-strips of whole systems no higher than `--strip-height` staff spaces (the
-paper's height by default), one display list and, with `--svg`, one file each
-(ADR-0057). `--measures-per-system` fixes how many
+`--width` staff spaces wide (ADR-0014); `--layout strips` stacks the systems
+straight into strips of whole systems no higher than `--strip-height` staff
+spaces (the paper's height by default), that stacked are that page, one
+display list and, with `--svg`, one file each (ADR-0057, ADR-0245). `--measures-per-system` fixes how many
 measures each system holds. `--json` prints `{"file", "track", "staff",
 "first", "count", "svg", "pdf", "view", "layout", ...}` (`"tracks"` instead of
 `"track"` and `"staff"` with `--tracks`) followed, for a line, by the display
@@ -213,6 +288,47 @@ validation issues and the undo/redo state:
 ghostnote-cli --json edit "add-track electric-guitar" "append-measures 4" \n    "time 2 6/8" "note 0 0 6 3 4" "fill 0 0" undo redo save
 ```
 
+`edit --help` names the sections of the steps (ADR-0232), each with what its
+steps do and their verbs: `song`, `measures`, `layout`, `notes`, `caret`,
+`techniques`, `history`, and `notation`, the measure `write` takes;
+`edit --help SECTION` prints a section's forms, one a line, and how its steps
+count, and a step's verb shows its section (`edit --help tempo-from`). With
+`--json`: `{"sections": [{"name", "about", "verbs"}]}` and `{"section",
+"about", "forms", "notes"}`.
+
+`app-commands` lists every command of the app (ADR-0233): the menus' ids,
+the menu items without one (`menu: Sound > Saved loops > a loop`) and the
+command palette's own (`effect.*` for a family), each with the steps that do
+it (`edit.pasteAsNew  paste <m> [track <t>] insert`) or the reason it needs
+the window (`playing`, `view`, `files`, `settings`, `help`), and the
+`ghostnote-cli` command that does the same outside the window, if any. With
+`--json`: `{"commands": [{"id", "steps" | "window", "command"}], "bySteps",
+"window"}`. The case `cli.app_commands_match_the_window` reads the window's
+QML and fails when a command there is not in the table.
+
+`--changes` replies with what the steps changed in place of the song:
+`{"changed": {"measures": [[1, 1], [3, 3]], "tracks": [], "song":
+["credits"]}, "issues": {"raised": [...], "cleared": [...]}`, then the caret,
+the input duration, the history and the reports below, as the whole reply
+ends. `measures` are spans of the song after whose header or staves differ;
+`measureCount` and `trackCount`, `[before, after]`, are there when they
+changed; `tracks` are those whose name, instrument, mix, mix changes, staves,
+clefs, tunings or capos changed, or that are new; `song` names the `credits`,
+`tempo`, `loops` and `layout` when they changed; the issues are validation's,
+raised in the song after and cleared from the one before. They are listed
+while the reply keeps under 4096 bytes (`--max-bytes`, up to 32768), then
+counted: `more: 467 raised, 0 cleared, not listed (find --issues lists the
+song's)`, with `--json` `"more": {"raised", "cleared"}` in `issues`
+(ADR-0234). Without `--json`:
+
+```text
+changed: measures 1, 3; credits
+raised: voice-incomplete (track 0, staff 0, measure 3, voice 0): 1/2 short, rests 2
+cleared: voice-incomplete (track 0, staff 0, measure 1, voice 0): 3/4 short, rests 4 2
+caret: track 0, staff 0, measure 0, voice 0, beat 0, string 1; input 4
+undo: Edit song info (3 step(s)), redo: - (0 step(s)), modified
+```
+
 Steps: `add-track <preset> [at]`, `remove-track <i>`, `rename-track <i> [name]`
 (the name to the end of the step; none leaves the track without one),
 `program <track> <0..127>` (its General MIDI program, counted from 0; not on
@@ -225,10 +341,14 @@ pan -1 left to 1 right, ADR-0020), `mix-change <track> <m> <volume|pan|program>
 <value|none> [at <n/d>] [gradual]` (sets or removes a change of the volume or
 pan at that place, `at` whole notes into the measure, ADR-0191, or of the
 General MIDI program 0 to 127 the track plays from there, never gradual and
-not on drums, ADR-0208), `tempo <bpm>`, `tempo-from <m> <bpm>|none`
-(ADR-0042: on measure 0, as `tempo`, the tempo the first measure plays, in the beat the song counts in: a change at its very start when it has one, as Guitar Pro files do, otherwise the song's own; `edit --json` reports it as `"tempo"`), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
+not on drums, ADR-0208), `tempo <bpm> [beat <d>]`, `tempo-from <m> <bpm|none>
+[at <n/d>] [beat <d>] [gradual]` (ADR-0042: on measure 0 with neither `at`
+nor `beat`, as `tempo`, the tempo the first measure plays, in the beat the song counts in: a change at its very start when it has one, as Guitar Pro files do, otherwise the song's own; `edit --json` reports it as `"tempo"`; `at` whole notes into the measure, `beat` the duration it counts, by default the one before it, `gradual` moving on to the next, ADR-0231), `tempo-gradual <m> on|off` (ADR-0082), `feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|scottish-sixteenth>` (ADR-0104), `title <text>`, `credit <line> [text]` (any line of the credits:
 `title`, `subtitle`, `artist`, `album`, `words`, `music`, `copyright`,
 `transcriber` or `notes`; no text clears it, ADR-0059),
+`write <track>[.<staff>] <m> [<measure>]` (the staff's measure replaced by
+the one written in `read`'s notation, as one undo step "Write measure";
+nothing written empties it, ADR-0231),
 `note <track> <m> <string> <fret> <duration>`, `rest <track> <m> <duration>`,
 `fill <track> <m>`, `fill-rests <track> <first> [last]` (fills with rests every
 short voice of the track's staves in measures first to last, as one undo step
@@ -257,8 +377,8 @@ for 100; the song report lists them as `spacing`), `reset-layout <first> <last>
 room|spacing|breaks|all [track <t>]` (clears those adjustments of measures
 first to last in the same measure layouts, room before the beats of the
 track or of every track; the output's `cleared` counts what it cleared), `lock-breaks [<first> <last>] [track <t>]` (lays the
-song out on its layout settings, the track as notation and tablature or every
-track, and keeps each system of measures first to last, every measure without
+song out on its layout settings as the app's view does, the track as notation
+and tablature or every track, at the staff space that fits them (ADR-0243), and keeps each system of measures first to last, every measure without
 them, where it is: a system break at its first measure and a keep at the
 others, a page break staying, as one undo step "Lock system breaks"),
 `unlock-breaks [<first> <last>] [track <t>]` (system breaks and keeps of the

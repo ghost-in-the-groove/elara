@@ -8,11 +8,14 @@
 #include <ghostnote/core/validation.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "app_commands.hpp"
 #include "common.hpp"
 #include "edit_steps.hpp"
+#include "song_changes.hpp"
 #include "song_report.hpp"
 #include <CLI/CLI.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <expected>
@@ -20,6 +23,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -29,21 +33,123 @@ namespace ghostnote::cli {
 
 namespace {
 
-// What the steps argument's help says: every form of step, each quoted when it
-// has words after its verb.
-std::string stepsHelp() {
-    std::string help = "Steps in order, each quoted:";
-    std::string_view separator = " ";
-    for (const std::string_view form : stepForms()) {
-        help += separator;
-        separator = ", ";
-        if (form.contains(' ')) {
-            help += std::format("\"{}\"", form);
-        } else {
-            help += form;
+// `text` broken into lines of at most `width` characters at its spaces, the
+// first after `first`, the others after `rest`.
+std::string wrapped(std::string_view text, std::size_t width, std::string_view first = {},
+                    std::string_view rest = {}) {
+    std::string lines(first);
+    std::size_t column = first.size();
+    bool lineEmpty = true; // no word on the line yet
+    while (!text.empty()) {
+        const std::size_t space = std::min(text.find(' '), text.size());
+        const std::string_view word = text.substr(0, space);
+        if (!lineEmpty && column + 1 + word.size() > width) {
+            (lines += '\n') += rest;
+            column = rest.size();
+            lineEmpty = true;
         }
+        if (!lineEmpty) {
+            lines += ' ';
+            ++column;
+        }
+        lines += word;
+        column += word.size();
+        lineEmpty = false;
+        text.remove_prefix(std::min(space + 1, text.size()));
     }
-    return help;
+    return lines + '\n';
+}
+
+// Where the lines of a section after its first start, under its description.
+constexpr std::string_view kSectionIndent = "              ";
+
+// The sections of the steps (ADR-0232), after the options of edit's help: each
+// with what its steps do and their verbs.
+std::string sectionsText() {
+    std::string text = "\nSteps by section (edit --help SECTION shows their forms; a step's "
+                       "verb shows its section):\n";
+    for (const StepSection& section : stepSections()) {
+        std::string line(section.about);
+        if (!section.verbs.empty()) {
+            line += ':';
+            for (const std::string_view verb : section.verbs) {
+                (line += ' ') += verb;
+            }
+        }
+        text += wrapped(line, 100, std::format("  {:<11} ", section.name), kSectionIndent);
+    }
+    return text;
+}
+
+// The section `name` names, or the one with the step `name`.
+const StepSection* sectionNamed(std::string_view name) {
+    const auto& sections = stepSections();
+    if (const auto named = std::ranges::find(sections, name, &StepSection::name);
+        named != sections.end()) {
+        return &*named;
+    }
+    const auto holding = std::ranges::find_if(sections, [name](const StepSection& section) {
+        return std::ranges::contains(section.verbs, name);
+    });
+    return holding == sections.end() ? nullptr : &*holding;
+}
+
+// edit --help [SECTION]: with no section, edit's own help and the sections;
+// with one, its steps' forms and what they share.
+int printEditHelp(bool json, const CLI::App& command, const std::string& name) {
+    const auto& sections = stepSections();
+    if (name.empty()) {
+        if (json) {
+            JsonWriter out;
+            out.beginObject().key("sections").beginArray();
+            for (const StepSection& section : sections) {
+                out.beginObject()
+                    .field("name", section.name)
+                    .field("about", section.about)
+                    .key("verbs")
+                    .beginArray();
+                for (const std::string_view verb : section.verbs) {
+                    out.value(verb);
+                }
+                out.endArray().endObject();
+            }
+            out.endArray().endObject();
+            std::cout << out.text() << '\n';
+        } else {
+            std::cout << command.help() << sectionsText();
+        }
+        return kExitOk;
+    }
+    const StepSection* section = sectionNamed(name);
+    if (section == nullptr) {
+        Failure failure{.message = std::format("not a section of the steps: {}", name),
+                        .hint = "ghostnote-cli edit --help names the sections",
+                        .valid = {}};
+        for (const StepSection& known : sections) {
+            failure.valid.emplace_back(known.name);
+        }
+        return usageError(failure);
+    }
+    if (json) {
+        JsonWriter out;
+        out.beginObject()
+            .field("section", section->name)
+            .field("about", section->about)
+            .key("forms")
+            .beginArray();
+        for (const std::string_view form : section->forms) {
+            out.value(form);
+        }
+        out.endArray().field("notes", section->notes).endObject();
+        std::cout << out.text() << '\n';
+        return kExitOk;
+    }
+    std::string text = std::format("{}: {}\n", section->name, section->about);
+    for (const std::string_view form : section->forms) {
+        text += std::format("  {}\n", form);
+    }
+    std::cout << text << wrapped(section->notes, 80);
+    return kExitOk;
 }
 
 using core::Document;
@@ -76,8 +182,10 @@ void writeCaret(JsonWriter& json, const Song& song, const core::Caret& caret) {
         .endObject();
 }
 
+void writeRun(JsonWriter& out, const Document& doc, const StepState& state);
+std::string runText(const Document& doc, const StepState& state);
+
 void printJson(const Document& doc, const StepState& state) {
-    const core::EditSession& session = state.session;
     const Song& song = doc.song();
     JsonWriter out;
     out.beginObject()
@@ -93,8 +201,17 @@ void printJson(const Document& doc, const StepState& state) {
     }
     out.key("issues");
     writeIssues(out, song, core::validate(song));
+    writeRun(out, doc, state);
+    out.field("historyBytes", doc.historyBytes()).field("modified", doc.isModified()).endObject();
+    std::cout << out.text() << '\n';
+}
+
+// What both replies say after the song or its changes: the caret, the input
+// duration, the history and what the last steps of some kinds did.
+void writeRun(JsonWriter& out, const Document& doc, const StepState& state) {
+    const core::EditSession& session = state.session;
     out.key("caret");
-    writeCaret(out, song, session.caret());
+    writeCaret(out, doc.song(), session.caret());
     out.field("input", session.input().toString()).key("undo");
     writeHistory(out, doc.undoCount(), doc.undoName());
     out.key("redo");
@@ -124,42 +241,182 @@ void printJson(const Document& doc, const StepState& state) {
         writeHandMoves(out, state.fretted->after);
         out.endObject();
     }
-    out.field("historyBytes", doc.historyBytes()).field("modified", doc.isModified()).endObject();
-    std::cout << out.text() << '\n';
 }
 
 void printText(const Document& doc, const StepState& state) {
-    const core::EditSession& session = state.session;
     printSongText(doc.song());
+    std::cout << runText(doc, state);
+}
+
+// What both replies print after the song or its changes, as writeRun().
+std::string runText(const Document& doc, const StepState& state) {
+    const core::EditSession& session = state.session;
+    std::string text;
     if (const core::Caret& caret = session.caret(); hasCaret(doc.song())) {
-        std::cout << std::format(
+        text += std::format(
             "caret: track {}, staff {}, measure {}, voice {}, beat {}{}, string {}; input {}\n",
             caret.track, caret.staff, caret.measure, caret.voice, caret.beat,
             core::onFreeSlot(doc.song(), caret) ? " (free slot)" : "", caret.string,
             session.input().toString());
     }
-    std::cout << std::format("undo: {} ({} step(s)), redo: {} ({} step(s)){}\n",
-                             doc.canUndo() ? doc.undoName() : "-", doc.undoCount(),
-                             doc.canRedo() ? doc.redoName() : "-", doc.redoCount(),
-                             doc.isModified() ? ", modified" : "");
+    text += std::format("undo: {} ({} step(s)), redo: {} ({} step(s)){}\n",
+                        doc.canUndo() ? doc.undoName() : "-", doc.undoCount(),
+                        doc.canRedo() ? doc.redoName() : "-", doc.redoCount(),
+                        doc.isModified() ? ", modified" : "");
     if (state.cleared) {
-        std::cout << std::format("cleared: room before {} beat(s), the spacing of {} measure(s), "
-                                 "{} break(s)\n",
-                                 state.cleared->room, state.cleared->spacing,
-                                 state.cleared->breaks);
+        text += std::format("cleared: room before {} beat(s), the spacing of {} measure(s), "
+                            "{} break(s)\n",
+                            state.cleared->room, state.cleared->spacing, state.cleared->breaks);
     }
     if (state.restsFilled) {
-        std::cout << std::format("rests: {} voice(s) filled, {} left short\n",
-                                 state.restsFilled->filled, state.restsFilled->left);
+        text += std::format("rests: {} voice(s) filled, {} left short\n", state.restsFilled->filled,
+                            state.restsFilled->left);
     }
     if (state.fretted) {
-        std::cout << std::format("fretting: {} note(s) moved; hand before: {}; after: {}\n",
-                                 state.fretted->moved, handMovesText(state.fretted->before),
-                                 handMovesText(state.fretted->after));
+        text += std::format("fretting: {} note(s) moved; hand before: {}; after: {}\n",
+                            state.fretted->moved, handMovesText(state.fretted->before),
+                            handMovesText(state.fretted->after));
     }
     if (state.session.typing() == core::TypingMode::Insert) {
-        std::cout << "typing: insert\n";
+        text += "typing: insert\n";
     }
+    return text;
+}
+
+// "3-4, 7": the measures changed, as spans.
+std::string spansText(const std::vector<MeasureSpan>& spans) {
+    std::string text;
+    for (const MeasureSpan& span : spans) {
+        if (!text.empty()) {
+            text += ", ";
+        }
+        text += span.first == span.last ? std::format("{}", span.first)
+                                        : std::format("{}-{}", span.first, span.last);
+    }
+    return text;
+}
+
+// The reply of edit --changes (ADR-0232): what the steps changed in the song,
+// the issues they raised and cleared, then the run as the whole reply ends.
+// The issues, raised then cleared, as many as fit in `maxBytes` (ADR-0234),
+// and how many more when they do not all fit.
+void printChanges(bool json, const Song& before, const Document& doc, const StepState& state,
+                  std::size_t maxBytes) {
+    const Song& song = doc.song();
+    const SongChanges changes = songChanges(before, song);
+    const std::span<const core::Issue> raised = changes.raised;
+    const std::span<const core::Issue> cleared = changes.cleared;
+    // The reply with the first page.end issues of raised then cleared.
+    const auto reply = [&](const ReplyPage& page) {
+        const std::size_t raisedShown = std::min(page.end, raised.size());
+        const std::size_t clearedShown = page.end - raisedShown;
+        if (json) {
+            JsonWriter out;
+            out.beginObject().key("changed").beginObject().key("measures").beginArray();
+            for (const MeasureSpan& span : changes.measures) {
+                out.beginArray().value(span.first).value(span.last).endArray();
+            }
+            out.endArray();
+            if (changes.measureCount) {
+                out.key("measureCount")
+                    .beginArray()
+                    .value(changes.measureCount->first)
+                    .value(changes.measureCount->second)
+                    .endArray();
+            }
+            out.key("tracks").beginArray();
+            for (const std::size_t track : changes.tracks) {
+                out.value(track);
+            }
+            out.endArray();
+            if (changes.trackCount) {
+                out.key("trackCount")
+                    .beginArray()
+                    .value(changes.trackCount->first)
+                    .value(changes.trackCount->second)
+                    .endArray();
+            }
+            out.key("song").beginArray();
+            for (const std::string_view part : changes.song) {
+                out.value(part);
+            }
+            out.endArray().endObject().key("issues").beginObject().key("raised");
+            writeIssues(out, song, raised.first(raisedShown));
+            out.key("cleared");
+            writeIssues(out, before, cleared.first(clearedShown));
+            if (page.more > 0) {
+                out.key("more")
+                    .beginObject()
+                    .field("raised", raised.size() - raisedShown)
+                    .field("cleared", cleared.size() - clearedShown)
+                    .endObject();
+            }
+            out.endObject();
+            writeRun(out, doc, state);
+            out.field("modified", doc.isModified()).endObject();
+            return out.text() + '\n';
+        }
+        std::string text = "changed:";
+        if (changes.nothing()) {
+            text += " nothing";
+        }
+        if (!changes.measures.empty()) {
+            text += " measures " + spansText(changes.measures) + ';';
+        }
+        if (changes.measureCount) {
+            text += std::format(" {} measures, were {};", changes.measureCount->second,
+                                changes.measureCount->first);
+        }
+        if (!changes.tracks.empty()) {
+            text += " tracks";
+            for (const std::size_t track : changes.tracks) {
+                text += std::format(" {}", track);
+            }
+            text += ';';
+        }
+        if (changes.trackCount) {
+            text += std::format(" {} tracks, were {};", changes.trackCount->second,
+                                changes.trackCount->first);
+        }
+        for (const std::string_view part : changes.song) {
+            (text += ' ') += part;
+            text += ';';
+        }
+        if (text.ends_with(';')) {
+            text.pop_back();
+        }
+        text += '\n';
+        for (const core::Issue& issue : raised.first(raisedShown)) {
+            text += "raised: " + issueText(song, issue) + '\n';
+        }
+        for (const core::Issue& issue : cleared.first(clearedShown)) {
+            text += "cleared: " + issueText(before, issue) + '\n';
+        }
+        if (page.more > 0) {
+            text += std::format("more: {} raised, {} cleared, not listed (find --issues lists "
+                                "the song's)\n",
+                                raised.size() - raisedShown, cleared.size() - clearedShown);
+        }
+        return text + runText(doc, state);
+    };
+    // The bytes of each issue: its line, or its JSON object and a comma.
+    std::vector<std::size_t> sizes;
+    sizes.reserve(raised.size() + cleared.size());
+    for (std::size_t i = 0; i < raised.size() + cleared.size(); ++i) {
+        const bool wasRaised = i < raised.size();
+        const Song& in = wasRaised ? song : before;
+        const core::Issue& issue = wasRaised ? raised[i] : cleared[i - raised.size()];
+        if (json) {
+            JsonWriter one;
+            writeIssues(one, in, std::span(&issue, 1));
+            sizes.push_back(one.text().size() - 1); // less "[]", and a comma
+        } else {
+            const std::string_view label = wasRaised ? "raised: " : "cleared: ";
+            sizes.push_back(label.size() + issueText(in, issue).size() + 1);
+        }
+    }
+    const std::size_t fixed = reply(ReplyPage{}).size();
+    std::cout << reply(replyPage(sizes, 0, maxBytes, fixed));
 }
 
 struct EditOptions {
@@ -167,6 +424,9 @@ struct EditOptions {
     std::string out;               // save the result here
     std::vector<std::string> from; // songs open beside it, that copy steps copy from
     std::vector<std::string> steps;
+    bool changes = false;               // reply with what changed alone (ADR-0232)
+    std::size_t maxBytes = kReplyBytes; // what that reply may take (ADR-0234)
+    std::string help;                   // the section --help asks for, empty for none
 };
 
 /// Opens the songs open beside the one edited, all at once on the shared
@@ -193,6 +453,9 @@ std::expected<std::vector<Song>, std::string> openSources(const std::vector<std:
 }
 
 int runEdit(bool json, const EditOptions& options) {
+    if (const auto failure = pageFailure(PageOptions{.maxBytes = options.maxBytes}, 0, "issues")) {
+        return usageError(*failure);
+    }
     Document doc;
     if (!options.in.empty()) {
         auto loaded = io::openNative(options.in);
@@ -206,6 +469,10 @@ int runEdit(bool json, const EditOptions& options) {
         }
         doc = Document(std::move(loaded->song));
     }
+    // What --changes compares the result with: a copy that shares every
+    // measure (ADR-0051), so it costs little.
+    const std::optional<Song> before =
+        options.changes ? std::optional<Song>(doc.song()) : std::nullopt;
     const auto& steps = options.steps;
     StepState state;
     auto sources = openSources(options.from);
@@ -234,7 +501,9 @@ int runEdit(bool json, const EditOptions& options) {
         }
         doc.markSaved();
     }
-    if (json) {
+    if (before) {
+        printChanges(json, *before, doc, state, options.maxBytes);
+    } else if (json) {
         printJson(doc, state);
     } else {
         printText(doc, state);
@@ -312,6 +581,53 @@ int runFretting(bool json, const FrettingOptions& options) {
     return kExitOk;
 }
 
+// The app's commands and how ghostnote-cli reaches each (ADR-0233).
+int runAppCommands(bool json) {
+    const auto commands = appCommands();
+    std::size_t bySteps = 0;
+    for (const AppCommand& command : commands) {
+        if (!command.steps.empty()) {
+            ++bySteps;
+        }
+    }
+    if (json) {
+        JsonWriter out;
+        out.beginObject().key("commands").beginArray();
+        for (const AppCommand& command : commands) {
+            out.beginObject().field("id", command.id);
+            if (command.steps.empty()) {
+                out.field("window", command.window);
+            } else {
+                out.field("steps", command.steps);
+            }
+            if (!command.command.empty()) {
+                out.field("command", command.command);
+            }
+            out.endObject();
+        }
+        out.endArray()
+            .field("bySteps", bySteps)
+            .field("window", commands.size() - bySteps)
+            .endObject();
+        std::cout << out.text() << '\n';
+        return kExitOk;
+    }
+    std::string text;
+    for (const AppCommand& command : commands) {
+        text += std::format("{:<28} ", command.id);
+        text += command.steps.empty() ? std::format("needs the window: {}", command.window)
+                                      : std::string(command.steps);
+        if (!command.command.empty()) {
+            text += std::format(" (ghostnote-cli {})", command.command);
+        }
+        text += '\n';
+    }
+    text += std::format("{} commands: {} by steps, {} need the window\n", commands.size(), bySteps,
+                        commands.size() - bySteps);
+    std::cout << text;
+    return kExitOk;
+}
+
 } // namespace
 
 void addEditCommands(CLI::App& app, Context& context) {
@@ -326,9 +642,36 @@ void addEditCommands(CLI::App& app, Context& context) {
                      "Another .ghost file open beside it, which \"copy ... from <n>\" "
                      "copies from: the first is song 1 (repeat for more)")
         ->allow_extra_args(false);
-    editCommand->add_option("steps", options->steps, stepsHelp());
-    editCommand->callback(
-        [&context, options] { context.exitCode = runEdit(context.json, *options); });
+    auto* changes =
+        editCommand->add_flag("--changes", options->changes,
+                              "Reply with what changed alone: the measures, tracks and rest of "
+                              "the song, the issues raised and cleared, the caret and the history");
+    editCommand
+        ->add_option("--max-bytes", options->maxBytes,
+                     std::format("The bytes the --changes reply may take, {} to {} (default: "
+                                 "{}); the issues past them are counted, not listed",
+                                 kLeastReplyBytes, kMostReplyBytes, kReplyBytes))
+        ->needs(changes);
+    editCommand->add_option("steps", options->steps,
+                            "Steps in order, each quoted (\"note 0 0 6 3 4\")");
+    // --help takes a section of the steps (ADR-0232), so it is an option of
+    // edit's own in place of the parser's flag.
+    editCommand->set_help_flag();
+    auto* help = editCommand
+                     ->add_option("-h,--help", options->help,
+                                  "This help and the sections of the steps; with a section (or "
+                                  "a step's verb), the forms of its steps")
+                     ->expected(0, 1);
+    editCommand->callback([&context, options, editCommand, help] {
+        context.exitCode = help->count() > 0
+                               ? printEditHelp(context.json, *editCommand, options->help)
+                               : runEdit(context.json, *options);
+    });
+
+    app.add_subcommand("app-commands",
+                       "List the app's commands and the edit steps that do each, or why it "
+                       "needs the window (playing, the view, files, settings, help)")
+        ->callback([&context] { context.exitCode = runAppCommands(context.json); });
 
     auto fretting = std::make_shared<FrettingOptions>();
     auto* frettingCommand = app.add_subcommand(

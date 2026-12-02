@@ -4,6 +4,11 @@
 // rejected by the song (any other exception, exit 1).
 #include <ghostnote/core/document.hpp>
 #include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
+#include <ghostnote/notation/page_layout.hpp>
+#include <ghostnote/notation/smufl.hpp>
+#include <ghostnote/notation/staff_layout.hpp>
+#include <ghostnote/notation/staff_size.hpp>
 
 #include "edit_steps.hpp"
 #include "names.hpp"
@@ -13,10 +18,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <initializer_list>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <string>
@@ -318,6 +325,59 @@ TEST_CASE("Edit steps: the help lists every step there is, and only those", "[cl
     }
 }
 
+TEST_CASE("Edit steps: the help by sections holds every step once, in the table's order",
+          "[cli][edit][help]") {
+    // ADR-0232: edit --help SECTION lists a section's forms; together the
+    // sections list every form, each once, in the order of the declarations.
+    const auto& sections = ghostnote::cli::stepSections();
+    std::vector<std::string_view> names;
+    std::vector<std::string_view> forms;
+    std::vector<std::string_view> verbs;
+    for (const auto& section : sections) {
+        CAPTURE(section.name);
+        names.push_back(section.name);
+        CHECK_FALSE(section.about.empty());
+        CHECK_FALSE(section.notes.empty());
+        CHECK(section.verbs.empty() == section.forms.empty());
+        forms.insert(forms.end(), section.forms.begin(), section.forms.end());
+        verbs.insert(verbs.end(), section.verbs.begin(), section.verbs.end());
+        // A section's forms are in the order the help always lists them.
+        auto at = stepForms().begin();
+        for (const std::string_view form : section.forms) {
+            const auto found = std::find(at, stepForms().end(), form);
+            CHECK(found != stepForms().end());
+            at = found;
+        }
+    }
+    CHECK(names == std::vector<std::string_view>{"song", "measures", "layout", "notes", "caret",
+                                                 "techniques", "history", "notation"});
+    std::ranges::sort(forms);
+    std::vector<std::string_view> all(stepForms().begin(), stepForms().end());
+    std::ranges::sort(all);
+    CHECK(forms == all);
+    std::ranges::sort(verbs);
+    std::vector<std::string_view> known(ghostnote::cli::stepVerbs().begin(),
+                                        ghostnote::cli::stepVerbs().end());
+    std::ranges::sort(known);
+    CHECK(verbs == known);
+    CHECK(sections.back().verbs.empty()); // the notation has no step of its own
+}
+
+TEST_CASE("Edit steps: the notation section's example is a measure the write step takes",
+          "[cli][edit][help]") {
+    const std::string_view notes = ghostnote::cli::stepSections().back().notes;
+    const auto example = notes.find("Example: ");
+    REQUIRE(example != std::string_view::npos);
+    const std::string_view step = notes.substr(example + 9);
+    CAPTURE(step);
+    Run run = runSteps({"add-track electric-guitar", "append-measures 1"});
+    runStep(run.doc, step, run.state);
+    CHECK(run.doc.undoName() == "Write measure");
+    const auto& beats = run.doc.song().track(0).staff(0).measure(0).voices[0].beats;
+    CHECK(beats.size() == 5);
+    CHECK(ghostnote::core::validate(run.doc.song()).empty()); // the measure adds up
+}
+
 // ---- What the steps do now, kept while they move (candidate 7) ---------------
 // docs/architecture-review.md, candidate 7: the steps are to be declared in one
 // place. These tests hold what that move must keep: the help's forms and their
@@ -337,8 +397,8 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "key <m> <key>",
         "mix <track> <volume 0..1> <pan -1..1> [mute] [solo]",
         "mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]",
-        "tempo <bpm>",
-        "tempo-from <m> <bpm|none>",
+        "tempo <bpm> [beat <d>]",
+        "tempo-from <m> <bpm|none> [at <n/d>] [beat <d>] [gradual]",
         "tempo-gradual <m> <on|off>",
         "feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
         "scottish-sixteenth>",
@@ -365,6 +425,7 @@ TEST_CASE("Edit steps: the help lists the forms in the order it always has", "[c
         "credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> [text]",
         "tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]",
         "note <track> <m> <string> <fret> <duration>",
+        "write <track>[.<staff>] <m> [<measure>]",
         "rest <track> <m> <duration>",
         "fill <track> <m>",
         "fill-rests <track> <first> [last]",
@@ -454,7 +515,7 @@ TEST_CASE("Edit steps: each verb with no words after it fails or runs as it alwa
     for (const std::string_view form : stepForms()) {
         verbs.insert(form.substr(0, form.find(' ')));
     }
-    CHECK(verbs.size() == 91);
+    CHECK(verbs.size() == 92);
     for (const std::string_view verb : verbs) {
         CAPTURE(verb);
         Run song = runSteps({"add-track electric-guitar", "append-measures 2", "caret 0 0 0"});
@@ -623,4 +684,83 @@ TEST_CASE("Edit steps: a track takes another name, or none", "[cli][edit]") {
     CHECK(run.doc.song().track(1).name().empty());
     CHECK(failureOf(run, "rename-track 2 Nobody") == Failure::Rejected);
     CHECK(failureOf(run, "rename-track") == Failure::Syntax);
+}
+
+namespace {
+
+/// `tracks` guitar tracks of `measures` measures, eight eighth notes of two
+/// strings in each.
+Song guitarTracks(int tracks, std::size_t measures) {
+    using namespace ghostnote::core;
+    Song song;
+    const auto* preset = findInstrumentPreset("electric-guitar");
+    for (int t = 0; t < tracks; ++t) {
+        song.addTrack(Track::fromPreset(*preset));
+    }
+    song.appendMeasures(measures);
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        Staff& staff = song.track(t).staff(0);
+        for (std::size_t m = 0; m < song.measureCount(); ++m) {
+            auto& beats = staff.measure(m).voices[0].beats;
+            for (int b = 0; b < 8; ++b) {
+                beats.push_back(
+                    Beat{.duration = Duration(NoteValue::Eighth),
+                         .notes = {staff.frettedNote(6, b % 5), staff.frettedNote(5, b % 5)}});
+            }
+        }
+    }
+    return song;
+}
+
+/// The measures a system break comes before in `breaks`.
+std::vector<std::size_t>
+systemStarts(const std::vector<std::pair<std::size_t, ghostnote::core::Break>>& breaks) {
+    std::vector<std::size_t> starts;
+    for (const auto& [measure, kind] : breaks) {
+        if (kind == ghostnote::core::Break::System) {
+            starts.push_back(measure);
+        }
+    }
+    return starts;
+}
+
+} // namespace
+
+// lock-breaks keeps the systems as the view of the tracks shows them: the
+// view of many tracks lays them out at a smaller staff space (ADR-0171), so
+// more measures share a system there than on a part's pages (ADR-0243).
+TEST_CASE("Edit steps: lock-breaks locks the systems the view of its tracks shows", "[cli][edit]") {
+    using ghostnote::core::Break;
+    using ghostnote::core::LayoutScope;
+    const Song song = guitarTracks(8, 48);
+    const auto metadata = std::filesystem::path(GHOSTNOTE_FONT_DIR) / "Bravura.json";
+    const auto font = ghostnote::notation::EngravingFont::fromMetadataFile(metadata);
+    REQUIRE(font);
+    std::vector<std::size_t> every(song.trackCount());
+    std::iota(every.begin(), every.end(), std::size_t{0});
+    const auto staves =
+        ghostnote::notation::selectTracks(song, every, ghostnote::notation::TrackView::Both);
+    const ghostnote::notation::FittedPages view =
+        ghostnote::notation::layoutView(song, staves, *font, song.layoutSettings());
+    const std::vector<std::size_t> shown =
+        systemStarts(ghostnote::notation::lockedBreaks(view.pages, 0, song.measureCount()));
+    // At the song's own staff space the systems break elsewhere.
+    REQUIRE(view.staffSpace < song.layoutSettings().staffSpace);
+    REQUIRE(systemStarts(ghostnote::notation::lockedBreaks(
+                ghostnote::notation::layoutPages(
+                    song, staves, *font, ghostnote::notation::pageOptions(song.layoutSettings())),
+                0, song.measureCount())) != shown);
+
+    Run run{.doc = Document(song), .state = {}};
+    run.state.fontMetadata = metadata;
+    runStep(run.doc, "lock-breaks", run.state);
+    const auto& locked = run.doc.song().measureLayouts(LayoutScope::song());
+    REQUIRE(locked);
+    std::vector<std::size_t> starts;
+    for (std::size_t m = 0; m < locked->size(); ++m) {
+        if ((*locked)[m].breakBefore == Break::System) {
+            starts.push_back(m);
+        }
+    }
+    CHECK(starts == shown);
 }

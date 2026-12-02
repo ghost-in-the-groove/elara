@@ -2,6 +2,8 @@
 #include <ghostnote/core/tuning.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <vector>
 
 namespace ghostnote::core {
 
@@ -101,7 +103,17 @@ std::optional<Tuning> Tuning::preset(std::string_view name) {
     if (found == kPresets.end()) {
         return std::nullopt;
     }
-    return parse(found->strings);
+    // Parsed once, the first time any is asked for: the app asks which preset
+    // each track's tuning is on every edit.
+    static const std::vector<Tuning> parsed = [] {
+        std::vector<Tuning> tunings;
+        tunings.reserve(kPresets.size());
+        for (const Preset& preset : kPresets) {
+            tunings.push_back(*parse(preset.strings));
+        }
+        return tunings;
+    }();
+    return parsed[static_cast<std::size_t>(found - kPresets.begin())];
 }
 
 std::span<const std::string_view> Tuning::presetNames() noexcept {

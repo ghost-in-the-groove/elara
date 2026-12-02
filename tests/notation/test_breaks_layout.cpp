@@ -9,6 +9,7 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "shared_pages.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -48,6 +49,7 @@ using ghostnote::notation::PageLayoutCache;
 using ghostnote::notation::PageLayoutOptions;
 using ghostnote::notation::StaffSelection;
 using ghostnote::notation::SystemBox;
+using ghostnote::notation::test::values;
 
 namespace {
 
@@ -340,10 +342,10 @@ TEST_CASE("A change of breaks measures nothing again", "[notation][breaks][incre
     (void)cache.layout(plain, staves, bravura(), options);
     const std::size_t m = notAStart(layoutPages(*plain, staves, bravura(), options));
     auto broken = std::make_shared<const Song>(withBreaks(*plain, LayoutScope::ofTrack(0), {m}));
-    CHECK(cache.layout(broken, staves, bravura(), options) ==
+    CHECK(values(cache.layout(broken, staves, bravura(), options)) ==
           layoutPages(*broken, staves, bravura(), options));
     CHECK(cache.lastReuse().measured == 0);
-    CHECK(cache.layout(plain, staves, bravura(), options) ==
+    CHECK(values(cache.layout(plain, staves, bravura(), options)) ==
           layoutPages(*plain, staves, bravura(), options));
     CHECK(cache.lastReuse().measured == 0);
 }
@@ -448,7 +450,7 @@ TEST_CASE("After a lock an edit that fits lays out one system again",
         systemsOf(layoutPages(*fixed, staves, bravura(), options))[2].firstMeasure + 1;
     const auto narrower =
         std::make_shared<const Song>(withNotes(*fixed, inside, 1, NoteValue::Whole));
-    CHECK(cache.layout(narrower, staves, bravura(), options) ==
+    CHECK(values(cache.layout(narrower, staves, bravura(), options)) ==
           layoutPages(*narrower, staves, bravura(), options));
     CHECK(cache.lastReuse().measured == 2); // the edited measure and the one after
     CHECK(cache.lastReuse().laidOut == 1);

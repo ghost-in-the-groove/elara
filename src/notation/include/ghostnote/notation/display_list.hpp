@@ -8,6 +8,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -243,6 +245,23 @@ struct DisplayList {
     std::vector<PolygonItem> polygons;
     friend bool operator==(const DisplayList&, const DisplayList&) = default;
 };
+
+/// The bytes `list` holds: the object, its vectors by capacity and what their
+/// items hold besides (a measure's onsets, a text longer than the string's own
+/// room, a polygon's points). The allocator's own bytes are not counted.
+[[nodiscard]] std::size_t heldBytes(const DisplayList& list) noexcept;
+
+/// The bytes `lists` hold, each counted as above.
+[[nodiscard]] std::size_t heldBytes(std::span<const DisplayList> lists) noexcept;
+
+/// Pages laid out once and shared by whatever keeps or shows them (ADR-0244):
+/// a layout that leaves a page as it was hands back the same page, so a page
+/// that did not change is told apart by its address.
+using SharedPages = std::vector<std::shared_ptr<const DisplayList>>;
+
+/// The bytes `pages` hold, each counted as above.
+[[nodiscard]] std::size_t
+heldBytes(std::span<const std::shared_ptr<const DisplayList>> pages) noexcept;
 
 /// The width layout assumes for `text` at `size` in `face`: the advance widths
 /// of a Helvetica-like sans-serif font, its bold for TextFace::Bold. Renderers
