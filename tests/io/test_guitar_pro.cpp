@@ -489,6 +489,30 @@ TEST_CASE("Guitar Pro: a master bar's TripletFeel is its triplet feel", "[io][gu
     CHECK(imported->warnings == std::vector<std::string>{"triplet feel dropped (measure 9)"});
 }
 
+TEST_CASE("Guitar Pro: a master bar's fermatas hold the beats at their offsets",
+          "[io][guitarpro]") {
+    // ADR-0276: fermatas stand over every track at an offset in quarter
+    // notes, on the beats that start there, or on those holding it when none
+    // does; Medium is a normal fermata, and two on one beat keep the longer.
+    const ImportResult result = load("fermatas.gp");
+    CHECK(result.warnings == std::vector<std::string>{"fermatas on no beat dropped (measure 2)"});
+    CHECK(core::validate(result.song).empty());
+    using core::Fermata;
+    const auto held = [&](std::size_t track, std::size_t m) {
+        std::vector<Fermata> found;
+        for (const core::Beat& beat :
+             result.song.track(track).staff(0).measure(m).voices[0].beats) {
+            found.push_back(beat.effects.fermata);
+        }
+        return found;
+    };
+    CHECK(held(0, 0) == std::vector{Fermata::Short, Fermata::None, Fermata::None, Fermata::Long});
+    CHECK(held(1, 0) == std::vector{Fermata::Short, Fermata::Normal, Fermata::None, Fermata::None,
+                                    Fermata::None, Fermata::None, Fermata::Long, Fermata::None});
+    CHECK(held(0, 1) == std::vector{Fermata::Normal, Fermata::None});
+    CHECK(held(1, 1) == std::vector{Fermata::Normal});
+}
+
 TEST_CASE("Guitar Pro: a beat's Legato is its slur", "[io][guitarpro]") {
     // ADR-0086: a beat a slur leaves (origin) is slurred to the next one.
     const ImportResult result = load("slurs.gp");
