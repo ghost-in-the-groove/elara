@@ -775,6 +775,53 @@ What the numbers point at next:
   layout is under a third of it on one track, about 40 % on all; the rest is
   the page's paint and the frame.
 
+**2026-12-02, PAINT-1 and PAINT-2: a page painted in bands (ADR-0248).** The
+release builds of the branch base (c25b26b6: `main` with START-1) and of the
+branch with bands, side by side, measured in turns (base, bands, bands,
+base) under the measurement lock, 07:27 to 07:51 UTC; a case taken while
+the machine was over 30 % busy was taken again. The large song of Heavy
+use, one track, in a window of 1200 x 600 (Qt's units): held 12 s, its
+memory read 6 s after the first frame, and typed into
+(`--type-notes 40`), at 100, 200 and 400 % on three pixel ratios. The
+reference machine's main screen is 5160 x 2160 at 150 %, measured at its
+own ratio of 1.5 and at 1 (`QT_SCALE_FACTOR`); its second screen is
+2880 x 1800 at 225 %, a ratio of 2.25. Medians of the two runs of each
+build.
+
+| Case | Key to frame, median; 95th percentile | Private bytes | Graphics memory, dedicated; shared |
+|---|---|---|---|
+| ratio 1, 100 % | 19.6 to 13.7 ms; 22.6 to 18.2 ms | 164.5 to 164.1 MiB | 25.0 to 25.6; 6.7 to 7.7 MiB |
+| ratio 1, 200 % | 25.9 to 15.6 ms; 29.5 to 20.5 ms | 190.0 to 178.5 MiB | 35.3 to 26.3; 16.7 to 8.7 MiB |
+| ratio 1, 400 % | 43.3 to 20.4 ms; 47.5 to 23.4 ms | 271.7 to 204.7 MiB | 77.6 to 34.8; 56.7 to 14.7 MiB |
+| ratio 1.5, 100 % | 22.1 to 14.9 ms; 26.8 to 20.0 ms | 179.0 to 181.5 MiB | 44.3 to 43.6; 10.7 to 11.7 MiB |
+| ratio 1.5, 200 % | 33.9 to 17.0 ms; 38.7 to 21.8 ms | 226.5 to 211.7 MiB | 66.5 to 49.8; 32.7 to 14.7 MiB |
+| ratio 1.5, 400 % | 74.3 to 24.3 ms; 95.5 to 29.4 ms | 416.1 to 253.0 MiB | 162.0 to 66.8; 124.7 to 28.7 MiB |
+| ratio 2.25, 100 % | 30.8 to 16.1 ms; 53.9 to 21.2 ms | 208.2 to 214.5 MiB | 78.3 to 77.2; 20.7 to 18.7 MiB |
+| ratio 2.25, 200 % | 54.5 to 21.1 ms; 61.1 to 28.1 ms | 314.9 to 280.7 MiB | 130.8 to 90.1; 72.7 to 28.7 MiB |
+| ratio 2.25, 400 % | 75.4 to 35.5 ms; 79.9 to 46.8 ms | 439.4 to 302.0 MiB | 193.4 to 127.6; 132.7 to 52.7 MiB |
+
+The layout stays at 2.5 to 3.3 ms of each key. `bench` (the painting
+benchmarks, the same release build): an A4 page of notation and tablature
+at 200 % on a high-density screen paints in 21.0 ms, one band of it (a
+system, 22.6 of the page's 169.7 staff spaces) in 3.3 ms, and cutting the
+page into its seven bands takes 0.04 ms.
+
+What it shows:
+- **A typed note paints one band**, a system, instead of its page: a run of
+  40 notes painted 45 to 54 bands, those loaded at the start included,
+  where the base painted 40 or 41 pages. From a key to its frame takes 21 ms
+  at 200 % on the dense screen, about as long as a plain screen at 100 %
+  took before.
+- **The textures follow the window.** At 200 % and 400 % the bands loaded
+  hold far less than the pages did: on the dense screen 34 to 137 MiB less
+  of private bytes and 41 to 66 MiB less on the graphics card.
+- **At 100 % nothing is saved**, since a page is inside the view: on the
+  dense screen the window holds 6 MiB more, the items of the pages shown
+  being held as their bands' too.
+- **The worst key of a run** at 200 % and 400 % took 163 to 308 ms in the
+  base. With bands it takes 26 to 45 ms at 200 %; at 400 % 28 to 55 ms in
+  four runs of six and 166 to 191 ms in the other two, not traced.
+
 ## The start, moment by moment
 
 The app stamps six moments of its start, and `--hold` prints them as
