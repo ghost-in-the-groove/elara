@@ -1,0 +1,109 @@
+{
+ "format": "musicxml",
+ "out": null,
+ "warnings": [
+  "Violin: technical marks other than fingers, string and fret, hammer-ons, pull-offs, bends, harmonics, taps and pick strokes dropped (measure 1)",
+  "Violin: dynamics other than ppp to fff dropped (2 times, first in measure 1)",
+  "Violin: directions other than words, dynamics, tempos, hairpins, octave lines, pedals, rehearsal marks and signs dropped (measure 1)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Unread Marks"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Violin",
+    "instrument": {
+     "name": "Violin",
+     "kind": "pitched"
+    },
+    "staves": [
+     {
+      "clef": "treble",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A4",
+            "effects": {
+             "dynamic": "p"
+            }
+           }
+          ],
+          "effects": {
+           "pickStroke": "up"
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B4",
+            "effects": {
+             "dynamic": "p"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "text": "cresc.",
+          "notes": [
+           {
+            "pitch": "C5",
+            "effects": {
+             "dynamic": "p"
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D5",
+            "effects": {
+             "dynamic": "p"
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "1",
+          "notes": [
+           {
+            "pitch": "E5",
+            "effects": {
+             "dynamic": "ppp"
+            }
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 4,
+ "issues": []
+}
