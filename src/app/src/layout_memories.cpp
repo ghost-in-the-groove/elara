@@ -7,8 +7,8 @@
 namespace ghostnote::app {
 
 std::size_t LayoutMemory::heldBytes() const {
-    return sizeof(LayoutMemory) + layout.heldBytes() +
-           (pages ? notation::heldBytes(std::span(*pages)) : 0);
+    return sizeof(LayoutMemory) +
+           (pages ? layout.heldBytes(std::span(*pages)) : layout.heldBytes());
 }
 
 LayoutMemory& LayoutMemories::of(const View& view) {

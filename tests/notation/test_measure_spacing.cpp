@@ -8,6 +8,7 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "shared_pages.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -41,6 +42,7 @@ using ghostnote::notation::PageLayoutCache;
 using ghostnote::notation::PageLayoutOptions;
 using ghostnote::notation::StaffSelection;
 using ghostnote::notation::SystemBox;
+using ghostnote::notation::test::values;
 
 namespace {
 
@@ -210,17 +212,17 @@ TEST_CASE("A change of spacing measures again the measure it changes",
 
     const auto spaced =
         std::make_shared<const Song>(withSpacing(*plain, LayoutScope::ofTrack(0), {30}, 170));
-    CHECK(cache.layout(spaced, kFirstTrack, bravura(), options) ==
+    CHECK(values(cache.layout(spaced, kFirstTrack, bravura(), options)) ==
           layoutPages(*spaced, kFirstTrack, bravura(), options));
     CHECK(cache.lastReuse().measured == 2); // the measure and the one after
-    CHECK(cache.layout(plain, kFirstTrack, bravura(), options) ==
+    CHECK(values(cache.layout(plain, kFirstTrack, bravura(), options)) ==
           layoutPages(*plain, kFirstTrack, bravura(), options));
     CHECK(cache.lastReuse().measured == 2);
 
     // Spacing in a scope the staves do not read measures nothing again.
     const auto elsewhere =
         std::make_shared<const Song>(withSpacing(*plain, LayoutScope::song(), {30}, 170));
-    CHECK(cache.layout(elsewhere, kFirstTrack, bravura(), options) ==
+    CHECK(values(cache.layout(elsewhere, kFirstTrack, bravura(), options)) ==
           layoutPages(*plain, kFirstTrack, bravura(), options));
     CHECK(cache.lastReuse().measured == 0);
 }

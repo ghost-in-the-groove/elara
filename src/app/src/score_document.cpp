@@ -68,7 +68,7 @@ struct ScoreLayout {
     std::shared_ptr<const core::Song> song;
     /// Built on the worker for a song just opened.
     std::shared_ptr<const audio::Sequence> sequence;
-    std::shared_ptr<const std::vector<notation::DisplayList>> pages;
+    std::shared_ptr<const notation::SharedPages> pages;
     std::vector<PageIssues> issues; ///< of each page (ADR-0150)
     int issueCount = 0;
     /// The voices of the tracks shown that do not fill their measure.
@@ -199,18 +199,20 @@ constexpr std::size_t kParallelPages = 2;
 
 // Finds the layout issues of the pages of `result` (ADR-0150), laid out with
 // `options`: a page the last layout laid out the same keeps the list found
-// then, so that an edit checks only the pages it changed. The pages checked
-// are checked on every core: a view shown for the first time checks them all.
+// then, so that an edit checks only the pages it changed. A page the layout
+// handed back as it was is the same page (ADR-0244); one laid out again is
+// compared item by item. The pages checked are checked on every core: a view
+// shown for the first time checks them all.
 void findIssues(ScoreLayout& result, const notation::EngravingFont& font,
                 const notation::PageLayoutOptions& options, LayoutMemory& memory) {
     static const PageIssues none = std::make_shared<const std::vector<notation::LayoutIssue>>();
-    const std::vector<notation::DisplayList>& pages = *result.pages;
-    const std::vector<notation::DisplayList>* before = memory.pages.get();
+    const notation::SharedPages& pages = *result.pages;
+    const notation::SharedPages* before = memory.pages.get();
     result.issues.assign(pages.size(), nullptr);
     std::vector<std::size_t> changed;
     for (std::size_t p = 0; p < pages.size(); ++p) {
         if (before != nullptr && p < before->size() && p < memory.issues.size() &&
-            (*before)[p] == pages[p]) {
+            ((*before)[p] == pages[p] || *(*before)[p] == *pages[p])) {
             result.issues[p] = memory.issues[p];
         } else {
             changed.push_back(p);
@@ -221,7 +223,7 @@ void findIssues(ScoreLayout& result, const notation::EngravingFont& font,
         [&](std::size_t k) {
             const std::size_t p = changed[k];
             std::vector<notation::LayoutIssue> found =
-                notation::layoutIssues(std::span(&pages[p], 1), font, options);
+                notation::layoutIssues(std::span(pages[p].get(), 1), font, options);
             result.issues[p] =
                 found.empty()
                     ? none
@@ -295,15 +297,14 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.hasTablature = notation::hasTablature(*song, tracks);
         const auto staves = notation::selectTracks(*song, tracks, trackView(view));
         const auto start = std::chrono::steady_clock::now();
-        notation::FittedPages laidOut = memory.layout.layout(
+        notation::ViewPages laidOut = memory.layout.layout(
             song, staves, *font, song->layoutSettings(),
             {.flow = continuous ? notation::Flow::Strips : notation::Flow::Pages});
         result.staffSpace = laidOut.staffSpace;
         const auto elapsed = std::chrono::steady_clock::now() - start;
         result.milliseconds = static_cast<int>(
             std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
-        result.pages =
-            std::make_shared<const std::vector<notation::DisplayList>>(std::move(laidOut.pages));
+        result.pages = std::make_shared<const notation::SharedPages>(std::move(laidOut.pages));
         findIssues(result, *font, laidOut.options, memory);
         findMeasureIssues(result, song, tracks, memory);
         memory.staffSpace = result.staffSpace;
@@ -732,7 +733,7 @@ double ScoreDocument::secondsAt(int page, double x, double y) const {
         return -1.0;
     }
     const auto position =
-        notation::measurePositionAt((*pages_)[static_cast<std::size_t>(page)], x, y);
+        notation::measurePositionAt(*(*pages_)[static_cast<std::size_t>(page)], x, y);
     if (!position) {
         return -1.0;
     }
@@ -1034,8 +1035,8 @@ std::shared_ptr<const notation::DisplayList> ScoreDocument::page(int index) cons
     if (!pages_ || index < 0 || index >= static_cast<int>(pages_->size())) {
         return nullptr;
     }
-    // Shares ownership of every page, so a relayout cannot free it mid-paint.
-    return {pages_, &(*pages_)[static_cast<std::size_t>(index)]};
+    // Shares ownership of the page, so a relayout cannot free it mid-paint.
+    return (*pages_)[static_cast<std::size_t>(index)];
 }
 
 const ScorePainter& ScoreDocument::painter() {
@@ -1108,8 +1109,8 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     pageTops_.reserve(static_cast<qsizetype>(pages_->size()) + 1);
     double top = 0.0;
     pageTops_.append(top);
-    for (const notation::DisplayList& page : *pages_) {
-        top += page.bottom - page.top;
+    for (const auto& page : *pages_) {
+        top += page->bottom - page->top;
         pageTops_.append(top);
     }
     hasTablature_ = layout.hasTablature;
@@ -1212,7 +1213,7 @@ void ScoreDocument::showLayoutIssue(int index) {
             const double middle = issue.box.y + (issue.box.height / 2.0);
             const notation::StaffBox* nearest = nullptr;
             double distance = 0.0;
-            for (const notation::StaffBox& staff : (*pages_)[p].staves) {
+            for (const notation::StaffBox& staff : (*pages_)[p]->staves) {
                 const double off =
                     std::max({0.0, staff.y - middle, middle - staff.y - staff.height});
                 if (nearest == nullptr || off < distance) {
@@ -1731,7 +1732,7 @@ QVariantList ScoreDocument::caretGrips() const {
         caretPage_ >= static_cast<int>(pages_->size()) || !core::hasCaret(*pagesSong_)) {
         return grips;
     }
-    const notation::DisplayList& page = (*pages_)[static_cast<std::size_t>(caretPage_)];
+    const notation::DisplayList& page = *(*pages_)[static_cast<std::size_t>(caretPage_)];
     const std::size_t measure = session_.caret().measure;
     const auto box = std::ranges::find(page.measures, measure, &notation::MeasureBox::index);
     const auto system = std::ranges::find_if(page.systems, [&](const notation::SystemBox& s) {
@@ -1779,7 +1780,7 @@ std::optional<core::Fraction> ScoreDocument::gripStart(int column) const {
     }
     const std::size_t measure = session_.caret().measure;
     int found = 0;
-    for (const notation::ColumnBox& at : (*pages_)[static_cast<std::size_t>(caretPage_)].columns) {
+    for (const notation::ColumnBox& at : (*pages_)[static_cast<std::size_t>(caretPage_)]->columns) {
         if (at.measure == measure && found++ == column) {
             return at.start;
         }
@@ -2184,7 +2185,7 @@ QVariantMap ScoreDocument::symbolAt(int index, double x, double y) const {
         index >= static_cast<int>(pages_->size())) {
         return {};
     }
-    const notation::DisplayList& page = (*pages_)[static_cast<std::size_t>(index)];
+    const notation::DisplayList& page = *(*pages_)[static_cast<std::size_t>(index)];
     const std::optional<notation::Symbol> symbol =
         notation::symbolAt(page, {x, y}, notation::kEditedRoles, *font);
     if (!document_ || !symbol || !symbol->staff) {
@@ -3219,7 +3220,7 @@ bool ScoreDocument::placeCaret(int index, double x, double y) {
         index < 0 || index >= static_cast<int>(pages_->size())) {
         return false;
     }
-    const auto picked = notation::caretAt((*pages_)[static_cast<std::size_t>(index)], *pagesSong_,
+    const auto picked = notation::caretAt(*(*pages_)[static_cast<std::size_t>(index)], *pagesSong_,
                                           {x, y}, session_.caret(), *font);
     if (!picked) {
         return false;
@@ -3234,7 +3235,7 @@ QVariantMap ScoreDocument::notePlaceAt(int index, double x, double y) const {
         index < 0 || index >= static_cast<int>(pages_->size())) {
         return {};
     }
-    const auto place = notation::notePlaceAt((*pages_)[static_cast<std::size_t>(index)],
+    const auto place = notation::notePlaceAt(*(*pages_)[static_cast<std::size_t>(index)],
                                              *pagesSong_, {x, y}, session_.caret(), *font);
     // The pages show this song, which an edit still being laid out is ahead
     // of: the place has to be in the song being edited as well.
@@ -3433,11 +3434,11 @@ void ScoreDocument::placeCaretBox() {
     if (pages_ && pagesSong_ && font != nullptr) {
         for (std::size_t i = 0; i < pages_->size(); ++i) {
             if (const auto box =
-                    notation::caretBox((*pages_)[i], *pagesSong_, session_.caret(), *font)) {
+                    notation::caretBox(*(*pages_)[i], *pagesSong_, session_.caret(), *font)) {
                 page = static_cast<int>(i);
                 rect = QRectF(box->x, box->y, box->width, box->height);
                 const auto band =
-                    notation::caretColumn((*pages_)[i], *pagesSong_, session_.caret(), *font);
+                    notation::caretColumn(*(*pages_)[i], *pagesSong_, session_.caret(), *font);
                 column = band ? QRectF(band->x, band->y, band->width, band->height) : rect;
                 break;
             }
@@ -3454,7 +3455,7 @@ void ScoreDocument::placeCaretBox() {
         // goes to another system is revealed as the keys reveal it.
         const auto inSystem = [&] {
             for (const notation::SystemBox& system :
-                 (*pages_)[static_cast<std::size_t>(page)].systems) {
+                 (*pages_)[static_cast<std::size_t>(page)]->systems) {
                 const std::size_t end = system.firstMeasure + system.measureCount;
                 if (caretBoxMeasure_ >= system.firstMeasure && caretBoxMeasure_ < end) {
                     return anchor.measure >= system.firstMeasure && anchor.measure < end;
@@ -3485,7 +3486,7 @@ QVariantList ScoreDocument::selectionBoxes(int index) const {
         return boxes;
     }
     const core::EditSession::Measures selected = session_.selection();
-    for (const notation::MeasureBox& box : (*pages_)[static_cast<std::size_t>(index)].measures) {
+    for (const notation::MeasureBox& box : (*pages_)[static_cast<std::size_t>(index)]->measures) {
         if (box.index >= selected.first && box.index <= selected.last()) {
             boxes.append(QRectF(box.x, box.y, box.width, box.height));
         }
@@ -3497,7 +3498,7 @@ QRectF ScoreDocument::measureBox(int index, int measure) const {
     if (!pages_ || index < 0 || index >= static_cast<int>(pages_->size()) || measure < 0) {
         return {};
     }
-    for (const notation::MeasureBox& box : (*pages_)[static_cast<std::size_t>(index)].measures) {
+    for (const notation::MeasureBox& box : (*pages_)[static_cast<std::size_t>(index)]->measures) {
         if (box.index == static_cast<std::size_t>(measure)) {
             return {box.x, box.y, box.width, box.height};
         }
@@ -3514,7 +3515,7 @@ QVariantList ScoreDocument::measureSpans(int index, int first, int last) const {
     // A page's measures are in order, system after system: those of one system
     // share its top.
     QRectF span;
-    for (const notation::MeasureBox& box : (*pages_)[static_cast<std::size_t>(index)].measures) {
+    for (const notation::MeasureBox& box : (*pages_)[static_cast<std::size_t>(index)]->measures) {
         if (box.index < static_cast<std::size_t>(first) ||
             box.index > static_cast<std::size_t>(last)) {
             continue;
@@ -3543,7 +3544,7 @@ QVariantList ScoreDocument::layoutMarks(int index) const {
     const std::vector<notation::StaffSelection> staves =
         notation::selectTracks(*pagesSong_, shownTracks(*pagesSong_, track_), trackView(view_));
     for (const notation::LayoutMark& mark :
-         notation::layoutMarks((*pages_)[static_cast<std::size_t>(index)], *pagesSong_, staves)) {
+         notation::layoutMarks(*(*pages_)[static_cast<std::size_t>(index)], *pagesSong_, staves)) {
         const std::string_view kind = notation::markKindName(mark.kind);
         marks.append(
             QVariantMap{{QStringLiteral("kind"),
@@ -3564,7 +3565,7 @@ QVariantList ScoreDocument::gapMarks(int index) const {
         return marks;
     }
     for (const notation::GapMark& gap : notation::gapMarks(
-             (*pages_)[static_cast<std::size_t>(index)], *pagesSong_, *measureIssues_, *font)) {
+             *(*pages_)[static_cast<std::size_t>(index)], *pagesSong_, *measureIssues_, *font)) {
         marks.append(QVariantMap{{QStringLiteral("measure"), static_cast<int>(gap.measure)},
                                  {QStringLiteral("x"), gap.box.x},
                                  {QStringLiteral("y"), gap.box.y},
