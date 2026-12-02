@@ -1064,6 +1064,21 @@ fails with the path and the extensions, and passes the warnings on.
 
 **Decision.** Now.
 
+**Done (2026-12-02).** `addSongFile(command, file)` declares the song file of
+7 of the 8 subcommands with one help text (`render-audio` keeps its own line,
+which reads the same, for the audio export work to take: #417 changes the line
+after it), and `openSong(file)` gives the song or a
+`Failure`: a file of another kind names the extensions read (as `hint` and
+`valid`, ADR-0230), a missing one says "no such file" whatever its format
+(Guitar Pro and MIDI named the path themselves, the others did not), and
+every failure starts with the file. What the file could not give goes to
+stderr, `warning: <file>: ...` as `edit` writes it, which leaves `--json`'s
+reply alone. Five cases failed before the change and pass after; one case
+that wanted its error on stderr's first line now looks for it at the start of
+a line. Of the 50 songs of the test corpus, 23 now say something, 38 lines in
+all, at most 4 (703 bytes) for one; `read band.gp` takes 47.2 ms against 48.3
+before (dev build, median of 22 runs).
+
 ## 13. Values read from words once, and one convention for ranges
 
 **Strength:** Worth doing · **Dependencies:** in-process
