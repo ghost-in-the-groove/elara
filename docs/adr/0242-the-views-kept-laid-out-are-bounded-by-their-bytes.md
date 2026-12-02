@@ -55,7 +55,11 @@ private), 225 MiB more for the five views kept besides the one shown.
 
 - A person who reads single tracks sees no change: the six views of one track
   of the large song hold 28.4 MB.
-- CONSEQUENCES-FIGURES
+- With every track of the large song shown in each of the six views in
+  turn, the app holds 360.3 MiB of working set (371.7 MiB private) instead
+  of 545.5 MiB (585.7 MiB): 40 MiB more than with one view of every track.
+  Its peak while it lays them out does not fall: a view is laid out whole
+  before the views used longest ago go.
 - A view let go is laid out again when shown, as a view shown for the first
   time is (ADR-0175): on the large song's every track, tens of milliseconds
   in the release build.
