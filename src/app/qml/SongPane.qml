@@ -520,6 +520,8 @@ Rectangle {
                 }
 
                 Repeater {
+                    id: trackRows
+
                     // A model rather than the list itself: a mute or an added
                     // track changes its rows instead of making every row again.
                     model: root.document.trackList
@@ -714,7 +716,7 @@ Rectangle {
                                 implicitWidth: 28
                                 implicitHeight: 28
                                 padding: 5
-                                visible: root.document.tracks.length > 1
+                                visible: trackRows.count > 1
                                 opacity: hover.hovered || row.shown ? 1.0 : 0.0
                                 iconPath: Icons.trash
                                 tip: qsTr("Remove track")

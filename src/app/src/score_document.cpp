@@ -1354,10 +1354,18 @@ bool ScoreDocument::keyMinor() const {
 }
 
 QVariantList ScoreDocument::tracks() const {
-    QVariantList list;
     if (!song_) {
-        return list;
+        return {};
     }
+    // Built once for each state of the song, which every edit makes anew,
+    // however many read it: the track list model, each row of the song panel,
+    // the sound menus and every property bound to it.
+    if (tracksOf_.lock() == song_) {
+        return tracks_;
+    }
+    ++trackListBuilds_;
+    QVariantList list;
+    list.reserve(static_cast<qsizetype>(song_->trackCount()));
     const QStringList names = trackNames();
     for (std::size_t t = 0; t < song_->trackCount(); ++t) {
         const core::Track& track = song_->track(t);
@@ -1385,6 +1393,8 @@ QVariantList ScoreDocument::tracks() const {
         }
         list.append(row);
     }
+    tracks_ = list;
+    tracksOf_ = song_;
     return list;
 }
 
