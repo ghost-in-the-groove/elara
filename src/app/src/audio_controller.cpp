@@ -938,6 +938,12 @@ QString AudioController::trackSound(int track) const {
         bank->soundName(song->track(static_cast<std::size_t>(track)).instrument()));
 }
 
+void AudioController::exportAudio(const QUrl& file) {
+    if (document_) {
+        document_->exportAudio(file, bank_);
+    }
+}
+
 // `part` plays through `bank`, from `file`, from now on.
 void AudioController::useSoundPart(SoundPart& part,
                                    std::shared_ptr<const ghostnote::audio::SoundBank> bank,

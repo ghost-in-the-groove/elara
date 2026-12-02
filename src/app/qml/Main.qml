@@ -426,6 +426,14 @@ ApplicationWindow {
         midiDialog.open();
     }
 
+    /// Asks where to export the song as audio, as the mixer has it, through
+    /// the sound chosen (ADR-0250). It renders on a worker: the status bar
+    /// shows how far it got and stops it.
+    function exportAudio() {
+        audioDialog.selectedFile = score.exportFile("wav");
+        audioDialog.open();
+    }
+
     // The songs open, a tab each (ADR-0160). A file that does not open says
     // why, and its tab closes again.
     DocumentSet {
@@ -725,6 +733,16 @@ ApplicationWindow {
         nameFilters: [qsTr("MIDI files (*.mid *.midi)")]
         defaultSuffix: "mid"
         onAccepted: score.exportMidi(selectedFile)
+    }
+
+    FileDialog {
+        id: audioDialog
+
+        title: qsTr("Export the song as audio")
+        fileMode: FileDialog.SaveFile
+        nameFilters: [qsTr("WAV audio (*.wav)")]
+        defaultSuffix: "wav"
+        onAccepted: audio.exportAudio(selectedFile)
     }
 
     // What an export left out, one line each.
@@ -1313,6 +1331,13 @@ ApplicationWindow {
                         text: qsTr("Export as MIDI…")
                         enabled: window.hasScore
                         onTriggered: window.exportMidi()
+                    }
+                    AppMenuItem {
+                        command: "file.exportAudio"
+                        // One at a time: the status bar stops the one rendered.
+                        text: qsTr("Export as audio…")
+                        enabled: window.hasScore && !score.audioExporting
+                        onTriggered: window.exportAudio()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
