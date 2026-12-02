@@ -899,18 +899,22 @@ limits.
             same byte for byte (AUDIO-1); a track with no voice sounding
             measured, and skipped if it shows (AUDIO-2: at most 0.08 % of a
             core a track, not skipped; ADR-0222)
-      - [ ] The views kept laid out bounded by bytes, the budget taken from the
+      - [x] The views kept laid out bounded by bytes, the budget taken from the
             measured working set of the six "All tracks" views of the large
-            song (LAYOUT-2, DESIGN-1)
+            song (LAYOUT-2, DESIGN-1): 128 MiB besides the six views, the
+            one shown last always kept; the six views of every track held
+            idle in 360 MiB of working set instead of 546 (ADR-0242)
       - [ ] A view's geometry held once: the pages an edit left alone handed
             back as they are, so they are told apart by address (LAYOUT-1,
             LAYOUT-4); the continuous view's relayout recorded, then stacked
             straight into strips if it shows (LAYOUT-3)
-        - [ ] Before the strips change, one entry to lay out a view on pages
+        - [x] Before the strips change, one entry to lay out a view on pages
               or strips, shared by the app, the PDF export and `ghostnote-cli`, so
               LAYOUT-3 changes one place (`docs/architecture-review.md`,
               candidate 5); checked on the way: `edit lock-breaks` fitting the
-              staff space as the view does
+              staff space as the view does (`layoutView()`, ADR-0243;
+              `lock-breaks` laid out unfitted and now locks the systems the
+              view shows)
       - [ ] Importing MusicXML frees each part's tree once the part is read,
             the 412 MiB recorded for the huge song taken again (IO-4); `.mxl`
             export reserves what compact text needs (IO-2)

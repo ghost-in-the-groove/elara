@@ -12,6 +12,7 @@ add_library(ghostnote_app_view STATIC
   src/included_sound.cpp
   src/key_map.cpp
   src/keyboard_guide.cpp
+  src/layout_memories.cpp
   src/mix_changes.cpp
   src/recent_scores.cpp
   src/recovery_store.cpp
@@ -23,7 +24,7 @@ target_include_directories(ghostnote_app_view PUBLIC src)
 # Qt Network asks GitHub whether a newer Ghostnote is out (ADR-0192).
 target_link_libraries(ghostnote_app_view PUBLIC Qt6::Gui ghostnote::notation ghostnote::update PRIVATE ghostnote::io Qt6::Network)
 ghostnote_source_warnings(src/command_search.cpp src/general_midi.cpp src/included_sound.cpp src/key_map.cpp
-  src/keyboard_guide.cpp src/mix_changes.cpp src/recent_scores.cpp src/recovery_store.cpp
+  src/keyboard_guide.cpp src/layout_memories.cpp src/mix_changes.cpp src/recent_scores.cpp src/recovery_store.cpp
   src/score_painter.cpp src/track_list.cpp src/updates.cpp src/window_state.cpp)
 
 # The app icon (ADR-0064), drawn from icons/ghostnote.svg (and icons/ghostnote-16.svg

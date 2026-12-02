@@ -937,6 +937,19 @@ def main(argv: list[str] | None = None) -> int:
                              hold=args.hold, app=True),
                     Scenario("app: large song open and idle", [a, str(large), *size, "--hold",
                                                                hold], hold=args.hold, app=True),
+                ]
+                if "--every-view" in help_text:
+                    # One view of every track kept laid out, then the six of them
+                    # (ADR-0175, ADR-0242).
+                    scenarios += [
+                        Scenario("app: large song, every track shown, idle",
+                                 [a, str(large), *size, "--track", "all", "--hold", hold],
+                                 hold=args.hold, app=True),
+                        Scenario("app: large song, every track shown in its six views, idle",
+                                 [a, str(large), *size, "--track", "all", "--every-view", "--hold",
+                                  hold], hold=args.hold, app=True),
+                    ]
+                scenarios += [
                     Scenario("app: large song playing (built-in synth)",
                              [a, str(large), *size, "--hold", hold, "--play"], hold=args.hold,
                              app=True),

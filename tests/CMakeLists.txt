@@ -122,7 +122,9 @@ target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="
 ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
   cli/test_compact_notation.cpp
   LIBRARIES ghostnote_cli_steps ghostnote_cli_json ghostnote::io)
-target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
+# lock-breaks lays the song out with the music font.
+target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus"
+  GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 
 # Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).
 ghostnote_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES ghostnote::update)
@@ -149,6 +151,7 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
+    app/test_layout_memories.cpp
     app/test_start_times.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io

@@ -460,6 +460,31 @@ void Startup::queueSteps() {
             return score_->track() != before;
         });
     }
+    if (options_.everyView) {
+        // Notation, tablature and both on pages, then the continuous view of
+        // both and the other two: a change at a time, each laid out.
+        const auto show = [this](View view) {
+            steps_.emplace_back([this, view] {
+                if (score_->view() == view || (view != View::Standard && !score_->hasTablature())) {
+                    return false;
+                }
+                score_->setView(view);
+                return true;
+            });
+        };
+        for (const View view : std::array{View::Standard, View::Tablature, View::Both}) {
+            show(view);
+        }
+        steps_.emplace_back([this] {
+            if (score_->continuous()) {
+                return false;
+            }
+            score_->setContinuous(true);
+            return true;
+        });
+        show(View::Standard);
+        show(View::Tablature);
+    }
     if (options_.view) {
         steps_.emplace_back([this, view = *options_.view] {
             if (score_->view() == view) {

@@ -140,6 +140,11 @@ public:
 
     [[nodiscard]] Reuse lastReuse() const;
 
+    /// The bytes the cache keeps for the next layout: the systems it laid out
+    /// last, each as heldBytes() counts a display list, and their measures'
+    /// widths. 0 before a layout and after one that threw.
+    [[nodiscard]] std::size_t heldBytes() const;
+
 private:
     struct State;
     mutable std::mutex mutex_;

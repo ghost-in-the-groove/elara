@@ -85,67 +85,6 @@ struct ScoreLayout {
     QStringList warnings; ///< what reading `source` approximated or dropped
 };
 
-// What the layout worker keeps of one view from one layout to the next: the
-// systems it laid out and the staff space it fitted (ADR-0052, ADR-0176), and
-// the pages it laid out last with their layout issues (ADR-0150), so that the
-// next layout checks only the pages it changed. Used by one layout at a time:
-// the layout lane runs one job at once.
-struct LayoutMemory {
-    notation::ViewLayout layout;
-    /// The song `pages` are the layout of; empty until a layout succeeds.
-    std::shared_ptr<const core::Song> song;
-    std::shared_ptr<const std::vector<notation::DisplayList>> pages;
-    std::vector<PageIssues> issues; ///< of each of pages
-    int issueCount = 0;
-    /// The song whose short and long voices `measureIssues` are, kept so that
-    /// the next layout compares its measures with those (ADR-0051).
-    std::shared_ptr<const core::Song> checked;
-    std::shared_ptr<const std::vector<core::Issue>> measureIssues;
-    double staffSpace = 0.0;
-    bool hasTablature = false;
-};
-
-// The memories of the views of a song shown last (ADR-0175): a track or every
-// track, as notation, tablature or both, on pages or as one continuous page.
-// Going back to a view shown before lays out only what was edited since, and
-// nothing when nothing was. The views used longest ago are let go past
-// `kMost`, so that a song of many tracks does not keep a layout of each.
-class LayoutMemories {
-public:
-    struct View {
-        int track = 0;
-        ScoreDocument::View view = ScoreDocument::View::Both;
-        bool continuous = false;
-        friend bool operator==(const View&, const View&) = default;
-    };
-
-    static constexpr std::size_t kMost = 6;
-
-    /// The memory of `view`, a new one when it was not shown lately.
-    [[nodiscard]] LayoutMemory& of(const View& view) {
-        const auto found = std::ranges::find(kept_, view, &Kept::view);
-        if (found != kept_.end()) {
-            std::rotate(kept_.begin(), found, found + 1); // the latest first
-        } else {
-            if (kept_.size() >= kMost) {
-                kept_.pop_back();
-            }
-            kept_.insert(kept_.begin(), Kept{view, std::make_unique<LayoutMemory>()});
-        }
-        return *kept_.front().memory;
-    }
-
-    /// Another song is shown: nothing kept is of use.
-    void clear() { kept_.clear(); }
-
-private:
-    struct Kept {
-        View view;
-        std::unique_ptr<LayoutMemory> memory;
-    };
-    std::vector<Kept> kept_; // the view used last first
-};
-
 // An edited song's sequence, or why it could not be built.
 struct SequenceResult {
     std::shared_ptr<const audio::Sequence> sequence;
@@ -336,7 +275,8 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.error = QObject::tr("The music font is missing.");
         return result;
     }
-    LayoutMemory& memory = memories.of({.track = track, .view = view, .continuous = continuous});
+    LayoutMemory& memory =
+        memories.of({.track = track, .view = trackView(view), .continuous = continuous});
     if (memory.song == song && memory.pages) {
         // The song as this view last laid it out: its pages are those.
         result.pages = memory.pages;
@@ -355,24 +295,16 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.hasTablature = notation::hasTablature(*song, tracks);
         const auto staves = notation::selectTracks(*song, tracks, trackView(view));
         const auto start = std::chrono::steady_clock::now();
-        const core::LayoutSettings& settings = song->layoutSettings();
-        notation::PageLayoutOptions rest = notation::pageOptions(settings);
-        if (continuous) {
-            rest.height = 0.0;
-        }
-        notation::FittedPages fitted =
-            memory.layout.layout(song, staves, *font, notation::paperFit(settings), rest);
-        result.staffSpace = fitted.staffSpace;
-        const notation::PageLayoutOptions page = pageOptions(settings, result.staffSpace);
-        std::vector<notation::DisplayList> pages = std::move(fitted.pages);
-        if (continuous) {
-            pages = notation::cutIntoStrips(pages.front(), page.height);
-        }
+        notation::FittedPages laidOut = memory.layout.layout(
+            song, staves, *font, song->layoutSettings(),
+            {.flow = continuous ? notation::Flow::Strips : notation::Flow::Pages});
+        result.staffSpace = laidOut.staffSpace;
         const auto elapsed = std::chrono::steady_clock::now() - start;
         result.milliseconds = static_cast<int>(
             std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
-        result.pages = std::make_shared<const std::vector<notation::DisplayList>>(std::move(pages));
-        findIssues(result, *font, page, memory);
+        result.pages =
+            std::make_shared<const std::vector<notation::DisplayList>>(std::move(laidOut.pages));
+        findIssues(result, *font, laidOut.options, memory);
         findMeasureIssues(result, song, tracks, memory);
         memory.staffSpace = result.staffSpace;
         memory.hasTablature = result.hasTablature;
@@ -381,6 +313,7 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.error =
             QObject::tr("The score could not be laid out: %1").arg(qstring(error.what()));
     }
+    memories.trim(); // within the budget, now that this view holds what it holds
     return result;
 }
 
@@ -2747,10 +2680,8 @@ void ScoreDocument::exportPdf(const QUrl& file) {
                      std::string pdf;
                      try {
                          const auto staves = notation::selectTracks(*song, tracks, view);
-                         const core::LayoutSettings& settings = song->layoutSettings();
-                         const notation::FittedPages fitted = notation::layoutFitted(
-                             *song, staves, *font, notation::paperFit(settings),
-                             notation::pageOptions(settings));
+                         const notation::FittedPages fitted =
+                             notation::layoutView(*song, staves, *font, song->layoutSettings());
                          pdf = notation::toPdf(fitted.pages, *outlines,
                                                {.staffSpace = fitted.staffSpace * 72.0 / 25.4,
                                                 .title = song->info().title,

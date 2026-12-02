@@ -622,20 +622,20 @@ core::LayoutSettings layoutSettings(const RenderOptions& options, const core::So
     return settings;
 }
 
-notation::PageLayoutOptions pageLayoutOptions(const RenderOptions& options,
-                                              const core::LayoutSettings& settings) {
-    notation::PageLayoutOptions page = notation::pageOptions(settings);
-    page.firstMeasure = options.first;
-    page.measureCount = options.count;
-    page.measuresPerSystem = options.measuresPerSystem;
-    page.credits = !options.noCredits;
+// The view the options ask for (ADR-0243): pages, strips or one scroll, the
+// staff space fitted with --fit-staves.
+notation::ViewOptions viewOptions(const RenderOptions& options) {
+    notation::ViewOptions view{.fit = options.fitStaves,
+                               .firstMeasure = options.first,
+                               .measureCount = options.count,
+                               .measuresPerSystem = options.measuresPerSystem,
+                               .credits = !options.noCredits};
     if (options.layout == "scroll" || options.layout == "strips") {
-        page.height = 0.0; // strips are cut from that one page
-        if (options.width > 0.0) {
-            page.width = options.width;
-        }
+        view.flow = options.layout == "strips" ? notation::Flow::Strips : notation::Flow::Scroll;
+        view.width = options.width;
+        view.stripHeight = options.stripHeight;
     }
-    return page;
+    return view;
 }
 
 int runRender(bool json, RenderOptions options) {
@@ -675,29 +675,19 @@ int runRender(bool json, RenderOptions options) {
     std::vector<notation::DisplayList> pages;
     std::optional<notation::PageLayoutOptions> laidOut;
     if (paged) {
-        const notation::PageLayoutOptions page = pageLayoutOptions(options, settings);
-        if (page.width <= 2 * page.margin) {
+        const notation::ViewOptions view = viewOptions(options);
+        const notation::PageLayoutOptions page = notation::pageOptions(settings);
+        if ((view.width > 0.0 ? view.width : page.width) <= 2 * page.margin) {
             return usageError("the margins leave no room on the page");
         }
-        // The staff space that fits the staves and the widest measure, as the
-        // app lays it out (ADR-0171, ADR-0176). A scroll as wide as asked is
-        // paper that wide.
-        notation::PaperFit fit = notation::paperFit(settings);
-        fit.fit = options.fitStaves;
-        if (page.height == 0.0 && options.width > 0.0) {
-            fit.paper.width = options.width * staffSpace;
-        }
-        notation::FittedPages fitted = notation::layoutFitted(*song, *selection, *font, fit, page);
+        // Laid out as the app lays out its view, at the staff space that fits
+        // the staves and the widest measure with --fit-staves (ADR-0171,
+        // ADR-0176).
+        notation::FittedPages fitted =
+            notation::layoutView(*song, *selection, *font, settings, view);
         staffSpace = fitted.staffSpace;
         laidOut = fitted.options;
-        if (options.layout == "strips") {
-            const double height = options.stripHeight > 0.0
-                                      ? options.stripHeight
-                                      : notation::pageOptions(paper, staffSpace, margin).height;
-            pages = notation::cutIntoStrips(fitted.pages.front(), height);
-        } else {
-            pages = std::move(fitted.pages);
-        }
+        pages = std::move(fitted.pages);
     } else {
         pages.push_back(
             notation::layoutSystem(*song, *selection, *font,
