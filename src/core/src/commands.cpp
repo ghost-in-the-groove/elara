@@ -391,6 +391,22 @@ std::size_t ReplaceMeasure::heldBytes() const noexcept {
     return approximateBytes(content_.get());
 }
 
+void ReplaceSong::apply(Song& song) {
+    std::swap(song, held_);
+}
+
+void ReplaceSong::revert(Song& song) {
+    std::swap(song, held_);
+}
+
+std::size_t ReplaceSong::heldBytes() const noexcept {
+    std::size_t bytes = held_.measureCount() * sizeof(MeasureHeader);
+    for (std::size_t t = 0; t < held_.trackCount(); ++t) {
+        bytes += approximateBytes(held_.track(t));
+    }
+    return bytes;
+}
+
 std::size_t CommandGroup::heldBytes() const noexcept {
     std::size_t bytes = 0;
     for (const auto& command : commands_) {

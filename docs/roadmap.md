@@ -166,10 +166,12 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         the spacing, a time signature taken from a rhythm line, pre-bends
         written `(7)b9`, techniques across a bar line, a guitar and a bass
         written as one run of ten lines (ADR-0254)
-  - [ ] Simple: it opens with what it guessed, each guess listed as a warning
+  - [x] Simple: it opens with what it guessed, each guess listed as a warning
         (ADR-0007's way, done); deep on demand: "Reading options" beside the
         warnings sets the tuning, the time signature and the spacing of a
-        beat, the song read again as they change, one undo step
+        beat, the song read again as they change, one undo step; `ghostnote-cli
+        import` takes them as `--tuning`, `--time` and `--beat-columns`
+        (ADR-0256)
   - [x] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
         in the Open dialog's filters (ADR-0255)
 - [x] `ghostnote-cli import <file> --json` snapshot tests per corpus file

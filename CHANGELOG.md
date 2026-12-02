@@ -26,6 +26,9 @@ writes songs.
   bar line, and a guitar and a bass typed as one run of lines are read too.
   Edit ▸ Paste tablature opens text tablature copied from anywhere as a song
   of its own, and the Open dialog lists text tablature on a line of its own.
+  Reading options, beside what was guessed, set the tuning, the time
+  signature and the columns a beat takes, and read the song again as one
+  undo step; `ghostnote-cli import` takes them too.
 - Saves `.ghost` files and exports MusicXML, MIDI and PDF, saying what a format
   leaves out.
 - Keeps a copy of unsaved changes and offers it back after a crash.

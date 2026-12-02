@@ -580,6 +580,18 @@ ApplicationWindow {
     // they open, then kept (START-1, ADR-0247). Each is parented to the
     // window's content, as it is when declared in the window.
     Loader {
+        id: readingOptionsDialogLoader
+
+        objectName: "readingOptionsDialogLoader"
+        active: false
+        sourceComponent: ReadingOptionsDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            document: score
+        }
+    }
+
+    Loader {
         id: pedalDialogLoader
 
         objectName: "pedalDialogLoader"
@@ -1351,6 +1363,14 @@ ApplicationWindow {
                         // own (ADR-0209, ADR-0255).
                         text: qsTr("Paste tablature")
                         onTriggered: documents.pasteTablature()
+                    }
+                    AppMenuItem {
+                        command: "edit.readingOptions"
+                        // What the text tablature the song was read from is
+                        // read with instead of guessing (ADR-0256).
+                        text: qsTr("Reading options…")
+                        enabled: window.hasScore && score.readable
+                        onTriggered: window.made(readingOptionsDialogLoader).open()
                     }
                     AppMenuItem {
                         command: "edit.selectAll"
@@ -2511,6 +2531,11 @@ ApplicationWindow {
         editor: caretEditor
         view: scoreView
         onImportWarningsRequested: {
+            // Text tablature shows its guesses beside the options that fix them.
+            if (score.readable) {
+                window.made(readingOptionsDialogLoader).open();
+                return;
+            }
             const dialog = window.made(detailsDialogLoader);
             dialog.title = qsTr("What opening the file changed or left out");
             dialog.lines = score.importWarnings;
