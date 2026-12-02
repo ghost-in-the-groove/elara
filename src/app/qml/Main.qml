@@ -198,8 +198,7 @@ ApplicationWindow {
 
     /// The song panel, made now if it has not been yet (START-1).
     function songPane(): SongPane {
-        songPaneLoader.active = true;
-        return songPaneLoader.item as SongPane;
+        return made(songPaneLoader) as SongPane;
     }
 
     function toggleTuner() {
@@ -2255,7 +2254,7 @@ ApplicationWindow {
             }
             onHeldChanged: {
                 if (held === "song")
-                    songPaneLoader.active = true;
+                    window.made(songPaneLoader);
             }
             Component.onCompleted: held = panel
 
@@ -2278,6 +2277,7 @@ ApplicationWindow {
             Loader {
                 id: songPaneLoader
 
+                objectName: "songPaneLoader"
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
