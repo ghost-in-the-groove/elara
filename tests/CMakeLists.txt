@@ -32,6 +32,7 @@ ghostnote_add_unit_tests(audio
           audio/test_sfz.cpp audio/test_sfz_bank.cpp audio/test_drive.cpp
           audio/test_flac_reader.cpp audio/test_speed_trainer.cpp audio/test_pedal.cpp
           audio/test_program_changes.cpp audio/test_audio_files.cpp
+          audio/test_loudness.cpp audio/test_export_choices.cpp
   LIBRARIES ghostnote::audio ghostnote::audio_fluid ghostnote::audio_sndfile)
 
 # The FLAC decoder against libFLAC, which encodes the test files through
@@ -120,6 +121,8 @@ if(TARGET ghostnote)
     app/test_layout_settings.cpp
     app/test_layout_adjustments.cpp
     app/test_short_measures.cpp app/test_insert_mode.cpp app/test_fretting.cpp
+    app/test_accessible_controls.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/src/accessible_controls.cpp"
     app/test_score_page.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/score_document.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/score_page.cpp"
