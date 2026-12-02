@@ -551,6 +551,20 @@ TEST_CASE("Guitar Pro: a harmonic's kind is read in whatever case", "[io][guitar
     }
 }
 
+TEST_CASE("Guitar Pro: a rasgueado and a mix table's wah are told, not lost silently",
+          "[io][guitarpro]") {
+    // ADR-0277: the model has neither; the notes stay as written.
+    const ImportResult strummed = load("rasgueado.gp");
+    CHECK(strummed.warnings == std::vector<std::string>{"Guitar: rasgueado dropped (measure 1)"});
+    const auto& beats = strummed.song.track(0).staff(0).measure(0).voices[0].beats;
+    REQUIRE(beats.size() == 2);
+    CHECK(beats[0].notes == beats[1].notes);
+    const ImportResult wah = load("wah.gp5");
+    CHECK(wah.warnings ==
+          std::vector<std::string>{"Guitar: wah dropped (2 times, first in measure 1)"});
+    CHECK(wah.song.track(0).staff(0).measure(0).voices[0].beats.size() == 4);
+}
+
 TEST_CASE("Guitar Pro: a simile mark makes a measure repeat", "[io][guitarpro][simile]") {
     // ADR-0102: Simple repeats the bar before, FirstOfDouble and
     // SecondOfDouble the two bars before; the bar's own beats (Guitar Pro

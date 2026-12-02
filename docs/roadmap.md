@@ -113,6 +113,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] Guitar Pro 3/4/5 (binary) import
   - [x] Keyboards reaching into both clefs on a grand staff, split at middle C
         (ADR-0075)
+  - [ ] After 1.0: a mix table's tempo change over several beats read as a
+        gradual tempo change, as its volume and pan are (ADR-0194, ADR-0277)
+  - [ ] After 1.0: grace notes bent into their note, read instead of dropped
+        ("bends from grace notes dropped", ADR-0277)
 - [x] MusicXML import (partwise, `.mxl`) with `ghostnote-cli import`
   - [x] Chord symbols and words between beats split the held note into tied
         notes instead of being dropped (ADR-0096)
@@ -311,6 +315,15 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Read and written in MusicXML, read from Guitar Pro 3-5
   - [x] Drawn over or under the notes, small and left of them for a fretting hand
   - [x] Set at the caret
+- [ ] After 1.0: pickup measures: a first measure shorter than its time
+      signature, read from Guitar Pro's anacrusis and MusicXML's implicit first
+      measure instead of rests before its notes (ADR-0277)
+- [ ] After 1.0: volume swells: a note that fades in, in the model, played,
+      drawn and set at the caret, read from Guitar Pro instead of dropped
+      (ADR-0277)
+- [ ] After 1.0: rasgueado: a strum of each finger in turn, in the model,
+      played, drawn and set at the caret, read from Guitar Pro instead of
+      dropped (ADR-0277)
 
 ## Milestone 4 - Playback  -> usable as a player
 
@@ -748,7 +761,8 @@ limits.
   - [ ] Dragged on the note's stalk in the dynamics lane and marked there, with
         a command that gives the selected notes back to their dynamics
   - [ ] Read from and written to MIDI (each note's velocity kept beside the
-        measure's dynamic, ADR-0045) and MusicXML (a note's `dynamics`)
+        measure's dynamic, ADR-0045) and MusicXML (a note's `dynamics`), and
+        read from Guitar Pro 7-8 (a note's `Velocity`, ADR-0277)
 - [ ] A played start and length apart from the written ones, as Dorico keeps
       them: the score stays as written, playback follows what is played
   - [ ] In the model and kept by the native format (ADR-0139), heard in
@@ -1070,7 +1084,8 @@ can be (`docs/effects-study.md`). Every task keeps to the first two's limits.
       where the drive is (ADR-0203); a reverb bus and a delay bus every track
       sends to; a master chain before the output
   - [ ] MIDI's reverb and chorus sends (controllers 91 and 93) read as the
-        track's sends, and written
+        track's sends, and written; Guitar Pro's reverb and chorus, in its
+        tracks and mix tables, read the same way (ADR-0277)
   - [ ] Guitar Pro's track and master effects read where the file holds them and
         Ghostnote has the same effect, the rest told
 - [ ] The equaliser, working as Pro-Q does
