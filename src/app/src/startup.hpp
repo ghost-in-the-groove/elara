@@ -112,6 +112,7 @@ private:
     void queueLyricsPopup();
     void queueEffectsPalette();
     void queueMadeOnFirstUse();
+    void queueLowerPanel();
     [[nodiscard]] QObject* made(const QString& name) const;
     void queueTrackRow();
     void queueSymbols();

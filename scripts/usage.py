@@ -964,6 +964,26 @@ def main(argv: list[str] | None = None) -> int:
                         "app: large song playing (included guitar SFZ)",
                         [a, str(large), *size, "--hold", hold, "--play",
                          "--included-guitar-sfz"], hold=args.hold, app=True))
+                if "--lower-panel" in help_text:
+                    # The lower panel (ADR-0265) open over the large and the
+                    # huge song, still and following playback, beside the huge
+                    # song without it.
+                    scenarios += [
+                        Scenario("app: huge song open and idle", [a, str(huge), *size, "--hold",
+                                                                  hold], hold=args.hold, app=True),
+                        Scenario("app: huge song playing (built-in synth)",
+                                 [a, str(huge), *size, "--hold", hold, "--play"],
+                                 hold=args.hold, app=True),
+                    ]
+                    for key, song in (("large", large), ("huge", huge)):
+                        scenarios += [
+                            Scenario(f"app: {key} song open and idle, lower panel open",
+                                     [a, str(song), *size, "--lower-panel", "--hold", hold],
+                                     hold=args.hold, app=True),
+                            Scenario(f"app: {key} song playing (built-in synth), lower panel open",
+                                     [a, str(song), *size, "--lower-panel", "--hold", hold,
+                                      "--play"], hold=args.hold, app=True),
+                        ]
                 scenarios += [
                     Scenario("app: large song after 3 s of playback, stopped",
                              [a, str(large), *size, "--hold", hold, "--play", "--stop-after",
@@ -1016,6 +1036,11 @@ def main(argv: list[str] | None = None) -> int:
                             f"app: type {notes} notes into the large song, {where}, {state}",
                             [a, str(large), *size, *track, *play, "--type-notes", notes],
                             app=True))
+                if "--lower-panel" in help_text:
+                    scenarios.append(Scenario(
+                        f"app: type {notes} notes into the large song, one track, idle, "
+                        "lower panel open",
+                        [a, str(large), *size, "--lower-panel", "--type-notes", notes], app=True))
             if "--cycles" in help_text:
                 songs = sorted(f for f in args.songs.glob("*") if f.suffix.lower() in SONGS) \
                     if args.songs and args.songs.is_dir() else []

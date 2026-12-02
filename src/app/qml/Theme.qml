@@ -87,6 +87,13 @@ QtObject {
     readonly property int icon: 20
     readonly property int control: 30
 
+    /// The lower panel (ADR-0265): its tool row and ruler, the width of its
+    /// lanes' names at the left, and the room the score keeps over it.
+    readonly property int panelRow: 40
+    readonly property int ruler: 34
+    readonly property int laneHeader: 112
+    readonly property int scoreRoom: 200
+
     readonly property int fontCaption: 11
     readonly property int fontSmall: 12
     readonly property int fontBody: 13

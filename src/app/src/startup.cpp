@@ -14,10 +14,12 @@
 #include "caret_editor.hpp"
 #include "key_map.hpp"
 #include "keyboard_guide.hpp"
+#include "lower_panel.hpp"
 #include "measuring.hpp"
 #include "quit_as_crash.hpp"
 #include "recent_scores.hpp"
 #include "score_page.hpp"
+#include "time_ruler.hpp"
 #include "tuner_controller.hpp"
 #include "updates.hpp"
 #include "window_state.hpp"
@@ -55,6 +57,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -326,6 +329,7 @@ void Startup::queueSteps() {
             queueSave();
             queueAudioExport();
             queueTrackRow();
+            queueLowerPanel();
             queueSymbols();
             queueLyricsPopup();
             queueEffectsPalette();
@@ -1547,6 +1551,11 @@ void Startup::queueWindowState() {
             window_->setGeometry(QRect(20, 40, 760, 480));
             palette->setProperty("opened", false);
             window_->setProperty("showSongPane", true);
+            window_->setProperty("showLowerPanel", true);
+            window_->setProperty("lowerPanelHeight", 260);
+            if (auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"))) {
+                lanes->show(QStringLiteral("pan"), true);
+            }
             window_->setProperty("darkPage", false);
             score_->setContinuous(true);
             QMetaObject::invokeMethod(view, "zoomIn");
@@ -1563,15 +1572,20 @@ void Startup::queueWindowState() {
     steps_.emplace_back([this, view, palette, restored] {
         const QRect place = window_->geometry();
         const bool byHand = view->property("fit").toString().isEmpty();
+        const auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"));
         std::printf("window state %s: %dx%d at %d,%d, effects %s, song panel %s, zoom %s %% %s, "
-                    "%s page, %s view\n",
+                    "%s page, %s view, lower panel %s at %d, lanes %s\n",
                     restored ? "restored" : "kept", place.width(), place.height(), place.x(),
                     place.y(), palette->property("opened").toBool() ? "open" : "closed",
                     window_->property("showSongPane").toBool() ? "open" : "closed",
                     qPrintable(QString::number(view->property("zoom").toDouble() * 100.0, 'f', 0)),
                     byHand ? "by hand" : qPrintable(view->property("fit").toString()),
                     window_->property("darkPage").toBool() ? "dark" : "light",
-                    score_->continuous() ? "continuous" : "page");
+                    score_->continuous() ? "continuous" : "page",
+                    window_->property("showLowerPanel").toBool() ? "open" : "closed",
+                    window_->property("lowerPanelHeight").toInt(),
+                    lanes != nullptr ? qPrintable(lanes->shownLanes().join(QLatin1Char(' ')))
+                                     : "none");
         return false;
     });
 }
@@ -1768,12 +1782,12 @@ void Startup::queueTuningFields() {
 void Startup::queueMadeOnFirstUse() {
     steps_.emplace_back([this] {
         static constexpr std::array kMadeOnFirstUse{
-            "songPane",          "pedalDialog",         "recoveryDialog", "layoutSettingsDialog",
-            "keysDialog",        "keyboardGuide",       "updatesDialog",  "measurePopup",
-            "symbolCard",        "chordPopup",          "textPopup",      "gripCard",
-            "mixPopup",          "lyricsPopup",         "detailsDialog",  "measureIssuesDialog",
-            "saveLoopDialog",    "layoutIssuesDialog",  "unsavedDialog",  "aboutDialog",
-            "clearLayoutDialog", "readingOptionsDialog"};
+            "songPane",          "pedalDialog",          "recoveryDialog", "layoutSettingsDialog",
+            "keysDialog",        "keyboardGuide",        "updatesDialog",  "measurePopup",
+            "symbolCard",        "chordPopup",           "textPopup",      "gripCard",
+            "mixPopup",          "lyricsPopup",          "detailsDialog",  "measureIssuesDialog",
+            "saveLoopDialog",    "layoutIssuesDialog",   "unsavedDialog",  "aboutDialog",
+            "clearLayoutDialog", "readingOptionsDialog", "lowerPanel"};
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {
@@ -1781,6 +1795,99 @@ void Startup::queueMadeOnFirstUse() {
                                    .arg(QLatin1StringView(name));
             }
         }
+        return false;
+    });
+}
+
+// The lower panel (ADR-0265): opened as View > Piano roll opens it, it takes
+// its room from the score, marks the measures in its grid and paints its
+// ruler, zooms and scrolls on its own and shows, resizes and hides a lane. In a
+// short window it gives way to the score, still open, and comes back as the
+// window grows; closed, it gives the score its room back.
+void Startup::queueLowerPanel() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && failure_.isEmpty()) {
+            failure_ = QStringLiteral("lower panel: %1").arg(QLatin1StringView(what));
+        }
+    };
+    struct Before {
+        double scoreHeight = 0.0;
+        int rulerPaints = 0;
+        int windowHeight = 0;
+    };
+    auto before = std::make_shared<Before>();
+    const auto scoreView = [this] {
+        return window_->findChild<QQuickItem*>(QStringLiteral("scoreView"));
+    };
+    steps_.emplace_back([this, before, scoreView] {
+        if (auto* view = scoreView()) {
+            before->scoreHeight = view->height();
+        }
+        before->rulerPaints = TimeRuler::paints();
+        before->windowHeight = window_->height();
+        window_->setProperty("showLowerPanel", true);
+        return true;
+    });
+    steps_.emplace_back([this, check, before, scoreView] {
+        auto* panel = window_->findChild<QQuickItem*>(QStringLiteral("lowerPanel"));
+        auto* view = scoreView();
+        check(panel != nullptr && panel->isVisible() && panel->height() > 0, "it did not open");
+        if (panel == nullptr || view == nullptr) {
+            return false;
+        }
+        check(view->height() <= before->scoreHeight - panel->height() + 1.0,
+              "the score kept the room it takes");
+        auto* grid = window_->findChild<QQuickItem*>(QStringLiteral("lowerGrid"));
+        check(grid != nullptr && grid->property("lineCount").toInt() > 0,
+              "its grid marks no measure");
+        const double pixels = panel->property("pixelsPerSecond").toDouble();
+        QMetaObject::invokeMethod(panel, "zoomIn");
+        check(panel->property("pixelsPerSecond").toDouble() > pixels, "Zoom in did not zoom in");
+        QMetaObject::invokeMethod(panel, "showWholeSong");
+        check(panel->property("start").toDouble() == 0.0,
+              "the whole song does not show from its start");
+        auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"));
+        check(lanes != nullptr, "it has no lanes");
+        if (lanes != nullptr) {
+            lanes->show(QStringLiteral("volume"), true);
+            lanes->resize(QStringLiteral("volume"), 100);
+        }
+        return true;
+    });
+    steps_.emplace_back([this, check, before] {
+        auto* lane = findItem(window_->contentItem(), QStringLiteral("lane_volume"));
+        if ((lane == nullptr || !lane->isVisible() || lane->height() != 100.0) &&
+            failure_.isEmpty()) {
+            failure_ = QStringLiteral("lower panel: the volume lane shows %1, %2 pixels tall, not "
+                                      "100")
+                           .arg(lane == nullptr     ? QStringLiteral("nowhere")
+                                : lane->isVisible() ? QStringLiteral("shown")
+                                                    : QStringLiteral("hidden"))
+                           .arg(lane == nullptr ? 0.0 : lane->height());
+        }
+        check(TimeRuler::paints() > before->rulerPaints, "its ruler was not painted");
+        if (auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"))) {
+            lanes->show(QStringLiteral("volume"), false);
+        }
+        window_->setHeight(360);
+        return true;
+    });
+    steps_.emplace_back([this, check, before] {
+        check(window_->property("showLowerPanel").toBool() &&
+                  !window_->property("lowerShown").toBool(),
+              "it does not give way to the score in a short window");
+        window_->setHeight(before->windowHeight);
+        return true;
+    });
+    steps_.emplace_back([this, check] {
+        check(window_->property("lowerShown").toBool(), "it did not come back as the window grew");
+        window_->setProperty("showLowerPanel", false);
+        return true;
+    });
+    steps_.emplace_back([check, before, scoreView] {
+        auto* view = scoreView();
+        check(view != nullptr && std::abs(view->height() - before->scoreHeight) < 1.0,
+              "closed, it did not give the score its room back");
         return false;
     });
 }

@@ -41,7 +41,8 @@ a long stretch. So:
 | note      |                                              | song and      |
 | effects,  |                  the page                    | tracks,       |
 | in groups |                on the desk                   | or the tuner  |
-|           |                                              |               |
+|           |----------------------------------------------|               |
+|           | lower panel: ruler, lanes (View > Piano roll)|               |
 +-----------+----------------------------------------------+---------------+
 | Measure 12 . Beat 2 . String 3   Page 1 of 4 . 64 measures    view  zoom |  status bar
 +--------------------------------------------------------------------------+
@@ -56,6 +57,7 @@ a long stretch. So:
 | Note effects | `EffectsPalette.qml` | Every technique, articulation, dynamic and line the caret's note or beat can take, in named groups that fold (F2, ADR-0109). A tile is lit while the caret has what it sets. |
 | Score | `ScoreView.qml` | The pages on the desk, the caret, the playback cursor, the shaded measure, the A-B loop's band over its measures (ADR-0172), the measure playback goes to after a repeat or a sign outlined while the one before it plays (ADR-0198), the popups the caret opens. With playback stopped the caret marks where it starts and the cursor hides once the score is touched; while it plays the view follows its system (ADR-0170). The caret's cell is a frame round the fret number or the note, never over it, and lines over the page take the lighter accent on the dark page (ADR-0173). |
 | Song and tracks | `SongPane.qml` | The song's own values and each track's mix and tuning (Ctrl+I); under a track whose volume or pan changes during the song, a lane for each, with a dot at each change (ADR-0193). |
+| Lower panel | `LowerPanel.qml` | Under the score, between the note effects and the right dock (View ▸ Piano roll, F3; ADR-0265): a tool row, a ruler of the measures as they play and the sections, and lanes stacked under it (notes, dynamics, volume, pan), each named, shown or hidden and resized from its lower edge. Its own zoom and scroll; it follows playback by turning a page and never moves by itself otherwise. The score keeps `scoreRoom` over it: in a short window the panel gives way and comes back as the window grows. |
 | Tuner | `TunerPane.qml` | The note heard, how far it is from in tune and the strings of the shown track (Ctrl+Shift+T). It docks where the song panel does, one of the two at a time, and listens only while it shows. |
 | Status bar | `StatusBar.qml` | Where the caret is, the page and the measures, what an import changed, the measures that do not add up and what the layout could not keep (each a count to click, shown only when there is one); the layout and the zoom. |
 | Command palette | `CommandPalette.qml` | Every command by name, with its keys (Ctrl+E, ADR-0135): the menus' items, the entry tools, the note effects, the places to go and the tracks. It floats at the top of the window only while asked for, like a popup of the caret. |
@@ -119,7 +121,8 @@ the panels until its zoom is chosen by hand.
 The window opens as it was last closed (ADR-0137): its place and size, or
 maximized, on the screen it was on while that screen is still there; the
 palette and the song panel open or closed; the zoom, the dark page and the
-continuous view. The tuner always starts closed.
+continuous view; the lower panel open or closed, its height and its lanes. The
+tuner always starts closed.
 
 Several songs can be open at once, a tab each (ADR-0160). A new song or a
 file opened goes into a tab of its own, beside the others, and is shown; a
@@ -188,6 +191,8 @@ controls drop to 38 %, never further, so that they stay readable.
 | `radiusSmall`, `radiusCard`, `radiusSheet` | 6, 8, 10 | Controls; cards and menus; sheets that float. |
 | `fontCaption`, `fontSmall`, `fontBody`, `fontTitle` | 11, 12, 13, 15 | The interface's type, in the system's font. |
 | `quick`, `calm` | 120, 180 ms | A state under the pointer; what slides or opens. |
+| `panelRow`, `ruler`, `laneHeader` | 40, 34, 112 | The lower panel's tool row, its ruler and the column of the lanes' names. |
+| `scoreRoom` | 200 | The least height the score keeps over the lower panel. |
 
 Figures that change (time, measure, tempo, zoom, cents) use tabular numerals
 and sit in a cell as wide as their widest value (`Readout.qml`), so that a

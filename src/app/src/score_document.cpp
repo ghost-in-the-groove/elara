@@ -2676,6 +2676,10 @@ QVariantList ScoreDocument::loopSpan(int first, int last) const {
     return {span->first, span->second};
 }
 
+int ScoreDocument::caretTrack() const {
+    return song_ && core::hasCaret(*song_) ? static_cast<int>(session_.caret().track) : -1;
+}
+
 int ScoreDocument::caretTimeNumerator() const {
     return document_ && session_.caret().measure < document_->song().measureCount()
                ? document_->song().measureHeader(session_.caret().measure).timeSignature.numerator()
