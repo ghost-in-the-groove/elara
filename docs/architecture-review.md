@@ -991,6 +991,22 @@ kept, with no Qt type; `ScoreDocument` only turns errors into its text.
 
 **Decision.** Now, after candidate 9.
 
+**Done (2026-12-02).** `LayoutMemories::layOut(song, view, font)` runs the job
+and gives a `ViewLaidOut` (pages, their issues, the measure issues, the staff
+space, whether the pages were kept) or the error, with no Qt type;
+`ScoreDocument`'s `layOut()` went from 52 lines and two helpers to 30 lines
+that add the music font and turn the error into its text. `shownTracks()`
+moved with it, and `kAllTracks` is checked against `ScoreDocument`'s. Three
+new tests reach the rules of reuse without the window: a view shown again
+gives the same pages and lists; after an edit to the last measure the first
+page and its list of issues (non-empty, from a measure wider than the page)
+are the same objects, the measure issues a new list, and an edit that leaves
+every voice as long gives the same list again; a layout that fails says why
+and keeps nothing. Making the first page's issues be found again fails the
+second test. The job's figures, release build: 74 ns for a view shown again,
+34.6 us for an edit to the last of 120 measures, 1.15 ms for a first layout
+(`docs/performance.md`). No ADR: nothing is decided anew.
+
 ## 11. A text tab's reading options, a module of their own
 
 **Strength:** Worth doing · **Dependencies:** in-process
