@@ -198,4 +198,14 @@ std::size_t heldBytes(std::span<const DisplayList> lists) noexcept {
     return bytes;
 }
 
+std::size_t heldBytes(std::span<const std::shared_ptr<const DisplayList>> pages) noexcept {
+    std::size_t bytes = 0;
+    for (const auto& page : pages) {
+        if (page) {
+            bytes += heldBytes(*page);
+        }
+    }
+    return bytes;
+}
+
 } // namespace ghostnote::notation

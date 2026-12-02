@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The views kept laid out (ADR-0175) are bounded by the bytes their geometry
-// holds, besides their number (ADR-0242).
+// holds, besides their number (ADR-0242), a page shared by a view's layout and
+// its pages counted once (ADR-0244).
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/notation/display_list.hpp>
 #include <ghostnote/notation/smufl.hpp>
@@ -32,9 +33,10 @@ constexpr std::size_t kMiB = std::size_t{1} << 20U;
 // that view would, then trimmed as after one.
 void layOut(LayoutMemories& memories, const View& view, std::size_t bytes) {
     LayoutMemory& memory = memories.of(view);
-    std::vector<DisplayList> pages(1);
-    pages.front().glyphs.reserve(bytes / sizeof(GlyphItem));
-    memory.pages = std::make_shared<const std::vector<DisplayList>>(std::move(pages));
+    DisplayList page;
+    page.glyphs.reserve(bytes / sizeof(GlyphItem));
+    memory.pages = std::make_shared<const ghostnote::notation::SharedPages>(
+        ghostnote::notation::SharedPages{std::make_shared<const DisplayList>(std::move(page))});
     memories.trim();
 }
 
@@ -102,7 +104,7 @@ TEST_CASE("layout memories: no more than six views are kept, however small") {
     CHECK(memories.heldBytes() == 0);
 }
 
-TEST_CASE("layout memories: a memory holds the systems its layout keeps and its pages") {
+TEST_CASE("layout memories: a memory holds its pages once, its layout keeping them") {
     using ghostnote::core::Song;
     auto loaded = ghostnote::notation::EngravingFont::fromMetadataFile(
         std::filesystem::path(GHOSTNOTE_FONT_DIR) / "Bravura.json");
@@ -119,12 +121,13 @@ TEST_CASE("layout memories: a memory holds the systems its layout keeps and its 
     LayoutMemory& memory = memories.of({});
     const std::size_t empty = memory.heldBytes();
     CHECK(empty == sizeof(LayoutMemory));
-    ghostnote::notation::FittedPages fitted =
+    ghostnote::notation::ViewPages laidOut =
         memory.layout.layout(shared, staves, *loaded, ghostnote::core::LayoutSettings{});
-    memory.pages = std::make_shared<const std::vector<DisplayList>>(std::move(fitted.pages));
-    CHECK(memory.layout.heldBytes() > 0);
-    CHECK(memory.heldBytes() == empty + memory.layout.heldBytes() +
-                                    ghostnote::notation::heldBytes(std::span(*memory.pages)));
+    memory.pages =
+        std::make_shared<const ghostnote::notation::SharedPages>(std::move(laidOut.pages));
+    // The layout keeps the pages shown for the next edit: they count once.
+    CHECK(memory.layout.heldBytes() > ghostnote::notation::heldBytes(std::span(*memory.pages)));
+    CHECK(memory.heldBytes() == empty + memory.layout.heldBytes());
     memories.trim();
     CHECK(memories.heldBytes() == memory.heldBytes());
 }

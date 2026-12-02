@@ -9,6 +9,7 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "shared_pages.hpp"
 #include "song_edits.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -60,6 +61,7 @@ using ghostnote::notation::SystemBox;
 using ghostnote::notation::TextAlign;
 using ghostnote::notation::TextItem;
 using ghostnote::notation::TrackView;
+using ghostnote::notation::test::values;
 
 namespace {
 
@@ -359,7 +361,7 @@ TEST_CASE("Layout issues: the corpus stays clean through random edits",
             auto song = std::make_shared<const Song>(opened->song);
             const std::vector<StaffSelection> staves = selectTracks(*song, tracks, view);
             PageLayoutCache cache;
-            std::vector<DisplayList> pages = cache.layout(song, staves, bravura(), options);
+            std::vector<DisplayList> pages = values(cache.layout(song, staves, bravura(), options));
             INFO(std::format("{} in the {} view", name, viewName(view)));
             REQUIRE(layoutIssues(pages, bravura(), options).empty());
             std::mt19937 random(kSeed);
@@ -367,7 +369,8 @@ TEST_CASE("Layout issues: the corpus stays clean through random edits",
                 Song next = *song;
                 const std::string what = ghostnote::notation::test::edit(next, random);
                 song = std::make_shared<const Song>(std::move(next));
-                std::vector<DisplayList> again = cache.layout(song, staves, bravura(), options);
+                std::vector<DisplayList> again =
+                    values(cache.layout(song, staves, bravura(), options));
                 const std::vector<PageIssue> found = issuesOfChangedPages(pages, again, options);
                 checked += again.size();
                 if (!found.empty()) {

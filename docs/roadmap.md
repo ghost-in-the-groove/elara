@@ -907,10 +907,12 @@ limits.
             song (LAYOUT-2, DESIGN-1): 128 MiB besides the six views, the
             one shown last always kept; the six views of every track held
             idle in 360 MiB of working set instead of 546 (ADR-0242)
-      - [ ] A view's geometry held once: the pages an edit left alone handed
+      - [x] A view's geometry held once: the pages an edit left alone handed
             back as they are, so they are told apart by address (LAYOUT-1,
             LAYOUT-4); the continuous view's relayout recorded, then stacked
-            straight into strips if it shows (LAYOUT-3)
+            straight into strips if it shows (LAYOUT-3: every track in strips
+            laid out again after a one-note edit in 3.7 to 3.9 ms instead of
+            30.7 to 31.5, its view keeping 46.6 MB instead of 102.5; ADR-0245)
         - [x] Before the strips change, one entry to lay out a view on pages
               or strips, shared by the app, the PDF export and `ghostnote-cli`, so
               LAYOUT-3 changes one place (`docs/architecture-review.md`,
@@ -918,6 +920,12 @@ limits.
               staff space as the view does (`layoutView()`, ADR-0243;
               `lock-breaks` laid out unfitted and now locks the systems the
               view shows)
+        - [x] The geometry held once and the pages an edit left alone handed
+              back as the same pages, told apart by address (LAYOUT-1,
+              LAYOUT-4; ADR-0244): the six views of every track keep 335.6
+              MB instead of 468.6, laying the 20 staves out again after a
+              one-note edit takes 1.4 ms instead of 4.5 to 4.8, and telling
+              their pages apart 10 to 17 µs instead of 2.1 to 2.4 ms
       - [x] Importing MusicXML frees each part's tree once the part is read,
             the 412 MiB recorded for the huge song taken again (IO-4: 413 to
             181 MiB, ADR-0239); `.mxl` export reserves what compact text needs

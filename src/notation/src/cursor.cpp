@@ -29,17 +29,40 @@ double xAt(const MeasureBox& box, double through) noexcept {
 
 } // namespace
 
-std::optional<Cursor> cursorAt(std::span<const DisplayList> pages, std::size_t measure,
+namespace {
+
+const DisplayList& pageOf(const DisplayList& page) noexcept {
+    return page;
+}
+
+const DisplayList& pageOf(const std::shared_ptr<const DisplayList>& page) noexcept {
+    return *page;
+}
+
+template <class Page>
+std::optional<Cursor> cursorOn(std::span<const Page> pages, std::size_t measure,
                                double fraction) noexcept {
     const double through = std::clamp(fraction, 0.0, 1.0);
     for (std::size_t p = 0; p < pages.size(); ++p) {
-        for (const MeasureBox& box : pages[p].measures) {
+        for (const MeasureBox& box : pageOf(pages[p]).measures) {
             if (box.index == measure) {
                 return Cursor{.page = p, .x = xAt(box, through), .y = box.y, .height = box.height};
             }
         }
     }
     return std::nullopt;
+}
+
+} // namespace
+
+std::optional<Cursor> cursorAt(std::span<const DisplayList> pages, std::size_t measure,
+                               double fraction) noexcept {
+    return cursorOn(pages, measure, fraction);
+}
+
+std::optional<Cursor> cursorAt(std::span<const std::shared_ptr<const DisplayList>> pages,
+                               std::size_t measure, double fraction) noexcept {
+    return cursorOn(pages, measure, fraction);
 }
 
 std::optional<MeasurePosition> measurePositionAt(const DisplayList& page, double x,

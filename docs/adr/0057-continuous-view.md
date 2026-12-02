@@ -1,6 +1,6 @@
 # 0057. Continuous view
 
-- Status: Accepted
+- Status: Accepted; the strips are stacked straight instead of cut from one endless page (ADR-0245)
 - Date: 2026-11-24
 
 ## Context
