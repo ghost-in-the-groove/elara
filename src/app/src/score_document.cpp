@@ -9,7 +9,6 @@
 #include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/lyrics.hpp>
 #include <ghostnote/core/names.hpp>
-#include <ghostnote/core/parallel.hpp>
 #include <ghostnote/core/retune.hpp>
 #include <ghostnote/core/transpose.hpp>
 #include <ghostnote/io/compression.hpp>
@@ -181,18 +180,6 @@ notation::TrackView trackView(ScoreDocument::View view) {
     return notation::TrackView::Both;
 }
 
-std::vector<std::size_t> shownTracks(const core::Song& song, int track) {
-    std::vector<std::size_t> tracks;
-    if (track == ScoreDocument::kAllTracks) {
-        for (std::size_t t = 0; t < song.trackCount(); ++t) {
-            tracks.push_back(t);
-        }
-    } else {
-        tracks.push_back(static_cast<std::size_t>(track));
-    }
-    return tracks;
-}
-
 // The sequence playback plays for `song`: `heard` when the song sounds the
 // same with it (the mix or the song's info changed), so playback carries on
 // (ADR-0039); a new one otherwise. Runs on a worker thread.
@@ -206,71 +193,7 @@ std::shared_ptr<const audio::Sequence> sequenceFor(const core::Song& song,
     return sequence;
 }
 
-// Checking a page for layout issues takes about 0.2 ms in an optimised build;
-// handing pages to the worker pool costs about 30 us. Two pages pay for it.
-constexpr std::size_t kParallelPages = 2;
-
-// Finds the layout issues of the pages of `result` (ADR-0150), laid out with
-// `options`: a page the last layout laid out the same keeps the list found
-// then, so that an edit checks only the pages it changed. A page the layout
-// handed back as it was is the same page (ADR-0244); one laid out again is
-// compared item by item. The pages checked are checked on every core: a view
-// shown for the first time checks them all.
-void findIssues(ScoreLayout& result, const notation::EngravingFont& font,
-                const notation::PageLayoutOptions& options, LayoutMemory& memory) {
-    static const PageIssues none = std::make_shared<const std::vector<notation::LayoutIssue>>();
-    const notation::SharedPages& pages = *result.pages;
-    const notation::SharedPages* before = memory.pages.get();
-    result.issues.assign(pages.size(), nullptr);
-    std::vector<std::size_t> changed;
-    for (std::size_t p = 0; p < pages.size(); ++p) {
-        if (before != nullptr && p < before->size() && p < memory.issues.size() &&
-            ((*before)[p] == pages[p] || *(*before)[p] == *pages[p])) {
-            result.issues[p] = memory.issues[p];
-        } else {
-            changed.push_back(p);
-        }
-    }
-    core::forEachIndex(
-        0, changed.size(), core::threadsFor(0, changed.size(), kParallelPages, changed.size()),
-        [&](std::size_t k) {
-            const std::size_t p = changed[k];
-            std::vector<notation::LayoutIssue> found =
-                notation::layoutIssues(std::span(pages[p].get(), 1), font, options);
-            result.issues[p] =
-                found.empty()
-                    ? none
-                    : std::make_shared<const std::vector<notation::LayoutIssue>>(std::move(found));
-        });
-    for (const PageIssues& page : result.issues) {
-        result.issueCount += static_cast<int>(page->size());
-    }
-    memory.pages = result.pages;
-    memory.issues = result.issues;
-    memory.issueCount = result.issueCount;
-}
-
-// Finds the voices of `tracks` that do not fill their measure, again only in
-// the measures `song` does not share with the song the memory checked last;
-// hands back the same list when they are the same, so that the interface sees
-// no change.
-void findMeasureIssues(ScoreLayout& result, const std::shared_ptr<const core::Song>& song,
-                       std::span<const std::size_t> tracks, LayoutMemory& memory) {
-    static const auto none = std::make_shared<const std::vector<core::Issue>>();
-    const std::vector<core::Issue>* before = memory.measureIssues.get();
-    std::vector<core::Issue> found = core::voiceLengthIssues(
-        *song, tracks, memory.checked.get(),
-        before != nullptr ? std::span(*before) : std::span<const core::Issue>{});
-    if (before != nullptr && found == *before) {
-        result.measureIssues = memory.measureIssues;
-    } else {
-        result.measureIssues =
-            found.empty() ? none
-                          : std::make_shared<const std::vector<core::Issue>>(std::move(found));
-    }
-    memory.checked = song;
-    memory.measureIssues = result.measureIssues;
-}
+static_assert(LayoutMemories::kAllTracks == ScoreDocument::kAllTracks);
 
 // Lays out `track` (or every track) of `song` as `view` on A4 pages or, when
 // `continuous`, on one endless page cut into strips as high as A4 pages
@@ -290,44 +213,22 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
         result.error = QObject::tr("The music font is missing.");
         return result;
     }
-    LayoutMemory& memory =
-        memories.of({.track = track, .view = trackView(view), .continuous = continuous});
-    if (memory.song == song && memory.pages) {
-        // The song as this view last laid it out: its pages are those.
-        result.pages = memory.pages;
-        result.issues = memory.issues;
-        result.issueCount = memory.issueCount;
-        result.measureIssues = memory.measureIssues;
-        result.staffSpace = memory.staffSpace;
-        result.hasTablature = memory.hasTablature;
-        result.kept = true;
+    auto laidOut =
+        memories.layOut(std::move(song),
+                        {.track = track, .view = trackView(view), .continuous = continuous}, *font);
+    if (!laidOut) {
+        result.error =
+            QObject::tr("The score could not be laid out: %1").arg(qstring(laidOut.error()));
         return result;
     }
-    // Until this layout is done the memory holds no song's pages.
-    memory.song.reset();
-    try {
-        const auto tracks = shownTracks(*song, track);
-        result.hasTablature = notation::hasTablature(*song, tracks);
-        const auto staves = notation::selectTracks(*song, tracks, trackView(view));
-        const auto start = std::chrono::steady_clock::now();
-        notation::ViewPages laidOut = memory.layout.layout(
-            song, staves, *font, song->layoutSettings(),
-            {.flow = continuous ? notation::Flow::Strips : notation::Flow::Pages});
-        result.staffSpace = laidOut.staffSpace;
-        const auto elapsed = std::chrono::steady_clock::now() - start;
-        result.milliseconds = static_cast<int>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(elapsed).count());
-        result.pages = std::make_shared<const notation::SharedPages>(std::move(laidOut.pages));
-        findIssues(result, *font, laidOut.options, memory);
-        findMeasureIssues(result, song, tracks, memory);
-        memory.staffSpace = result.staffSpace;
-        memory.hasTablature = result.hasTablature;
-        memory.song = std::move(song);
-    } catch (const std::exception& error) {
-        result.error =
-            QObject::tr("The score could not be laid out: %1").arg(qstring(error.what()));
-    }
-    memories.trim(); // within the budget, now that this view holds what it holds
+    result.pages = std::move(laidOut->pages);
+    result.issues = std::move(laidOut->issues);
+    result.issueCount = laidOut->issueCount;
+    result.measureIssues = std::move(laidOut->measureIssues);
+    result.staffSpace = laidOut->staffSpace;
+    result.hasTablature = laidOut->hasTablature;
+    result.kept = laidOut->kept;
+    result.milliseconds = laidOut->milliseconds;
     return result;
 }
 
@@ -1596,30 +1497,18 @@ std::optional<core::Tuning> readTuning(const QString& text) {
 
 void ScoreDocument::startReading(std::shared_ptr<const std::string> text) {
     rereads_->drop(); // a reading of the song before
-    readText_ = std::move(text);
-    readOptions_ = {};
-    readStrings_.clear();
-    readings_.clear();
-    if (readText_ && song_) {
-        for (std::size_t t = 0; t < song_->trackCount(); ++t) {
-            const auto& tuning = song_->track(t).staff(0).tuning();
-            if (tuning &&
-                std::ranges::find(readStrings_, tuning->stringCount()) == readStrings_.end()) {
-                readStrings_.push_back(tuning->stringCount());
-            }
-        }
-        readings_.emplace(document_->revision(), Reading{readOptions_, importWarnings_});
-    }
+    readings_.start(std::move(text), *song_, document_->revision(), importWarnings_);
     emit readingChanged();
 }
 
 QVariantMap ScoreDocument::readingOptions() const {
     QVariantList tunings;
-    for (const int strings : readStrings_) {
+    const io::TextTabOptions& asked = readings_.asked();
+    for (const int strings : readings_.strings()) {
         QString tuning;
         const auto given = std::ranges::find_if(
-            readOptions_.tunings, [strings](const auto& t) { return t.stringCount() == strings; });
-        if (given != readOptions_.tunings.end()) {
+            asked.tunings, [strings](const auto& t) { return t.stringCount() == strings; });
+        if (given != asked.tunings.end()) {
             tuning = presetOf(*given);
             if (tuning.isEmpty()) {
                 tuning = qstring(given->toString());
@@ -1628,11 +1517,10 @@ QVariantMap ScoreDocument::readingOptions() const {
         tunings.append(
             QVariantMap{{QStringLiteral("strings"), strings}, {QStringLiteral("tuning"), tuning}});
     }
-    return {
-        {QStringLiteral("tunings"), tunings},
-        {QStringLiteral("numerator"), readOptions_.time ? readOptions_.time->numerator() : 0},
-        {QStringLiteral("denominator"), readOptions_.time ? readOptions_.time->denominator() : 0},
-        {QStringLiteral("beatColumns"), readOptions_.beatColumns}};
+    return {{QStringLiteral("tunings"), tunings},
+            {QStringLiteral("numerator"), asked.time ? asked.time->numerator() : 0},
+            {QStringLiteral("denominator"), asked.time ? asked.time->denominator() : 0},
+            {QStringLiteral("beatColumns"), asked.beatColumns}};
 }
 
 QVariantList ScoreDocument::beatColumnChoices() {
@@ -1644,7 +1532,7 @@ QVariantList ScoreDocument::beatColumnChoices() {
 }
 
 void ScoreDocument::readAgain(const QVariantMap& chosen) {
-    if (!readText_ || !document_) {
+    if (!readings_.readable() || !document_) {
         return;
     }
     io::TextTabOptions options;
@@ -1671,11 +1559,19 @@ void ScoreDocument::readAgain(const QVariantMap& chosen) {
         }
     }
     options.beatColumns = chosen.value(QStringLiteral("beatColumns")).toInt();
-    if (options == readOptions_) {
+    switch (readings_.ask(options)) {
+    case TextReadings::Ask::Nothing:
         return;
+    case TextReadings::Ask::Drop: // the song shown was read with them
+        rereads_->drop();
+        emit readingChanged();
+        return;
+    case TextReadings::Ask::Read:
+        break;
     }
+    emit readingChanged();
     rereads_->request(
-        [text = readText_, options] {
+        [text = readings_.text(), options] {
             TextReading reading{.options = options};
             auto read = io::importTextTab(*text, options);
             if (!read) {
@@ -1692,30 +1588,29 @@ void ScoreDocument::readAgain(const QVariantMap& chosen) {
 }
 
 void ScoreDocument::readAgainDone(const TextReading& reading) {
-    if (!reading.song) {
-        refuse(reading.error);
-        return;
-    }
     // The state before keeps what it was read with, for undo to give back.
-    readings_.try_emplace(document_->revision(), Reading{readOptions_, importWarnings_});
-    if (!execute(
-            std::make_unique<core::ReplaceSong>(std::move(*reading.song), "Reading options"))) {
+    const std::uint64_t before = document_->revision();
+    const QStringList warningsBefore = importWarnings_;
+    if (!reading.song || !execute(std::make_unique<core::ReplaceSong>(std::move(*reading.song),
+                                                                      "Reading options"))) {
+        readings_.failed();
+        emit readingChanged();
+        if (!reading.song) {
+            refuse(reading.error);
+        }
         return;
     }
-    readOptions_ = reading.options;
-    readings_.insert_or_assign(document_->revision(), Reading{reading.options, reading.warnings});
+    readings_.replaced(reading.options, reading.warnings, before, warningsBefore,
+                       document_->revision());
     setImportWarnings(reading.warnings);
     emit readingChanged();
 }
 
 void ScoreDocument::restoreReading() {
-    const auto found = readings_.find(document_->revision());
-    if (!readText_ || found == readings_.end()) {
-        return;
+    if (const auto warnings = readings_.returnTo(document_->revision())) {
+        setImportWarnings(*warnings);
+        emit readingChanged();
     }
-    readOptions_ = found->second.options;
-    setImportWarnings(found->second.warnings);
-    emit readingChanged();
 }
 
 QVariantMap ScoreDocument::trackTuning(int track) const {
@@ -1802,6 +1697,7 @@ void ScoreDocument::newSong(const QString& presetId) {
     sequenceSong_ = song_;
     source_.clear();
     setImportWarnings({});
+    startReading(nullptr); // nothing to read again, nor a reading of the song before
     track_ = 0;
     startSession(0);
     clampCaret(); // the session hears which track is shown

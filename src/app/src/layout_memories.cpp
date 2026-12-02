@@ -1,10 +1,128 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "layout_memories.hpp"
 
+#include <ghostnote/core/parallel.hpp>
+
 #include <algorithm>
+#include <chrono>
+#include <exception>
 #include <span>
+#include <utility>
 
 namespace ghostnote::app {
+
+namespace {
+
+// Checking a page for layout issues takes about 0.2 ms in an optimised build;
+// handing pages to the worker pool costs about 30 us. Two pages pay for it.
+constexpr std::size_t kParallelPages = 2;
+
+// Finds the layout issues of the pages of `result` (ADR-0150), laid out with
+// `options`: a page the last layout laid out the same keeps the list found
+// then, so that an edit checks only the pages it changed. A page the layout
+// handed back as it was is the same page (ADR-0244); one laid out again is
+// compared item by item. The pages checked are checked on every core: a view
+// shown for the first time checks them all.
+void findIssues(ViewLaidOut& result, const notation::EngravingFont& font,
+                const notation::PageLayoutOptions& options, LayoutMemory& memory) {
+    static const PageIssues none = std::make_shared<const std::vector<notation::LayoutIssue>>();
+    const notation::SharedPages& pages = *result.pages;
+    const notation::SharedPages* before = memory.pages.get();
+    result.issues.assign(pages.size(), nullptr);
+    std::vector<std::size_t> changed;
+    for (std::size_t p = 0; p < pages.size(); ++p) {
+        if (before != nullptr && p < before->size() && p < memory.issues.size() &&
+            ((*before)[p] == pages[p] || *(*before)[p] == *pages[p])) {
+            result.issues[p] = memory.issues[p];
+        } else {
+            changed.push_back(p);
+        }
+    }
+    core::forEachIndex(
+        0, changed.size(), core::threadsFor(0, changed.size(), kParallelPages, changed.size()),
+        [&](std::size_t k) {
+            const std::size_t p = changed[k];
+            std::vector<notation::LayoutIssue> found =
+                notation::layoutIssues(std::span(pages[p].get(), 1), font, options);
+            result.issues[p] =
+                found.empty()
+                    ? none
+                    : std::make_shared<const std::vector<notation::LayoutIssue>>(std::move(found));
+        });
+    for (const PageIssues& page : result.issues) {
+        result.issueCount += static_cast<int>(page->size());
+    }
+    memory.pages = result.pages;
+    memory.issues = result.issues;
+    memory.issueCount = result.issueCount;
+}
+
+// Finds the voices of `tracks` that do not fill their measure, again only in
+// the measures `song` does not share with the song the memory checked last;
+// hands back the same list when they are the same, so that the interface sees
+// no change.
+void findMeasureIssues(ViewLaidOut& result, const std::shared_ptr<const core::Song>& song,
+                       std::span<const std::size_t> tracks, LayoutMemory& memory) {
+    static const auto none = std::make_shared<const std::vector<core::Issue>>();
+    const std::vector<core::Issue>* before = memory.measureIssues.get();
+    std::vector<core::Issue> found = core::voiceLengthIssues(
+        *song, tracks, memory.checked.get(),
+        before != nullptr ? std::span(*before) : std::span<const core::Issue>{});
+    if (before != nullptr && found == *before) {
+        result.measureIssues = memory.measureIssues;
+    } else {
+        result.measureIssues =
+            found.empty() ? none
+                          : std::make_shared<const std::vector<core::Issue>>(std::move(found));
+    }
+    memory.checked = song;
+    memory.measureIssues = result.measureIssues;
+}
+
+} // namespace
+
+std::expected<ViewLaidOut, std::string>
+LayoutMemories::layOut(std::shared_ptr<const core::Song> song, const View& view,
+                       const notation::EngravingFont& font) {
+    LayoutMemory& memory = of(view);
+    if (memory.song == song && memory.pages) {
+        // The song as this view last laid it out: its pages are those.
+        return ViewLaidOut{.pages = memory.pages,
+                           .issues = memory.issues,
+                           .issueCount = memory.issueCount,
+                           .measureIssues = memory.measureIssues,
+                           .staffSpace = memory.staffSpace,
+                           .hasTablature = memory.hasTablature,
+                           .kept = true};
+    }
+    // Until this layout is done the memory holds no song's pages.
+    memory.song.reset();
+    std::expected<ViewLaidOut, std::string> result;
+    try {
+        const auto tracks = shownTracks(*song, view.track);
+        result->hasTablature = notation::hasTablature(*song, tracks);
+        const auto staves = notation::selectTracks(*song, tracks, view.view);
+        const auto start = std::chrono::steady_clock::now();
+        notation::ViewPages laidOut = memory.layout.layout(
+            song, staves, font, song->layoutSettings(),
+            {.flow = view.continuous ? notation::Flow::Strips : notation::Flow::Pages});
+        result->staffSpace = laidOut.staffSpace;
+        result->milliseconds =
+            static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 std::chrono::steady_clock::now() - start)
+                                 .count());
+        result->pages = std::make_shared<const notation::SharedPages>(std::move(laidOut.pages));
+        findIssues(*result, font, laidOut.options, memory);
+        findMeasureIssues(*result, song, tracks, memory);
+        memory.staffSpace = result->staffSpace;
+        memory.hasTablature = result->hasTablature;
+        memory.song = std::move(song);
+    } catch (const std::exception& error) {
+        result = std::unexpected(std::string(error.what()));
+    }
+    trim(); // within the budget, now that this view holds what it holds
+    return result;
+}
 
 std::size_t LayoutMemory::heldBytes() const {
     return sizeof(LayoutMemory) +
@@ -46,6 +164,18 @@ std::size_t LayoutMemories::heldBytes() const noexcept {
 
 bool LayoutMemories::keeps(const View& view) const noexcept {
     return std::ranges::find(kept_, view, &Kept::view) != kept_.end();
+}
+
+std::vector<std::size_t> shownTracks(const core::Song& song, int track) {
+    std::vector<std::size_t> tracks;
+    if (track == LayoutMemories::kAllTracks) {
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            tracks.push_back(t);
+        }
+    } else {
+        tracks.push_back(static_cast<std::size_t>(track));
+    }
+    return tracks;
 }
 
 } // namespace ghostnote::app

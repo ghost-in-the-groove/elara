@@ -1009,7 +1009,11 @@ private:
             in_.skip(1); // which tracks the changes apply to
         }
         if (version_ >= 500) {
-            in_.skip(1); // wah
+            // The wah opened (100) or closed (0); -1 leaves it, -2 turns it
+            // off. The model has no wah (ADR-0277).
+            if (in_.i8() >= 0) {
+                warnings_.add(track.name, "wah dropped", m);
+            }
         }
         if (version_ >= 510) {
             (void)in_.intByteString(); // RSE effect

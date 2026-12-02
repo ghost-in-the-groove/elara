@@ -197,7 +197,7 @@ def write_mix(w: Writer, mix: dict) -> None:
     if w.version >= 400:
         w.i8(0)  # applies to this track only
     if w.version >= 500:
-        w.i8(-1)  # wah
+        w.i8(mix.get("wah", -1))  # 100 open, 0 closed, -2 off, -1 no change
     if w.version >= 510:
         w.int_byte_string("")  # RSE effect
         w.int_byte_string("")  # and its category
@@ -747,6 +747,29 @@ def swell_gp5() -> dict:
     }
 
 
+def wah_gp5() -> dict:
+    # Guitar Pro 5.10 mix tables that move the wah, which the model has no
+    # place for (ADR-0277): closed, then open, then off; a table without a wah.
+    guitar = {
+        "name": "Guitar", "channel": 1, "program": 29, "strings": STANDARD,
+        "content": [
+            [[beat(0, [note(3, 7)], mix={"wah": 0}),
+              beat(0, [note(3, 7)], mix={"wah": 100}),
+              beat(0, [note(3, 9)], mix={"wah": -2}),
+              beat(0, [note(3, 7)], mix={"volume": 12})], [EMPTY]],
+        ],
+    }
+    return {
+        "version": 510,
+        "info": {"title": "Corpus Wah", "subtitle": "Guitar Pro 5",
+                 "artist": "Ghost in the Groove", "copyright": "CC0 1.0",
+                 "tab": "Ghostnote contributors"},
+        "tempo": 100, "key": 0,
+        "measures": [{"time": (4, 4)}],
+        "tracks": [guitar],
+    }
+
+
 def piano_gp5() -> dict:
     # Guitar Pro 3-5 keep a piano on one staff, its notes on guitar strings.
     piano = {
@@ -833,6 +856,7 @@ FILES = {
     "dal-segno.gp5": dal_segno_gp5,
     "fade.gp5": fade_gp5,
     "swell.gp5": swell_gp5,
+    "wah.gp5": wah_gp5,
     "quartet.gp4": quartet_gp4,
     "melody.gp3": melody_gp3,
 }

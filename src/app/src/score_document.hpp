@@ -24,6 +24,7 @@
 #include "page_bands.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
+#include "text_readings.hpp"
 #include "track_list.hpp"
 #include <QObject>
 #include <QRectF>
@@ -272,8 +273,9 @@ public:
     /// Whether the song was read from text tablature, pasted or a .txt file,
     /// whose text it keeps to read again with other reading options
     /// (ADR-0256). False for a new song and any other file.
-    [[nodiscard]] bool readable() const { return readText_ != nullptr; }
-    /// What the text tablature was read with: "tunings", one {"strings",
+    [[nodiscard]] bool readable() const { return readings_.readable(); }
+    /// What the text tablature is read with, as asked last (so that a change
+    /// made while a read runs builds on the one before): "tunings", one {"strings",
     /// "tuning"} for each size of staff read, the tuning a preset id or open
     /// strings from the lowest, empty when the text says it; "numerator" and
     /// "denominator", 0 when the text says the meter; "beatColumns", 0 when
@@ -1174,20 +1176,10 @@ private:
     std::unique_ptr<JobLane<SequenceResult>> sequences_;
     /// Reading text tablature again (ADR-0256): only the newest is put in place.
     std::unique_ptr<JobLane<TextReading>> rereads_;
-    /// The text the song was read from, kept to read it again; null for a
-    /// song read from anything else.
-    std::shared_ptr<const std::string> readText_;
-    /// What it was read with, and the sizes of the staves it holds.
-    io::TextTabOptions readOptions_;
-    std::vector<int> readStrings_;
-    /// The options and warnings of each reading, by the revision its state
-    /// has, and of the state each reading again left: undo and redo return
-    /// to them (restoreReading()).
-    struct Reading {
-        io::TextTabOptions options;
-        QStringList warnings;
-    };
-    std::map<std::uint64_t, Reading> readings_;
+    /// The text the song was read from, when text tablature, with the
+    /// options asked and read with, and those each state undo and redo
+    /// return to (restoreReading()).
+    TextReadings readings_;
     std::shared_ptr<RecoveryStore> recovery_;        ///< shared with the write running
     QTimer recoveryTimer_;                           ///< writes the copy when it fires
     std::shared_ptr<const core::Song> recoverySong_; ///< the song the copy holds or will

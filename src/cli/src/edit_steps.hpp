@@ -11,6 +11,8 @@
 #include <ghostnote/core/fretting.hpp>
 #include <ghostnote/core/measure_layout.hpp>
 
+#include "values.hpp"
+
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -31,6 +33,10 @@ public:
     explicit StepSyntaxError(const std::string& message, std::vector<std::string> valid = {},
                              std::string hint = {})
         : std::invalid_argument(message), valid_(std::move(valid)), hint_(std::move(hint)) {}
+
+    /// What reading a value from the step's words found wrong.
+    explicit StepSyntaxError(const Failure& failure)
+        : StepSyntaxError(failure.message, failure.valid, failure.hint) {}
 
     /// The words allowed where the step has another, or, where they are many
     /// (the verbs), the nearest of them; empty when no word was wrong.
