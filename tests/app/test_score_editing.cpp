@@ -635,11 +635,15 @@ TEST_CASE("editing: a page's bands are cut once and kept while shown, others let
     REQUIRE(lastCut);
     CHECK(score.bands(99) == nullptr);
 
-    // A cut no band holds goes when another page is cut.
+    // A cut no band holds yet stays while other pages are cut, as the pages
+    // of one layout are, so each is cut once; it goes once the events turn.
     const std::weak_ptr<const PageBands> second = score.bands(1);
     CHECK_FALSE(second.expired());
     (void)score.bands(2);
-    CHECK(second.expired());
+    CHECK_FALSE(second.expired());
+    CHECK(score.bands(1) == second.lock());
+    CHECK(settle([&] { return second.expired(); }));
+    CHECK(score.bands(0) == first);
 
     // An edit on the last page: it is cut again, the first page left as it
     // was keeps its cut, and the cut no band holds goes with the layout.

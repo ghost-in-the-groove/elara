@@ -942,8 +942,8 @@ Item {
                                                              : []
 
                                 // One slot a band. Bands come and go at the end,
-                                // so that the others keep their textures when a
-                                // system joins or leaves the page.
+                                // so that a system joining or leaving the page
+                                // does not make the other bands' items again.
                                 function fit(): void {
                                     const count = edges.length / 2;
                                     if (slots.count > count)

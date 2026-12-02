@@ -35,7 +35,9 @@ the window held 315 MiB, 131 MiB of it dedicated on the graphics card
    document cuts a page when a band of it is first asked for and keeps the
    cut while a relayout hands back the same page (ADR-0244) and a band of it
    is shown: each `ScorePage` showing a band holds its cut, and the cuts no
-   band holds go at the next relayout or the next page cut.
+   band holds go once the events turn after the next relayout or page cut,
+   when the bands shown have taken their new cuts, so that a page is not cut
+   twice for one layout.
 4. **The view loads a band only near the view**, as it already loaded pages:
    each band is a `ScorePage` showing that band, made by a `Loader` while it
    is within the view's height above or below the view. Bands come and go at
@@ -47,8 +49,8 @@ the window held 315 MiB, 131 MiB of it dedicated on the graphics card
 6. **The painter, the comparison and the counters are the same.** A band is
    painted by the same painter from the same items, compared with what its
    texture shows before it is painted again, and counted as a page was
-   (`paintCount()`, `keptCount()`, `paintingCount()`). PDF and PNG export keep
-   painting whole pages.
+   (`paintCount()`, `keptCount()`, `paintingCount()`). PDF export keeps painting
+   whole pages.
 
 ## Consequences
 

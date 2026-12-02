@@ -1100,12 +1100,8 @@ std::shared_ptr<const PageBands> ScoreDocument::bands(int index) const {
     bands_.resize(pages_->size());
     std::shared_ptr<const PageBands>& cut = bands_[static_cast<std::size_t>(index)];
     if (!cut || cut->page != page) {
-        // The cuts no band shown holds go: those of the pages scrolled away.
-        for (std::shared_ptr<const PageBands>& other : bands_) {
-            if (other.use_count() == 1) {
-                other.reset();
-            }
-        }
+        // The cuts no band shown holds go, those of the pages scrolled away.
+        letBandsGo();
         PageBands made;
         if (const notation::EngravingFont* font = musicMetrics()) {
             made.bands = pageBands(*page, *font);
@@ -1117,6 +1113,21 @@ std::shared_ptr<const PageBands> ScoreDocument::bands(int index) const {
         cut = std::make_shared<const PageBands>(std::move(made));
     }
     return cut;
+}
+
+void ScoreDocument::letBandsGo() const {
+    if (bandsLetGo_) {
+        return;
+    }
+    bandsLetGo_ = true;
+    QTimer::singleShot(0, this, [this] {
+        bandsLetGo_ = false;
+        for (std::shared_ptr<const PageBands>& cut : bands_) {
+            if (cut.use_count() == 1) {
+                cut.reset();
+            }
+        }
+    });
 }
 
 QList<qreal> ScoreDocument::bandEdges(int index) const {
@@ -1198,14 +1209,15 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     }
     pages_ = layout.pages;
     pagesSong_ = layout.song;
-    // The bands of a page left as it was and shown stay cut; those of the
-    // others go.
+    // The bands of a page left as it was stay cut while shown; those of a
+    // changed page go now, and those not shown once the events turn.
     bands_.resize(pages_->size());
     for (std::size_t p = 0; p < bands_.size(); ++p) {
-        if (bands_[p] && (bands_[p]->page != (*pages_)[p] || bands_[p].use_count() == 1)) {
+        if (bands_[p] && bands_[p]->page != (*pages_)[p]) {
             bands_[p].reset();
         }
     }
+    letBandsGo();
     showsStrips_ = layout.continuous;
     pageTops_.clear();
     pageTops_.reserve(static_cast<qsizetype>(pages_->size()) + 1);

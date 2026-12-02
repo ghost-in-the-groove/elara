@@ -777,7 +777,7 @@ What the numbers point at next:
 
 **2026-12-02, PAINT-1 and PAINT-2: a page painted in bands (ADR-0248).** The
 release builds of the branch base (c25b26b6: `main` with START-1) and of the
-branch with bands, side by side, measured in turns (base, bands, bands,
+branch with bands (c291bda2), side by side, measured in turns (base, bands, bands,
 base) under the measurement lock, 07:27 to 07:51 UTC; a case taken while
 the machine was over 30 % busy was taken again. The large song of Heavy
 use, one track, in a window of 1200 x 600 (Qt's units): held 12 s, its
