@@ -89,8 +89,9 @@ double signalToNoise(std::span<const float> original, std::span<const float> dec
     double signal = 0.0;
     double noise = 0.0;
     for (std::size_t i = 0; i < original.size(); ++i) {
-        const double difference = static_cast<double>(decoded[i]) - original[i];
-        signal += static_cast<double>(original[i]) * original[i];
+        const double difference =
+            static_cast<double>(decoded[i]) - static_cast<double>(original[i]);
+        signal += static_cast<double>(original[i]) * static_cast<double>(original[i]);
         noise += difference * difference;
     }
     return 10.0 * std::log10(signal / std::max(noise, 1e-30));
