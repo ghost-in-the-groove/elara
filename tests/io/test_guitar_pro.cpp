@@ -396,6 +396,31 @@ TEST_CASE("Guitar Pro: frets count from the capo", "[io][guitarpro]") {
     CHECK(note.pitch.midiNumber() == 40 + 5 + 3);
 }
 
+TEST_CASE("Guitar Pro 6: a note without strings is its pitch class and octave", "[io][guitarpro]") {
+    // Tone and Octave, spelled with the note's Accidental, or in the key for
+    // a natural that is not a white key and for a note without one.
+    const ImportResult result = load("pitched-v6.gpx");
+    CHECK(result.warnings.empty());
+    CHECK(core::validate(result.song).empty());
+    const core::Staff& staff = result.song.track(0).staff(0);
+    CHECK_FALSE(staff.isFretted());
+    const auto pitches = [&](std::size_t m) {
+        std::vector<core::Pitch> found;
+        for (const core::Beat& beat : staff.measure(m).voices[0].beats) {
+            REQUIRE(beat.notes.size() == 1);
+            CHECK_FALSE(beat.notes[0].position.has_value());
+            found.push_back(beat.notes[0].pitch);
+        }
+        return found;
+    };
+    using core::Pitch;
+    using core::Step;
+    CHECK(pitches(0) == std::vector{Pitch(Step::C, 0, 5), Pitch(Step::E, -1, 5),
+                                    Pitch(Step::F, 1, 5), Pitch(Step::A, 0, 4)});
+    CHECK(pitches(1) == std::vector{Pitch(Step::B, -1, 4), Pitch(Step::C, -1, 5),
+                                    Pitch(Step::B, 1, 4), Pitch(Step::G, 0, 4)});
+}
+
 TEST_CASE("Guitar Pro: a bar whose clef differs from the bar before changes it",
           "[io][guitarpro][clef]") {
     // ADR-0087: the change keeps the staff's octave (the guitar's treble clef
@@ -478,6 +503,28 @@ TEST_CASE("Guitar Pro: a beat's Legato is its slur", "[io][guitarpro]") {
     };
     CHECK(slurred(0) == std::vector{true, true, false, false});
     CHECK(slurred(1) == std::vector{true, false});
+}
+
+TEST_CASE("Guitar Pro: a harmonic's kind is read in whatever case", "[io][guitarpro]") {
+    // Other programs write HType in lower case; a feedback harmonic and a kind
+    // no program writes are dropped, each with its own warning.
+    const ImportResult result = load("harmonic-case.gp");
+    CHECK(result.warnings ==
+          std::vector<std::string>{"Guitar: feedback harmonics dropped (measure 2)",
+                                   "Guitar: unknown harmonics dropped (measure 2)"});
+    const core::Staff& staff = result.song.track(0).staff(0);
+    using core::HarmonicKind;
+    const auto harmonic = [&](std::size_t m, std::size_t b) {
+        return staff.measure(m).voices[0].beats.at(b).notes.at(0).effects.harmonic;
+    };
+    CHECK(harmonic(0, 0) == core::Harmonic{.kind = HarmonicKind::Natural, .fretTenths = 120});
+    CHECK(harmonic(0, 1) == core::Harmonic{.kind = HarmonicKind::Artificial, .fretTenths = 170});
+    CHECK(harmonic(0, 2) == core::Harmonic{.kind = HarmonicKind::Pinch, .fretTenths = 190});
+    CHECK(harmonic(0, 3) == core::Harmonic{.kind = HarmonicKind::Tapped, .fretTenths = 140});
+    CHECK(harmonic(1, 0) == core::Harmonic{.kind = HarmonicKind::Semi, .fretTenths = 150});
+    for (std::size_t b = 1; b < 4; ++b) {
+        CHECK(harmonic(1, b).kind == HarmonicKind::None);
+    }
 }
 
 TEST_CASE("Guitar Pro: a simile mark makes a measure repeat", "[io][guitarpro][simile]") {
