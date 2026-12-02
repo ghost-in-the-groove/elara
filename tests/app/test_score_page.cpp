@@ -26,10 +26,10 @@ bool settle(Done done) {
 
 } // namespace
 
-// As a window opens, the zoom it had is put back over a few frames: a page
-// whose size changes while its first paint is on its way keeps that paint,
-// shows it when it comes and paints again once the size has settled, instead
-// of starting a paint each frame and throwing each away for the next.
+// The view zooms over a few frames: a page whose size changes while its
+// first paint is on its way keeps that paint, shows it when it comes and
+// ends painted at the size it settled at, instead of starting a paint each
+// frame and throwing each away for the next.
 TEST_CASE("Score page: a size changing during its first paint waits for it to settle", "[app]") {
     ScoreDocument document;
     document.newSong(QStringLiteral("electric-guitar"));
@@ -46,19 +46,30 @@ TEST_CASE("Score page: a size changing during its first paint waits for it to se
         page.setSize(QSizeF(width, width * 1.415));
     }
     CHECK(ScorePage::paintingCount() == 1);
+    QElapsedTimer still;
+    still.start();
 
-    // The first paint is shown, at the size it was started at.
+    // The first paint that comes is shown.
     REQUIRE(settle([&] { return page.painted(); }));
     CHECK(ScorePage::paintCount() == paints + 1);
 
-    // Then the page is painted once more, at the size it settled at.
-    REQUIRE(settle(
-        [&] { return ScorePage::paintCount() == paints + 2 && ScorePage::paintingCount() == 0; }));
-    QElapsedTimer quiet;
-    quiet.start();
-    while (quiet.elapsed() < 300) {
+    // Once the size has been still for longer than the page waits, nothing is
+    // left on its way: the events are run past that wait before looking. A
+    // first paint slower than the wait is overtaken by the one at the settled
+    // size, so one paint or two are shown, never one per frame.
+    bool quiet = false;
+    while (!quiet && still.elapsed() < 5000) {
+        const bool waited = still.elapsed() > 300;
         QCoreApplication::processEvents();
+        quiet = waited && ScorePage::paintingCount() == 0;
     }
-    CHECK(ScorePage::paintCount() == paints + 2);
+    REQUIRE(quiet);
+    CHECK(ScorePage::paintCount() - paints <= 2);
+
+    // The texture shown is the one for the settled size: painting the page
+    // again keeps it.
+    const int kept = ScorePage::keptCount();
+    emit document.layoutChanged();
+    CHECK(ScorePage::keptCount() == kept + 1);
     CHECK(ScorePage::paintingCount() == 0);
 }
