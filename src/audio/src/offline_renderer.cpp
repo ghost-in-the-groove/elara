@@ -249,9 +249,16 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
             done += piece;
         }
     }
-    for (std::size_t i = 0; i < count; ++i) {
-        out[2 * i] = detail::limit(left[i]);
-        out[(2 * i) + 1] = detail::limit(right[i]);
+    if (options_.master) {
+        for (std::size_t i = 0; i < count; ++i) {
+            out[2 * i] = detail::limit(left[i]);
+            out[(2 * i) + 1] = detail::limit(right[i]);
+        }
+    } else {
+        for (std::size_t i = 0; i < count; ++i) {
+            out[2 * i] = left[i];
+            out[(2 * i) + 1] = right[i];
+        }
     }
 
     if (options_.logEvents) {

@@ -20,6 +20,7 @@ add_library(ghostnote_audio STATIC
   src/tuner.cpp
   src/wav_reader.cpp
   src/flac_reader.cpp
+  src/loudness.cpp
   src/wav_writer.cpp)
 add_library(ghostnote::audio ALIAS ghostnote_audio)
 

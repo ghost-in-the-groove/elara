@@ -65,6 +65,7 @@ ghostnote_add_unit_tests(audio
           audio/test_sfz.cpp audio/test_sfz_bank.cpp audio/test_drive.cpp
           audio/test_flac_reader.cpp audio/test_speed_trainer.cpp audio/test_pedal.cpp
           audio/test_program_changes.cpp audio/test_audio_files.cpp
+          audio/test_loudness.cpp audio/test_export_choices.cpp
   LIBRARIES ghostnote::audio ghostnote::audio_fluid ghostnote::audio_sndfile)
 
 # The FLAC decoder against libFLAC, which encodes the test files through

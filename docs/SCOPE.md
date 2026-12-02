@@ -28,7 +28,8 @@ guitar tablature and scores, on Windows, macOS and Linux.
   (2026-12-01).
 - Import text tablature (ASCII), from a file or pasted (2026-12-01).
 - Export as audio: WAV, FLAC, MP3 and Ogg Vorbis, the whole mix or each track
-  on its own (2026-12-01).
+  on its own (2026-12-01); in one click, or a range, with or without the
+  master's limiter, normalised to a peak or a loudness (2026-12-02).
 - Export the score as PDF (planned for 1.1, written early: ADR-0074).
 - Versioned native project format.
 - Several songs open at once, in tabs, with measures copied from one to

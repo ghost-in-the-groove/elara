@@ -50,7 +50,19 @@ Four targets with different rules:
   encodes (ADR-0251), a block at a time, each block written on a thread of
   its own while the next renders, so memory stays flat however
   long the song, with its progress and a stop; `stemPath()` names a track's
-  file beside the mix's;
+  file beside the mix's. `exportAudio()` writes the mix or a file a track
+  heard (`exportFiles()`) as `RenderOptions` says, with or without the
+  master's chain (`RenderOptions::master`), normalised to a peak or to a
+  loudness when asked (`Normalisation`): measured as it renders into a
+  scratch file of floats, then read back, scaled by one gain (the mix's for
+  stems) and encoded, so the song renders once. Each file is written under a
+  temporary name and renamed once every one is whole; a stop or a failure
+  leaves none (`ExportProgress`, ADR-0252);
+- loudness (ADR-0252): `LoudnessMeter` measures the integrated loudness of
+  ITU-R BS.1770-4, gated as EBU R 128 says (K-weighting, blocks of 400 ms
+  every 100 ms, -70 LUFS and 10 LU below), holding a number every 100 ms,
+  not the audio; `peakGain()` and `loudnessGain()` give the gain that brings
+  a render to a peak, or to a loudness with its peak kept under a ceiling;
 - sound banks (ADR-0043): a `SoundBank` gives each track a `TrackSound`, the
   real-time-safe interface the renderer and the player strike notes on.
   `builtinBank()` wraps the built-in `Synth`; `RenderOptions::bank` and

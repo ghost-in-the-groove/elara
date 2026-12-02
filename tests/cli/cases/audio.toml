@@ -104,7 +104,7 @@ stdout = 'rendered 6\.333 s \(279300 frames @ 44100 Hz, stereo\), peak 0\.[0-9]+
 [[case]]
 name = 'render_audio_24_bits'
 run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format wav24 --out {out}/melody24.wav'
-stdout = '"format":"wav24","bits":24,"dither":true,"quality":null,"range":null,"files":\[{"path":"[^"]*melody24\.wav","track":null,"name":"","frames":403200,.*"frames":403200,"seconds":8\.4,'
+stdout = '"format":"wav24","bits":24,"dither":true,"quality":null,"master":true,"normalize":null,"target":null,"range":null,"files":\[{"path":"[^"]*melody24\.wav","track":null,"name":"","frames":403200,.*"frames":403200,"seconds":8\.4,'
 makes = 'melody24.wav'
 
 [[case]]
@@ -161,6 +161,38 @@ run = 'render-audio {corpus}/musicxml/melody.musicxml --tail 0 --sample-rate 960
 exit = 1
 stderr = '96000 Hz'
 
+# Normalised (ADR-0252): to a peak, the largest sample at the target; to a
+# loudness, the file as loud as asked, measured as it was rendered and
+# scaled without a second render. Without the master's chain, the tracks
+# summed. --target alone is a usage error.
+[[case]]
+name = 'render_audio_normalized_peak'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format wav32f --normalize peak --target -3 --out {out}/peak.wav'
+stdout = '"master":true,"normalize":"peak","target":-3,"range":null,"files":\[{"path":"[^"]*peak\.wav","track":null,"name":"","frames":403200,"peak":0\.7079,"rms":0\.[0-9]+,"loudness":null,"gain":[0-9.]+}\]'
+makes = 'peak.wav'
+
+[[case]]
+name = 'render_audio_normalized_loudness'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --format flac16 --normalize loudness --target -20 --out {out}/loud.flac'
+stdout = '"normalize":"loudness","target":-20,"range":null,"files":\[{"path":"[^"]*loud\.flac","track":null,"name":"","frames":403200,"peak":0\.[0-9]+,"rms":0\.[0-9]+,"loudness":-20,"gain":[0-9.]+}\]'
+makes = 'loud.flac'
+
+[[case]]
+name = 'render_audio_normalized_text'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --tail 0 --normalize loudness --target -20'
+stdout = 'normalized to loudness -20\.0 LUFS: gain \+[0-9.]+ dB, -20\.0 LUFS\n'
+
+[[case]]
+name = 'render_audio_no_master'
+run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --no-master'
+json_has = '{"master":false,"normalize":null}'
+
+[[case]]
+name = 'render_audio_target_needs_normalize'
+run = 'render-audio {corpus}/musicxml/melody.musicxml --target -3'
+exit = 2
+stderr = '--target needs --normalize'
+
 [[case]]
 name = 'render_audio_no_dither'
 run = '--json render-audio {corpus}/musicxml/melody.musicxml --tail 0 --no-dither'
@@ -171,7 +203,7 @@ json_has = '{"format":"wav16","bits":16,"dither":false}'
 [[case]]
 name = 'render_audio_stems'
 run = '--json render-audio {corpus}/gp/band.gp --tail 0 --stems --out {out}/band.wav'
-stdout = '"files":\[{"path":"[^"]*band-1-Bass\.wav","track":0,"name":"Bass","frames":256000,"peak":0\.[0-9]+,"rms":0\.[0-9]+},{"path":"[^"]*band-2-Piano\.wav","track":1,.*"path":"[^"]*band-3-Drums\.wav","track":2,.*"path":"[^"]*band-4-Clarinet\.wav","track":3,"name":"Clarinet",[^}]*}\],"soundFont":null,'
+stdout = '"files":\[{"path":"[^"]*band-1-Bass\.wav","track":0,"name":"Bass","frames":256000,"peak":0\.[0-9]+,"rms":0\.[0-9]+,"loudness":null,"gain":1},{"path":"[^"]*band-2-Piano\.wav","track":1,.*"path":"[^"]*band-3-Drums\.wav","track":2,.*"path":"[^"]*band-4-Clarinet\.wav","track":3,"name":"Clarinet",[^}]*}\],"soundFont":null,'
 
 [[case]]
 name = 'render_audio_stems_need_out'

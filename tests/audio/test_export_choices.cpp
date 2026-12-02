@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What an export may choose (ADR-0252): with or without the master's chain,
+// normalised to a peak or a loudness without a second render, stems that
+// keep the mix's balance, and files that appear only once they are whole.
+#include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/loudness.hpp>
+#include <ghostnote/audio/offline_renderer.hpp>
+#include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/wav_reader.hpp>
+#include <ghostnote/audio/wav_writer.hpp>
+#include <ghostnote/core/song.hpp>
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <filesystem>
+#include <memory>
+#include <span>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+using ghostnote::audio::AudioSink;
+using ghostnote::audio::exportAudio;
+using ghostnote::audio::ExportFile;
+using ghostnote::audio::exportFiles;
+using ghostnote::audio::ExportProgress;
+using ghostnote::audio::LoudnessMeter;
+using ghostnote::audio::Normalisation;
+using ghostnote::audio::OfflineRenderer;
+using ghostnote::audio::readWav;
+using ghostnote::audio::RenderOptions;
+using ghostnote::audio::Sequence;
+using ghostnote::audio::SinkMaker;
+using ghostnote::audio::WavEncoding;
+using ghostnote::audio::WavFileWriter;
+using ghostnote::core::Beat;
+using ghostnote::core::Duration;
+using ghostnote::core::Dynamic;
+using ghostnote::core::Instrument;
+using ghostnote::core::InstrumentKind;
+using ghostnote::core::Note;
+using ghostnote::core::NoteValue;
+using ghostnote::core::Pitch;
+using ghostnote::core::Song;
+using ghostnote::core::Staff;
+using ghostnote::core::Track;
+
+namespace {
+
+constexpr double kRate = 48000.0;
+
+Track track(const char* name, InstrumentKind kind, int program) {
+    return Track(name, Instrument{.name = name, .kind = kind, .midiProgram = program}, {Staff{}});
+}
+
+Beat beat(NoteValue value, std::vector<int> keys, Dynamic dynamic) {
+    Beat result{.duration = Duration(value)};
+    for (const int key : keys) {
+        Note note{.pitch = Pitch::fromMidi(key)};
+        note.effects.dynamic = dynamic;
+        result.notes.push_back(note);
+    }
+    return result;
+}
+
+// Guitar, bass and drums over `measures` measures of 4/4 at quarter = 120,
+// played at `dynamic`: softly, the mix stays below the limiter's knee.
+Song band(std::size_t measures, Dynamic dynamic) {
+    Song s;
+    s.addTrack(track("Guitar", InstrumentKind::Fretted, 25));
+    s.addTrack(track("Bass", InstrumentKind::Fretted, 33));
+    s.addTrack(track("Drums", InstrumentKind::Percussion, 0));
+    s.appendMeasures(measures);
+    for (std::size_t m = 0; m < measures; ++m) {
+        auto& guitar = s.track(0).staff(0).measure(m).voices.at(0).beats;
+        guitar = {beat(NoteValue::Quarter, {40, 47, 52, 55, 59, 64}, dynamic),
+                  beat(NoteValue::Quarter, {45, 52, 57, 61, 64}, dynamic),
+                  beat(NoteValue::Half, {43, 47, 50, 55, 59, 67}, dynamic)};
+        s.track(1).staff(0).measure(m).voices.at(0).beats = {beat(NoteValue::Half, {28}, dynamic),
+                                                             beat(NoteValue::Half, {33}, dynamic)};
+        s.track(2).staff(0).measure(m).voices.at(0).beats = {
+            beat(NoteValue::Quarter, {36, 42, 49}, dynamic),
+            beat(NoteValue::Quarter, {42}, dynamic), beat(NoteValue::Quarter, {38, 42}, dynamic),
+            beat(NoteValue::Quarter, {42}, dynamic)};
+    }
+    return s;
+}
+
+// A folder of this test's own, emptied first.
+std::filesystem::path folder(const char* name) {
+    auto path = std::filesystem::temp_directory_path() / "ghostnote-export-choices" / name;
+    std::filesystem::remove_all(path);
+    std::filesystem::create_directories(path);
+    return path;
+}
+
+std::vector<std::string> namesIn(const std::filesystem::path& path) {
+    std::vector<std::string> names;
+    for (const auto& entry : std::filesystem::directory_iterator(path)) {
+        names.push_back(entry.path().filename().string());
+    }
+    std::ranges::sort(names);
+    return names;
+}
+
+// Float WAV files, so that what is read back is what was written.
+const SinkMaker floats =
+    [](const std::filesystem::path& path,
+       std::uint64_t frames) -> std::expected<std::unique_ptr<AudioSink>, std::string> {
+    auto writer = WavFileWriter::create(
+        path, {.sampleRate = 48000, .channels = 2, .encoding = WavEncoding::Float32}, frames);
+    if (!writer) {
+        return std::unexpected(writer.error());
+    }
+    return std::make_unique<WavFileWriter>(std::move(*writer));
+};
+
+std::vector<float> samplesOf(const std::filesystem::path& path) {
+    auto audio = readWav(path);
+    REQUIRE(audio.has_value());
+    return std::move(audio->samples);
+}
+
+float peakOf(std::span<const float> samples) {
+    float peak = 0.0f;
+    for (const float sample : samples) {
+        peak = std::max(peak, std::abs(sample));
+    }
+    return peak;
+}
+
+std::vector<float> renderedInMemory(const Song& s, const RenderOptions& options) {
+    const Sequence sequence(s);
+    OfflineRenderer renderer(s, sequence, options);
+    return renderer.renderRest();
+}
+
+} // namespace
+
+TEST_CASE("export choices: without the master's chain the mix is its tracks summed",
+          "[audio][export]") {
+    // The limiter is linear up to 0.75 and bends above: a loud mix differs
+    // there and only there.
+    const Song s = band(2, Dynamic::FFF);
+    const std::vector<float> limited = renderedInMemory(s, {.sampleRate = kRate});
+    const std::vector<float> summed = renderedInMemory(s, {.sampleRate = kRate, .master = false});
+    REQUIRE(limited.size() == summed.size());
+    REQUIRE(peakOf(summed) > 0.8f);
+    CHECK(peakOf(limited) < 1.0f);
+    std::size_t bent = 0;
+    for (std::size_t i = 0; i < summed.size(); ++i) {
+        if (std::abs(summed[i]) <= 0.75f) {
+            REQUIRE(limited[i] == summed[i]);
+        } else {
+            REQUIRE(std::abs(limited[i]) <= std::abs(summed[i]));
+            bent += std::abs(limited[i]) < std::abs(summed[i]) ? 1 : 0;
+        }
+    }
+    CHECK(bent > 0);
+}
+
+TEST_CASE("export choices: each file appears under its name once every file is whole",
+          "[audio][export]") {
+    const Song s = band(2, Dynamic::P);
+    const Sequence sequence(s);
+    const auto where = folder("names");
+    const bool stems = GENERATE(false, true);
+    auto files = exportFiles(s, sequence, where / "song.wav", stems);
+    CHECK(files.size() == (stems ? 3 : 1));
+    // Before the last file is whole, none is there under its name: the sink
+    // of each looks for the others as it opens.
+    std::size_t opened = 0;
+    const SinkMaker looking = [&](const std::filesystem::path& path, std::uint64_t frames) {
+        ++opened;
+        CHECK(path.extension() == ".part");
+        for (const ExportFile& file : files) {
+            CHECK_FALSE(std::filesystem::exists(file.path));
+        }
+        return floats(path, frames);
+    };
+    ExportProgress progress;
+    const auto written =
+        exportAudio(s, sequence, {.sampleRate = kRate}, {}, files, looking, progress);
+    REQUIRE(written.has_value());
+    CHECK(*written);
+    CHECK(opened == files.size());
+    CHECK(progress.done.load() == progress.total.load());
+    CHECK(progress.fraction() == 1.0);
+    const std::vector<std::string> mix{"song.wav"};
+    const std::vector<std::string> each{"song-1-Guitar.wav", "song-2-Bass.wav", "song-3-Drums.wav"};
+    CHECK(namesIn(where) == (stems ? each : mix));
+    // The mix is what the renderer renders.
+    if (!stems) {
+        CHECK(samplesOf(where / "song.wav") == renderedInMemory(s, {.sampleRate = kRate}));
+    }
+    std::filesystem::remove_all(where);
+}
+
+TEST_CASE("export choices: normalised to a peak, the largest sample is the target",
+          "[audio][export]") {
+    const Song s = band(2, Dynamic::P);
+    const Sequence sequence(s);
+    const auto where = folder("peak");
+    auto files = exportFiles(s, sequence, where / "song.wav", false);
+    ExportProgress progress;
+    const auto written =
+        exportAudio(s, sequence, {.sampleRate = kRate},
+                    {.kind = Normalisation::Kind::Peak, .target = -3.0}, files, floats, progress);
+    REQUIRE(written.has_value());
+    REQUIRE(*written);
+    // The render scaled, sample by sample, with no second render: the scratch
+    // file is gone.
+    const std::vector<float> held = renderedInMemory(s, {.sampleRate = kRate});
+    const std::vector<float> samples = samplesOf(where / "song.wav");
+    REQUIRE(samples.size() == held.size());
+    const double gain = files[0].rendered.gain;
+    CHECK(gain == Catch::Approx(std::pow(10.0, -3.0 / 20.0) / static_cast<double>(peakOf(held))));
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        REQUIRE(samples[i] == static_cast<float>(held[i] * static_cast<float>(gain)));
+    }
+    CHECK(peakOf(samples) == Catch::Approx(std::pow(10.0, -3.0 / 20.0)).epsilon(1e-6));
+    CHECK(files[0].rendered.peak == Catch::Approx(std::pow(10.0, -3.0 / 20.0)).epsilon(1e-6));
+    CHECK(progress.done.load() == progress.total.load());
+    CHECK(namesIn(where) == std::vector<std::string>{"song.wav"});
+    std::filesystem::remove_all(where);
+}
+
+TEST_CASE("export choices: normalised to a loudness, the file measures it", "[audio][export]") {
+    const Song s = band(4, Dynamic::MF);
+    const Sequence sequence(s);
+    const auto where = folder("loudness");
+    SECTION("the loudness asked for") {
+        auto files = exportFiles(s, sequence, where / "song.wav", false);
+        ExportProgress progress;
+        const auto written =
+            exportAudio(s, sequence, {.sampleRate = kRate},
+                        {.kind = Normalisation::Kind::Loudness, .target = -30.0, .ceiling = -1.0},
+                        files, floats, progress);
+        REQUIRE(written.has_value());
+        REQUIRE(*written);
+        LoudnessMeter meter(kRate);
+        meter.add(samplesOf(where / "song.wav"));
+        CHECK(meter.integrated() == Catch::Approx(-30.0).margin(0.01));
+        REQUIRE(files[0].rendered.loudness.has_value());
+        CHECK(*files[0].rendered.loudness == Catch::Approx(-30.0).margin(0.01));
+    }
+    SECTION("louder than the ceiling lets it: as loud as the peak at -1 dBFS") {
+        auto files = exportFiles(s, sequence, where / "song.wav", false);
+        ExportProgress progress;
+        const auto written =
+            exportAudio(s, sequence, {.sampleRate = kRate},
+                        {.kind = Normalisation::Kind::Loudness, .target = 0.0, .ceiling = -1.0},
+                        files, floats, progress);
+        REQUIRE(written.has_value());
+        REQUIRE(*written);
+        const std::vector<float> samples = samplesOf(where / "song.wav");
+        CHECK(peakOf(samples) == Catch::Approx(std::pow(10.0, -1.0 / 20.0)).epsilon(1e-6));
+        REQUIRE(files[0].rendered.loudness.has_value());
+        CHECK(*files[0].rendered.loudness < -1.0);
+    }
+    std::filesystem::remove_all(where);
+}
+
+TEST_CASE("export choices: stems normalised take the mix's gain and still sum to it",
+          "[audio][export][stems]") {
+    // Without the master's chain the stems add up to the mix; scaled by one
+    // gain they still do, and the mix they add up to is the mix normalised.
+    const Song s = band(2, Dynamic::P);
+    const Sequence sequence(s);
+    const auto where = folder("stems");
+    const RenderOptions options{.sampleRate = kRate, .master = false};
+    const Normalisation peak{.kind = Normalisation::Kind::Peak, .target = -1.0};
+    auto stems = exportFiles(s, sequence, where / "song.wav", true);
+    auto mix = exportFiles(s, sequence, where / "mix.wav", false);
+    ExportProgress progress;
+    REQUIRE(exportAudio(s, sequence, options, peak, stems, floats, progress).value_or(false));
+    // The mix measured as well: four renders and three files written.
+    CHECK(progress.total.load() == 7 * stems[0].rendered.frames);
+    CHECK(progress.done.load() == progress.total.load());
+    ExportProgress mixProgress;
+    REQUIRE(exportAudio(s, sequence, options, peak, mix, floats, mixProgress).value_or(false));
+    const std::vector<float> normalisedMix = samplesOf(where / "mix.wav");
+    std::vector<float> sum(normalisedMix.size(), 0.0f);
+    for (const ExportFile& stem : stems) {
+        CHECK(stem.rendered.gain == Catch::Approx(mix[0].rendered.gain));
+        const std::vector<float> samples = samplesOf(stem.path);
+        REQUIRE(samples.size() == sum.size());
+        for (std::size_t i = 0; i < sum.size(); ++i) {
+            sum[i] += samples[i];
+        }
+    }
+    for (std::size_t i = 0; i < sum.size(); ++i) {
+        REQUIRE(sum[i] == Catch::Approx(normalisedMix[i]).margin(1e-5));
+    }
+    std::filesystem::remove_all(where);
+}
+
+TEST_CASE("export choices: a stop or a failure leaves no file, nor any scratch",
+          "[audio][export]") {
+    // 80 s, so that the stop comes long before the end.
+    const Song s = band(40, Dynamic::P);
+    const Sequence sequence(s);
+    const auto where = folder("stopped");
+    const bool normalised = GENERATE(false, true);
+    const Normalisation normalisation =
+        normalised ? Normalisation{.kind = Normalisation::Kind::Loudness, .target = -20.0}
+                   : Normalisation{};
+    SECTION("stopped after its first block") {
+        auto files = exportFiles(s, sequence, where / "song.wav", true);
+        ExportProgress progress;
+        // The stop is heard after the block being rendered.
+        std::thread stopper([&progress] {
+            while (progress.done.load() == 0) {
+                std::this_thread::yield();
+            }
+            progress.stop.store(true);
+        });
+        const auto written =
+            exportAudio(s, sequence, {.sampleRate = kRate}, normalisation, files, floats, progress);
+        stopper.join();
+        REQUIRE(written.has_value());
+        CHECK_FALSE(*written);
+        CHECK(progress.done.load() < progress.total.load());
+        CHECK(namesIn(where).empty());
+    }
+    SECTION("a file that cannot be opened") {
+        auto files = exportFiles(s, sequence, where / "song.wav", true);
+        ExportProgress progress;
+        std::size_t opened = 0;
+        const SinkMaker failing =
+            [&](const std::filesystem::path& path,
+                std::uint64_t frames) -> std::expected<std::unique_ptr<AudioSink>, std::string> {
+            if (++opened == 2) {
+                return std::unexpected(std::string("no room"));
+            }
+            return floats(path, frames);
+        };
+        const auto written = exportAudio(s, sequence, {.sampleRate = kRate}, normalisation, files,
+                                         failing, progress);
+        REQUIRE_FALSE(written.has_value());
+        CHECK(written.error() == "no room");
+        CHECK(namesIn(where).empty());
+    }
+    std::filesystem::remove_all(where);
+}
