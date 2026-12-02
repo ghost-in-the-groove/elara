@@ -1094,6 +1094,237 @@ TEST_CASE("MIDI import splits a format 0 file by channel and names tracks by pro
                                 Duration(NoteValue::Half)});
 }
 
+// ---- A channel a string (ADR-0257) -------------------------------------------
+
+// Each note of a voice as (MIDI key, string, fret), beat by beat and highest
+// first; a note without a place on the strings is (key, 0, -1).
+std::vector<std::tuple<int, int, int>> placesOf(const ghostnote::core::Voice& voice) {
+    std::vector<std::tuple<int, int, int>> places;
+    for (const Beat& beat : voice.beats) {
+        for (const Note& note : beat.notes) {
+            places.emplace_back(note.pitch.midiNumber(), note.position ? note.position->string : 0,
+                                note.position ? note.position->fret : -1);
+        }
+    }
+    return places;
+}
+
+// A note on `channel` from `start` for `length` ticks.
+void strike(std::vector<Event>& events, int channel, std::int64_t start, std::int64_t length,
+            int key) {
+    events.push_back(on(start, channel, key));
+    events.push_back(off(start + length, channel, key));
+}
+
+// Events in the order of their ticks, note-offs first at one tick, as a file
+// holds them.
+std::vector<Event> inOrder(std::vector<Event> events) {
+    std::ranges::stable_sort(events, [](const Event& a, const Event& b) {
+        const auto offFirst = [](const Event& e) {
+            return (static_cast<std::uint8_t>(e.data[0]) & 0xF0) == 0x80 ? 0 : 1;
+        };
+        return std::pair(a.tick, offFirst(a)) < std::pair(b.tick, offFirst(b));
+    });
+    return events;
+}
+
+// A MIDI guitar in mono mode, as it sends and Guitar Pro's MIDI capture takes
+// it: string 1 on the first channel to string 6 on the sixth, and no program.
+// An E minor chord, then E4 on the B string, E4 on the E string, and a run
+// down the low strings, where A2 is played on both the A and the E string.
+std::vector<Event> midiGuitar() {
+    std::vector<Event> events{metaText(0, 0x03, "MIDI Guitar")};
+    const std::array<int, 6> chord{64, 59, 55, 52, 47, 40}; // strings 1 to 6
+    for (int s = 0; s < 6; ++s) {
+        strike(events, s, 0, 960, chord[static_cast<std::size_t>(s)]);
+    }
+    strike(events, 1, 960, 480, 64);  // string 2, fret 5
+    strike(events, 0, 1440, 480, 64); // string 1, open
+    strike(events, 5, 1920, 480, 43); // string 6, fret 3
+    strike(events, 4, 2400, 480, 45); // string 5, open
+    strike(events, 5, 2880, 480, 45); // string 6, fret 5
+    strike(events, 5, 3360, 480, 40); // string 6, open
+    return inOrder(std::move(events));
+}
+
+TEST_CASE("MIDI import reads a guitar sent a channel a string as one track", "[io][midi]") {
+    const auto imported = importMidi(bytesOf(smf(1, 480, {{}, midiGuitar()})));
+    REQUIRE(imported.has_value());
+    CHECK(imported->warnings.empty());
+    const Song& song = imported->song;
+    REQUIRE(song.trackCount() == 1);
+    const Track& guitar = song.track(0);
+    CHECK(guitar.name() == "MIDI Guitar");
+    CHECK(guitar.instrument().kind == InstrumentKind::Fretted);
+    REQUIRE(guitar.staff(0).tuning() == ghostnote::core::Tuning::standardGuitar());
+    // Each note on its channel's string, whatever string would be nearer.
+    using Places = std::vector<std::tuple<int, int, int>>;
+    CHECK(placesOf(guitar.staff(0).measure(0).voices[0]) == Places{{64, 1, 0},
+                                                                   {59, 2, 0},
+                                                                   {55, 3, 0},
+                                                                   {52, 4, 2},
+                                                                   {47, 5, 2},
+                                                                   {40, 6, 0},
+                                                                   {64, 2, 5},
+                                                                   {64, 1, 0}});
+    CHECK(placesOf(guitar.staff(0).measure(1).voices[0]) ==
+          Places{{43, 6, 3}, {45, 5, 0}, {45, 6, 5}, {40, 6, 0}});
+}
+
+TEST_CASE("MIDI import finds a guitar's strings on any channels, around the drums'", "[io][midi]") {
+    // A format 0 file: a piano's chords on channel 1, then the guitar on
+    // channels 8, 9, 11, 12, 13 and 14, around the drums on channel 10.
+    std::vector<Event> events{program(0, 0, 0)};
+    strike(events, 0, 0, 1920, 60);
+    strike(events, 0, 0, 1920, 64);
+    const std::array<int, 6> channels{7, 8, 10, 11, 12, 13};
+    for (const Event& event : midiGuitar()) {
+        Event moved = event;
+        const auto status = static_cast<std::uint8_t>(moved.data[0]);
+        if (status < 0xF0) {
+            moved.data[0] = static_cast<char>((status & 0xF0) |
+                                              channels[static_cast<std::size_t>(status & 0x0F)]);
+        }
+        events.push_back(moved);
+    }
+    strike(events, 9, 0, 120, 36);
+    const auto imported = importMidi(bytesOf(smf(0, 480, {inOrder(std::move(events))})));
+    REQUIRE(imported.has_value());
+    const Song& song = imported->song;
+    REQUIRE(song.trackCount() == 3);
+    CHECK(song.track(0).instrument().kind == InstrumentKind::Keyboard);
+    CHECK(song.track(2).instrument().kind == InstrumentKind::Percussion);
+    const Track& guitar = song.track(1);
+    REQUIRE(guitar.staff(0).tuning() == ghostnote::core::Tuning::standardGuitar());
+    CHECK(placesOf(guitar.staff(0).measure(1).voices[0]) ==
+          std::vector<std::tuple<int, int, int>>{{43, 6, 3}, {45, 5, 0}, {45, 6, 5}, {40, 6, 0}});
+}
+
+TEST_CASE("MIDI import takes the tuning that fits the strings' notes", "[io][midi]") {
+    SECTION("a bass, by its program") {
+        // Strings 1 to 4 of a bass on channels 3 to 6, program 34 on each.
+        std::vector<Event> events;
+        for (int s = 0; s < 4; ++s) {
+            events.push_back(program(0, 2 + s, 33));
+        }
+        strike(events, 2, 0, 480, 43);    // G string, open
+        strike(events, 3, 480, 480, 40);  // D string, fret 2
+        strike(events, 4, 960, 480, 36);  // A string, fret 3
+        strike(events, 5, 1440, 480, 28); // E string, open
+        const auto imported = importMidi(bytesOf(smf(1, 480, {{}, inOrder(std::move(events))})));
+        REQUIRE(imported.has_value());
+        REQUIRE(imported->song.trackCount() == 1);
+        const Track& bass = imported->song.track(0);
+        CHECK(bass.instrument().midiProgram == 33);
+        REQUIRE(bass.staff(0).tuning() == ghostnote::core::Tuning::standardBass());
+        CHECK(
+            placesOf(bass.staff(0).measure(0).voices[0]) ==
+            std::vector<std::tuple<int, int, int>>{{43, 1, 0}, {40, 2, 2}, {36, 3, 3}, {28, 4, 0}});
+    }
+    SECTION("a dropped low string") {
+        std::vector<Event> events = midiGuitar();
+        strike(events, 5, 3840, 480, 38); // D2 on string 6
+        const auto imported = importMidi(bytesOf(smf(1, 480, {{}, inOrder(std::move(events))})));
+        REQUIRE(imported.has_value());
+        REQUIRE(imported->song.trackCount() == 1);
+        CHECK(imported->song.track(0).staff(0).tuning() ==
+              ghostnote::core::Tuning::preset("guitar-drop-d"));
+    }
+    SECTION("the low strings only") {
+        // A riff on strings 4 to 6, sent on channels 4 to 6: no tuning fits
+        // them as strings 1 to 3, the standard one as strings 4 to 6.
+        std::vector<Event> events{program(0, 3, 29), program(0, 4, 29), program(0, 5, 29)};
+        strike(events, 5, 0, 480, 40);   // E2, open
+        strike(events, 4, 480, 480, 47); // B2, fret 2
+        strike(events, 3, 960, 480, 52); // E3, fret 2
+        strike(events, 4, 1440, 480, 45);
+        const auto imported = importMidi(bytesOf(smf(1, 480, {{}, inOrder(std::move(events))})));
+        REQUIRE(imported.has_value());
+        REQUIRE(imported->song.trackCount() == 1);
+        const Track& guitar = imported->song.track(0);
+        CHECK(guitar.instrument().midiProgram == 29);
+        CHECK(guitar.staff(0).tuning() == ghostnote::core::Tuning::standardGuitar());
+        CHECK(
+            placesOf(guitar.staff(0).measure(0).voices[0]) ==
+            std::vector<std::tuple<int, int, int>>{{40, 6, 0}, {47, 5, 2}, {52, 4, 2}, {45, 5, 0}});
+    }
+}
+
+TEST_CASE("MIDI import reads the tuning and capo a text event names", "[io][midi]") {
+    // Open G with a capo at the second fret: D2 sounds E2 open on string 6.
+    std::vector<Event> events{metaText(0, 0x01, "tuning: D2 G2 D3 G3 B3 D4, capo 2")};
+    for (int s = 0; s < 6; ++s) {
+        events.push_back(program(0, s, 25));
+    }
+    strike(events, 5, 0, 480, 40);   // string 6, fret 0 above the capo
+    strike(events, 0, 0, 480, 69);   // string 1, fret 5
+    strike(events, 2, 480, 480, 57); // string 3, fret 0
+    const auto imported = importMidi(bytesOf(smf(1, 480, {{}, inOrder(std::move(events))})));
+    REQUIRE(imported.has_value());
+    REQUIRE(imported->song.trackCount() == 1);
+    const ghostnote::core::Staff& staff = imported->song.track(0).staff(0);
+    CHECK(staff.tuning() == ghostnote::core::Tuning::preset("guitar-open-g"));
+    CHECK(staff.capo() == 2);
+    CHECK(placesOf(staff.measure(0).voices[0]) ==
+          std::vector<std::tuple<int, int, int>>{{69, 1, 5}, {40, 6, 0}, {57, 3, 0}});
+}
+
+TEST_CASE("MIDI import cuts a string's note where its next one starts", "[io][midi]") {
+    // A pitch tracker may send a string's next note a little before the
+    // last one's note-off: a string sounds one note at a time.
+    std::vector<Event> events = midiGuitar();
+    strike(events, 0, 3840, 500, 67); // string 1, fret 3, 20 ticks too long
+    strike(events, 0, 4320, 480, 69);
+    const auto imported = importMidi(bytesOf(smf(1, 480, {{}, inOrder(std::move(events))})));
+    REQUIRE(imported.has_value());
+    REQUIRE(imported->song.trackCount() == 1);
+    const auto& voices = imported->song.track(0).staff(0).measure(2).voices;
+    CHECK(placesOf(voices[0]) == std::vector<std::tuple<int, int, int>>{{67, 1, 3}, {69, 1, 5}});
+    CHECK(voices[1].beats.empty());
+}
+
+TEST_CASE("MIDI import keeps channels that are no strings as tracks of their own", "[io][midi]") {
+    SECTION("a channel that plays chords") {
+        std::vector<Event> events = midiGuitar();
+        strike(events, 2, 3840, 480, 55);
+        strike(events, 2, 3840, 480, 59);
+        const auto imported = importMidi(bytesOf(smf(1, 480, {{}, inOrder(std::move(events))})));
+        REQUIRE(imported.has_value());
+        CHECK(imported->song.trackCount() == 6);
+    }
+    SECTION("notes below a string's open note") {
+        std::vector<Event> events = midiGuitar();
+        strike(events, 0, 3840, 480, 50); // D3 on string 1
+        const auto imported = importMidi(bytesOf(smf(1, 480, {{}, inOrder(std::move(events))})));
+        REQUIRE(imported.has_value());
+        CHECK(imported->song.trackCount() == 6);
+    }
+    SECTION("four voices without a program") {
+        // Too few channels to be strings without a guitar's program: a choir
+        // in a format 0 file may look like the four low strings.
+        std::vector<Event> events;
+        const std::array<int, 4> voices{60, 55, 48, 43};
+        for (int v = 0; v < 4; ++v) {
+            strike(events, v, 0, 1920, voices[static_cast<std::size_t>(v)]);
+        }
+        const auto imported = importMidi(bytesOf(smf(0, 480, {inOrder(std::move(events))})));
+        REQUIRE(imported.has_value());
+        CHECK(imported->song.trackCount() == 4);
+    }
+    SECTION("channels of different instruments") {
+        // Two channels of a guitar, two of a flute, two of another guitar:
+        // no three channels of one program.
+        std::vector<Event> events = midiGuitar();
+        const std::array<int, 6> programs{25, 25, 73, 73, 27, 27};
+        for (int s = 0; s < 6; ++s) {
+            events.insert(events.begin(), program(0, s, programs[static_cast<std::size_t>(s)]));
+        }
+        const auto imported = importMidi(bytesOf(smf(1, 480, {{}, events})));
+        REQUIRE(imported.has_value());
+        CHECK(imported->song.trackCount() == 6);
+    }
+}
+
 // Channel volume (controller 7) and pan (controller 10) before the first note
 // set the track's mix; the last value before the notes wins, as after a reset.
 // Later ones are the track's mix changes, where they happen (ADR-0191).

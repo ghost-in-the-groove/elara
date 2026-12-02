@@ -121,8 +121,9 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Played velocities as a dynamic per measure, accents and ghost notes (ADR-0045)
 - [ ] MIDI guitars, one channel per string, as they send it and Guitar Pro's
       MIDI capture takes it (`docs/piano-roll-study.md`)
-  - [ ] Import: a guitar spread over one channel a string read as one track,
+  - [x] Import: a guitar spread over one channel a string read as one track,
         each note on its channel's string, instead of a track per channel
+        (ADR-0257)
   - [ ] Export as MIDI with one channel per string, in the app and
         `ghostnote-cli export`: the strings and frets kept, and bends, slides and
         vibrato written as each string's pitch bend instead of dropped; as many
