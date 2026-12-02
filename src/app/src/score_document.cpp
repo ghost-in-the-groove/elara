@@ -17,6 +17,7 @@
 #include <ghostnote/io/musicxml.hpp>
 #include <ghostnote/io/native_format.hpp>
 #include <ghostnote/io/open.hpp>
+#include <ghostnote/io/text_tab.hpp>
 #include <ghostnote/notation/caret.hpp>
 #include <ghostnote/notation/cursor.hpp>
 #include <ghostnote/notation/font_outlines.hpp>
@@ -51,6 +52,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -83,6 +85,16 @@ struct ScoreLayout {
     bool kept = false;    ///< the pages are those this view laid out before (ADR-0175)
     bool opened = false;  ///< a song just read from `source`, to edit from now on
     QStringList warnings; ///< what reading `source` approximated or dropped
+    /// The text tablature the song was read from, kept to read it again.
+    std::shared_ptr<const std::string> text;
+};
+
+/// A song read again from text tablature (ADR-0256), or why it could not be.
+struct TextReading {
+    std::shared_ptr<core::Song> song{};
+    io::TextTabOptions options{};
+    QStringList warnings{};
+    QString error{};
 };
 
 // An edited song's sequence, or why it could not be built.
@@ -318,15 +330,14 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
     return result;
 }
 
-// Opens `file` and lays out its first track: as notation and tablature when it
-// is fretted. Runs on a worker thread and never throws.
-ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, bool continuous,
-                          LayoutMemories& memories) {
+// Lays out the first track of a song just read from `source` (empty for text
+// pasted): as notation and tablature when it is fretted. Runs on a worker
+// thread and never throws.
+ScoreLayout layOutRead(std::expected<io::ImportResult, io::FormatError> opened, const QUrl& source,
+                       audio::SequenceOptions practice, bool continuous, LayoutMemories& memories) {
     ScoreLayout result;
-    result.source = file;
+    result.source = source;
     try {
-        const QString local = file.isLocalFile() ? file.toLocalFile() : file.toString();
-        auto opened = io::openFile(std::filesystem::path(local.toStdU16String()));
         if (!opened) {
             result.error = qstring(opened.error().message);
             return result;
@@ -342,7 +353,7 @@ ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, boo
         auto sequence = std::make_shared<const audio::Sequence>(*song, practice);
         memories.clear(); // the views of the song shown before
         result = layOut(std::move(song), 0, view, continuous, memories);
-        result.source = file;
+        result.source = source;
         result.opened = true;
         result.sequence = std::move(sequence);
         for (const std::string& warning : opened->warnings) {
@@ -352,6 +363,34 @@ ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, boo
         result.error = qstring(error.what());
     }
     return result;
+}
+
+// Opens `file` and lays out its first track (layOutRead()).
+ScoreLayout openAndLayOut(const QUrl& file, audio::SequenceOptions practice, bool continuous,
+                          LayoutMemories& memories) {
+    try {
+        const QString local = file.isLocalFile() ? file.toLocalFile() : file.toString();
+        // Text tablature is read from its text, kept to read it again with
+        // other reading options (ADR-0256).
+        if (QFileInfo(local).suffix().compare(QStringLiteral("txt"), Qt::CaseInsensitive) == 0) {
+            if (QFile in(local); in.open(QIODevice::ReadOnly)) {
+                const QByteArray bytes = in.readAll();
+                auto text = std::make_shared<const std::string>(
+                    bytes.constData(), static_cast<std::size_t>(bytes.size()));
+                ScoreLayout result =
+                    layOutRead(io::importTextTab(*text), file, practice, continuous, memories);
+                result.text = std::move(text);
+                return result;
+            }
+        }
+        return layOutRead(io::openFile(std::filesystem::path(local.toStdU16String())), file,
+                          practice, continuous, memories);
+    } catch (const std::exception& error) {
+        ScoreLayout result;
+        result.source = file;
+        result.error = qstring(error.what());
+        return result;
+    }
 }
 
 constexpr char kContext[] = "ghostnote::app::ScoreDocument";
@@ -389,6 +428,8 @@ constexpr std::array kPresetNames{
 };
 
 constexpr std::array kEditNames{
+    Translation{"Reading options",
+                QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Reading options")},
     Translation{"Insert measures",
                 QT_TRANSLATE_NOOP("ghostnote::app::ScoreDocument", "Insert measures")},
     Translation{"Remove measures",
@@ -564,7 +605,8 @@ QString trackDetail(const core::Track& track) {
 ScoreDocument::ScoreDocument(QObject* parent)
     : QObject(parent), layoutMemories_(std::make_shared<LayoutMemories>()),
       layouts_(std::make_unique<JobLane<ScoreLayout>>(this, [this] { updateBusy(); })),
-      sequences_(std::make_unique<JobLane<SequenceResult>>(this, [this] { updateBusy(); })) {
+      sequences_(std::make_unique<JobLane<SequenceResult>>(this, [this] { updateBusy(); })),
+      rereads_(std::make_unique<JobLane<TextReading>>(this, [this] { updateBusy(); })) {
     // Connected first, so that the list is up to date for whoever else hears it.
     connect(this, &ScoreDocument::songChanged, this, [this] { trackList_.setTracks(tracks()); });
     // The measures played and their times change far less often than the
@@ -796,11 +838,37 @@ QStringList ScoreDocument::nameFilters() {
             tr("MusicXML (*.musicxml *.xml *.mxl)"),
             tr("MIDI (*.mid *.midi *.smf *.kar)"),
             tr("Ghostnote (*.ghost)"),
+            tr("Text tablature (*.txt)"),
             tr("All files (*)")};
 }
 
 void ScoreDocument::open(const QUrl& file) {
     load(file, std::nullopt);
+}
+
+void ScoreDocument::openText(const QString& text) {
+    status_ = Status::Loading;
+    errorMessage_.clear();
+    emit statusChanged();
+    layouts_->request(
+        [text = std::make_shared<const std::string>(text.toStdString()), practice = practice_,
+         continuous = continuous_, memories = layoutMemories_] {
+            ScoreLayout result =
+                layOutRead(io::importTextTab(*text), QUrl(), practice, continuous, *memories);
+            result.text = text;
+            return result;
+        },
+        [this](const ScoreLayout& result) {
+            if (!result.error.isEmpty()) {
+                fail(result.error);
+                return;
+            }
+            apply(result, false);
+            // No file holds the song: it is unsaved until it is saved as one.
+            document_->markUnsaved();
+            emit historyChanged();
+            writeRecovery();
+        });
 }
 
 void ScoreDocument::load(const QUrl& file, std::optional<RecoveryStore::Copy> recovered) {
@@ -1180,6 +1248,7 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     // long as the song is open.
     if (layout.opened) {
         setImportWarnings(layout.warnings);
+        startReading(layout.text);
     }
 }
 
@@ -1494,6 +1563,132 @@ std::optional<core::Tuning> readTuning(const QString& text) {
 }
 
 } // namespace
+
+// ---- Reading options (ADR-0256) -----------------------------------------------
+
+void ScoreDocument::startReading(std::shared_ptr<const std::string> text) {
+    rereads_->drop(); // a reading of the song before
+    readText_ = std::move(text);
+    readOptions_ = {};
+    readStrings_.clear();
+    readings_.clear();
+    if (readText_ && song_) {
+        for (std::size_t t = 0; t < song_->trackCount(); ++t) {
+            const auto& tuning = song_->track(t).staff(0).tuning();
+            if (tuning &&
+                std::ranges::find(readStrings_, tuning->stringCount()) == readStrings_.end()) {
+                readStrings_.push_back(tuning->stringCount());
+            }
+        }
+        readings_.emplace(document_->revision(), Reading{readOptions_, importWarnings_});
+    }
+    emit readingChanged();
+}
+
+QVariantMap ScoreDocument::readingOptions() const {
+    QVariantList tunings;
+    for (const int strings : readStrings_) {
+        QString tuning;
+        const auto given = std::ranges::find_if(
+            readOptions_.tunings, [strings](const auto& t) { return t.stringCount() == strings; });
+        if (given != readOptions_.tunings.end()) {
+            tuning = presetOf(*given);
+            if (tuning.isEmpty()) {
+                tuning = qstring(given->toString());
+            }
+        }
+        tunings.append(
+            QVariantMap{{QStringLiteral("strings"), strings}, {QStringLiteral("tuning"), tuning}});
+    }
+    return {
+        {QStringLiteral("tunings"), tunings},
+        {QStringLiteral("numerator"), readOptions_.time ? readOptions_.time->numerator() : 0},
+        {QStringLiteral("denominator"), readOptions_.time ? readOptions_.time->denominator() : 0},
+        {QStringLiteral("beatColumns"), readOptions_.beatColumns}};
+}
+
+QVariantList ScoreDocument::beatColumnChoices() {
+    QVariantList choices{0};
+    for (const int columns : io::TextTabOptions::kBeatColumns) {
+        choices.append(columns);
+    }
+    return choices;
+}
+
+void ScoreDocument::readAgain(const QVariantMap& chosen) {
+    if (!readText_ || !document_) {
+        return;
+    }
+    io::TextTabOptions options;
+    for (const QVariant& item : chosen.value(QStringLiteral("tunings")).toList()) {
+        const QString text = item.toMap().value(QStringLiteral("tuning")).toString();
+        if (text.trimmed().isEmpty()) {
+            continue;
+        }
+        const std::optional<core::Tuning> tuning = readTuning(text);
+        if (!tuning) {
+            refuse(tr("Not a tuning: %1").arg(text));
+            return;
+        }
+        options.tunings.push_back(*tuning);
+    }
+    const int numerator = chosen.value(QStringLiteral("numerator")).toInt();
+    const int denominator = chosen.value(QStringLiteral("denominator")).toInt();
+    if (numerator > 0 || denominator > 0) {
+        try {
+            options.time = core::TimeSignature(numerator, denominator);
+        } catch (const std::exception&) {
+            refuse(tr("Not a time signature: %1/%2").arg(numerator).arg(denominator));
+            return;
+        }
+    }
+    options.beatColumns = chosen.value(QStringLiteral("beatColumns")).toInt();
+    if (options == readOptions_) {
+        return;
+    }
+    rereads_->request(
+        [text = readText_, options] {
+            TextReading reading{.options = options};
+            auto read = io::importTextTab(*text, options);
+            if (!read) {
+                reading.error = qstring(read.error().message);
+                return reading;
+            }
+            reading.song = std::make_shared<core::Song>(std::move(read->song));
+            for (const std::string& warning : read->warnings) {
+                reading.warnings.append(qstring(warning));
+            }
+            return reading;
+        },
+        [this](const TextReading& reading) { readAgainDone(reading); });
+}
+
+void ScoreDocument::readAgainDone(const TextReading& reading) {
+    if (!reading.song) {
+        refuse(reading.error);
+        return;
+    }
+    // The state before keeps what it was read with, for undo to give back.
+    readings_.try_emplace(document_->revision(), Reading{readOptions_, importWarnings_});
+    if (!execute(
+            std::make_unique<core::ReplaceSong>(std::move(*reading.song), "Reading options"))) {
+        return;
+    }
+    readOptions_ = reading.options;
+    readings_.insert_or_assign(document_->revision(), Reading{reading.options, reading.warnings});
+    setImportWarnings(reading.warnings);
+    emit readingChanged();
+}
+
+void ScoreDocument::restoreReading() {
+    const auto found = readings_.find(document_->revision());
+    if (!readText_ || found == readings_.end()) {
+        return;
+    }
+    readOptions_ = found->second.options;
+    setImportWarnings(found->second.warnings);
+    emit readingChanged();
+}
 
 QVariantMap ScoreDocument::trackTuning(int track) const {
     if (!song_ || track < 0 || static_cast<std::size_t>(track) >= song_->trackCount()) {
@@ -2538,6 +2733,7 @@ void ScoreDocument::undo() {
         document_->undo();
         session_.songChanged(document_->song());
         edited();
+        restoreReading();
     }
 }
 
@@ -2546,6 +2742,7 @@ void ScoreDocument::redo() {
         document_->redo();
         session_.songChanged(document_->song());
         edited();
+        restoreReading();
     }
 }
 
@@ -3113,7 +3310,7 @@ void ScoreDocument::fail(const QString& message) {
 }
 
 bool ScoreDocument::busy() const {
-    return layouts_->busy() || sequences_->busy();
+    return layouts_->busy() || sequences_->busy() || rereads_->busy();
 }
 
 LaneWork ScoreDocument::layoutWork() const {

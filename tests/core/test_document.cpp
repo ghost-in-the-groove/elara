@@ -33,6 +33,7 @@ using ghostnote::core::NoteValue;
 using ghostnote::core::RemoveMeasures;
 using ghostnote::core::RemoveTrack;
 using ghostnote::core::ReplaceMeasure;
+using ghostnote::core::ReplaceSong;
 using ghostnote::core::SetMeasureHeader;
 using ghostnote::core::SetSongInfo;
 using ghostnote::core::SetStartTempo;
@@ -135,6 +136,26 @@ TEST_CASE("Undo restores removed content exactly", "[core][document]") {
     doc.redo();
     CHECK(doc.song().trackCount() == 1);
     CHECK(doc.song().track(0).staff(0).measure(1) == original.track(1).staff(0).measure(3));
+}
+
+TEST_CASE("Replacing the whole song is one step, the song before held for undo",
+          "[core][document]") {
+    Document doc(smallSong());
+    const Song original = doc.song();
+    Song other;
+    other.addTrack(guitar());
+    other.appendMeasures(2);
+    const Song read = other;
+    doc.execute(std::make_unique<ReplaceSong>(std::move(other), "Reading options"));
+    CHECK(doc.song() == read);
+    CHECK(doc.undoName() == "Reading options");
+    // The history holds the song it replaced, measured as the bytes it takes.
+    CHECK(doc.historyBytes() >= ghostnote::core::approximateBytes(original.track(0)));
+
+    doc.undo();
+    CHECK(doc.song() == original);
+    doc.redo();
+    CHECK(doc.song() == read);
 }
 
 TEST_CASE("Undo gives back the very measures a copy of the song shares", "[core][document]") {

@@ -122,6 +122,7 @@ qt_add_qml_module(ghostnote
     qml/TuningFields.qml
     qml/PracticeControls.qml
     qml/PedalDialog.qml
+    qml/ReadingOptionsDialog.qml
     qml/KeysDialog.qml
     qml/KeyboardGuide.qml
     qml/SongTabs.qml

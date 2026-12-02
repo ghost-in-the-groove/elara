@@ -224,6 +224,9 @@ if(TARGET ghostnote)
     COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
   add_test(NAME app.smoke_open_views
     COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
+  # Text tablature opened, read again with a reading option and back (ADR-0256).
+  add_test(NAME app.smoke_open_text_tab
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/text/riff.txt")
   add_test(NAME app.smoke_open_missing
     COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/missing.gp")
   # The tuner opened at start. Without an audio input (as in CI) it says so
@@ -309,7 +312,7 @@ if(TARGET ghostnote)
   set_tests_properties(app.smoke_updates PROPERTIES
     PASS_REGULAR_EXPRESSION "updates: new-on-main, 1 change.*notice: .*dialog: .*2099-01-01.*Keep the caret where it was after an undo.*smoke-test: ok;updates: unknown-build.*smoke-test: ok")
   set_tests_properties(app.smoke app.smoke_narrow app.smoke_menu app.smoke_open_tracks
-    app.smoke_open_views app.smoke_open_missing app.smoke_songs
+    app.smoke_open_views app.smoke_open_text_tab app.smoke_open_missing app.smoke_songs
     app.smoke_tuner app.smoke_tuner_track app.smoke_song_pane app.smoke_measure app.smoke_lyrics
     app.smoke_mix app.smoke_effects app.hold app.hold_after_playback app.type_notes app.cycles app.start_times
     app.smoke_hold_still app.smoke_follow app.smoke_updates

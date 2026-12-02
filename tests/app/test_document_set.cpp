@@ -8,8 +8,10 @@
 #include "document_set.hpp"
 #include "recovery_store.hpp"
 #include "score_document.hpp"
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QGuiApplication>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -147,6 +149,133 @@ TEST_CASE("songs: a file that does not open closes again and says why") {
     REQUIRE(settle([&] { return alone.current()->status() != ScoreDocument::Status::Loading; }));
     CHECK(alone.count() == 1);
     CHECK(alone.current()->song() == nullptr);
+}
+
+TEST_CASE("songs: tablature pasted opens in a song of its own, saying what was guessed") {
+    DocumentSet songs;
+    QStringList failures;
+    QObject::connect(&songs, &DocumentSet::failed,
+                     [&](const QString& message) { failures.append(message); });
+    QGuiApplication::clipboard()->setText(
+        QStringLiteral("Title: Pasted Riff\n"
+                       "e|--0---2---|\nB|-----------|\nG|-----------|\n"
+                       "D|-----------|\nA|-----------|\nE|-----------|\n"));
+    songs.pasteTablature();
+    ScoreDocument* pasted = songs.current();
+    CHECK(songs.count() == 1); // into the empty song
+    CHECK(pasted->status() == ScoreDocument::Status::Loading);
+    CHECK(titleOf(songs, 0) == QStringLiteral("Pasted tablature"));
+    REQUIRE(settle([&] { return allReady(songs); }));
+    REQUIRE(pasted->song() != nullptr);
+    CHECK(pasted->title() == QStringLiteral("Pasted Riff"));
+    CHECK(pasted->source().isEmpty());
+    CHECK(pasted->importWarnings().contains(
+        QStringLiteral("no time signature written: 4/4 assumed")));
+    // No file holds it: closing asks first, and a recovery copy keeps it.
+    CHECK(pasted->modified());
+    CHECK(songs.unsaved());
+
+    // The next goes beside it; text without a staff closes again and says why.
+    songs.openTablature(QStringLiteral("Just words.\n"));
+    CHECK(songs.count() == 2);
+    REQUIRE(settle([&] { return songs.count() == 1; }));
+    CHECK(songs.current() == pasted);
+    REQUIRE(failures.size() == 1);
+    CHECK(failures.front().startsWith(QStringLiteral("Pasted text: no tablature found")));
+
+    // An empty clipboard says so and opens nothing.
+    QGuiApplication::clipboard()->clear();
+    songs.pasteTablature();
+    CHECK(songs.count() == 1);
+    REQUIRE(failures.size() == 2);
+    CHECK(failures.back() == QStringLiteral("The clipboard holds no text."));
+}
+
+TEST_CASE("songs: reading options read the tablature again, as one undo step") {
+    DocumentSet songs;
+    songs.openTablature(QStringLiteral("e|-0-2-3-5-|\nB|---------|\nG|---------|\n"
+                                       "D|---------|\nA|---------|\nE|---------|\n"));
+    ScoreDocument* score = songs.current();
+    REQUIRE(settle([&] { return allReady(songs); }));
+    REQUIRE(score->readable());
+    const auto firstBeat = [score] {
+        return score->song()->track(0).staff(0).measure(0).voices.front().beats.front();
+    };
+    const auto tuning = [score] {
+        return score->tracks().front().toMap().value("tuning");
+    };
+    CHECK(firstBeat().duration.toString() == "4");
+
+    // As read: every guess left to the reader, one tuning for each size of staff.
+    QVariantMap options = score->readingOptions();
+    CHECK(options.value(QStringLiteral("beatColumns")).toInt() == 0);
+    CHECK(options.value(QStringLiteral("numerator")).toInt() == 0);
+    const QVariantList tunings = options.value(QStringLiteral("tunings")).toList();
+    REQUIRE(tunings.size() == 1);
+    CHECK(tunings.front().toMap().value(QStringLiteral("strings")).toInt() == 6);
+    CHECK(tunings.front().toMap().value(QStringLiteral("tuning")).toString().isEmpty());
+    const QStringList guessed = score->importWarnings();
+    CHECK(guessed.contains(QStringLiteral("Electric Guitar: rhythm guessed from the spacing "
+                                          "(measure 1)")));
+
+    options[QStringLiteral("beatColumns")] = 4;
+    options[QStringLiteral("numerator")] = 3;
+    options[QStringLiteral("denominator")] = 4;
+    options[QStringLiteral("tunings")] =
+        QVariantList{QVariantMap{{QStringLiteral("strings"), 6},
+                                 {QStringLiteral("tuning"), QStringLiteral("guitar-drop-d")}}};
+    score->readAgain(options);
+    REQUIRE(settle([&] { return score->canUndo() && !score->busy(); }));
+    CHECK(score->undoName() == QStringLiteral("Reading options"));
+    CHECK(firstBeat().duration.toString() == "8");
+    CHECK(score->timeNumerator() == 3);
+    CHECK(tuning() == QStringLiteral("D2 A2 D3 G3 B3 E4"));
+    CHECK(score->readingOptions().value(QStringLiteral("beatColumns")).toInt() == 4);
+    CHECK_FALSE(score->importWarnings().join('\n').contains(QStringLiteral("guessed")));
+    CHECK_FALSE(score->importWarnings().join('\n').contains(QStringLiteral("assumed")));
+
+    // Undo gives back the song as first read, with what was guessed then.
+    score->undo();
+    REQUIRE(settle([&] { return !score->busy(); }));
+    CHECK(firstBeat().duration.toString() == "4");
+    CHECK(score->timeNumerator() == 4);
+    CHECK(score->readingOptions().value(QStringLiteral("beatColumns")).toInt() == 0);
+    CHECK(score->importWarnings() == guessed);
+    score->redo();
+    CHECK(firstBeat().duration.toString() == "8");
+    CHECK(score->readingOptions().value(QStringLiteral("numerator")).toInt() == 3);
+
+    // The same options again add no step: one undo goes back to the first reading.
+    score->readAgain(score->readingOptions());
+    REQUIRE(settle([&] { return !score->busy(); }));
+    score->undo();
+    CHECK(firstBeat().duration.toString() == "4");
+    // A song of another kind has nothing to read again.
+    ScoreDocument other;
+    other.newSong(QStringLiteral("electric-guitar"));
+    CHECK_FALSE(other.readable());
+}
+
+TEST_CASE("songs: a .txt file opened keeps its text, to read again") {
+    ScoreDocument score;
+    score.open(QUrl::fromLocalFile(QStringLiteral(GHOSTNOTE_CORPUS_DIR "/text/riff.txt")));
+    REQUIRE(settle([&] { return score.status() != ScoreDocument::Status::Loading; }));
+    REQUIRE(score.song() != nullptr);
+    CHECK(score.readable());
+    QVariantMap options = score.readingOptions();
+    options[QStringLiteral("beatColumns")] = 4;
+    score.readAgain(options);
+    REQUIRE(settle([&] { return score.canUndo() && !score.busy(); }));
+    CHECK_FALSE(score.importWarnings().join('\n').contains(QStringLiteral("rhythm guessed")));
+    CHECK(score.modified());
+    CHECK_FALSE(score.source().isEmpty());
+}
+
+TEST_CASE("songs: the Open dialog gives text tablature a line of its own") {
+    const QStringList filters = ScoreDocument::nameFilters();
+    CHECK(filters.front().contains(QStringLiteral("*.txt")));
+    CHECK(filters.contains(QStringLiteral("Text tablature (*.txt)")));
+    CHECK(filters.back() == QStringLiteral("All files (*)"));
 }
 
 TEST_CASE("songs: closing one shows the next, and the only one leaves an empty song") {
