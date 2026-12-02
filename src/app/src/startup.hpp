@@ -144,6 +144,7 @@ private:
     void queueSoundFont();
     void queueSfz();
     void queueSave();
+    void queueAudioExport();
     void queueCrashAfterRecoveryCopy();
     void queueRecover();
     void queueWindowState();

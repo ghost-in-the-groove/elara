@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
 #include <ghostnote/core/clipboard.hpp>
 #include <ghostnote/core/document.hpp>
 #include <ghostnote/core/duration.hpp>
@@ -17,6 +18,7 @@
 #include <ghostnote/notation/layout_issues.hpp>
 #include <ghostnote/notation/page_layout.hpp>
 
+#include "audio_file_export.hpp"
 #include "job_lane.hpp"
 #include "layout_memories.hpp"
 #include "page_bands.hpp"
@@ -164,6 +166,9 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(bool modified READ modified NOTIFY historyChanged)
     Q_PROPERTY(bool savesInPlace READ savesInPlace NOTIFY sourceChanged)
     Q_PROPERTY(bool saving READ saving NOTIFY savingChanged)
+    Q_PROPERTY(bool audioExporting READ audioExporting NOTIFY audioExportChanged)
+    Q_PROPERTY(double audioExportProgress READ audioExportProgress NOTIFY audioExportChanged)
+    Q_PROPERTY(QString audioExportName READ audioExportName NOTIFY audioExportChanged)
     /// Where the song is copied while it has unsaved changes (ADR-0106); no
     /// copies are written while it is empty.
     Q_PROPERTY(QString recoveryFolder READ recoveryFolder WRITE setRecoveryFolder NOTIFY
@@ -737,6 +742,25 @@ public:
     /// "mid"): the song's file with that extension, or the song's title (or
     /// "Untitled") in the documents folder for a song without a file.
     Q_INVOKABLE [[nodiscard]] QUrl exportFile(const QString& extension) const;
+    /// Renders the song into `file` (".wav" is added when missing), as
+    /// writeSongAudio() does: as written, its tracks as the mixer has them,
+    /// through `bank` (the built-in synthesizer when null). On the export
+    /// queue's worker a second at a time (ADR-0210, ADR-0250), the window
+    /// going on: audioExportProgress() tells how far it got, and
+    /// stopAudioExport() stops it, leaving no file. report() when it is
+    /// written, notice() when stopped, editFailed() when it could not be, then
+    /// exportFinished(). One at a time: another asked for while one is
+    /// rendered fails.
+    void exportAudio(const QUrl& file, std::shared_ptr<const audio::SoundBank> bank = {});
+    /// Stops the audio export being rendered, after the second it is on, or
+    /// before it starts when it waits behind another export.
+    Q_INVOKABLE void stopAudioExport();
+    /// Whether an audio export is being rendered or waits to be.
+    [[nodiscard]] bool audioExporting() const noexcept { return audioExport_ != nullptr; }
+    /// How far the audio export got, from 0 to 1; 0 when none is rendered.
+    [[nodiscard]] double audioExportProgress() const noexcept;
+    /// The name of the file the audio export writes, without its folder.
+    [[nodiscard]] QString audioExportName() const { return audioExportName_; }
 
     // ---- Keyboard entry -----------------------------------------------------
 
@@ -986,6 +1010,8 @@ signals:
     void saveFinished(const QUrl& file, bool saved);
     /// An export on a worker is done: `written` tells whether `file` was.
     void exportFinished(const QUrl& file, bool written);
+    /// An audio export started or finished, or got further.
+    void audioExportChanged();
 
 private:
     /// Opens `file`, recovered from `recovered` when it is a recovery copy.
@@ -1162,10 +1188,16 @@ private:
     QString recoveredFrom_;           ///< a recovered copy, to discard once this run's is written
     std::uint64_t documentsMade_ = 0; ///< documents opened or made so far: a save knows its own
     int saving_ = 0;                  ///< saves being written
-    double viewCentre_ = -1.0;        ///< viewCentre()
+    /// The audio export rendered or waiting, shared with its worker; null
+    /// when there is none.
+    std::shared_ptr<AudioExportProgress> audioExport_;
+    QString audioExportName_;       ///< audioExportName()
+    double audioExportShown_ = 0.0; ///< the progress last told
+    QTimer audioExportTimer_;       ///< reads its progress while it renders
+    double viewCentre_ = -1.0;      ///< viewCentre()
     /// Saves run here, one at a time and in order; exports (PDF, MusicXML,
-    /// MIDI), one at a time, in the other. Destroyed with the document after
-    /// the jobs left in them.
+    /// MIDI, audio), one at a time, in the other. Destroyed with the document
+    /// after the jobs left in them, an audio export stopped first.
     QThreadPool saveQueue_;
     QThreadPool exportQueue_;
 };

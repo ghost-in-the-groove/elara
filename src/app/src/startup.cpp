@@ -23,6 +23,7 @@
 #include "window_state.hpp"
 #include <QColor>
 #include <QCoreApplication>
+#include <QDir>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImage>
@@ -323,6 +324,7 @@ void Startup::queueSteps() {
                 return true;
             });
             queueSave();
+            queueAudioExport();
             queueTrackRow();
             queueSymbols();
             queueLyricsPopup();
@@ -1229,6 +1231,61 @@ void Startup::queueSave() {
         check(songs_->count() == 1 && songs_->current() == score_,
               "closing the new song did not show the song before it");
         score_->newSong(QStringLiteral("electric-guitar"));
+        return true;
+    });
+}
+
+// Exports the song as audio through the window's sound (ADR-0250): the status
+// bar shows how far it got and a button that stops it, both walked as the
+// export starts (ADR-0235). Stopped by that button, it leaves no file. The
+// new song is a few measures, rendered before a click could stop it: it is
+// made an hour long for the export, and put back after.
+void Startup::queueAudioExport() {
+    const auto check = [this](bool ok, const char* what) {
+        if (!ok && editProblem_.isEmpty()) {
+            editProblem_ =
+                QStringLiteral("audio export check failed: %1").arg(QLatin1StringView(what));
+        }
+    };
+    steps_.emplace_back([this, check] {
+        if (!scratch_) {
+            scratch_.emplace();
+        }
+        auto* audio = window_->findChild<AudioController*>();
+        if (audio == nullptr) {
+            failure_ = QStringLiteral("no audio controller");
+            return false;
+        }
+        score_->setMeasureCount(2000);
+        audio->exportAudio(QUrl::fromLocalFile(scratch_->filePath(QStringLiteral("song.wav"))));
+        // The worker's answer comes from the event loop, after this step:
+        // the status bar shows the export now.
+        controls_.walk(window_->contentItem());
+        auto* stop = window_->findChild<QQuickItem*>(QStringLiteral("stopAudioExportButton"));
+        const auto* label = window_->findChild<QQuickItem*>(QStringLiteral("audioExportLabel"));
+        check(score_->audioExporting() && stop != nullptr && stop->isVisible() &&
+                  label != nullptr &&
+                  label->property("text").toString().contains(QStringLiteral("song.wav")),
+              "the status bar does not show the audio export");
+        if (stop != nullptr) {
+            QMetaObject::invokeMethod(stop, "clicked");
+        }
+        return true; // the hour
+    });
+    steps_.emplace_back([this, check] {
+        if (score_->audioExporting()) {
+            again_ = true;
+            return false;
+        }
+        // The status bar's loader lets its row go later; hidden at once.
+        const auto* stop = window_->findChild<QQuickItem*>(QStringLiteral("stopAudioExportButton"));
+        check(stop == nullptr || !stop->isVisible(),
+              "the status bar still shows an audio export once it stopped");
+        check(QDir(scratch_->path())
+                  .entryList({QStringLiteral("song.wav*")}, QDir::Files | QDir::Hidden)
+                  .isEmpty(),
+              "an audio export stopped from the status bar left a file");
+        score_->undo(); // the hour
         return true;
     });
 }

@@ -633,9 +633,24 @@ ScoreDocument::ScoreDocument(QObject* parent)
     connect(this, &ScoreDocument::historyChanged, this, &ScoreDocument::keepRecovery);
     saveQueue_.setMaxThreadCount(1);
     exportQueue_.setMaxThreadCount(1);
+    // Five times a second: enough for a bar to move smoothly, and nothing
+    // while no audio export runs.
+    audioExportTimer_.setInterval(200);
+    connect(&audioExportTimer_, &QTimer::timeout, this, [this] {
+        const double progress = audioExportProgress();
+        if (progress != audioExportShown_) {
+            audioExportShown_ = progress;
+            emit audioExportChanged();
+        }
+    });
 }
 
 ScoreDocument::~ScoreDocument() {
+    // The export queue waits for its jobs as it is destroyed: an audio export
+    // stops after the second it is on instead of rendering to the end.
+    if (audioExport_) {
+        audioExport_->stop.store(true);
+    }
     if (recovery_) {
         recovery_->remove();
         if (!recoveredFrom_.isEmpty()) {
@@ -2923,6 +2938,66 @@ void ScoreDocument::reportExport(const QString& local, const std::vector<std::st
                     : tr("Exported %1. %2 left out %n thing(s).", "", int(details.size()))
                           .arg(name, format),
                 details);
+}
+
+void ScoreDocument::exportAudio(const QUrl& file, std::shared_ptr<const audio::SoundBank> bank) {
+    const QString local = exportPath(file, {QLatin1StringView(".wav")});
+    if (!song_) {
+        failLater(&ScoreDocument::exportFinished, local,
+                  tr("Could not export %1: %2").arg(local, tr("There is no song to export.")));
+        return;
+    }
+    if (audioExport_) {
+        failLater(&ScoreDocument::exportFinished, local,
+                  tr("Could not export %1: %2")
+                      .arg(local, tr("%1 is being exported. Stop it first, or wait until it is "
+                                     "written.")
+                                      .arg(audioExportName_)));
+        return;
+    }
+    auto progress = std::make_shared<AudioExportProgress>();
+    audioExport_ = progress;
+    audioExportName_ = QFileInfo(local).fileName();
+    audioExportShown_ = 0.0;
+    audioExportTimer_.start();
+    emit audioExportChanged();
+    // The song shown is shared with the worker, not copied, as for the other
+    // exports: edits made meanwhile are not in the file.
+    whenDone(
+        QtConcurrent::run(&exportQueue_,
+                          [song = song_, bank = std::move(bank), local, progress] {
+                              return writeSongAudio(*song, bank,
+                                                    std::filesystem::path(local.toStdU16String()),
+                                                    *progress);
+                          }),
+        this, [this, local, progress](const std::expected<bool, std::string>& written) {
+            if (audioExport_ == progress) {
+                audioExport_.reset();
+                audioExportName_.clear();
+                audioExportShown_ = 0.0;
+                audioExportTimer_.stop();
+                emit audioExportChanged();
+            }
+            const QString name = QFileInfo(local).fileName();
+            if (!written) {
+                emit editFailed(tr("Could not export %1: %2").arg(local, qstring(written.error())));
+            } else if (*written) {
+                emit report(tr("Exported %1.").arg(name), {});
+            } else {
+                emit notice(tr("Stopped exporting %1: nothing was written.").arg(name));
+            }
+            emit exportFinished(QUrl::fromLocalFile(local), written.value_or(false));
+        });
+}
+
+void ScoreDocument::stopAudioExport() {
+    if (audioExport_) {
+        audioExport_->stop.store(true);
+    }
+}
+
+double ScoreDocument::audioExportProgress() const noexcept {
+    return audioExport_ ? audioExport_->fraction() : 0.0;
 }
 
 void ScoreDocument::exportPdf(const QUrl& file) {
