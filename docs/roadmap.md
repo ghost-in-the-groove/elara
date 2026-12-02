@@ -869,7 +869,9 @@ limits.
             views, undo and close, flat after the second cycle, on the
             generated songs and on the Guitar Pro corpus (DESIGN-4); wake-ups
             and frames a second while idle, after playback and minimised
-            (DESIGN-6)
+            (DESIGN-6). Measured 2026-12-01: the generated songs are not flat,
+            memory after the huge song closes grows from 357 to 773 MiB over
+            the cycles, not yet traced
       - [ ] Start-up split at four points, from the process to the first
             frame, cold and warm, and measured as a person starts it, with the
             sound of the last session restored

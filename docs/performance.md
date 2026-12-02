@@ -642,8 +642,9 @@ Against the rows above:
 - Lower:
   - playing through the built-in synthesizer and the SFZ costs less: 4.9 %
     against 9.0 %, and 5.9 % against 14.9 %. The built-in synthesizer's share
-    varies from run to run, though: it took 8.7 % an hour later, in the run of
-    "A key to its frame, use over cycles, and idle" below;
+    varies from run to run, though: it took 13.2 % and 5.6 % later that night,
+    in the two passes of "A key to its frame, use over cycles, and idle"
+    below;
   - MIDI export and rendering through the built-in synthesizer are faster.
 - Higher:
   - MusicXML export takes twice the processor time in the same wall time;
@@ -701,32 +702,37 @@ What `scripts/usage.py` reads from the app itself (ADR-0214):
 The full tables, with how they were taken, are in
 `docs/resource-study/design-and-measurement-gaps.md`.
 
-**2026-12-01, release package, reference machine.** The release package of
-`main` (e699ed09) with the hooks. Command:
-`python scripts/ghostnote.py usage --no-package -- --only "app:"`. Settings: the
-defaults, on the real screen in a 1280 x 860 window.
+**2026-12-01 and 02, release package, reference machine.** The release
+package of `main` (e57fd937) with the hooks, at b7d1a855. Command:
+`python scripts/ghostnote.py usage --no-package -- --only "<part>"`, in parts
+under the measurement lock, from 23:46 to 00:18 UTC. Settings: the defaults,
+in a 1280 x 860 window on a 1920 x 1080 screen at 165 Hz. The machine was in
+use: the held and typing figures come from the quieter of two passes.
 
 | Measure | Baseline |
 |---|---|
-| key to frame, large song, one track: median, 95th percentile | 31.0 ms, 40.3 ms (27.7, 39.0 playing) |
-| key to frame, large song, all tracks | 59.3 ms, 72.1 ms (56.3, 64.5 playing) |
-| key to layout, one track; all tracks (medians) | 9.2 ms; 25.0 ms |
-| 20 cycles over the Guitar Pro corpus: private bytes after cycles 2, 11, 20 | 273.8, 288.2, 289.2 MiB; threads and handles flat |
-| 20 cycles over the large and huge songs: private bytes after cycles 2, 20 | 397.9, 438.6 MiB, ranging 411 to 701 MiB between; 134 MiB at start |
-| idle, open or minimised: wake-ups, frames, context switches a second | 0.4, 0, 165 |
-| after 3 s of playback, stopped | 0.8, 0, 266 |
-| playing, built-in synthesizer: wake-ups, frames, switches; CPU | 250, 62, 1408; 8.7 % of a core |
-| playing, window minimised | 126, 0, 406; 0.7 % of a core |
+| key to frame, large song, one track: median, 95th percentile | 30.7 ms, 42.2 ms (29.1, 40.0 playing) |
+| key to frame, large song, all tracks | 59.5 ms, 68.5 ms (62.4, 94.4 playing) |
+| key to layout, one track; all tracks (medians) | 9.0 ms; 22.4 ms |
+| 20 cycles over the Guitar Pro corpus: private bytes at start, after cycles 2, 11, 20 | 125.7, 236.0, 262.0, 284.3 MiB; threads and handles flat |
+| 20 cycles over the large and huge songs in turn: at start, after the huge song closes in cycles 2, 10, 20 | 123.9, 357.4, 695.5, 773.0 MiB; threads and handles flat |
+| idle on the welcome pane, minimised or after playback: wake-ups, frames a second | 0.4, 0 |
+| context switches a second: idle; after playback | 165 (the screen's refresh rate); 266 |
+| large song open and idle on screen: wake-ups a second | 0.6 to 5.6 in three measurements, no frames |
+| playing, built-in synthesizer: wake-ups, frames, switches a second; CPU | 135, 62, 1524; 5.6 % of a core (13.2 % in the busier pass) |
+| playing, window minimised | 63, 0, 403; 1.0 % of a core (6.9 % in the busier pass) |
 
 What the numbers point at next:
-- **Memory after a large song closes.** The app holds about 300 MiB more than
-  at start, given back neither at once nor over twenty cycles. On the corpus'
-  small songs that is about 157 MiB, flat from the eleventh cycle.
-- **165 context switches a second while idle**, outside the event loop (the
-  graphics stack's threads, likely), and 100 more while the audio device stays
-  open after playback.
-- **The two to four frames between a key and its note.** The layout is about
-  a third of it; the rest is the page's paint and the frames until the swap.
+- **Memory after large songs close, and its growth.** After the huge song
+  closes the app holds 357 MiB at cycle 2 and 773 MiB at cycle 20. On the
+  corpus' small songs it holds about 160 MiB over start, levelling off late.
+  Where it is held has not been traced.
+- **The wake-ups with a large song open on screen**: 4.8 and 5.6 a second in
+  two passes, with no frame drawn.
+- **165 context switches a second while idle**, likely one per refresh of the
+  screen, and 100 more while the audio device stays open after playback.
+- **The 31 ms from a key to its note on one track, 60 ms on all tracks.** The
+  layout is under a third of it; the rest is the page's paint and the frame.
 
 ## Amp captures
 
