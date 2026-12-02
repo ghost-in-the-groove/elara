@@ -126,6 +126,20 @@ and playback together and the cursor hides; an edit from a panel, an undo or a r
 (`ScoreDocument::measureBox`, ADR-0170). The A-B loop is a band over the top of its measures on the pages, a
 system at a time (`ScoreDocument::measureSpans`, ADR-0172). While the measure before a repeat going back, an ending skipped or a sign plays, the measure playback goes to is outlined with "Next" over its corner (`ScoreDocument::jumpAt`, ADR-0198). While Show layout adjustments is on (Layout menu, remembered with the window), a sign above the system marks each layout adjustment on the pages made (`ScoreDocument::layoutMarks`, ADR-0152): its shape tells room, spacing, a system or page break and a keep apart; turning it on or off lays out and paints nothing. With it on, the caret's measure has grips above its system (`ScoreDocument::caretGrips`): one per column for its room and one at the closing barline for the measure's spacing, the staves they move lit under the pointer. A drag shows each step on a copy of the song laid out through the layout lane, the song unchanged (`previewRoom()`, `previewSpacing()`, `previewing`), lets go as one undo step (`commitPreview()`) or, on Escape, lays out the song as it is (`cancelPreview()`); a double click opens `GripCard.qml` (`setColumnRoom()`, `setMeasureSpacing()`).
 
+## Made on first use (ADR-0247)
+
+What the welcome pane does not show is declared inside a `Loader` that is
+inactive until its first use, then kept: the song panel, the dialogs other
+than the command palette and the file dialogs, and the popups over the
+score. Every use goes through `made(loader)` (on the window, and on the score
+view for its popups), which makes the item if it has not been made and returns
+it; a popup made this way names its parent (the window's content item, or the
+score view) so that it opens where it did. The item keeps its object name and
+its `Loader` is `<name>Loader`: a check reaching one makes it first
+(`Startup::made`), and the plain smoke check fails if the welcome pane has
+made any of them. Something new that the welcome pane does not show goes the
+same way when the start-up split (ADR-0246) shows it gains.
+
 ## Command line
 
 ```

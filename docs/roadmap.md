@@ -917,7 +917,7 @@ limits.
       - [ ] The SoundFont's cost known before any setting changes: the voices
             sounding on each track recorded over the large song; a change kept
             only if nothing is heard to differ (AUDIO-4)
-      - [ ] What the welcome pane does not show made on first use, a step at a
+      - [x] What the welcome pane does not show made on first use, a step at a
             time, each kept only if the start-up split shows it (START-1)
       - [ ] Page textures bounded by the window, a page painted and loaded in
             bands, only if the measurement at 200 % on a high-density screen

@@ -189,6 +189,7 @@ one that replaces them.
 | [0235](0235-every-control-named-and-reached-by-the-tab-key.md) | Every control named and reached by the Tab key | Accepted |
 | [0238](0238-every-export-on-the-export-queue.md) | Every export on the export queue | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
+| [0247](0247-what-the-welcome-pane-does-not-show-is-made-on-first-use.md) | What the welcome pane does not show is made on first use | Accepted |
 
 ## Template
 
