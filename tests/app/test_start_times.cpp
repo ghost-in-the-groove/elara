@@ -20,8 +20,8 @@ TEST_CASE("The start's moments are told in milliseconds and from what they count
 }
 
 TEST_CASE("A moment of the start is stamped once", "[app][measuring]") {
-    CHECK(ghostnote::app::stampStart(ghostnote::app::StartPoint::SoundRestored));
-    CHECK_FALSE(ghostnote::app::stampStart(ghostnote::app::StartPoint::SoundRestored));
+    CHECK(ghostnote::app::stampStart(ghostnote::app::StartPoint::Loaded));
+    CHECK_FALSE(ghostnote::app::stampStart(ghostnote::app::StartPoint::Loaded));
 }
 
 TEST_CASE("The process's age is known where the system tells it", "[app][measuring]") {

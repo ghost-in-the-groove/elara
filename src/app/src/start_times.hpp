@@ -13,17 +13,18 @@ namespace ghostnote::app {
 
 /// The moments of the app's start that `--hold` reports (START-5): main
 /// entered, the application made, the engine about to load the window, the
-/// window loaded, its first frame shown, and the sound restored at start
-/// ready to play. Every run stamps them, a read of the clock each; nothing
-/// else is done with them unless asked.
+/// window loaded, its first frame shown, and the SoundFont the start
+/// restores read on its worker. Every run stamps the first four and the
+/// first SoundFont it reads, a read of the clock each; the first frame is
+/// stamped under `--hold`. Nothing else is done with them unless asked.
 enum class StartPoint { Main, Application, Engine, Loaded, FirstFrame, SoundRestored };
 
 /// Stamps `point` the first time it is reached, from any thread; true then.
 bool stampStart(StartPoint point) noexcept;
 
 /// How long ago the system created this process, in milliseconds: on
-/// Windows to a microsecond, on Linux to its clock tick (10 ms), on macOS to
-/// a microsecond; elsewhere unknown.
+/// Windows and macOS as finely as the system stamps a process's creation, on
+/// Linux to its clock tick (10 ms); elsewhere unknown.
 [[nodiscard]] std::optional<double> processAgeMilliseconds();
 
 /// A moment of the start, in milliseconds.

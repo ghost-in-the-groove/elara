@@ -278,7 +278,7 @@ if(TARGET ghostnote)
       "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/melody.gp3")
   # A start with settings of its own, as a person's start reads and writes
   # them, reports its moments from the process to the first frame (START-5,
-  # START-2); a check never turns on the update check at start.
+  # START-2).
   add_test(NAME app.start_times
     COMMAND ghostnote --hold 1 --settings "${CMAKE_CURRENT_BINARY_DIR}/app_start_settings")
   set_tests_properties(app.start_times PROPERTIES

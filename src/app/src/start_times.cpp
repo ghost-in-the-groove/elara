@@ -186,7 +186,9 @@ void reportStartTimes(QQuickWindow* window) {
         Qt::DirectConnection);
 
     // A start that restores the sound of the last session opens its
-    // SoundFont on a worker while the window comes up.
+    // SoundFont on a worker while the window comes up. The worker stamps it
+    // when the font is read; the interface hears of it only once its event
+    // loop runs, after the first frame, and prints it then.
     auto* audio = window->findChild<AudioController*>();
     if (audio == nullptr || !audio->loadingSoundFont()) {
         return;
@@ -198,7 +200,6 @@ void reportStartTimes(QQuickWindow* window) {
                 return;
             }
             QObject::disconnect(*sound);
-            stampStart(StartPoint::SoundRestored);
             print({StartPoint::SoundRestored});
         });
 }

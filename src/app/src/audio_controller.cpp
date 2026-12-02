@@ -8,6 +8,7 @@
 #include <ghostnote/audio/system_audio.hpp>
 
 #include "included_sound.hpp"
+#include "start_times.hpp"
 #include "when_done.hpp"
 #include <QCoreApplication>
 #include <QFileInfo>
@@ -796,10 +797,13 @@ void AudioController::setSoundFont(const QString& file) {
     const int request = ++soundFont_.request;
     setLoading(1);
     // Reading the presets of a large font takes a moment: away from the
-    // interface thread.
+    // interface thread. The first font tried is the one a start restores,
+    // stamped here, where it is ready, not when the interface hears of it.
     ghostnote::app::whenDone(
         QtConcurrent::run([path] {
-            return ghostnote::audio::SoundFont::open(QFileInfo(path).filesystemFilePath());
+            auto opened = ghostnote::audio::SoundFont::open(QFileInfo(path).filesystemFilePath());
+            ghostnote::app::stampStart(ghostnote::app::StartPoint::SoundRestored);
+            return opened;
         }),
         this, [this, path, request](const auto& opened) {
             setLoading(-1);

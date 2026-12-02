@@ -963,29 +963,37 @@ def main(argv: list[str] | None = None) -> int:
                              hold=args.hold, app=True),
                 ]
             if "--settings" in help_text:
-                # A person's start: settings of its own kept from run to run,
-                # the sound of the last session restored (with none saved,
-                # the included SoundFont). Warm, then cold: from a fresh copy
-                # of the package for each run, where the cache can be left out.
+                # A person's start: settings of its own, the sound of the
+                # last session restored (with none saved, the included
+                # SoundFont). Warm: the settings kept from run to run, none
+                # at the first. Cold: from a fresh copy of the package for
+                # each run, where the cache can be left out, and settings of
+                # its own, so that the sound it restores is the copy's.
                 settings = work / "settings"
-                person = ["--hold", "3", "--settings", str(settings)]
-                scenarios.append(Scenario("app: start as a person does, warm",
-                                          [a, *size, *person], hold=3.0, app=True))
+                shutil.rmtree(settings, ignore_errors=True)
+                scenarios.append(Scenario(
+                    "app: start as a person does, warm",
+                    [a, *size, "--hold", "3", "--settings", str(settings)], hold=3.0, app=True))
                 stage = args.stage.resolve() if args.stage else None
                 if stage is not None and can_start_cold() and bin_dir.is_relative_to(stage):
                     inside = bin_dir.relative_to(stage) / app.name
 
-                    def cold(extra: list[str]):
+                    def cold(person: bool):
                         def prepare(number: int) -> list[str]:
                             copy = fresh_copy(stage, work / f"cold-{number}")
+                            extra = ["--hold", "3"]
+                            if person:
+                                own = work / f"cold-{number}-settings"
+                                shutil.rmtree(own, ignore_errors=True)
+                                extra += ["--settings", str(own)]
                             return [str(copy / inside), *size, *extra]
                         return prepare
 
                     scenarios += [
                         Scenario("app: start as a person does, cold", [], hold=3.0, app=True,
-                                 prepare=cold(person)),
+                                 prepare=cold(True)),
                         Scenario("app: start for the checks (welcome pane), cold", [], hold=3.0,
-                                 app=True, prepare=cold(["--hold", "3"])),
+                                 app=True, prepare=cold(False)),
                     ]
             if "--type-notes" in help_text:
                 notes = str(args.notes)

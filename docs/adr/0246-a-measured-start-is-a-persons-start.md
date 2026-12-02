@@ -21,10 +21,13 @@ depend on them.
 
 ## Decision
 
-1. **The start is stamped at six moments in every run.** Each stamp is one
-   read of the steady clock: main entered, the application made, the engine
-   about to load the window, the window loaded, its first frame swapped, and
-   the sound restored at start ready. `--hold` prints them as `start:` lines,
+1. **The start is stamped at six moments.** Each stamp is one read of the
+   steady clock: main entered, the application made, the engine about to
+   load the window, the window loaded, its first frame swapped, and the
+   SoundFont the start restores read, stamped on its worker when it is ready
+   rather than when the interface hears of it, which is only after the first
+   frame. Every run stamps all but the first frame, which is stamped under
+   `--hold`. `--hold` prints them as `start:` lines,
    in milliseconds from the process's creation, which the system tells on
    Windows, Linux (to its 10 ms clock tick) and macOS; elsewhere they count
    from main. The time before main is the loading of the program and its
@@ -39,17 +42,18 @@ depend on them.
      with the settings kept from one run to the next (the first run starts
      with none, as a first start after installing does).
    - Cold: each run starts from a fresh copy of the package that the file
-     cache does not hold. On Windows it is written unbuffered (`robocopy
-     /J`); on Linux it is copied and its pages dropped (`posix_fadvise`). On
-     macOS there is no cold start: nothing drops the cache without
-     privileges.
+     cache does not hold, with settings of its own, so that the SoundFont it
+     restores is the copy's. On Windows the copy is written unbuffered
+     (`robocopy /J`); on Linux it is copied and its pages dropped
+     (`posix_fadvise`). On macOS there is no cold start: nothing drops the
+     cache without privileges.
 
 ## Consequences
 
 - START-5 has its split and START-2 its measured start; changes to the start,
   START-1 first, are judged against them.
-- A stamp costs every run a read of the clock, six times in all. The lines
-  are printed only under `--hold`.
+- A stamp costs every run a read of the clock, five times in all. The
+  lines are printed only under `--hold`.
 - The cold start is the first start of a freshly written copy. It cannot drop
   what the system keeps of its own libraries (the graphics stack's, for one),
   and what the system's malware scanner does with new files is part of it:
