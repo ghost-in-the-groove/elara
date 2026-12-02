@@ -209,6 +209,7 @@ one that replaces them.
 | [0256](0256-reading-options-for-text-tablature.md) | Reading options for text tablature | Accepted |
 | [0257](0257-a-midi-guitar-read-a-channel-a-string.md) | A MIDI guitar read a channel a string | Accepted |
 | [0258](0258-midi-export-a-channel-a-string.md) | MIDI export a channel a string | Accepted |
+| [0260](0260-test-sources-found-by-name-warnings-from-targets.md) | Test sources are found by their names, our sources' warnings from their targets | Accepted |
 
 ## Template
 
