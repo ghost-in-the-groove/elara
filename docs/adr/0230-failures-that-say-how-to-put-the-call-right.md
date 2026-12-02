@@ -40,6 +40,14 @@ answer guesses again, and every guess is a turn and its tokens.
    the commands through a `Failure` (`src/cli/src/common.hpp`); the names
    themselves come from the model (`core::EnumNames`, the presets) or from
    the list the step reads, never from a second list of their own.
+5. **Every name a command takes is listed by a command**: `tunings`,
+   `instruments` (with the drum kit's pieces), `keys`, `font --glyphs`,
+   `devices`, `midi-inputs`. The forms of the steps spell the words each step
+   takes (`effect <tie|legato|...>`), and a step whose names are listed by a
+   command says so in its hint (`ghostnote-cli instruments lists them`). A test
+   tries every step with a word none takes in each of its first places and
+   holds both: each name a failure allows is in the step's forms or listed by
+   the command its hint names.
 
 ## Consequences
 

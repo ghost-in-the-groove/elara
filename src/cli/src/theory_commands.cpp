@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Music-theory subcommands: pitch, fret, positions, tunings, key, spell, meter, rests.
+// Music-theory subcommands: pitch, fret, positions, tunings, instruments, keys,
+// key, spell, meter, rests.
 #include <ghostnote/core/duration.hpp>
+#include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/pitch.hpp>
 #include <ghostnote/core/signature.hpp>
 #include <ghostnote/core/tempo.hpp>
@@ -192,6 +194,77 @@ int runTunings(bool json) {
             out.beginObject().field("name", name).field("strings", strings).endObject();
         } else {
             std::cout << std::format("{:<24} {}\n", name, strings);
+        }
+    }
+    if (json) {
+        out.endArray().endObject();
+        std::cout << out.text() << '\n';
+    }
+    return kExitOk;
+}
+
+// ---- instruments / keys ----------------------------------------------------------
+// The names `new --track`, `add-track`, `--key` and the key step take
+// (ADR-0230), listed as `tunings` lists the tuning presets.
+
+int runInstruments(bool json) {
+    JsonWriter out;
+    out.beginObject().key("instruments").beginArray();
+    for (const core::InstrumentPreset& preset : core::instrumentPresets()) {
+        const bool drums = preset.kind == core::InstrumentKind::Percussion;
+        if (!json) {
+            std::cout << std::format("{:<20} {}, {}, program {}{}{}\n", preset.id, preset.name,
+                                     core::nameOf(preset.kind), preset.midiProgram,
+                                     preset.staffCount > 1 ? ", two staves" : "",
+                                     preset.tuningPreset.empty()
+                                         ? std::string()
+                                         : std::format(", tuning {}", preset.tuningPreset));
+            if (drums) { // the keys the drum step takes
+                for (const core::DrumPiece& piece : core::drumPieces()) {
+                    std::cout << std::format("  drum {:<3} {}\n", piece.key, piece.name);
+                }
+            }
+            continue;
+        }
+        out.beginObject()
+            .field("id", preset.id)
+            .field("name", preset.name)
+            .field("kind", core::nameOf(preset.kind))
+            .field("program", preset.midiProgram)
+            .field("staves", preset.staffCount)
+            .key("tuning");
+        if (preset.tuningPreset.empty()) {
+            out.null();
+        } else {
+            out.string(preset.tuningPreset);
+        }
+        if (drums) {
+            out.key("drums").beginArray();
+            for (const core::DrumPiece& piece : core::drumPieces()) {
+                out.beginObject().field("key", piece.key).field("name", piece.name).endObject();
+            }
+            out.endArray();
+        }
+        out.endObject();
+    }
+    if (json) {
+        out.endArray().endObject();
+        std::cout << out.text() << '\n';
+    }
+    return kExitOk;
+}
+
+int runKeys(bool json) {
+    JsonWriter out;
+    out.beginObject().key("keys").beginArray();
+    for (const core::KeyMode mode : {core::KeyMode::Major, core::KeyMode::Minor}) {
+        for (int fifths = -KeySignature::kMaxFifths; fifths <= KeySignature::kMaxFifths; ++fifths) {
+            const KeySignature key(fifths, mode);
+            if (json) {
+                out.beginObject().field("name", key.toString()).field("fifths", fifths).endObject();
+            } else {
+                std::cout << std::format("{:<10} {:+}\n", key.toString(), fifths);
+            }
         }
     }
     if (json) {
@@ -452,6 +525,12 @@ void addTheoryCommands(CLI::App& app, Context& context) {
     app.add_subcommand("tunings", "List the tuning presets")->callback([&context] {
         context.exitCode = runTunings(context.json);
     });
+    app.add_subcommand("instruments",
+                       "List the instrument presets a track starts from (new --track, "
+                       "add-track), and the drum kit's pieces (the drum step)")
+        ->callback([&context] { context.exitCode = runInstruments(context.json); });
+    app.add_subcommand("keys", "List every key (new --key, key, spell --key, the key step)")
+        ->callback([&context] { context.exitCode = runKeys(context.json); });
 
     auto keyName = std::make_shared<std::string>();
     auto* keyCommand = app.add_subcommand("key", "Show a key signature: tonic and accidentals");
