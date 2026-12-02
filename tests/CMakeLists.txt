@@ -162,7 +162,7 @@ if(TARGET ghostnote)
     app/test_score_layout_issues.cpp
     app/test_score_views.cpp
     app/test_score_saving.cpp
-    app/test_score_exporting.cpp
+    app/test_score_exporting.cpp app/bench_score_exporting.cpp
     app/test_staff_size.cpp
     app/test_layout_settings.cpp
     app/test_layout_adjustments.cpp

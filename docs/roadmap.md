@@ -885,9 +885,10 @@ limits.
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
           measured before and after as its file says, no setting added
-      - [ ] The window answers while a song is exported: MusicXML and MIDI
+      - [x] The window answers while a song is exported: MusicXML and MIDI
             written on the export queue as PDF is, under 1 ms left on the
-            interface thread (UI-1, IO-1)
+            interface thread (UI-1, IO-1: 0.07 ms at most, from 100 to 389 ms
+            on the large song; ADR-0238)
       - [ ] The track list built once for an edit, not once more for every row
             of the song panel, and the tuning presets parsed once (UI-2)
       - [x] A muted or soloed-out track costs nothing while it stays silent: a
