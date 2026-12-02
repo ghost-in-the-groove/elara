@@ -20,6 +20,16 @@ Only the standard library is used; counters come from the operating system
 (Windows: GetProcessMemoryInfo, GetProcessTimes, GetProcessIoCounters; elsewhere
 wait4's rusage, where the peak is the resident set and private bytes are not
 reported).
+
+Beyond one process and one sample, the app reports what only it can see, and
+only when a check asks: while held (`--hold`) the wake-ups of its event loop
+and the frames it shows over the second half; notes typed at the caret, each
+timed from its key to the frame that shows it (`--type-notes`); and cycles of
+open, edit, every view, undo and close (`--cycles`), with a `mark:` line at
+each step this script samples memory, threads and handles at. Threads,
+handles and the context switches of each of the process's threads are read
+from outside (Windows: NtQuerySystemInformation and GetGuiResources; Linux:
+/proc); the switches over a span are those of the threads alive at its end.
 """
 from __future__ import annotations
 
@@ -27,7 +37,9 @@ import argparse
 import json
 import os
 import platform
+import re
 import statistics
+import struct
 import subprocess
 import sys
 import tempfile
@@ -40,6 +52,8 @@ ROOT = Path(__file__).resolve().parent.parent
 WINDOWS = os.name == "nt"
 EXE = ".exe" if WINDOWS else ""
 MIB = 1024 * 1024  # sizes are reported in MiB
+# What the app opens, for the cycles through a folder of songs.
+SONGS = (".ghost", ".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".musicxml", ".mxl", ".xml", ".mid")
 
 # ---------------------------------------------------------------------------
 # Process counters
@@ -56,6 +70,7 @@ class Run:
     written: float | None            # MiB written
     hold: dict[str, float] = field(default_factory=dict)  # a window while the app held
     output: str = ""
+    marks: list[tuple[str, dict]] = field(default_factory=list)  # counters at each mark
 
 
 if WINDOWS:
@@ -96,11 +111,122 @@ if WINDOWS:
         _kernel32.GetProcessIoCounters(wt.HANDLE(handle), ctypes.byref(counters))
         return counters
 
+    _ntdll = ctypes.WinDLL("ntdll")
+    _user32 = ctypes.WinDLL("user32")
+    _kernel32.OpenProcess.restype = wt.HANDLE
+    _QUERY_LIMITED = 0x1000  # PROCESS_QUERY_LIMITED_INFORMATION
 
-def _reader(stream, lines: list[str], hold_seen: threading.Event, ready: list[float]) -> None:
+    def _threads_handles_switches(
+            pid: int) -> tuple[int, int, dict[tuple[int, int], int]] | None:
+        """A process's threads, handles and the context switches of each of
+        its threads so far, by thread id and creation time (ids are used
+        again), from the system's list of processes
+        (the x64 layout of SYSTEM_PROCESS_INFORMATION and
+        SYSTEM_THREAD_INFORMATION: None on another)."""
+        if ctypes.sizeof(ctypes.c_void_p) != 8:
+            return None
+        size = 1 << 20
+        while True:
+            buffer = ctypes.create_string_buffer(size)
+            needed = wt.ULONG(0)
+            status = _ntdll.NtQuerySystemInformation(5, buffer, size, ctypes.byref(needed))
+            if status & 0xFFFFFFFF == 0xC0000004:  # STATUS_INFO_LENGTH_MISMATCH
+                size = max(size * 2, needed.value + 65536)
+                continue
+            if status != 0:
+                return None
+            break
+        data = buffer.raw
+        offset = 0
+        while True:
+            following, threads = struct.unpack_from("<II", data, offset)
+            if struct.unpack_from("<Q", data, offset + 80)[0] == pid:
+                handles = struct.unpack_from("<I", data, offset + 96)[0]
+                switches = {}
+                for i in range(threads):
+                    thread = offset + 256 + 80 * i
+                    created = struct.unpack_from("<q", data, thread + 16)[0]
+                    tid = struct.unpack_from("<Q", data, thread + 48)[0]
+                    switches[(tid, created)] = struct.unpack_from("<I", data, thread + 64)[0]
+                return threads, handles, switches
+            if following == 0:
+                return None
+            offset += following
+
+
+def process_counters(proc) -> dict | None:
+    """What a running process holds now: working set and private bytes (MiB),
+    threads, handles (open files elsewhere), GDI and USER objects (Windows),
+    and the context switches of each of its threads so far, by thread id and
+    start: each is a thread woken up. None where the system does not say."""
+    if WINDOWS:
+        counted = _threads_handles_switches(proc.pid)
+        if counted is None:
+            return None
+        handle = getattr(proc, "_handle", None)
+        opened = None
+        if handle is None:
+            opened = _kernel32.OpenProcess(_QUERY_LIMITED, False, proc.pid)
+            handle = opened
+        try:
+            memory = _memory(int(handle))
+            gdi = _user32.GetGuiResources(wt.HANDLE(int(handle)), 0)
+            user = _user32.GetGuiResources(wt.HANDLE(int(handle)), 1)
+        finally:
+            if opened:
+                _kernel32.CloseHandle(opened)
+        threads, handles, switches = counted
+        return {"ws_mib": memory.WorkingSetSize / MIB, "private_mib": memory.PrivateUsage / MIB,
+                "threads": threads, "handles": handles, "gdi": gdi, "user": user,
+                "switches": switches}
+    folder = Path("/proc") / str(proc.pid)
+    if not folder.is_dir():
+        return None
+    try:
+        status = dict(line.split(":", 1) for line in
+                      (folder / "status").read_text().splitlines() if ":" in line)
+        switches: dict[tuple[int, int], int] = {}
+        for task in (folder / "task").iterdir():
+            try:
+                lines = (task / "status").read_text().splitlines()
+                # The start time, field 22, after the name in parentheses.
+                started = int((task / "stat").read_text().rsplit(")", 1)[1].split()[19])
+            except OSError:
+                continue  # the thread ended while the list was read
+            switches[(int(task.name), started)] = sum(
+                int(line.split(":", 1)[1]) for line in lines if "ctxt_switches:" in line)
+        return {"ws_mib": int(status["VmRSS"].split()[0]) / 1024,
+                "private_mib": int(status.get("RssAnon", "0 kB").split()[0]) / 1024,
+                "threads": int(status["Threads"]), "handles": len(list((folder / "fd").iterdir())),
+                "gdi": None, "user": None, "switches": switches}
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def switches_between(before: dict, after: dict) -> int:
+    """The context switches between two readings of process_counters(), thread
+    by thread: those of a thread that started in between all count, those of
+    one that ended in between since the first reading are not seen. A count
+    lower than before is a thread used again, counted from nothing."""
+    total = 0
+    for tid, count in after.items():
+        was = before.get(tid, 0)
+        total += count - was if count >= was else count
+    return total
+
+
+def _reader(stream, lines: list[str], hold_seen: threading.Event, ready: list[float],
+            on_mark) -> None:
     for raw in iter(stream.readline, b""):
         line = raw.decode("utf-8", "replace")
         lines.append(line)
+        if line.startswith("mark:"):
+            # A mark not read is a mark missing; the app's output is still
+            # read to its end, or the app would block on a full pipe.
+            try:
+                on_mark(line[len("mark:"):].strip())
+            except Exception as error:  # noqa: BLE001
+                print(f"[usage] {line.strip()}: not read ({error})", file=sys.stderr)
         if line.startswith("hold:") and not hold_seen.is_set():
             ready.append(time.perf_counter())
             hold_seen.set()
@@ -112,14 +238,22 @@ def measure(cmd: list[str], *, env: dict[str, str] | None = None, hold: float = 
     """Runs cmd to its end. With hold, the app prints `hold: N s` once it is
     ready and stays open N seconds: the processor time and memory over the
     second half of that time, once what opening started (pages painting) has
-    settled, are reported apart."""
+    settled, are reported apart. At each `mark:` line the app prints, the
+    process's counters are read (process_counters())."""
     lines: list[str] = []
     hold_seen = threading.Event()
     ready: list[float] = []
+    marks: list[tuple[str, dict]] = []
     start = time.perf_counter()
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
-    reader = threading.Thread(target=_reader, args=(proc.stdout, lines, hold_seen, ready),
-                              daemon=True)
+
+    def on_mark(name: str) -> None:
+        counters = process_counters(proc)
+        if counters is not None:
+            marks.append((name, counters))
+
+    reader = threading.Thread(target=_reader, args=(proc.stdout, lines, hold_seen, ready,
+                                                    on_mark), daemon=True)
     reader.start()
     window: dict[str, float] = {}
     # Not proc.poll() elsewhere: it would reap the child before wait4 reads its usage.
@@ -127,6 +261,7 @@ def measure(cmd: list[str], *, env: dict[str, str] | None = None, hold: float = 
         settle = hold / 2
         span = max(hold - settle - 0.5, 0.5)
         time.sleep(settle)
+        before = process_counters(proc)
         if WINDOWS:
             handle = int(proc._handle)  # noqa: SLF001 - the process handle Popen holds
             cpu0, t0 = _cpu(handle), time.perf_counter()
@@ -136,7 +271,15 @@ def measure(cmd: list[str], *, env: dict[str, str] | None = None, hold: float = 
             window = {"cpu_percent": 100.0 * (cpu1 - cpu0) / (t1 - t0),
                       "ws": memory.WorkingSetSize / MIB, "private": memory.PrivateUsage / MIB}
         else:
+            t0 = time.perf_counter()
             time.sleep(span)
+            t1 = time.perf_counter()
+        after = process_counters(proc)
+        if before is not None and after is not None:
+            window["switches_per_s"] = (switches_between(before["switches"], after["switches"])
+                                        / (t1 - t0))
+            window["threads"] = after["threads"]
+            window["handles"] = after["handles"]
         window["ready_s"] = ready[0] - start
     if WINDOWS:
         try:
@@ -159,7 +302,87 @@ def measure(cmd: list[str], *, env: dict[str, str] | None = None, hold: float = 
                   usage.ru_inblock * 512 / MIB, usage.ru_oublock * 512 / MIB, window)
     reader.join(5)
     run.output = "".join(lines)
+    run.marks = marks
     return run
+
+
+# ---------------------------------------------------------------------------
+# What the app reports
+
+
+_HELD = re.compile(r"^held: ([0-9.]+) s, (\d+) wake-ups, (\d+) frames", re.MULTILINE)
+_SPREAD = r"median ([0-9.]+) ms, 95th percentile ([0-9.]+) ms, worst ([0-9.]+) ms"
+_KEYS = re.compile(rf"^keys: (\d+) typed, (\d+) shown; to the frame: {_SPREAD}; "
+                   rf"to the layout: {_SPREAD}", re.MULTILINE)
+_NONE_SHOWN = re.compile(r"^keys: (\d+) typed, 0 shown\r?$", re.MULTILINE)
+_KEY_TIMES = ("frame_median_ms", "frame_p95_ms", "frame_worst_ms", "layout_median_ms",
+              "layout_p95_ms", "layout_worst_ms")
+
+
+def parse_held(output: str) -> dict | None:
+    """The app's `held:` line as rates: wake-ups of its event loop and frames
+    shown, a second, over the span it counted."""
+    found = _HELD.search(output)
+    if found is None or float(found[1]) <= 0:
+        return None
+    span = float(found[1])
+    return {"wake_ups_per_s": int(found[2]) / span, "frames_per_s": int(found[3]) / span}
+
+
+def parse_keys(output: str) -> dict | None:
+    """The app's `keys:` line: notes typed and shown, and how the time from a
+    key to its layout and to the frame showing it spread, in milliseconds
+    (None when no note was shown)."""
+    found = _KEYS.search(output)
+    if found is None:
+        none = _NONE_SHOWN.search(output)
+        if none is None:
+            return None
+        return {"typed": int(none[1]), "shown": 0, **dict.fromkeys(_KEY_TIMES)}
+    values = [float(v) for v in found.groups()[2:]]
+    return {"typed": int(found[1]), "shown": int(found[2]), **dict(zip(_KEY_TIMES, values))}
+
+
+_MARK_KEYS = ("ws_mib", "private_mib", "threads", "handles", "gdi", "user")
+
+
+def merge_marks(runs: list[list[tuple[str, dict]]]) -> list[dict]:
+    """The marks of several runs, mark by mark in the order of the first run
+    that has each, every counter the median of the runs that reached it."""
+    names: list[str] = []
+    seen: dict[str, list[dict]] = {}
+    for marks in runs:
+        for name, counters in marks:
+            if name not in seen:
+                names.append(name)
+                seen[name] = []
+            seen[name].append(counters)
+    merged = []
+    for name in names:
+        row: dict = {"name": name}
+        for key in _MARK_KEYS:
+            row[key] = _median([c.get(key) for c in seen[name]])
+        merged.append(row)
+    return merged
+
+
+def cycle_growth(marks: list[dict]) -> dict | None:
+    """How much the app held more after its last cycle than after the second,
+    each counted once the song closed: flat is what the cycles look for. Also
+    the private bytes after the last against those before the first."""
+    closed = [m for m in marks if re.fullmatch(r"cycle \d+ closed", m["name"])]
+    if len(closed) < 2:
+        return None
+    second, last = closed[1], closed[-1]
+    growth: dict = {"cycles": len(closed), "from": second["name"], "to": last["name"]}
+    for key in ("private_mib", "threads", "handles", "gdi", "user"):
+        before, after = second.get(key), last.get(key)
+        growth[key] = None if before is None or after is None else after - before
+    start = next((m for m in marks if m["name"] == "start"), None)
+    growth["over_start_mib"] = (None if start is None or start.get("private_mib") is None
+                                or last.get("private_mib") is None
+                                else last["private_mib"] - start["private_mib"])
+    return growth
 
 
 # ---------------------------------------------------------------------------
@@ -262,6 +485,7 @@ class Scenario:
     output: Path | None = None    # a file the run writes, sized after it
     hold: float = 0.0
     app: bool = False
+    runs: int | None = None  # in place of --runs: the cycles are one long run each
 
 
 def _median(values: list[float | None]) -> float | None:
@@ -274,7 +498,7 @@ def run_scenarios(scenarios: list[Scenario], runs: int, env: dict[str, str]) -> 
     for scenario in scenarios:
         samples: list[Run] = []
         size = None
-        for _ in range(runs):
+        for _ in range(scenario.runs or runs):
             if scenario.output is not None and scenario.output.exists():
                 scenario.output.unlink()
             run = measure(scenario.cmd, env=env, hold=scenario.hold)
@@ -300,8 +524,19 @@ def run_scenarios(scenarios: list[Scenario], runs: int, env: dict[str, str]) -> 
             "output_mib": size,
         }
         if scenario.hold:
-            for key in ("ready_s", "cpu_percent", "ws", "private"):
+            held = [parse_held(r.output) or {} for r in samples]
+            for key in ("ready_s", "cpu_percent", "ws", "private", "switches_per_s", "threads",
+                        "handles"):
                 row[f"hold_{key}"] = _median([r.hold.get(key) for r in samples])
+            for key in ("wake_ups_per_s", "frames_per_s"):
+                row[f"hold_{key}"] = _median([h.get(key) for h in held])
+        keys = [k for k in (parse_keys(r.output) for r in samples) if k is not None]
+        if keys:
+            for key in keys[0]:
+                row[f"keys_{key}"] = _median([k[key] for k in keys])
+        if any(r.marks for r in samples):
+            row["marks"] = merge_marks([r.marks for r in samples])
+            row["cycle_growth"] = cycle_growth(row["marks"])
         results.append(row)
         print(f"[usage] {_line(row)}", flush=True)
     return results
@@ -323,29 +558,85 @@ def _line(row: dict) -> str:
     if "hold_cpu_percent" in row:
         text += (f"; ready after {_fmt(row['hold_ready_s'], 2)} s, held: "
                  f"cpu {_fmt(row['hold_cpu_percent'], 2)} % of a core, "
-                 f"{_fmt(row['hold_ws'])} MiB ws / {_fmt(row['hold_private'])} MiB private")
+                 f"{_fmt(row['hold_ws'])} MiB ws / {_fmt(row['hold_private'])} MiB private, "
+                 f"{_fmt(row.get('hold_wake_ups_per_s'))} wake-ups/s, "
+                 f"{_fmt(row.get('hold_switches_per_s'))} switches/s, "
+                 f"{_fmt(row.get('hold_frames_per_s'))} frames/s")
+    if "keys_typed" in row:
+        text += (f"; {row['keys_shown']:g} of {row['keys_typed']:g} notes shown, to the frame "
+                 f"{_fmt(row['keys_frame_median_ms'])} / {_fmt(row['keys_frame_p95_ms'])} / "
+                 f"{_fmt(row['keys_frame_worst_ms'])} ms (median / 95th / worst)")
+    if row.get("cycle_growth"):
+        growth = row["cycle_growth"]
+        text += (f"; from {growth['from']} to {growth['to']}: "
+                 f"private {_signed(growth['private_mib'])} MiB, "
+                 f"threads {_signed(growth['threads'], 0)}, "
+                 f"handles {_signed(growth['handles'], 0)}")
     return text
 
 
+def _signed(value: float | None, digits: int = 1) -> str:
+    return "-" if value is None else f"{value:+.{digits}f}"
+
+
+def _count(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0f}"
+
+
 def markdown(results: list[dict]) -> str:
+    """The results as Markdown tables: every scenario's cost, then the held
+    windows, the notes typed and the cycles, each where some scenario has
+    them."""
     head = ("| Scenario | Wall s | CPU s | Peak working set MiB | Peak private MiB | Read MiB "
-            "| Written MiB | File MiB | Held: ready s, CPU % of a core, WS MiB, private MiB |\n"
-            "|---|---|---|---|---|---|---|---|---|\n")
+            "| Written MiB | File MiB |\n"
+            "|---|---|---|---|---|---|---|---|\n")
     rows = []
     for row in results:
         if row.get("failed"):
-            rows.append(f"| {row['name']} | failed |||||||| ")
+            rows.append(f"| {row['name']} | failed ||||||| ")
             continue
-        held = ""
-        if "hold_cpu_percent" in row:
-            held = (f"{_fmt(row['hold_ready_s'], 2)}, {_fmt(row['hold_cpu_percent'], 2)}, "
-                    f"{_fmt(row['hold_ws'])}, "
-                    f"{_fmt(row['hold_private'])}")
         rows.append(f"| {row['name']} | {_fmt(row['wall_s'], 2)} | {_fmt(row['cpu_s'], 2)} | "
                     f"{_fmt(row['peak_ws_mib'])} | {_fmt(row['peak_private_mib'])} | "
                     f"{_fmt(row['read_mib'])} | {_fmt(row['written_mib'])} | "
-                    f"{_fmt(row['output_mib'], 2)} | {held} |")
-    return head + "\n".join(rows) + "\n"
+                    f"{_fmt(row['output_mib'], 2)} |")
+    text = head + "\n".join(rows) + "\n"
+    held = [r for r in results if "hold_cpu_percent" in r]
+    if held:
+        text += ("\n| Held | Ready s | CPU % of a core | Working set MiB | Private MiB "
+                 "| Wake-ups/s (event loop) | Context switches/s (all threads) | Frames/s "
+                 "| Threads | Handles |\n|---|---|---|---|---|---|---|---|---|---|\n")
+        text += "".join(
+            f"| {r['name']} | {_fmt(r['hold_ready_s'], 2)} | {_fmt(r['hold_cpu_percent'], 2)} | "
+            f"{_fmt(r['hold_ws'])} | {_fmt(r['hold_private'])} | "
+            f"{_fmt(r.get('hold_wake_ups_per_s'))} | {_fmt(r.get('hold_switches_per_s'))} | "
+            f"{_fmt(r.get('hold_frames_per_s'))} | {_count(r.get('hold_threads'))} | "
+            f"{_count(r.get('hold_handles'))} |\n" for r in held)
+    typing = [r for r in results if "keys_typed" in r]
+    if typing:
+        text += ("\n| Typing | Notes shown / typed | Key to frame ms: median, 95th percentile, "
+                 "worst | Key to layout ms: median, 95th percentile, worst |\n"
+                 "|---|---|---|---|\n")
+        text += "".join(
+            f"| {r['name']} | {r['keys_shown']:g} / {r['keys_typed']:g} | "
+            f"{_fmt(r['keys_frame_median_ms'])}, {_fmt(r['keys_frame_p95_ms'])}, "
+            f"{_fmt(r['keys_frame_worst_ms'])} | {_fmt(r['keys_layout_median_ms'])}, "
+            f"{_fmt(r['keys_layout_p95_ms'])}, {_fmt(r['keys_layout_worst_ms'])} |\n"
+            for r in typing)
+    cycled = [r for r in results if r.get("marks")]
+    if cycled:
+        text += ("\n| Cycles | At | Private MiB | Working set MiB | Threads | Handles "
+                 "| GDI objects | USER objects |\n|---|---|---|---|---|---|---|---|\n")
+        for r in cycled:
+            closed = [m for m in r["marks"] if m["name"].endswith(" closed")]
+            shown = [m for m in r["marks"] if m["name"] == "start"] + closed[:2] + closed[-1:]
+            if r["marks"][-1] not in shown:
+                shown.append(r["marks"][-1])
+            for m in {id(m): m for m in shown}.values():
+                text += (f"| {r['name']} | {m['name']} | {_fmt(m['private_mib'])} | "
+                         f"{_fmt(m['ws_mib'])} | {_count(m['threads'])} | "
+                         f"{_count(m['handles'])} | {_count(m['gdi'])} | "
+                         f"{_count(m['user'])} |\n")
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -426,6 +717,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=3, help="runs per scenario (median)")
     parser.add_argument("--hold", type=float, default=10.0,
                         help="seconds the app stays open for the idle and playback scenarios")
+    parser.add_argument("--notes", type=int, default=40,
+                        help="notes the typing scenarios type, one every 200 ms")
+    parser.add_argument("--cycles", type=int, default=20,
+                        help="cycles of open, edit, views, undo and close in the cycle scenarios")
+    parser.add_argument("--songs", type=Path, default=ROOT / "tests" / "corpus" / "gp",
+                        help="a folder of songs the app also cycles through (default: the "
+                             "Guitar Pro corpus)")
     parser.add_argument("--only", help="run only scenarios whose name contains this text")
     parser.add_argument("--no-app", action="store_true", help="measure the CLI only")
     parser.add_argument("--offscreen", action="store_true",
@@ -544,8 +842,9 @@ def main(argv: list[str] | None = None) -> int:
                 Scenario("app: smoke-test session on large song (edits, views, PDF, export)",
                          [a, str(large), *size, "--smoke-test"], app=True),
             ]
-            if "--hold" in subprocess.run([a, "--help"], env=env, capture_output=True,
-                                          text=True).stdout:
+            help_text = subprocess.run([a, "--help"], env=env, capture_output=True,
+                                       text=True).stdout
+            if "--hold" in help_text:
                 hold = f"{args.hold:g}"
                 scenarios += [
                     Scenario("app: welcome pane, idle", [a, *size, "--hold", hold],
@@ -566,6 +865,39 @@ def main(argv: list[str] | None = None) -> int:
                         "app: large song playing (included guitar SFZ)",
                         [a, str(large), *size, "--hold", hold, "--play",
                          "--included-guitar-sfz"], hold=args.hold, app=True))
+                scenarios += [
+                    Scenario("app: large song after 3 s of playback, stopped",
+                             [a, str(large), *size, "--hold", hold, "--play", "--stop-after",
+                              "3"], hold=args.hold, app=True),
+                    Scenario("app: large song open, window minimised",
+                             [a, str(large), *size, "--hold", hold, "--minimised"],
+                             hold=args.hold, app=True),
+                    Scenario("app: large song playing, window minimised",
+                             [a, str(large), *size, "--hold", hold, "--play", "--minimised"],
+                             hold=args.hold, app=True),
+                ]
+            if "--type-notes" in help_text:
+                notes = str(args.notes)
+                for where, track in (("one track", []), ("all tracks", ["--track", "all"])):
+                    for state, play in (("idle", []), ("playing", ["--play"])):
+                        scenarios.append(Scenario(
+                            f"app: type {notes} notes into the large song, {where}, {state}",
+                            [a, str(large), *size, *track, *play, "--type-notes", notes],
+                            app=True))
+            if "--cycles" in help_text:
+                songs = sorted(f for f in args.songs.glob("*") if f.suffix.lower() in SONGS) \
+                    if args.songs and args.songs.is_dir() else []
+                scenarios.append(Scenario(
+                    f"app: {args.cycles} cycles of open, edit, views, undo, close "
+                    "(generated songs)",
+                    [a, *size, "--cycles", str(args.cycles), str(large), str(huge)],
+                    app=True, runs=1))
+                if songs:
+                    scenarios.append(Scenario(
+                        f"app: {args.cycles} cycles of open, edit, views, undo, close "
+                        f"({args.songs.name}, {len(songs)} songs)",
+                        [a, *size, "--cycles", str(args.cycles), *map(str, songs)],
+                        app=True, runs=1))
         if args.only:
             scenarios = [s for s in scenarios if args.only in s.name]
         report["results"] = run_scenarios(scenarios, args.runs, env)
