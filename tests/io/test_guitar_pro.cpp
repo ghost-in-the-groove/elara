@@ -1013,4 +1013,33 @@ TEST_CASE("Guitar Pro: the whammy bar of Guitar Pro 6 to 8 is the beat's", "[io]
         CHECK(staff.measure(1).voices[0].beats.at(0).notes.at(0).effects.vibrato ==
               core::Vibrato::Wide);
     }
+TEST_CASE("Guitar Pro: a note's fingerings are both hands' fingers", "[io][guitarpro]") {
+    // ADR-0093: LeftFingering names the fretting hand's finger, RightFingering
+    // the plucking hand's, P, I, M, A and C from the thumb to the little finger.
+    const ImportResult result = load("fingers.gp");
+    CHECK(result.warnings.empty());
+    CHECK(core::validate(result.song).empty());
+    const core::Staff& staff = result.song.track(0).staff(0);
+    using core::Finger;
+    // The fingers of the note on `string` (1 the highest) in beat `b` of measure `m`.
+    const auto fingers = [&](std::size_t m, std::size_t b, int string) {
+        const std::vector<core::Note>& notes = staff.measure(m).voices[0].beats.at(b).notes;
+        const auto found = std::ranges::find_if(notes, [&](const core::Note& note) {
+            return note.position && note.position->string == string;
+        });
+        REQUIRE(found != notes.end());
+        return std::pair(found->effects.fingering, found->effects.pluck);
+    };
+    CHECK(fingers(0, 0, 5) == std::pair(Finger::Index, Finger::Thumb));
+    CHECK(fingers(0, 1, 5) == std::pair(Finger::Middle, Finger::Index));
+    CHECK(fingers(0, 2, 5) == std::pair(Finger::Ring, Finger::Middle));
+    CHECK(fingers(0, 3, 5) == std::pair(Finger::Little, Finger::Ring));
+    // A C major chord, the open G plucked only.
+    CHECK(fingers(1, 0, 5) == std::pair(Finger::Ring, Finger::Thumb));
+    CHECK(fingers(1, 0, 4) == std::pair(Finger::Middle, Finger::Index));
+    CHECK(fingers(1, 0, 3) == std::pair(Finger::None, Finger::Middle));
+    CHECK(fingers(1, 0, 2) == std::pair(Finger::Index, Finger::Ring));
+    // The thumb over the neck, then a note with no fingering.
+    CHECK(fingers(1, 1, 6) == std::pair(Finger::Thumb, Finger::None));
+    CHECK(fingers(1, 2, 1) == std::pair(Finger::None, Finger::None));
 }

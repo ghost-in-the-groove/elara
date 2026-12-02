@@ -814,8 +814,45 @@ def whammy_bar_v6() -> bytes:
                       ("PartConfiguration", parts)]))
 
 
+# ---- fingers.gp ----------------------------------------------------------------------
+
+def fingers() -> str:
+    """The fingers that play each note (ADR-0093): the fretting hand's in
+    <LeftFingering>, the plucking hand's in <RightFingering>, each a letter from
+    the thumb to the little finger (P, I, M, A, C); a chord fingered note by
+    note, an open string plucked only, a note fretted with the thumb and a note
+    with neither."""
+    guitar = Track("Classical Guitar", set_type="classicalGuitar", set_name="Nylon Guitar",
+                   program=24, transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def fingered(string: int, fret: int, left: str = "", right: str = "") -> Note:
+        elements = []
+        if left:
+            elements.append(f"<LeftFingering>{left}</LeftFingering>")
+        if right:
+            elements.append(f"<RightFingering>{right}</RightFingering>")
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret, elements=elements)
+
+    # Frets 1 to 4 on the A string, a finger each, plucked thumb to ring.
+    bar1 = [[Beat("Quarter", [fingered(1, fret, left, right)])
+             for fret, left, right in ((1, "I", "P"), (2, "M", "I"), (3, "A", "M"),
+                                       (4, "C", "A"))]]
+    # A C major chord, the open G plucked only; the low F sharp fretted with
+    # the thumb over the neck; a note with no fingering.
+    bar2 = [[Beat("Half", [fingered(1, 3, "A", "P"), fingered(2, 2, "M", "I"),
+                           fingered(3, 0, right="M"), fingered(4, 1, "I", "A")]),
+             Beat("Quarter", [fingered(0, 2, "P")]),
+             Beat("Quarter", [fingered(5, 0)])]]
+    return score(
+        info={"Title": "Corpus Fingers", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "80 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
 FILES = {
     "guitar-techniques.gp": lambda: gp_file(guitar_techniques()),
+    "fingers.gp": lambda: gp_file(fingers()),
     "whammy-bar.gp": lambda: gp_file(whammy_bar()),
     "whammy-bar-v6.gpx": whammy_bar_v6,
     "reported-losses.gp": lambda: gp_file(reported_losses()),
