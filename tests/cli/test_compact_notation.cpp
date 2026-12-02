@@ -1,0 +1,410 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The compact notation of `ghostnote-cli read` (ADR-0231): what it writes for a
+// measure, that the write step reads every measure back as it was, on made-up
+// measures and on every corpus file, and that what read prints rebuilds the
+// measures read in a song with the same tracks.
+#include <ghostnote/core/document.hpp>
+#include <ghostnote/core/song.hpp>
+#include <ghostnote/io/open.hpp>
+
+#include "compact_notation.hpp"
+#include "edit_steps.hpp"
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <exception>
+#include <filesystem>
+#include <format>
+#include <initializer_list>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using ghostnote::cli::measureText;
+using ghostnote::cli::parseMeasureText;
+using ghostnote::cli::readLines;
+using ghostnote::cli::ReadRange;
+using ghostnote::cli::runStep;
+using ghostnote::cli::StaffMeasure;
+using ghostnote::cli::StepState;
+using ghostnote::cli::StepSyntaxError;
+using namespace ghostnote::core;
+
+namespace {
+
+/// A song made by edit steps.
+Song songOf(std::initializer_list<std::string_view> steps) {
+    Document doc;
+    StepState state;
+    for (const std::string_view step : steps) {
+        runStep(doc, step, state);
+    }
+    return doc.song();
+}
+
+Note fretted(const Song& song, int string, int fret) {
+    return song.track(0).staff(0).frettedNoteAt(0, string, fret);
+}
+
+Beat beatOf(Duration duration, std::vector<Note> notes) {
+    Beat beat;
+    beat.duration = duration;
+    beat.notes = std::move(notes);
+    return beat;
+}
+
+constexpr Duration kQuarter{NoteValue::Quarter};
+constexpr Duration kEighth{NoteValue::Eighth};
+
+/// The error a step throws when it is malformed; none when it runs or the
+/// song rejects it.
+std::optional<StepSyntaxError> syntaxErrorOf(const Song& song, std::string_view step) {
+    Document doc(song);
+    StepState state;
+    try {
+        runStep(doc, step, state);
+    } catch (const StepSyntaxError& error) {
+        return error;
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+/// Every file of the corpus a song opens from.
+std::vector<std::filesystem::path> corpusFiles() {
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(GHOSTNOTE_CORPUS_DIR)) {
+        const auto extension = entry.path().extension().string();
+        if (entry.is_regular_file() && extension != ".py" && extension != ".md") {
+            files.push_back(entry.path());
+        }
+    }
+    std::ranges::sort(files);
+    return files;
+}
+
+/// `song` with its measures as a new song has them: no notes, the default
+/// header, no mix changes. Tracks, tunings and the song's info stay.
+Song emptied(Song song) {
+    for (std::size_t m = 0; m < song.measureCount(); ++m) {
+        song.measureHeader(m) = MeasureHeader{};
+    }
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        song.setMixChanges(t, {});
+        Track& track = song.track(t);
+        for (std::size_t s = 0; s < track.staffCount(); ++s) {
+            for (std::size_t m = 0; m < song.measureCount(); ++m) {
+                track.staff(s).measure(m) = Measure{};
+            }
+        }
+    }
+    song.setStartTempo(Tempo{});
+    return song;
+}
+
+} // namespace
+
+TEST_CASE("Compact notation: a measure in the terms of the edit steps", "[cli][read]") {
+    Song song = songOf({"add-track electric-guitar", "append-measures 1"});
+    Measure measure;
+    Voice& voice = measure.voices[0];
+    Beat first = beatOf(kQuarter, {fretted(song, 6, 0)});
+    first.notes[0].effects.palmMute = true;
+    first.chord = SharedOptional<ChordSymbol>(ChordSymbol{.name = "E5", .diagram = std::nullopt});
+    voice.beats.push_back(first);
+    const Duration triplet(NoteValue::Eighth, 0, Tuplet(3, 2));
+    voice.beats.push_back(beatOf(triplet, {fretted(song, 5, 0)}));
+    Beat legato = beatOf(triplet, {fretted(song, 5, 2)});
+    legato.notes[0].effects.legatoFromPrevious = true;
+    voice.beats.push_back(legato);
+    voice.beats.push_back(beatOf(triplet, {fretted(song, 4, 0)}));
+    Beat bend = beatOf(kQuarter, {fretted(song, 3, 2)});
+    bend.notes[0].effects.bend = BendCurve::bend(200);
+    bend.notes[0].effects.vibrato = Vibrato::Slight;
+    bend.effects.hairpin = Hairpin::Crescendo;
+    voice.beats.push_back(bend);
+    Beat rest = beatOf(kQuarter, {});
+    rest.effects.fermata = Fermata::Normal;
+    voice.beats.push_back(rest);
+    song.track(0).staff(0).measure(0) = measure;
+
+    const std::string text = measureText(song, {.track = 0, .staff = 0, .measure = 0});
+    CHECK(
+        text ==
+        R"(4 6:0/pm[chord="E5"] 8*3:2 5:0 5:2/h 4:0 4 3:2/b=bend:200/v[cresc] r[fermata=normal])");
+    CHECK(parseMeasureText(song, {.track = 0, .staff = 0, .measure = 0}, text) == measure);
+
+    // A chord, a dynamic held to the next one, a note louder than the rest.
+    Measure chords;
+    Beat strum = beatOf(kEighth, {fretted(song, 6, 3), fretted(song, 5, 2), fretted(song, 4, 0)});
+    for (Note& note : strum.notes) {
+        note.effects.dynamic = Dynamic::F;
+    }
+    strum.notes[2].effects.dynamic = Dynamic::FF;
+    strum.effects.strum = Strum::Down;
+    chords.voices[0].beats = {strum, strum};
+    chords.voices[0].beats[1].effects.strum = Strum::None;
+    song.track(0).staff(0).measure(0) = chords;
+    CHECK(measureText(song, {.track = 0, .staff = 0, .measure = 0}) ==
+          "8 f 6:3+5:2+4:0/ff[strum=down] 6:3+5:2+4:0/ff");
+}
+
+TEST_CASE("Compact notation: every mark is written and read back", "[cli][read]") {
+    Song song = songOf({"add-track electric-guitar", "add-track piano", "add-track drum-kit",
+                        "append-measures 2", "key 1 F major"});
+    const StaffMeasure guitar{.track = 0, .staff = 0, .measure = 1};
+    Measure measure;
+    measure.clef = Clef::Treble8vb;
+    measure.tuning = SharedOptional<Tuning>(*Tuning::parse("D2 A2 D3 G3 B3 E4"));
+    Voice& voice = measure.voices[0];
+
+    Note note;
+    note.pitch = *Pitch::parse("D2");
+    note.position = FretPosition{.string = 6, .fret = 0};
+    NoteEffects& e = note.effects;
+    e.tiedFromPrevious = true;
+    e.slideIn = SlideIn::FromBelow;
+    e.slideOut = SlideOut::Downwards;
+    e.vibrato = Vibrato::Wide;
+    e.deadNote = true;
+    e.ghost = true;
+    e.letRing = true;
+    e.staccato = true;
+    e.staccatissimo = true;
+    e.tenuto = true;
+    e.accent = Accent::Marcato;
+    e.dynamic = Dynamic::PP;
+    e.ornament = Ornament::InvertedTurn;
+    e.fingering = Finger::Ring;
+    e.pluck = Finger::Index;
+    e.harmonic = Harmonic{.kind = HarmonicKind::Artificial, .fretTenths = 125};
+    e.trill = Trill{.semitones = 2, .speed = NoteValue::Sixteenth};
+    e.bend = BendCurve({{.position = 0, .cents = 0},
+                        {.position = 30, .cents = 150},
+                        {.position = 100, .cents = 50}});
+    // Spelled as the key does not: Bb is F major's, A# is written out.
+    Note spelled;
+    spelled.pitch = *Pitch::parse("A#2");
+    spelled.position = FretPosition{.string = 6, .fret = 8};
+
+    Beat beat = beatOf(Duration(NoteValue::Sixteenth, 1), {note, spelled});
+    beat.room = -3;
+    beat.effects.whammyBar = BendCurve::bendRelease(-200);
+    beat.effects.pickStroke = PickStroke::Up;
+    beat.effects.tremoloPicking = NoteValue::ThirtySecond;
+    beat.effects.bassTechnique = BassTechnique::Slap;
+    beat.effects.hairpin = Hairpin::Diminuendo;
+    beat.effects.fermata = Fermata::Long;
+    beat.effects.slur = true;
+    beat.effects.ottava = Ottava::QuindicesimaBassa;
+    beat.effects.pedal = Pedal::Change;
+    beat.effects.breath = Breath::Caesura;
+    beat.chord = SharedOptional<ChordSymbol>(
+        ChordSymbol{.name = "C/G \"open\"",
+                    .diagram = ChordDiagram{.firstFret = 3, .frets = {0, 1, 0, 2, 3, -1}}});
+    beat.text = SharedOptional<std::string>(std::string("let, ring [here]"));
+    beat.lyrics = SharedOptional<std::vector<Syllable>>(
+        std::vector<Syllable>{{.text = "Hel", .hyphen = true, .extend = false},
+                              {},
+                              {.text = "Oh", .hyphen = false, .extend = true}});
+    Note grace = song.track(0).staff(0).frettedNote(5, 2);
+    grace.effects.legatoFromPrevious = true;
+    beat.graces = {
+        Grace{.duration = kEighth, .notes = {grace}, .onBeat = false},
+        Grace{.duration = Duration(NoteValue::ThirtySecond), .notes = {grace}, .onBeat = true}};
+    voice.beats = {beat, beatOf(Duration(NoteValue::Whole, 0, Tuplet(5, 4)), {})};
+    measure.voices[2].beats = {beatOf(Duration(NoteValue::DoubleWhole), {})};
+    song.track(0).staff(0).measure(1) = measure;
+
+    const std::string text = measureText(song, guitar);
+    INFO(text);
+    CHECK(text.starts_with("clef=treble-8vb tuning=D2,A2,D3,G3,B3,E4 16. pp {8,5:2/h/mf}"));
+    CHECK(text.find("6:8=A#2") != std::string::npos);
+    CHECK(text.find(" | | breve r") != std::string::npos);
+    CHECK(parseMeasureText(song, guitar, text) == measure);
+
+    // A simile measure, a piano's second staff, drums by their keys.
+    Measure simile;
+    simile.repeat = MeasureRepeat::TwoFirst;
+    song.track(1).staff(1).measure(0) = simile;
+    CHECK(measureText(song, {.track = 1, .staff = 1, .measure = 0}) == "simile=two-first");
+    Measure piano;
+    piano.voices[0].beats = {beatOf(
+        kQuarter, {Note{.pitch = *Pitch::parse("Bb3"), .position = std::nullopt, .effects = {}},
+                   Note{.pitch = *Pitch::parse("D4"), .position = std::nullopt, .effects = {}}})};
+    song.track(1).staff(1).measure(1) = piano;
+    CHECK(measureText(song, {.track = 1, .staff = 1, .measure = 1}) == "4 Bb3+D4");
+    Measure drums;
+    drums.voices[0].beats = {beatOf(
+        kEighth, {Note{.pitch = Pitch::fromMidi(36), .position = std::nullopt, .effects = {}},
+                  Note{.pitch = Pitch::fromMidi(42), .position = std::nullopt, .effects = {}}})};
+    song.track(2).staff(0).measure(0) = drums;
+    CHECK(measureText(song, {.track = 2, .staff = 0, .measure = 0}) == "8 d36+d42");
+    for (const StaffMeasure at : {StaffMeasure{.track = 1, .staff = 1, .measure = 0},
+                                  StaffMeasure{.track = 1, .staff = 1, .measure = 1},
+                                  StaffMeasure{.track = 2, .staff = 0, .measure = 0}}) {
+        CHECK(parseMeasureText(song, at, measureText(song, at)) ==
+              song.track(at.track).staff(at.staff).measure(at.measure));
+    }
+}
+
+TEST_CASE("Compact notation: the write step puts the measure in as one undo step", "[cli][read]") {
+    Document doc;
+    StepState state;
+    for (const std::string_view step :
+         {"add-track electric-guitar", "add-track piano", "append-measures 2",
+          "write 0 1 8 6:0/pm 6:3 4 5:2+4:2[strum=down] 2 r", "write 1.1 0 1 C3"}) {
+        runStep(doc, step, state);
+    }
+    const Song& song = doc.song();
+    const Voice& voice = song.track(0).staff(0).measure(1).voices[0];
+    REQUIRE(voice.beats.size() == 4);
+    CHECK(voice.beats[0].notes[0].effects.palmMute);
+    CHECK(voice.beats[1].notes[0].pitch == *Pitch::parse("G2"));
+    CHECK(voice.beats[2].notes.size() == 2);
+    CHECK(voice.beats[2].effects.strum == Strum::Down);
+    CHECK(voice.beats[3].isRest());
+    CHECK(voice.beats[3].duration == Duration(NoteValue::Half));
+    CHECK(song.track(1).staff(1).measure(0).voices[0].beats[0].notes[0].pitch ==
+          *Pitch::parse("C3"));
+    CHECK(doc.undoName() == "Write measure");
+
+    // Writing what is there changes nothing; nothing written empties it.
+    const std::size_t steps = doc.undoCount();
+    runStep(doc, "write 0 1 8 6:0/pm 6:3 4 5:2+4:2[strum=down] 2 r", state);
+    CHECK(doc.undoCount() == steps);
+    runStep(doc, "write 0 1", state);
+    CHECK(doc.song().track(0).staff(0).measure(1).isEmpty());
+    doc.undo();
+    CHECK(doc.song().track(0).staff(0).measure(1).voices[0].beats.size() == 4);
+}
+
+TEST_CASE("Compact notation: a malformed measure names the word and what it takes", "[cli][read]") {
+    const Song song = songOf({"add-track electric-guitar", "append-measures 1"});
+    struct Wrong {
+        std::string_view step;
+        std::string_view message;
+    };
+    for (const auto& [step, message] : std::initializer_list<Wrong>{
+             {"write 0 0 6:0", "write: a duration before the first beat: 6:0"},
+             {"write 0 0 4 9:0", "write: string 9: the staff has 6 strings"},
+             {"write 0 0 4 6:0/zz", "write: not a note's mark: zz"},
+             {"write 0 0 4 6:0[zz]", "write: not a beat's mark: zz"},
+             {"write 0 0 4 H4", "write: not a note: H4"},
+             {"write 0 0 4 6:0[chord=\"E5]", "write: a quote not closed: 6:0[chord=\"E5]"},
+             {"write 0.3 0 4 r", "write: track 0 has no staff 3"},
+             {"write 0 0 4 r | | | | 4 r", "write: at most 4 voices"},
+             {"write 0 0 clef=sideways", "write: not a clef: sideways"},
+         }) {
+        INFO(step);
+        const auto error = syntaxErrorOf(song, step);
+        REQUIRE(error.has_value());
+        CHECK(std::string_view(error->what()) == message);
+        CHECK(error->hint().starts_with("write <track>[.<staff>] <m> [<measure>]"));
+    }
+    const auto mark = syntaxErrorOf(song, "write 0 0 4 6:0/zz");
+    REQUIRE(mark.has_value());
+    CHECK(std::ranges::find(mark->valid(), "pm") != mark->valid().end());
+}
+
+TEST_CASE("Compact notation: every corpus measure is read back as it was", "[cli][read]") {
+    for (const auto& path : corpusFiles()) {
+        INFO(path.filename().string());
+        const auto opened = ghostnote::io::openFile(path);
+        REQUIRE(opened.has_value());
+        const Song& song = opened->song;
+        std::size_t measures = 0;
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            for (std::size_t s = 0; s < song.track(t).staffCount(); ++s) {
+                for (std::size_t m = 0; m < song.measureCount(); ++m) {
+                    const StaffMeasure at{.track = t, .staff = s, .measure = m};
+                    const std::string text = measureText(song, at);
+                    INFO(std::format("track {} staff {} measure {}: {}", t, s, m, text));
+                    CHECK(parseMeasureText(song, at, text) == song.track(t).staff(s).measure(m));
+                    ++measures;
+                }
+            }
+        }
+        CHECK(measures > 0);
+    }
+}
+
+TEST_CASE("Compact notation: what read prints rebuilds the measures read", "[cli][read]") {
+    for (const auto& path : corpusFiles()) {
+        INFO(path.filename().string());
+        const auto opened = ghostnote::io::openFile(path);
+        REQUIRE(opened.has_value());
+        const Song& song = opened->song;
+        if (song.measureCount() == 0) {
+            continue;
+        }
+        const std::vector<std::string> lines =
+            readLines(song, ReadRange{.first = 0, .last = song.measureCount() - 1, .tracks = {}});
+        Document doc(emptied(song));
+        StepState state;
+        for (const std::string& line : lines) {
+            INFO(line);
+            runStep(doc, line, state);
+        }
+        const Song& rebuilt = doc.song();
+        CHECK(rebuilt.startTempo().bpm() == std::round(song.startTempo().bpm()));
+        for (std::size_t m = 0; m < song.measureCount(); ++m) {
+            INFO(std::format("measure {}", m));
+            CHECK(rebuilt.measureHeader(m) == song.measureHeader(m));
+        }
+        for (std::size_t t = 0; t < song.trackCount(); ++t) {
+            INFO(std::format("track {}", t));
+            CHECK(rebuilt.track(t).mixChanges() == song.track(t).mixChanges());
+            for (std::size_t s = 0; s < song.track(t).staffCount(); ++s) {
+                for (std::size_t m = 0; m < song.measureCount(); ++m) {
+                    CHECK(rebuilt.track(t).staff(s).measure(m) ==
+                          song.track(t).staff(s).measure(m));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Compact notation: read prints the header where it changes, then the staves",
+          "[cli][read]") {
+    const Song song =
+        songOf({"add-track electric-guitar", "add-track piano", "append-measures 3",
+                "tuning 0 guitar-drop-d capo 2", "tempo 90", "section 0 Intro", "repeat 0 start",
+                "time 1 3/4", "key 2 G major", "repeat 2 end 3", "ending 2 1 2", "sign 2 segno",
+                "jump 2 da-capo al-fine", "mix-change 1 2 volume 0.5 at 1/4 gradual",
+                "tempo-from 2 100 at 1/2", "write 0 0 1 6:0"});
+    CHECK(readLines(song, ReadRange{.first = 0, .last = 2, .tracks = {}}) ==
+          std::vector<std::string>{
+              "tuning 0 D2 A2 D3 G3 B3 E4 capo 2",
+              "tempo 90",
+              "section 0 Intro",
+              "repeat 0 start",
+              "write 0 0 1 6:0",
+              "write 1 0",
+              "write 1.1 0",
+              "time 1 3/4",
+              "write 0 1",
+              "write 1 1",
+              "write 1.1 1",
+              "key 2 G major",
+              "tempo-from 2 100 at 1/2",
+              "repeat 2 end 3",
+              "ending 2 1 2",
+              "sign 2 segno",
+              "jump 2 da-capo al-fine",
+              "mix-change 1 2 volume 0.5 at 1/4 gradual",
+              "write 0 2",
+              "write 1 2",
+              "write 1.1 2",
+          });
+    // A range starts with the time and key in force, unless they are 4/4 and
+    // C major; a track chosen alone.
+    CHECK(readLines(song, ReadRange{.first = 1, .last = 1, .tracks = {1}}) ==
+          std::vector<std::string>{"time 1 3/4", "write 1 1", "write 1.1 1"});
+    CHECK(readLines(song, ReadRange{.first = 2, .last = 2, .tracks = {0}}).front() ==
+          "tuning 0 D2 A2 D3 G3 B3 E4 capo 2");
+}

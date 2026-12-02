@@ -88,5 +88,8 @@ writes songs.
   where it had another, and a step written wrong with its right form.
   `ghostnote-cli instruments`, `keys` and `font --glyphs` list the names the
   other commands take, beside `tunings`.
+  `ghostnote-cli read` prints measures in a compact notation, as steps that
+  `edit` writes back, and `ghostnote-cli find` the notes, techniques,
+  sections and issues asked for, with where they are.
 - Installers for Windows (MSI) and Linux (AppImage), a disk image for macOS,
   and portable archives, with MuseScore General and a guitar SFZ instrument.
