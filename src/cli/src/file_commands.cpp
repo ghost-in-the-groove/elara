@@ -140,6 +140,10 @@ struct ImportOptions {
     std::string file;
     std::string out;
     bool force = false;
+    // What a text tab is read with instead of guessing (ADR-0256).
+    std::vector<std::string> tunings;
+    std::string time;
+    int beatColumns = 0;
 };
 
 std::string lowercase(std::string text) {
@@ -209,9 +213,33 @@ int runImport(bool json, const ImportOptions& options) {
         return usageError(
             std::format("cannot import {}: supported files are {}", options.file, kImportTypes));
     }
+    const bool reading =
+        !options.tunings.empty() || !options.time.empty() || options.beatColumns > 0;
+    if (reading && *format != Foreign::TextTab) {
+        return usageError(
+            Failure{.message = std::format("cannot read {} with --tuning, --time or --beat-columns",
+                                           options.file),
+                    .hint = "they tell how to read text tablature (.txt); other files say it"});
+    }
+    io::TextTabOptions chosen{.beatColumns = options.beatColumns};
+    for (const std::string& text : options.tunings) {
+        const auto tuning = tuningFromOption(text);
+        if (!tuning) {
+            return usageError(unknownTuning(text));
+        }
+        chosen.tunings.push_back(*tuning);
+    }
+    if (!options.time.empty()) {
+        chosen.time = core::TimeSignature::parse(options.time);
+        if (!chosen.time) {
+            return usageError(
+                Failure{.message = std::format("not a time signature: {}", options.time),
+                        .hint = "--time takes beats and their note value, such as 4/4 or 6/8"});
+        }
+    }
     const auto imported = *format == Foreign::Midi        ? io::importMidiFile(path)
                           : *format == Foreign::GuitarPro ? io::importGuitarProFile(path)
-                          : *format == Foreign::TextTab   ? io::importTextTabFile(path)
+                          : *format == Foreign::TextTab   ? io::importTextTabFile(path, chosen)
                                                           : io::importMusicXmlFile(path);
     if (!imported) {
         return fail(std::format("{}: {}", options.file, imported.error().message));
@@ -345,6 +373,20 @@ void addFileCommands(CLI::App& app, Context& context) {
     importCommand->add_option("file", imported->file, "File to import")->required();
     importCommand->add_option("--out", imported->out, "Also save the song as a .ghost file");
     importCommand->add_flag("--force", imported->force, "Replace the --out file if it exists");
+    importCommand
+        ->add_option("--tuning", imported->tunings,
+                     "Text tablature: read the staves with as many strings in this tuning, a "
+                     "preset or open strings from the lowest (\"D2 A2 D3 G3 B3 E4\"); repeat "
+                     "for staves of other sizes")
+        ->allow_extra_args(false);
+    importCommand->add_option("--time", imported->time,
+                              "Text tablature: the time signature of every measure, such as 3/4");
+    importCommand
+        ->add_option("--beat-columns", imported->beatColumns,
+                     "Text tablature: the columns a beat takes, which places the notes instead "
+                     "of guessing from the spacing")
+        ->check(CLI::IsMember(std::vector<int>(io::TextTabOptions::kBeatColumns.begin(),
+                                               io::TextTabOptions::kBeatColumns.end())));
     importCommand->callback(
         [&context, imported] { context.exitCode = runImport(context.json, *imported); });
 

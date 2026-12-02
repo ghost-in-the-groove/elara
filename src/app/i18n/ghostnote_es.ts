@@ -1111,6 +1111,10 @@
         <translation>Pegar tablatura</translation>
     </message>
     <message>
+        <source>Reading options…</source>
+        <translation>Opciones de lectura…</translation>
+    </message>
+    <message>
         <source>Select every measure</source>
         <translation>Seleccionar todos los compases</translation>
     </message>
@@ -2049,6 +2053,53 @@
     <message>
         <source>The file has no music.</source>
         <translation>El archivo no contiene música.</translation>
+    </message>
+</context>
+<context>
+    <name>ReadingOptionsDialog</name>
+    <message>
+        <source>Reading options</source>
+        <translation>Opciones de lectura</translation>
+    </message>
+    <message>
+        <source>Tell what the text leaves to guess. The song is read again as you choose, and Undo gives back the reading before.</source>
+        <translation>Indica lo que el texto deja por adivinar. El tema se vuelve a leer al elegir, y Deshacer devuelve la lectura anterior.</translation>
+    </message>
+    <message>
+        <source>Tuning, %1 strings</source>
+        <translation>Afinación, %1 cuerdas</translation>
+    </message>
+    <message>
+        <source>As written</source>
+        <translation>Como está escrito</translation>
+    </message>
+    <message>
+        <source>Time signature</source>
+        <translation>Compás</translation>
+    </message>
+    <message>
+        <source>A beat</source>
+        <translation>Un tiempo</translation>
+    </message>
+    <message>
+        <source>Guessed from the spacing</source>
+        <translation>Adivinado por el espaciado</translation>
+    </message>
+    <message>
+        <source>1 column</source>
+        <translation>1 columna</translation>
+    </message>
+    <message>
+        <source>%1 columns</source>
+        <translation>%1 columnas</translation>
+    </message>
+    <message>
+        <source>Still guessed or left out</source>
+        <translation>Aún adivinado o descartado</translation>
+    </message>
+    <message>
+        <source>Nothing left to guess.</source>
+        <translation>No queda nada por adivinar.</translation>
     </message>
 </context>
 <context>
@@ -4135,6 +4186,10 @@
         <translation>Pegar</translation>
     </message>
     <message>
+        <source>Reading options</source>
+        <translation>Opciones de lectura</translation>
+    </message>
+    <message>
         <source>Change the mix during the song</source>
         <translation>Cambiar la mezcla durante la canción</translation>
     </message>
@@ -4347,6 +4402,14 @@
     <message>
         <source>Measure %1, %2: %3 long</source>
         <translation>Compás %1, %2: sobran %3</translation>
+    </message>
+    <message>
+        <source>Not a tuning: %1</source>
+        <translation>No es una afinación: %1</translation>
+    </message>
+    <message>
+        <source>Not a time signature: %1/%2</source>
+        <translation>No es un compás: %1/%2</translation>
     </message>
     <message>
         <source>Unknown instrument: %1</source>
