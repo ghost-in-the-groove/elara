@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song exported through the document: as a PDF of the pages the score
-// shows, laid out and written on a worker (ADR-0074, ADR-0107), and as
-// MusicXML and MIDI files that read back, each export telling what its format
-// left out. Each suggests the song's file with its own extension, and none
-// changes the song.
+// The song exported through the document, each export laid out or written on
+// the export queue's worker (ADR-0107): as a PDF of the pages the score shows
+// (ADR-0074), and as MusicXML and MIDI files that read back, each telling what
+// its format left out. Each suggests the song's file with its own extension,
+// writes the song as it was when asked for, and none changes the song.
+#include <ghostnote/core/song.hpp>
 #include <ghostnote/io/compression.hpp>
 #include <ghostnote/io/midi.hpp>
 #include <ghostnote/io/musicxml.hpp>
@@ -31,6 +32,7 @@
 #include <catch2/generators/catch_generators_range.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -87,6 +89,46 @@ struct Reports {
                          });
     }
 };
+
+// What an export started by `start` told once it finished: the file and
+// whether it was written, in the order the document told it, after the call
+// returned. Empty if it never finished.
+struct Finished {
+    std::optional<bool> written;
+    QUrl file;
+    QStringList told; // "report", "failed" and "finished", in order
+};
+
+template <typename Start>
+Finished exported(ScoreDocument& score, Start start) {
+    Finished finished;
+    const auto onReport =
+        QObject::connect(&score, &ScoreDocument::report,
+                         [&finished](const QString& /*message*/, const QStringList& /*details*/) {
+                             finished.told.append(QStringLiteral("report"));
+                         });
+    const auto onFailed =
+        QObject::connect(&score, &ScoreDocument::editFailed, [&finished](const QString&) {
+            finished.told.append(QStringLiteral("failed"));
+        });
+    const auto onFinished = QObject::connect(&score, &ScoreDocument::exportFinished,
+                                             [&finished](const QUrl& file, bool written) {
+                                                 finished.told.append(QStringLiteral("finished"));
+                                                 finished.file = file;
+                                                 finished.written = written;
+                                             });
+    start();
+    // Nothing is told before the call returns: the work is on a worker.
+    const bool toldDuringCall = !finished.told.isEmpty();
+    settle([&finished] { return finished.written.has_value(); });
+    QObject::disconnect(onReport);
+    QObject::disconnect(onFailed);
+    QObject::disconnect(onFinished);
+    if (toldDuringCall) {
+        finished.told.prepend(QStringLiteral("told during the call"));
+    }
+    return finished;
+}
 
 } // namespace
 
@@ -185,11 +227,23 @@ TEST_CASE("exporting: MusicXML and MIDI read back, each telling what its format 
     ScoreDocument& score = song.score;
     const Reports reports(score);
 
-    // ".musicxml" and ".mid" are added.
-    REQUIRE(score.exportMusicXml(QUrl::fromLocalFile(folder.filePath(QStringLiteral("xml")))));
+    // ".musicxml" and ".mid" are added. Each is written on a worker, like the
+    // PDF (ADR-0107): the report, then exportFinished(), once it is on the
+    // disk.
+    const Finished xmlDone = exported(score, [&] {
+        score.exportMusicXml(QUrl::fromLocalFile(folder.filePath(QStringLiteral("xml"))));
+    });
+    CHECK(xmlDone.told == QStringList{QStringLiteral("report"), QStringLiteral("finished")});
+    REQUIRE(xmlDone.written == true);
+    CHECK(xmlDone.file == QUrl::fromLocalFile(folder.filePath(QStringLiteral("xml.musicxml"))));
     REQUIRE(reports.count == 1);
     const QStringList xmlLeftOut = reports.last;
-    REQUIRE(score.exportMidi(QUrl::fromLocalFile(folder.filePath(QStringLiteral("midi")))));
+    const Finished midiDone = exported(score, [&] {
+        score.exportMidi(QUrl::fromLocalFile(folder.filePath(QStringLiteral("midi"))));
+    });
+    CHECK(midiDone.told == QStringList{QStringLiteral("report"), QStringLiteral("finished")});
+    REQUIRE(midiDone.written == true);
+    CHECK(midiDone.file == QUrl::fromLocalFile(folder.filePath(QStringLiteral("midi.mid"))));
     REQUIRE(reports.count == 2);
     const QStringList midiLeftOut = reports.last;
 
@@ -208,6 +262,89 @@ TEST_CASE("exporting: MusicXML and MIDI read back, each telling what its format 
         CHECK(xmlLeftOut.size() == 4);
         CHECK_FALSE(midiLeftOut.isEmpty());
     }
+}
+
+TEST_CASE("exporting: MusicXML and MIDI hold the song as it was asked for, while edits go on") {
+    // The worker writes the song shown when the export was asked for, shared
+    // rather than copied: an edit made while it is written is not in the file.
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("band.gp");
+    ScoreDocument& score = song.score;
+    const ghostnote::core::Song asked = *score.song();
+    const QString xml = folder.filePath(QStringLiteral("band.musicxml"));
+    const QString mxl = folder.filePath(QStringLiteral("band.mxl"));
+    const QString mid = folder.filePath(QStringLiteral("band.mid"));
+    const auto read = [](const QString& path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+
+    const Finished xmlDone = exported(score, [&] {
+        score.exportMusicXml(QUrl::fromLocalFile(xml));
+        score.setSongTitle(QStringLiteral("Edited while written"));
+    });
+    REQUIRE(xmlDone.written == true);
+    CHECK(read(xml) == QByteArray::fromStdString(ghostnote::io::exportMusicXml(asked).data));
+    REQUIRE(score.canUndo());
+    score.undo();
+
+    const Finished mxlDone = exported(score, [&] {
+        score.exportMusicXml(QUrl::fromLocalFile(mxl));
+        score.addTrack(QStringLiteral("electric-guitar"));
+    });
+    REQUIRE(mxlDone.written == true);
+    const auto mxlBack = ghostnote::io::importMusicXmlFile(pathOf(mxl));
+    REQUIRE(mxlBack);
+    CHECK(mxlBack->song.trackCount() == asked.trackCount());
+    score.undo();
+
+    const Finished midDone = exported(score, [&] {
+        score.exportMidi(QUrl::fromLocalFile(mid));
+        score.setTempoFrom(0, 77);
+    });
+    REQUIRE(midDone.written == true);
+    CHECK(read(mid) == QByteArray::fromStdString(ghostnote::io::exportMidi(asked).data));
+    score.undo();
+    REQUIRE(song.laidOut());
+    CHECK(*score.song() == asked);
+}
+
+TEST_CASE("exporting: an export that cannot be written says why, then that it finished") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("new");
+    ScoreDocument& score = song.score;
+    // A folder that does not exist.
+    const QString missing = folder.filePath(QStringLiteral("missing/song"));
+    for (const auto& start : std::vector<std::function<void()>>{
+             [&] { score.exportMusicXml(QUrl::fromLocalFile(missing + QStringLiteral(".mxl"))); },
+             [&] { score.exportMusicXml(QUrl::fromLocalFile(missing)); },
+             [&] { score.exportMidi(QUrl::fromLocalFile(missing)); },
+             [&] { score.exportPdf(QUrl::fromLocalFile(missing)); }}) {
+        const Finished done = exported(score, start);
+        CHECK(done.told == QStringList{QStringLiteral("failed"), QStringLiteral("finished")});
+        CHECK(done.written == false);
+    }
+    CHECK(QDir(folder.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
+    CHECK(song.unchanged());
+}
+
+TEST_CASE("exporting: without a song, an export says so once the call has returned") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    ScoreDocument score;
+    REQUIRE(score.song() == nullptr);
+    const QString file = folder.filePath(QStringLiteral("nothing"));
+    for (const auto& start : std::vector<std::function<void()>>{
+             [&] { score.exportMusicXml(QUrl::fromLocalFile(file)); },
+             [&] { score.exportMidi(QUrl::fromLocalFile(file)); },
+             [&] { score.exportPdf(QUrl::fromLocalFile(file)); }}) {
+        const Finished done = exported(score, start);
+        CHECK(done.told == QStringList{QStringLiteral("failed"), QStringLiteral("finished")});
+        CHECK(done.written == false);
+    }
+    CHECK(QDir(folder.path()).entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty());
 }
 
 TEST_CASE("exporting: each export suggests the song's file with its own extension") {
