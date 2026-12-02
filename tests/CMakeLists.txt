@@ -148,6 +148,7 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
+    app/test_layout_memories.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
@@ -163,7 +164,7 @@ if(TARGET ghostnote)
     app/test_score_layout_issues.cpp
     app/test_score_views.cpp
     app/test_score_saving.cpp
-    app/test_score_exporting.cpp
+    app/test_score_exporting.cpp app/bench_score_exporting.cpp
     app/test_staff_size.cpp
     app/test_layout_settings.cpp
     app/test_layout_adjustments.cpp

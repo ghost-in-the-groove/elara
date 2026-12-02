@@ -164,6 +164,9 @@ public:
     /// What the last layout of the cache reused.
     [[nodiscard]] PageLayoutCache::Reuse lastReuse() const { return cache_.lastReuse(); }
 
+    /// The bytes kept for the next layout, as PageLayoutCache::heldBytes() says.
+    [[nodiscard]] std::size_t heldBytes() const { return cache_.heldBytes(); }
+
 private:
     PageLayoutCache cache_;
     std::shared_ptr<const core::Song> song_; // laid out last; none after a failure

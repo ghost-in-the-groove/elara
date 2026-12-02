@@ -12,12 +12,12 @@
 #include <ghostnote/core/measure_layout.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/core/validation.hpp>
-#include <ghostnote/io/result.hpp>
 #include <ghostnote/notation/display_list.hpp>
 #include <ghostnote/notation/layout_issues.hpp>
 #include <ghostnote/notation/page_layout.hpp>
 
 #include "job_lane.hpp"
+#include "layout_memories.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
 #include "track_list.hpp"
@@ -34,10 +34,12 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -45,12 +47,7 @@
 namespace ghostnote::app {
 
 struct ScoreLayout;
-class LayoutMemories;
 struct SequenceResult;
-
-/// The layout issues of one page (ADR-0150): a layout that leaves the page as
-/// it was keeps the same list.
-using PageIssues = std::shared_ptr<const std::vector<notation::LayoutIssue>>;
 
 /// A song opened from a file, or new, and laid out on A4 pages. Opening and
 /// laying out run on worker threads; the window keeps showing the previous
@@ -693,14 +690,15 @@ public:
     Q_INVOKABLE void exportPdf(const QUrl& file);
     /// Writes the song as MusicXML to `file`: compressed for ".mxl", text for
     /// ".musicxml" or ".xml" (".musicxml" is added when it has none of them).
-    /// Then report() tells what MusicXML left out. Returns false, and reports
-    /// why through editFailed(), when it cannot.
-    Q_INVOKABLE bool exportMusicXml(const QUrl& file);
+    /// Written on the export queue's worker, as a PDF is (ADR-0107), with the
+    /// song as it is now: report() tells what MusicXML left out, or
+    /// editFailed() why it could not be written, then exportFinished().
+    Q_INVOKABLE void exportMusicXml(const QUrl& file);
     /// Writes the song as a Standard MIDI File to `file` (".mid" is added when
-    /// it ends in neither ".mid" nor ".midi"), as it plays. Then report()
-    /// tells what MIDI left out. Returns false, and reports why through
-    /// editFailed(), when it cannot.
-    Q_INVOKABLE bool exportMidi(const QUrl& file);
+    /// it ends in neither ".mid" nor ".midi"), as it plays. On the export
+    /// queue as exportMusicXml(): report() tells what MIDI left out, or
+    /// editFailed() why it could not be written, then exportFinished().
+    Q_INVOKABLE void exportMidi(const QUrl& file);
     /// The file an export suggests for `extension` ("pdf", "musicxml",
     /// "mid"): the song's file with that extension, or the song's title (or
     /// "Untitled") in the documents folder for a song without a file.
@@ -963,7 +961,11 @@ private:
     /// Gives track `track` the mix changes `changes` as one undo step, unless
     /// it has them already.
     void changeMix(std::size_t track, std::vector<core::MixChange> changes);
-    bool writeExport(const QString& local, const io::ExportResult& result, const QString& format);
+    /// Writes the song to `local` with `write` (an io export to a file, which
+    /// returns what `format` left out) on the export queue, then reports.
+    void exportSong(const QString& local, const QString& format,
+                    std::vector<std::string> (*write)(const core::Song&,
+                                                      const std::filesystem::path&));
     /// Tells that `local` was exported, and what its format left out.
     void reportExport(const QString& local, const std::vector<std::string>& warnings,
                       const QString& format);
@@ -1083,8 +1085,9 @@ private:
     std::uint64_t documentsMade_ = 0; ///< documents opened or made so far: a save knows its own
     int saving_ = 0;                  ///< saves being written
     double viewCentre_ = -1.0;        ///< viewCentre()
-    /// Saves run here, one at a time and in order; exports, one at a time, in
-    /// the other. Destroyed with the document after the jobs left in them.
+    /// Saves run here, one at a time and in order; exports (PDF, MusicXML,
+    /// MIDI), one at a time, in the other. Destroyed with the document after
+    /// the jobs left in them.
     QThreadPool saveQueue_;
     QThreadPool exportQueue_;
 };

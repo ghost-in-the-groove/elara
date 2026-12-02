@@ -885,9 +885,10 @@ limits.
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
           measured before and after as its file says, no setting added
-      - [ ] The window answers while a song is exported: MusicXML and MIDI
+      - [x] The window answers while a song is exported: MusicXML and MIDI
             written on the export queue as PDF is, under 1 ms left on the
-            interface thread (UI-1, IO-1)
+            interface thread (UI-1, IO-1: 0.07 ms at most, from 100 to 389 ms
+            on the large song; ADR-0238)
       - [ ] The track list built once for an edit, not once more for every row
             of the song panel, and the tuning presets parsed once (UI-2)
       - [x] A muted or soloed-out track costs nothing while it stays silent: a
@@ -895,9 +896,11 @@ limits.
             same byte for byte (AUDIO-1); a track with no voice sounding
             measured, and skipped if it shows (AUDIO-2: at most 0.08 % of a
             core a track, not skipped; ADR-0222)
-      - [ ] The views kept laid out bounded by bytes, the budget taken from the
+      - [x] The views kept laid out bounded by bytes, the budget taken from the
             measured working set of the six "All tracks" views of the large
-            song (LAYOUT-2, DESIGN-1)
+            song (LAYOUT-2, DESIGN-1): 128 MiB besides the six views, the
+            one shown last always kept; the six views of every track held
+            idle in 360 MiB of working set instead of 546 (ADR-0242)
       - [ ] A view's geometry held once: the pages an edit left alone handed
             back as they are, so they are told apart by address (LAYOUT-1,
             LAYOUT-4); the continuous view's relayout recorded, then stacked
