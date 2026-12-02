@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "musicxml_parts.hpp"
 
+#include <algorithm>
+#include <cstring>
+#include <functional>
+
 namespace ghostnote::io::detail {
 
 namespace {
 
-constexpr std::size_t kNone = std::string_view::npos;
+// Outside the parts the scan walks the text with plain loops: MusicXML is
+// nearly all tags, a few bytes each, so a library search per tag would cost
+// more than the bytes. A part's end is found by its text alone, which the
+// library searches far faster than any walk through the tags (33 MB of
+// MusicXML in 3 ms instead of 32).
 
 enum class Kind {
     start, // <name ...>
@@ -15,112 +23,135 @@ enum class Kind {
 };
 
 /// One piece of markup: its kind, where its name starts, and past its end
-/// (kNone when the scan cannot follow it).
+/// (null when the scan cannot follow it).
 struct Markup {
     Kind kind = Kind::other;
-    std::size_t name = 0;
-    std::size_t end = kNone;
+    const char* name = nullptr;
+    const char* end = nullptr;
 };
 
-/// Past the first `close` from `from`, or kNone.
-std::size_t past(std::string_view xml, std::size_t from, std::string_view close) {
-    const std::size_t found = xml.find(close, from);
-    return found == kNone ? kNone : found + close.size();
+/// Past the first `c` from `at`, or null.
+const char* pastChar(const char* at, const char* end, char c) {
+    while (at != end && *at != c) {
+        ++at;
+    }
+    return at == end ? nullptr : at + 1;
 }
 
-/// Past the '>' that ends a tag, from `from` inside it; quoted attribute
-/// values may hold '>' and are passed over whole.
-std::size_t pastTag(std::string_view xml, std::size_t from) {
-    for (std::size_t at = from; at < xml.size(); ++at) {
-        const char c = xml[at];
+/// Past the first `close` from `at`, or null.
+const char* pastText(const char* at, const char* end, std::string_view close) {
+    const auto found = std::search(at, end, close.begin(), close.end());
+    return found == end ? nullptr : found + close.size();
+}
+
+/// Past the '>' that ends a tag, from `at` inside it; quoted attribute values
+/// may hold '>' and are passed over whole.
+const char* pastTag(const char* at, const char* end) {
+    for (; at != end; ++at) {
+        const char c = *at;
         if (c == '>') {
             return at + 1;
         }
         if (c == '"' || c == '\'') {
-            at = xml.find(c, at + 1);
-            if (at == kNone) {
-                return kNone;
+            at = pastChar(at + 1, end, c);
+            if (at == nullptr) {
+                return nullptr;
             }
+            --at; // the closing quote; the loop steps past it
         }
     }
-    return kNone;
+    return nullptr;
+}
+
+bool startsWith(const char* at, const char* end, std::string_view text) {
+    return static_cast<std::size_t>(end - at) >= text.size() &&
+           std::memcmp(at, text.data(), text.size()) == 0;
 }
 
 /// The markup that starts with the '<' at `at`. A document type is followed
 /// only outside the root and without an internal subset.
-Markup markupAt(std::string_view xml, std::size_t at, bool inRoot) {
-    const char next = at + 1 < xml.size() ? xml[at + 1] : '\0';
-    if (next == '/') {
-        return {.kind = Kind::end, .name = at + 2, .end = past(xml, at + 2, ">")};
-    }
-    if (next == '?') {
-        return {.end = past(xml, at + 2, "?>")};
-    }
-    if (next == '!') {
-        const std::string_view rest = xml.substr(at);
-        if (rest.starts_with("<!--")) {
-            return {.end = past(xml, at + 4, "-->")};
-        }
-        if (rest.starts_with("<![CDATA[")) {
-            return {.end = past(xml, at + 9, "]]>")};
-        }
-        if (inRoot || !rest.starts_with("<!DOCTYPE")) {
-            return {};
-        }
-        const std::size_t end = pastTag(xml, at + 9);
-        const bool subset =
-            end != kNone && xml.substr(at, end - at).find('[') != std::string_view::npos;
-        return {.end = subset ? kNone : end};
-    }
-    const std::size_t end = pastTag(xml, at + 1);
-    if (end == kNone) {
+Markup markupAt(const char* at, const char* end, bool inRoot) {
+    if (end - at < 2) {
         return {};
     }
-    return {.kind = xml[end - 2] == '/' ? Kind::empty : Kind::start, .name = at + 1, .end = end};
+    const char next = at[1];
+    if (next == '/') {
+        return {.kind = Kind::end, .name = at + 2, .end = pastChar(at + 2, end, '>')};
+    }
+    if (next == '?') {
+        return {.end = pastText(at + 2, end, "?>")};
+    }
+    if (next == '!') {
+        if (startsWith(at, end, "<!--")) {
+            return {.end = pastText(at + 4, end, "-->")};
+        }
+        if (startsWith(at, end, "<![CDATA[")) {
+            return {.end = pastText(at + 9, end, "]]>")};
+        }
+        if (inRoot || !startsWith(at, end, "<!DOCTYPE")) {
+            return {};
+        }
+        const char* close = pastTag(at + 9, end);
+        const bool subset = close != nullptr && std::find(at, close, '[') != close;
+        return {.end = subset ? nullptr : close};
+    }
+    const char* close = pastTag(at + 1, end);
+    if (close == nullptr) {
+        return {};
+    }
+    return {.kind = close[-2] == '/' ? Kind::empty : Kind::start, .name = at + 1, .end = close};
 }
 
 /// Whether the tag name at `at` is "part".
-bool namesPart(std::string_view xml, std::size_t at) {
-    constexpr std::string_view kPart = "part";
-    if (xml.substr(at, kPart.size()) != kPart || at + kPart.size() >= xml.size()) {
+bool namesPart(const char* at, const char* end) {
+    if (end - at < 5 || std::memcmp(at, "part", 4) != 0) {
         return false;
     }
-    const char next = xml[at + kPart.size()];
+    const char next = at[4];
     return next == '>' || next == '/' || next == ' ' || next == '\t' || next == '\r' ||
            next == '\n';
 }
 
-/// Past the </part> that closes the part whose start tag ends at `from`, or
-/// kNone if a part starts inside it or it is never closed.
-std::size_t partEnd(std::string_view xml, std::size_t from) {
-    std::size_t at = from;
-    while ((at = xml.find('<', at)) != kNone) {
-        const Markup markup = markupAt(xml, at, true);
-        if (markup.end == kNone) {
-            return kNone;
-        }
-        if (markup.kind != Kind::other && namesPart(xml, markup.name)) {
-            return markup.kind == Kind::end ? markup.end : kNone;
-        }
-        at = markup.end;
+/// The next '<' from `at`, or null.
+const char* nextTag(const char* at, const char* end) {
+    while (at != end && *at != '<') {
+        ++at;
     }
-    return kNone;
+    return at == end ? nullptr : at;
+}
+
+/// Past the first </part> after `at`, or null. One in a comment, a CDATA
+/// section or an attribute value, or closing a part inside the part, is taken
+/// for the end: the part cut there does not parse, and the text is parsed whole.
+const char* partEnd(const char* at, const char* end) {
+    static constexpr std::string_view kClose = "</part";
+    while (true) {
+        const std::size_t found =
+            std::string_view(at, static_cast<std::size_t>(end - at)).find(kClose);
+        if (found == std::string_view::npos) {
+            return nullptr;
+        }
+        const char* name = at + found + 2;
+        if (namesPart(name, end)) {
+            return pastChar(name + 4, end, '>');
+        }
+        at = name;
+    }
 }
 
 } // namespace
 
 std::optional<PartSpans> partSpans(std::string_view xml) {
-    if (xml.find('\0') != kNone) {
-        return std::nullopt;
-    }
+    const char* const begin = xml.data();
+    const char* const end = begin + xml.size();
     PartSpans spans;
     int depth = 0;
     bool rootSeen = false;
-    std::size_t kept = 0; // where the next piece of the head starts
-    std::size_t at = 0;
-    while ((at = xml.find('<', at)) != kNone) {
-        const Markup markup = markupAt(xml, at, depth > 0);
-        if (markup.end == kNone) {
+    const char* kept = begin; // where the next piece of the head starts
+    const char* at = begin;
+    while ((at = nextTag(at, end)) != nullptr) {
+        const Markup markup = markupAt(at, end, depth > 0);
+        if (markup.end == nullptr) {
             return std::nullopt;
         }
         if (markup.kind == Kind::other) {
@@ -133,15 +164,15 @@ std::optional<PartSpans> partSpans(std::string_view xml) {
             }
             rootSeen = true;
         }
-        if (markup.kind != Kind::end && depth == 1 && namesPart(xml, markup.name)) {
-            const std::size_t end =
-                markup.kind == Kind::empty ? markup.end : partEnd(xml, markup.end);
-            if (end == kNone) {
+        if (markup.kind != Kind::end && depth == 1 && namesPart(markup.name, end)) {
+            const char* partClose =
+                markup.kind == Kind::empty ? markup.end : partEnd(markup.end, end);
+            if (partClose == nullptr) {
                 return std::nullopt;
             }
-            spans.head.append(xml.substr(kept, at - kept));
-            spans.parts.emplace_back(at, end);
-            kept = at = end;
+            spans.head.append(kept, at);
+            spans.parts.emplace_back(at - begin, partClose - begin);
+            kept = at = partClose;
             continue;
         }
         if (markup.kind == Kind::start) {
@@ -154,7 +185,7 @@ std::optional<PartSpans> partSpans(std::string_view xml) {
     if (spans.parts.empty()) {
         return std::nullopt;
     }
-    spans.head.append(xml.substr(kept));
+    spans.head.append(kept, end);
     return spans;
 }
 

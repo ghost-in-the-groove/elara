@@ -1765,8 +1765,8 @@ struct CountedTrees {
 };
 
 // A score of `parts` parts of `measures` measures of quarter notes with
-// lyrics, each part a sizeable tree. Comments and a lyric hold the text of
-// part tags, which must not be taken for the parts themselves.
+// lyrics, each part a sizeable tree. A comment and the lyrics hold the text
+// of part tags, which must not be taken for the parts themselves.
 std::string manyParts(std::size_t parts, int measures) {
     std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?>)"
                       "\n<!-- parts: <part id=\"none\"> -->\n"
@@ -1788,8 +1788,7 @@ std::string manyParts(std::size_t parts, int measures) {
             for (int b = 0; b < 4; ++b) {
                 xml += std::format(R"(<note><pitch><step>{}</step><octave>{}</octave></pitch>)"
                                    "<duration>1</duration><voice>1</voice><type>quarter</type>"
-                                   "<lyric><text>la &lt;/part&gt; {}</text></lyric>"
-                                   "<!-- </part> --></note>",
+                                   "<lyric><text>la &lt;/part&gt; {}</text></lyric></note>",
                                    "CDEFGAB"[(m + b + static_cast<int>(p)) % 7], 3 + p % 3, b);
             }
             xml += "</measure>";
@@ -1877,11 +1876,14 @@ TEST_CASE("MusicXML: a file reads as its text does, parsed part by part or whole
         return found;
     };
     // A part that does not parse fails the import at the byte the whole text
-    // gives; so does a part left open.
+    // gives; so does a part left open, and one cut short by a </part> in a
+    // comment.
     std::string broken = good;
     broken.replace(broken.find("</voice>", at(R"(<part id="P2">)")), 8, "</staff>");
     std::string open = good;
     open.erase(open.rfind("</part>"), 7);
+    std::string commented = good;
+    commented.insert(commented.find("</note>", at(R"(<part id="P1">)")), "<!-- </part> -->");
     // Text in another encoding than UTF-8, which pugixml converts: its parts
     // are found, but it is parsed whole.
     std::string latin = good;
@@ -1899,8 +1901,9 @@ TEST_CASE("MusicXML: a file reads as its text does, parsed part by part or whole
         const std::string* text;
         std::size_t parts; // the parts the scan finds
     };
-    const std::array<Variant, 5> variants{{{.name = "broken", .text = &broken, .parts = 4},
+    const std::array<Variant, 6> variants{{{.name = "broken", .text = &broken, .parts = 4},
                                            {.name = "open", .text = &open, .parts = 0},
+                                           {.name = "commented", .text = &commented, .parts = 0},
                                            {.name = "latin", .text = &latin, .parts = 4},
                                            {.name = "mixed", .text = &mixed, .parts = 4},
                                            {.name = "marked", .text = &marked, .parts = 4}}};

@@ -20,12 +20,13 @@ struct PartSpans {
     std::vector<std::pair<std::size_t, std::size_t>> parts{}; // [begin, end) in the text
 };
 
-/// The parts of `xml`, found by one scan that passes over comments,
-/// processing instructions, CDATA sections and quoted attribute values as an
-/// XML parser does. Nullopt when there are none, or when the text holds what
-/// the scan does not follow: a null character, a document type with an
-/// internal subset, a second root, a part within a part, a part left open.
-/// The caller then parses the text whole.
+/// The parts of `xml`, found by one scan. Outside the parts it passes over
+/// comments, processing instructions, CDATA sections and quoted attribute
+/// values as an XML parser does; a part ends at the first </part> after its
+/// start, wherever that is, so a part may be cut short and then fail to parse.
+/// Nullopt when there are none, or when the text holds what the scan does not
+/// follow: a document type with an internal subset, a second root, a part
+/// left open. The caller then parses the text whole.
 [[nodiscard]] std::optional<PartSpans> partSpans(std::string_view xml);
 
 } // namespace ghostnote::io::detail
