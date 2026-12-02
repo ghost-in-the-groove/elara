@@ -19,6 +19,7 @@ add_library(ghostnote_app_view STATIC
   src/recent_scores.cpp
   src/recovery_store.cpp
   src/score_painter.cpp
+  src/text_readings.cpp
   src/track_list.cpp
   src/updates.cpp
   src/window_state.cpp)

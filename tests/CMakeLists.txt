@@ -99,7 +99,7 @@ if(TARGET ghostnote)
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
     app/test_layout_memories.cpp app/test_page_bands.cpp
-    app/test_start_times.cpp app/test_command_line.cpp
+    app/test_start_times.cpp app/test_command_line.cpp app/test_text_readings.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
@@ -144,7 +144,8 @@ if(TARGET ghostnote)
     GHOSTNOTE_APP_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote.svg"
     GHOSTNOTE_APP_SMALL_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote-small.svg"
     GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
-    GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
+    GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus"
+    GHOSTNOTE_APP_README="${PROJECT_SOURCE_DIR}/src/app/README.md")
   ghostnote_target_warnings(ghostnote_app_tests)
   catch_discover_tests(ghostnote_app_tests
     TEST_PREFIX "app."

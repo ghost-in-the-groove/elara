@@ -77,6 +77,9 @@ guitar tablature and scores, on Windows, macOS and Linux.
 
 **Platforms**
 - Windows, macOS and Linux with CI and installers for all three.
+- The systems and processors offered named, and each package installed,
+  started, upgraded and removed on them as a person does before release
+  (2026-12-02: `docs/lab-study.md`).
 
 **Throughout**
 - Simple first, deep on demand: every feature usable from its face, with full
@@ -93,6 +96,9 @@ guitar tablature and scores, on Windows, macOS and Linux.
 - Advanced orchestral notation: parts/cues, cue notes, cross-staff beaming.
 - A model of Ghostnote's own, an account or a server: the chat uses the agent or
   the model the player already has (`docs/chat-study.md`).
+- A lab of physical or virtual machines, or a simulator such as gem5, as a
+  condition of a release: the lab grows after 1.0 as needs show
+  (2026-12-02: `docs/lab-study.md`).
 
 ## Constraints
 
