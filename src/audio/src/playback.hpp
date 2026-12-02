@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -34,11 +35,16 @@ struct FrameEvent {
 
 /// The sequence's events split by track, at frame round(t x rate). With
 /// one more list than the song has tracks, the last holds the metronome's
-/// events (Sequence::metronomeTrack()).
+/// events (Sequence::metronomeTrack()). With `only`, that track's alone, the
+/// other lists left empty (a stem, ADR-0253).
 [[nodiscard]] inline std::vector<std::vector<FrameEvent>>
-eventsByTrack(const Sequence& sequence, std::size_t tracks, double rate) {
+eventsByTrack(const Sequence& sequence, std::size_t tracks, double rate,
+              std::optional<std::size_t> only = std::nullopt) {
     std::vector<std::vector<FrameEvent>> result(tracks);
     for (std::size_t t = 0; t < tracks; ++t) {
+        if (only && *only != t) {
+            continue;
+        }
         const std::span<const NoteEvent> events = sequence.trackEvents(t);
         // Its program changes (ADR-0208) go after the releases at their
         // frame and before the attacks.
@@ -75,11 +81,17 @@ eventsByTrack(const Sequence& sequence, std::size_t tracks, double rate) {
     return result;
 }
 
-/// Room for every track to play at once: 1/sqrt(n) for n tracks with notes.
-/// It does not depend on the mix, so muting a track leaves the others as loud.
-[[nodiscard]] inline float headroom(std::span<const std::vector<FrameEvent>> events) {
-    const auto sounding = std::ranges::count_if(
-        events, [](const std::vector<FrameEvent>& track) { return !track.empty(); });
+/// Room for every track to play at once: 1/sqrt(n) for n of the song's
+/// `tracks` with events (notes or program changes). It does not depend on
+/// the mix, so muting a track leaves the others as loud.
+[[nodiscard]] inline float headroom(const Sequence& sequence, std::size_t tracks) {
+    std::ptrdiff_t sounding = 0;
+    for (std::size_t t = 0; t < tracks; ++t) {
+        if (!sequence.trackEvents(t).empty() ||
+            !sequence.mixPoints(t, core::MixParameter::Program).empty()) {
+            ++sounding;
+        }
+    }
     return 1.0f / std::sqrt(static_cast<float>(std::max<std::ptrdiff_t>(sounding, 1)));
 }
 

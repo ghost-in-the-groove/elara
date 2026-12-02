@@ -23,6 +23,7 @@ using ghostnote::audio::EventKind;
 using ghostnote::audio::LoggedEvent;
 using ghostnote::audio::OfflineRenderer;
 using ghostnote::audio::peakLevel;
+using ghostnote::audio::renderedLength;
 using ghostnote::audio::RenderOptions;
 using ghostnote::audio::Sequence;
 using ghostnote::audio::Timbre;
@@ -247,6 +248,36 @@ TEST_CASE("OfflineRenderer: the output is the same on any number of threads and 
     CHECK(pieces == whole);
     CHECK(many.log() == one.log());
     CHECK(one.log().size() == sequence.events().size());
+}
+
+TEST_CASE("OfflineRenderer: a stem makes only its own track's sound", "[audio][render]") {
+    // ADR-0253: the other tracks are never rendered in a stem, so their
+    // sounds (a SoundFont's synthesizer each) and events are not made; the
+    // stem sounds the same.
+    const Song s = band();
+    const Sequence sequence(s);
+    const auto bank = std::make_shared<ghostnote::audio::test::CountingBank>();
+    OfflineRenderer mix(s, sequence, {.bank = bank});
+    CHECK(bank->made() == 3U);
+    OfflineRenderer stem(s, sequence, {.bank = bank, .track = 1});
+    CHECK(bank->made() == 4U);
+    OfflineRenderer builtin(s, sequence, {.track = 1});
+    const std::vector<float> made = stem.renderRest();
+    CHECK(made == builtin.renderRest());
+    CHECK(stem.eventCount() == builtin.eventCount());
+    CHECK(stem.sounds() == mix.sounds());
+}
+
+TEST_CASE("OfflineRenderer: its length is known before it is made", "[audio][render]") {
+    const Song s = band();
+    const Sequence sequence(s);
+    for (const RenderOptions& options :
+         {RenderOptions{}, RenderOptions{.sampleRate = 44100.0, .tail = 0.5},
+          RenderOptions{.range = std::pair{0.25, 1.0}},
+          RenderOptions{.sampleRate = 96000.0, .range = std::pair{1.0, 99.0}}}) {
+        const OfflineRenderer renderer(s, sequence, options);
+        CHECK(renderedLength(sequence, options) == renderer.length());
+    }
 }
 
 TEST_CASE("OfflineRenderer: a loud mix stays within full scale", "[audio][render]") {

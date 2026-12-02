@@ -41,7 +41,33 @@ void rampInto(std::span<const float> track, std::span<const float> trackRight,
     }
 }
 
+// The frames a render of `sequence` covers with `options`: from the range's
+// start, the range's end (-1 without one), and the end of its tail.
+struct RenderSpan {
+    std::int64_t start = 0;
+    std::int64_t stopAt = -1;
+    std::int64_t frames = 0;
+};
+
+RenderSpan renderSpan(const Sequence& sequence, const RenderOptions& options) noexcept {
+    const double rate = options.sampleRate;
+    const double tail = std::max(0.0, options.tail);
+    if (!options.range) {
+        return {.frames = std::llround((sequence.duration() + tail) * rate)};
+    }
+    const double from = std::clamp(options.range->first, 0.0, sequence.duration());
+    const double to = std::clamp(options.range->second, from, sequence.duration());
+    return {.start = std::llround(from * rate),
+            .stopAt = std::llround(to * rate),
+            .frames = std::llround((to + tail) * rate)};
+}
+
 } // namespace
+
+std::int64_t renderedLength(const Sequence& sequence, const RenderOptions& options) noexcept {
+    const RenderSpan span = renderSpan(sequence, options);
+    return span.frames - span.start;
+}
 
 struct OfflineRenderer::TrackPlayer {
     // Its place in the song, which the log and a stem name it by, also after
@@ -136,21 +162,17 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
                                  RenderOptions options)
     : options_(options) {
     const double rate = options_.sampleRate;
-    const double tail = std::max(0.0, options_.tail);
-    std::int64_t stopAt = -1; // the range's end
-    if (options_.range) {
-        const double from = std::clamp(options_.range->first, 0.0, sequence.duration());
-        const double to = std::clamp(options_.range->second, from, sequence.duration());
-        start_ = std::llround(from * rate);
-        stopAt = std::llround(to * rate);
-        frames_ = std::llround((to + tail) * rate);
-    } else {
-        frames_ = std::llround((sequence.duration() + tail) * rate);
-    }
+    const RenderSpan span = renderSpan(sequence, options_);
+    const std::int64_t stopAt = span.stopAt; // the range's end
+    start_ = span.start;
+    frames_ = span.frames;
     position_ = start_;
     const std::size_t tracks = song.trackCount();
-    auto events = detail::eventsByTrack(sequence, tracks + 1, rate); // the metronome's last
-    const float headroom = detail::headroom(std::span(events).first(tracks));
+    // A stem's events alone (ADR-0253): the other tracks have nothing to
+    // play, so no sound is made for them (a SoundFont's synthesizer each),
+    // which matters with stems rendered side by side. The metronome's last.
+    auto events = detail::eventsByTrack(sequence, tracks + 1, rate, options_.track);
+    const float headroom = detail::headroom(sequence, tracks);
     const std::shared_ptr<const SoundBank> bank = options_.bank ? options_.bank : builtinBank();
     timbres_.reserve(tracks);
     sounds_.reserve(tracks);
