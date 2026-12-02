@@ -41,4 +41,4 @@ as the window's (files), done outside the window by `ghostnote-cli import`.
 - Text copied from a web page becomes a song in one step; what was guessed
   is listed as for any import.
 - "Reading options" (changing a guess and reading the text again) needs the
-  text the song was read from; the song pasted does not keep it yet.
+  text the song was read from: ADR-0256 keeps it.

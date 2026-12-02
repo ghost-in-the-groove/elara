@@ -20,6 +20,7 @@ namespace core = ghostnote::core;
 using ghostnote::io::ImportResult;
 using ghostnote::io::importTextTab;
 using ghostnote::io::importTextTabFile;
+using ghostnote::io::TextTabOptions;
 
 namespace {
 
@@ -503,6 +504,90 @@ TEST_CASE("Text tab: a guitar and a bass written as one run of ten lines", "[io]
         CHECK(measureOf(two, 1, 1) == "1=6/3");
         CHECK(warned(two, "12 lines with no blank line between read as staves of 6 and 6 lines "
                           "(2 times, first in measure 1)"));
+    }
+}
+
+TEST_CASE("Text tab: reading options fix the tuning, the meter and a beat's columns",
+          "[io][texttab]") {
+    const auto read = [](std::string_view text, const TextTabOptions& options) {
+        auto result = importTextTab(text, options);
+        if (!result) {
+            FAIL(result.error().message);
+        }
+        return std::move(*result);
+    };
+
+    SECTION("a tuning for the staves with as many strings") {
+        const std::string_view text = "e|-----|\nB|-----|\nG|-----|\nD|-----|\nA|-----|\nE|--0--|\n"
+                                      "\n"
+                                      "|--3--|\n|-----|\n|-----|\n|-----|\n";
+        const TextTabOptions options{.tunings = {*core::Tuning::preset("guitar-drop-d")}};
+        const ImportResult result = read(text, options);
+        REQUIRE(result.song.trackCount() == 2);
+        CHECK(result.song.track(0).staff(0).tuning() == *core::Tuning::preset("guitar-drop-d"));
+        CHECK(noteAt(result, 0, 0).pitch.midiNumber() == 38); // D2, not the E the letters say
+        // The bass is read as before: no tuning for four strings was given.
+        CHECK(result.song.track(1).staff(0).tuning() == *core::Tuning::preset("bass"));
+        CHECK(warned(result, "Electric Bass: no tuning written: standard tuning assumed"));
+        CHECK_FALSE(warned(result, "Electric Guitar: no tuning written"));
+    }
+    SECTION("a time signature for every measure") {
+        const std::string_view text = "Time: 4/4\n"
+                                      "|--0--2--3--|\n|-----------|\n|-----------|\n"
+                                      "|-----------|\n"
+                                      "\n"
+                                      "   E E E E E E\n"
+                                      "|--0-0-0-0-0-0--|\n|---------------|\n|---------------|\n"
+                                      "|---------------|\n";
+        const ImportResult result = read(text, TextTabOptions{.time = core::TimeSignature(3, 4)});
+        REQUIRE(result.song.measureCount() == 2);
+        CHECK(result.song.measureHeader(0).timeSignature == core::TimeSignature(3, 4));
+        CHECK(result.song.measureHeader(1).timeSignature == core::TimeSignature(3, 4));
+        CHECK(measureOf(result, 0) == "4=1/0 4=1/2 4=1/3");
+        CHECK(measureOf(result, 1) == "8=1/0 8=1/0 8=1/0 8=1/0 8=1/0 8=1/0");
+        CHECK_FALSE(warned(result, "no time signature written"));
+        CHECK(core::validate(result.song).empty());
+    }
+    SECTION("the columns of a beat place the notes instead of the spacing guess") {
+        const std::string_view text = "|-0-2-3-5-|\n|---------|\n|---------|\n|---------|\n";
+        CHECK(measureOf(parse(text), 0) == "4=1/0 4=1/2 4=1/3 4=1/5");
+        const ImportResult result = read(text, TextTabOptions{.beatColumns = 4});
+        CHECK(measureOf(result, 0) == "8=1/0 8=1/2 8=1/3 2=1/5 8=r");
+        CHECK_FALSE(warned(result, "rhythm guessed from the spacing"));
+        CHECK(core::validate(result.song).empty());
+    }
+    SECTION("the dashes after a bar line are padding as far as they put notes on the beats") {
+        const std::string_view text = "|--0---3---5---3--|----0---2---3---|\n"
+                                      "|-----------------|----------------|\n"
+                                      "|-----------------|----------------|\n"
+                                      "|-----------------|----------------|\n";
+        const ImportResult result = read(text, TextTabOptions{.beatColumns = 4});
+        CHECK(measureOf(result, 0) == "4=1/0 4=1/3 4=1/5 4=1/3");
+        // Four dashes are a beat's rest when the beats then end at the bar line.
+        CHECK(measureOf(result, 1) == "4=r 4=1/0 4=1/2 4=1/3");
+    }
+    SECTION("three columns a beat make triplets of what lies inside a beat") {
+        const std::string_view text = "|0--2-3---7--|\n|------5-----|\n|------------|\n"
+                                      "|------------|\n";
+        const ImportResult result = read(text, TextTabOptions{.beatColumns = 3});
+        CHECK(measureOf(result, 0) == "4=1/0 4*3:2=1/2 8*3:2=1/3 4=2/5 4=1/7");
+        CHECK_FALSE(warned(result, "rhythm guessed from the spacing"));
+        CHECK(core::validate(result.song).empty());
+    }
+    SECTION("a measure wider than its beats is guessed, said") {
+        const std::string_view text = "|-0-2-3-5-|\n|---------|\n|---------|\n|---------|\n";
+        const ImportResult result = read(text, TextTabOptions{.beatColumns = 1});
+        CHECK(measureOf(result, 0) == "4=1/0 4=1/2 4=1/3 4=1/5");
+        CHECK(warned(result, "rhythm guessed from the spacing (measure 1)"));
+    }
+    SECTION("no options read as before") {
+        const std::string text = readText(corpusDir() / "riff.txt");
+        const auto plain = importTextTab(text);
+        const auto chosen = importTextTab(text, TextTabOptions{});
+        REQUIRE(plain.has_value());
+        REQUIRE(chosen.has_value());
+        CHECK(plain->warnings == chosen->warnings);
+        CHECK(measureOf(*plain, 1) == measureOf(*chosen, 1));
     }
 }
 

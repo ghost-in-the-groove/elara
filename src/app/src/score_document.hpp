@@ -12,6 +12,7 @@
 #include <ghostnote/core/measure_layout.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/text_tab.hpp>
 #include <ghostnote/notation/display_list.hpp>
 #include <ghostnote/notation/layout_issues.hpp>
 #include <ghostnote/notation/page_layout.hpp>
@@ -36,6 +37,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -48,6 +50,7 @@ namespace ghostnote::app {
 
 struct ScoreLayout;
 struct SequenceResult;
+struct TextReading;
 
 /// A song opened from a file, or new, and laid out on A4 pages. Opening and
 /// laying out run on worker threads; the window keeps showing the previous
@@ -74,6 +77,9 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(QStringList credits READ credits NOTIFY songChanged)
     Q_PROPERTY(QStringList trackNames READ trackNames NOTIFY songChanged)
     Q_PROPERTY(QStringList importWarnings READ importWarnings NOTIFY importWarningsChanged)
+    Q_PROPERTY(bool readable READ readable NOTIFY readingChanged)
+    Q_PROPERTY(QVariantMap readingOptions READ readingOptions NOTIFY readingChanged)
+    Q_PROPERTY(QVariantList beatColumnChoices READ beatColumnChoices CONSTANT)
     Q_PROPERTY(int measureCount READ measureCount NOTIFY songChanged)
     /// The song's named loops (ADR-0197): each {name, first, last}, measures
     /// counted from 0, in the order of their measures.
@@ -257,6 +263,18 @@ public:
     /// ("Drums: volume changes dropped (measure 2)"); empty for a new song
     /// and once another file is opened without any.
     [[nodiscard]] QStringList importWarnings() const { return importWarnings_; }
+    /// Whether the song was read from text tablature, pasted or a .txt file,
+    /// whose text it keeps to read again with other reading options
+    /// (ADR-0256). False for a new song and any other file.
+    [[nodiscard]] bool readable() const { return readText_ != nullptr; }
+    /// What the text tablature was read with: "tunings", one {"strings",
+    /// "tuning"} for each size of staff read, the tuning a preset id or open
+    /// strings from the lowest, empty when the text says it; "numerator" and
+    /// "denominator", 0 when the text says the meter; "beatColumns", 0 when
+    /// the rhythm is guessed from the spacing.
+    [[nodiscard]] QVariantMap readingOptions() const;
+    /// The columns a beat may take, 0 (guessed) first.
+    [[nodiscard]] static QVariantList beatColumnChoices();
     [[nodiscard]] int measureCount() const;
     [[nodiscard]] static int maxVerses() { return static_cast<int>(core::kMaxVerses); }
     /// Seconds the song lasts when played, repeats included.
@@ -329,6 +347,14 @@ public:
     /// as open() does a file: the import warnings say what was guessed, and
     /// the song, held by no file, is unsaved until it is saved as one.
     Q_INVOKABLE void openText(const QString& text);
+    /// Reads the song's text tablature again with `options`, as
+    /// readingOptions() gives them, on a worker: the song read replaces this
+    /// one as one undo step ("Reading options"), and the import warnings
+    /// become what that reading guessed; undo gives back the song, the
+    /// options and the warnings before. The same options change nothing; a
+    /// tuning or a time signature not understood is refused through
+    /// editFailed().
+    Q_INVOKABLE void readAgain(const QVariantMap& options);
 
     // ---- Recovery copies (ADR-0106) -------------------------------------------
 
@@ -935,6 +961,7 @@ signals:
     /// export left out ("Exported song.mid. MIDI left out 3 things.").
     void report(const QString& message, const QStringList& details);
     void importWarningsChanged();
+    void readingChanged();
     /// An edit or a save that failed, with the reason to show.
     void editFailed(const QString& message);
     /// previewTrackMix() moved a fader: previewMixes() holds the new mixes.
@@ -977,6 +1004,13 @@ private:
     void reportExport(const QString& local, const std::vector<std::string>& warnings,
                       const QString& format);
     void setImportWarnings(const QStringList& warnings);
+    /// A song just opened: read from `text` when it is text tablature.
+    void startReading(std::shared_ptr<const std::string> text);
+    /// Puts the song read again in place, as one undo step.
+    void readAgainDone(const TextReading& reading);
+    /// After an undo or redo: the reading options and warnings of the state
+    /// returned to, when a reading starts there.
+    void restoreReading();
     /// Another song: the session starts on its track `track`.
     void startSession(std::size_t track);
     /// Tells inputChanged() when the input duration is no longer `before`.
@@ -1088,6 +1122,22 @@ private:
     std::unique_ptr<JobLane<ScoreLayout>> layouts_;
     /// Sequencing: only the newest is played.
     std::unique_ptr<JobLane<SequenceResult>> sequences_;
+    /// Reading text tablature again (ADR-0256): only the newest is put in place.
+    std::unique_ptr<JobLane<TextReading>> rereads_;
+    /// The text the song was read from, kept to read it again; null for a
+    /// song read from anything else.
+    std::shared_ptr<const std::string> readText_;
+    /// What it was read with, and the sizes of the staves it holds.
+    io::TextTabOptions readOptions_;
+    std::vector<int> readStrings_;
+    /// The options and warnings of each reading, by the revision its state
+    /// has, and of the state each reading again left: undo and redo return
+    /// to them (restoreReading()).
+    struct Reading {
+        io::TextTabOptions options;
+        QStringList warnings;
+    };
+    std::map<std::uint64_t, Reading> readings_;
     std::shared_ptr<RecoveryStore> recovery_;        ///< shared with the write running
     QTimer recoveryTimer_;                           ///< writes the copy when it fires
     std::shared_ptr<const core::Song> recoverySong_; ///< the song the copy holds or will
