@@ -112,7 +112,7 @@ struct FittedPages {
 /// How a view sets its systems out (ADR-0057, ADR-0243).
 enum class Flow : std::uint8_t {
     Pages,  ///< on pages of the paper
-    Strips, ///< on one endless page, cut into strips as high as a page
+    Strips, ///< in strips as high as a page, stacked straight (ADR-0245)
     Scroll, ///< on one endless page
 };
 
@@ -141,9 +141,9 @@ struct ViewOptions {
 
 /// `staves` laid out as `view` asks on the paper of `settings` (ADR-0153,
 /// ADR-0243): the page options of the settings, the staff space fitted like
-/// layoutFitted() when `view.fit`, and for strips and a scroll one endless
-/// page, cut into strips for strips (cutIntoStrips()). `pages` holds the
-/// pages, the strips or the one endless page; `options` what the systems
+/// layoutFitted() when `view.fit`, for a scroll one endless page, and for
+/// strips the strips of layoutPages() (ADR-0245). `pages` holds the pages, the
+/// strips or the one endless page; `options` what the systems
 /// were laid out with, which layoutIssues() reads. Throws like layoutFitted().
 [[nodiscard]] FittedPages layoutView(const core::Song& song, std::span<const StaffSelection> staves,
                                      const EngravingFont& font,

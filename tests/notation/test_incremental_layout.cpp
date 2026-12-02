@@ -137,6 +137,82 @@ TEST_CASE("Laying out again after an edit gives the pages a full layout gives",
     CHECK(laidOut * 2 < systems);
 }
 
+TEST_CASE("Laying out again after an edit gives the strips a whole layout gives",
+          "[notation][strips][incremental]") {
+    PageLayoutOptions options;
+    options.stripHeight = options.height;
+    options.height = 0.0;
+    std::size_t strips = 0;
+    std::size_t kept = 0;
+    for (const char* name : {"gp/band.gp", "gp/guitar-techniques.gp", "gp/techniques.gp5",
+                             "gp/dal-segno.gp5", "musicxml/piano-voices.musicxml"}) {
+        CAPTURE(name);
+        std::shared_ptr<const Song> song = open(name, 40);
+        const std::vector<StaffSelection> staves = everyStaff(*song);
+        PageLayoutCache cache;
+        REQUIRE(values(cache.layout(song, staves, bravura(), options)) ==
+                layoutPages(*song, staves, bravura(), options));
+        std::mt19937 random(11);
+        for (int step = 0; step < 40; ++step) {
+            CAPTURE(step);
+            Song next = *song;
+            edit(next, random);
+            song = std::make_shared<const Song>(std::move(next));
+            const std::vector<DisplayList> again =
+                values(cache.layout(song, staves, bravura(), options));
+            REQUIRE(again == layoutPages(*song, staves, bravura(), options));
+            strips += cache.lastReuse().pages;
+            kept += cache.lastReuse().kept;
+        }
+    }
+    // Most strips came back as they were, so the comparisons above checked
+    // them.
+    CHECK(kept * 2 > strips);
+}
+
+TEST_CASE("An edit hands back the strips it left alone, and those after a taller system",
+          "[notation][strips][incremental]") {
+    PageLayoutOptions options;
+    options.stripHeight = options.height;
+    options.height = 0.0;
+    const std::vector<StaffSelection> staves = everyStaff(quarters(1));
+    auto song = std::make_shared<const Song>(quarters(400));
+    PageLayoutCache cache;
+    const SharedPages strips = cache.layout(song, staves, bravura(), options);
+    REQUIRE(strips.size() > 4);
+    REQUIRE(strips[2]->systems.size() > 2);
+    // Inside the first system of the third strip, so that the system before
+    // it does not read it.
+    const ghostnote::notation::SystemBox& opening = strips[2]->systems.front();
+    REQUIRE(opening.measureCount > 2);
+    const std::size_t measure = opening.firstMeasure + 1;
+
+    const auto raised = [&](int midi) {
+        Song next = *song;
+        next.track(0).staff(0).measure(measure).voices[0].beats[2].notes.front().pitch =
+            Pitch::fromMidi(midi);
+        return std::make_shared<const Song>(std::move(next));
+    };
+    // A note a step up: the one strip it is on is filled again.
+    const SharedPages step = cache.layout(raised(64), staves, bravura(), options);
+    REQUIRE(step.size() == strips.size());
+    for (std::size_t s = 0; s < strips.size(); ++s) {
+        CAPTURE(s);
+        CHECK((step[s] == strips[s]) == (s != 2));
+    }
+    CHECK(cache.lastReuse().kept == strips.size() - 1);
+    CHECK(values(step) == layoutPages(*raised(64), staves, bravura(), options));
+
+    // A note far above the staff makes its system taller: the strips before
+    // it come back as they were, and the strips are those a whole layout
+    // gives.
+    const SharedPages high = cache.layout(raised(100), staves, bravura(), options);
+    CHECK(high[0] == strips[0]);
+    CHECK(high[1] == strips[1]);
+    CHECK(high[2] != strips[2]);
+    CHECK(values(high) == layoutPages(*raised(100), staves, bravura(), options));
+}
+
 TEST_CASE("An edit lays out again only the measures and systems around it",
           "[notation][pages][incremental]") {
     Song song;
