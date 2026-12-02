@@ -1653,11 +1653,89 @@ using ReadsCaret = Entry (*)(const Song&, const EditSession&, const Step&);
 using ChangesSession = void (*)(Document&, EditSession&, const Step&);
 using ChangesHistory = void (*)(Document&);
 
-// One step, declared once: its verb, the forms of it the help lists (the
-// second empty when it has one form) and the function that reads its words
-// and runs it.
+// The sections of the help (ADR-0232), in the order it names them: the
+// notation, last, has no step of its own. None is what a declaration that
+// names no section has, which does not compile.
+enum class Section : std::uint8_t {
+    None,
+    Song,
+    Measures,
+    Layout,
+    Notes,
+    Caret,
+    Techniques,
+    History
+};
+
+// What `edit --help SECTION` says besides its steps' forms: its name, what
+// its steps do and what they share.
+struct SectionText {
+    std::string_view name;
+    std::string_view about;
+    std::string_view notes;
+};
+
+constexpr std::array<SectionText, 8> kSectionTexts{{
+    {.name = "song",
+     .about = "the tracks, their sound and tuning, the credits",
+     .notes = "Tracks count from 0. <preset> is a name ghostnote-cli instruments lists; "
+              "<notes> are open strings from the lowest (D2 A2 D3 G3 B3 E4) or a preset "
+              "ghostnote-cli tunings lists. Volume 0 to 1, pan -1 (left) to 1; at <n/d> is "
+              "whole notes into the measure."},
+    {.name = "measures",
+     .about = "measures, their time, key and tempo, repeats, endings, signs, sections, loops",
+     .notes = "Measures count from 0. <key> as ghostnote-cli keys lists it (\"D major\"); "
+              "<d> a duration (4, 8., 8*3:2); at <n/d> is whole notes into the measure. A "
+              "tempo change that names no beat counts in the one before it."},
+    {.name = "layout",
+     .about = "breaks, spacing, room before a beat, the page's settings",
+     .notes = "Measures count from 0. track <t> sets the layout of that track's staves "
+              "shown alone, and without it the score's. room puts space before the caret's "
+              "beat, in staff spaces by quarters (0.25)."},
+    {.name = "notes",
+     .about = "whole measures: notes, rests, measures written, copy, paste, transpose, frets",
+     .notes = "Tracks and measures count from 0, strings from 1 (the highest); durations as "
+              "ghostnote-cli rests takes them (4, 8., 8*3:2, breve). write takes a measure as "
+              "ghostnote-cli read prints it (edit --help notation). copy keeps the measures "
+              "for the paste steps after it in the same call."},
+    {.name = "caret",
+     .about = "the caret and what typing at it enters",
+     .notes = "The caret is a track, measure and beat (from 0) and a string (from 1), in "
+              "voice 1 to 4. fret, pitch and drum enter a note there in the input duration "
+              "(duration sets it), as the keys do; typing insert puts beats in, overwrite "
+              "replaces them."},
+    {.name = "techniques",
+     .about = "marks on the caret's note, beat or measure",
+     .notes = "Each acts where the caret is: a note's mark on its note on the caret's "
+              "string, a beat's on its beat, clef and simile on its measure, lyrics from its "
+              "beat; none takes it away, and effect turns one on or off."},
+    {.name = "history",
+     .about = "undo, redo and save",
+     .notes = "Every other step that changes the song is one undo step; save marks the song "
+              "as saved, as --out does after the last step."},
+    {.name = "notation",
+     .about = "the measure write takes and ghostnote-cli read prints (ADR-0231)",
+     .notes = "A measure is its clef, tuning and simile first (clef=bass "
+              "tuning=D2,A2,D3,G3,B3,E4 simile=one|two-first|two-second), then its voices "
+              "separated by |. In a voice a duration (4, 8., 8*3:2, breve) holds until the next "
+              "and a dynamic (ppp to fff) too, from mf; a beat is r for a rest or its notes joined "
+              "by +: string:fret on a fretted staff (6:8=A#2 to spell it otherwise), a pitch "
+              "elsewhere (C#4, Bb3), a drum's key on drums (d38); its grace notes before it "
+              "({8,5:2}, {8,5:2,on} on the beat). A note's marks follow it after /: t h b=bend:200 "
+              "b=0:0;60:200 sib sia ss sl sod sou v vw pm x g lr st sti ten ac mc, an ornament's "
+              "name, tr=2[:16] hm=natural[:12] fi=1..5 pl=p|i|m|a|c, a dynamic. A beat's follow it "
+              "in brackets, by commas: pick= strum= tremolo= whammy= bass= cresc dim fermata= slur "
+              "ottava= pedal= breath= chord=\"Am7\"[:x02010[@5]] text=\"...\" "
+              "lyrics=\"Hel\"-;\"Oh\"_ room=, their values as the steps take them. Example: "
+              "write 0 0 4 6:0/pm 8 5:2/h 5:0 4 3:2/b=bend:200[cresc] r"},
+}};
+
+// One step, declared once: its verb, the section of the help it is in, the
+// forms of it the help lists (the second empty when it has one form) and the
+// function that reads its words and runs it.
 struct StepDeclaration {
     std::string_view verb;
+    Section section = Section::None;
     std::array<std::string_view, 2> forms{};
     std::variant<ReadsSong, ReadsRun, ReadsCaret, ChangesSession, ChangesHistory> run;
 };
@@ -1665,161 +1743,339 @@ struct StepDeclaration {
 // Every step, in the order the help lists them. A verb not declared here is
 // unknown.
 constexpr auto kSteps = std::to_array<StepDeclaration>({
-    {.verb = "add-track", .forms = {"add-track <preset> [at]"}, .run = &addTrackStep},
-    {.verb = "remove-track", .forms = {"remove-track <i>"}, .run = &removeTrackStep},
-    {.verb = "rename-track", .forms = {"rename-track <i> [name]"}, .run = &renameTrackStep},
-    {.verb = "program", .forms = {"program <track> <0..127>"}, .run = &programStep},
-    {.verb = "insert-measures", .forms = {"insert-measures <at> [n]"}, .run = &insertMeasuresStep},
-    {.verb = "append-measures", .forms = {"append-measures <n>"}, .run = &appendMeasuresStep},
-    {.verb = "remove-measures", .forms = {"remove-measures <at> [n]"}, .run = &removeMeasuresStep},
-    {.verb = "time", .forms = {"time <m> <N/D>"}, .run = &timeStep},
-    {.verb = "key", .forms = {"key <m> <key>"}, .run = &keyStep},
+    {.verb = "add-track",
+     .section = Section::Song,
+     .forms = {"add-track <preset> [at]"},
+     .run = &addTrackStep},
+    {.verb = "remove-track",
+     .section = Section::Song,
+     .forms = {"remove-track <i>"},
+     .run = &removeTrackStep},
+    {.verb = "rename-track",
+     .section = Section::Song,
+     .forms = {"rename-track <i> [name]"},
+     .run = &renameTrackStep},
+    {.verb = "program",
+     .section = Section::Song,
+     .forms = {"program <track> <0..127>"},
+     .run = &programStep},
+    {.verb = "insert-measures",
+     .section = Section::Measures,
+     .forms = {"insert-measures <at> [n]"},
+     .run = &insertMeasuresStep},
+    {.verb = "append-measures",
+     .section = Section::Measures,
+     .forms = {"append-measures <n>"},
+     .run = &appendMeasuresStep},
+    {.verb = "remove-measures",
+     .section = Section::Measures,
+     .forms = {"remove-measures <at> [n]"},
+     .run = &removeMeasuresStep},
+    {.verb = "time", .section = Section::Measures, .forms = {"time <m> <N/D>"}, .run = &timeStep},
+    {.verb = "key", .section = Section::Measures, .forms = {"key <m> <key>"}, .run = &keyStep},
     {.verb = "mix",
+     .section = Section::Song,
      .forms = {"mix <track> <volume 0..1> <pan -1..1> [mute] [solo]"},
      .run = &mixStep},
     {.verb = "mix-change",
+     .section = Section::Song,
      .forms = {"mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]"},
      .run = &mixChangeStep},
-    {.verb = "tempo", .forms = {"tempo <bpm> [beat <d>]"}, .run = &tempoStep},
+    {.verb = "tempo",
+     .section = Section::Measures,
+     .forms = {"tempo <bpm> [beat <d>]"},
+     .run = &tempoStep},
     {.verb = "tempo-from",
+     .section = Section::Measures,
      .forms = {"tempo-from <m> <bpm|none> [at <n/d>] [beat <d>] [gradual]"},
      .run = &tempoFromStep},
-    {.verb = "tempo-gradual", .forms = {"tempo-gradual <m> <on|off>"}, .run = &tempoGradualStep},
+    {.verb = "tempo-gradual",
+     .section = Section::Measures,
+     .forms = {"tempo-gradual <m> <on|off>"},
+     .run = &tempoGradualStep},
     {.verb = "feel",
+     .section = Section::Measures,
      .forms = {"feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
                "scottish-sixteenth>"},
      .run = &feelStep},
     {.verb = "sign",
+     .section = Section::Measures,
      .forms = {"sign <m> <segno|segno-segno|coda|double-coda|fine|to-coda|to-double-coda>...",
                "sign <m> none"},
      .run = &signStep},
     {.verb = "jump",
+     .section = Section::Measures,
      .forms =
          {"jump <m> <da-capo|dal-segno|dal-segno-segno|none> [al-fine|al-coda|al-double-coda]"},
      .run = &jumpStep},
     {.verb = "repeat",
+     .section = Section::Measures,
      .forms = {"repeat <m> [start] [end <times>]", "repeat <m> none"},
      .run = &repeatStep},
-    {.verb = "ending", .forms = {"ending <m> <time>...", "ending <m> none"}, .run = &endingStep},
-    {.verb = "barline", .forms = {"barline <m> <double|single>"}, .run = &barlineStep},
-    {.verb = "section", .forms = {"section <m> [name]"}, .run = &sectionStep},
-    {.verb = "loop", .forms = {"loop <first> <last> <name>"}, .run = &loopStep},
-    {.verb = "unloop", .forms = {"unloop <name>"}, .run = &unloopStep},
+    {.verb = "ending",
+     .section = Section::Measures,
+     .forms = {"ending <m> <time>...", "ending <m> none"},
+     .run = &endingStep},
+    {.verb = "barline",
+     .section = Section::Measures,
+     .forms = {"barline <m> <double|single>"},
+     .run = &barlineStep},
+    {.verb = "section",
+     .section = Section::Measures,
+     .forms = {"section <m> [name]"},
+     .run = &sectionStep},
+    {.verb = "loop",
+     .section = Section::Measures,
+     .forms = {"loop <first> <last> <name>"},
+     .run = &loopStep},
+    {.verb = "unloop",
+     .section = Section::Measures,
+     .forms = {"unloop <name>"},
+     .run = &unloopStep},
     {.verb = "break",
+     .section = Section::Layout,
      .forms = {"break <m> <system|page|keep|auto> [track <t>]"},
      .run = &breakStep},
     {.verb = "lock-breaks",
+     .section = Section::Layout,
      .forms = {"lock-breaks [<first> <last>] [track <t>]"},
      .run = &lockBreaksStep},
     {.verb = "unlock-breaks",
+     .section = Section::Layout,
      .forms = {"unlock-breaks [<first> <last>] [track <t>]"},
      .run = &unlockBreaksStep},
     {.verb = "measure-spacing",
+     .section = Section::Layout,
      .forms = {"measure-spacing <m> <percent 50..200|none> [track <t>]"},
      .run = &measureSpacingStep},
     {.verb = "reset-layout",
+     .section = Section::Layout,
      .forms = {"reset-layout <first> <last> <room|spacing|breaks|all> [track <t>]"},
      .run = &resetLayoutStep},
     {.verb = "layout-settings",
+     .section = Section::Layout,
      .forms = {"layout-settings <staff-space|margin|density|staff-distance|staff-gap|"
                "system-distance|system-gap|last-system-fill> <value>",
                "layout-settings paper <a4|letter|<width>x<height>>"},
      .run = &layoutSettingsStep},
-    {.verb = "title", .forms = {"title <text>"}, .run = &titleStep},
+    {.verb = "title", .section = Section::Song, .forms = {"title <text>"}, .run = &titleStep},
     {.verb = "credit",
+     .section = Section::Song,
      .forms = {"credit <title|subtitle|artist|album|words|music|copyright|transcriber|notes> "
                "[text]"},
      .run = &creditStep},
     {.verb = "tuning",
+     .section = Section::Song,
      .forms = {"tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]"},
      .run = &tuningStep},
-    {.verb = "note", .forms = {"note <track> <m> <string> <fret> <duration>"}, .run = &noteStep},
-    {.verb = "write", .forms = {"write <track>[.<staff>] <m> [<measure>]"}, .run = &writeStep},
-    {.verb = "rest", .forms = {"rest <track> <m> <duration>"}, .run = &restStep},
-    {.verb = "fill", .forms = {"fill <track> <m>"}, .run = &fillStep},
-    {.verb = "fill-rests", .forms = {"fill-rests <track> <first> [last]"}, .run = &fillRestsStep},
+    {.verb = "note",
+     .section = Section::Notes,
+     .forms = {"note <track> <m> <string> <fret> <duration>"},
+     .run = &noteStep},
+    {.verb = "write",
+     .section = Section::Notes,
+     .forms = {"write <track>[.<staff>] <m> [<measure>]"},
+     .run = &writeStep},
+    {.verb = "rest",
+     .section = Section::Notes,
+     .forms = {"rest <track> <m> <duration>"},
+     .run = &restStep},
+    {.verb = "fill", .section = Section::Notes, .forms = {"fill <track> <m>"}, .run = &fillStep},
+    {.verb = "fill-rests",
+     .section = Section::Notes,
+     .forms = {"fill-rests <track> <first> [last]"},
+     .run = &fillRestsStep},
     {.verb = "copy",
+     .section = Section::Notes,
      .forms = {"copy <m> <n> [track <t> [<count>]] [from <song>]"},
      .run = &copyStep},
-    {.verb = "paste", .forms = {"paste <m> [track <t>] [insert]"}, .run = &pasteStep},
+    {.verb = "paste",
+     .section = Section::Notes,
+     .forms = {"paste <m> [track <t>] [insert]"},
+     .run = &pasteStep},
     {.verb = "transpose",
+     .section = Section::Notes,
      .forms = {"transpose <semitones> [measures <m> <n>] [tracks <t>...]"},
      .run = &transposeStep},
     {.verb = "fretting",
+     .section = Section::Notes,
      .forms = {"fretting [measures <m> <n>] [tracks <t>...]"},
      .run = &frettingStep},
-    {.verb = "caret", .forms = {"caret <track> <m> <beat> [string]"}, .run = &caretStep},
-    {.verb = "voice", .forms = {"voice <1-4>"}, .run = &voiceStep},
-    {.verb = "right", .forms = {"right"}, .run = &moveStep<CaretMove::NextBeat>},
-    {.verb = "left", .forms = {"left"}, .run = &moveStep<CaretMove::PreviousBeat>},
-    {.verb = "up", .forms = {"up"}, .run = &moveStep<CaretMove::StringUp>},
-    {.verb = "down", .forms = {"down"}, .run = &moveStep<CaretMove::StringDown>},
-    {.verb = "next-measure", .forms = {"next-measure"}, .run = &moveStep<CaretMove::NextMeasure>},
+    {.verb = "caret",
+     .section = Section::Caret,
+     .forms = {"caret <track> <m> <beat> [string]"},
+     .run = &caretStep},
+    {.verb = "voice", .section = Section::Caret, .forms = {"voice <1-4>"}, .run = &voiceStep},
+    {.verb = "right",
+     .section = Section::Caret,
+     .forms = {"right"},
+     .run = &moveStep<CaretMove::NextBeat>},
+    {.verb = "left",
+     .section = Section::Caret,
+     .forms = {"left"},
+     .run = &moveStep<CaretMove::PreviousBeat>},
+    {.verb = "up",
+     .section = Section::Caret,
+     .forms = {"up"},
+     .run = &moveStep<CaretMove::StringUp>},
+    {.verb = "down",
+     .section = Section::Caret,
+     .forms = {"down"},
+     .run = &moveStep<CaretMove::StringDown>},
+    {.verb = "next-measure",
+     .section = Section::Caret,
+     .forms = {"next-measure"},
+     .run = &moveStep<CaretMove::NextMeasure>},
     {.verb = "previous-measure",
+     .section = Section::Caret,
      .forms = {"previous-measure"},
      .run = &moveStep<CaretMove::PreviousMeasure>},
-    {.verb = "typing", .forms = {"typing <insert|overwrite>"}, .run = &typingStep},
-    {.verb = "fret", .forms = {"fret <n>"}, .run = &fretStep},
-    {.verb = "pitch", .forms = {"pitch <C|D|E|F|G|A|B>[octave] [add]"}, .run = &pitchStep},
-    {.verb = "shift", .forms = {"shift <semitones>"}, .run = &shiftStep},
-    {.verb = "string", .forms = {"string <up|down>"}, .run = &stringStep},
-    {.verb = "duration", .forms = {"duration <d>"}, .run = &durationStep},
-    {.verb = "delete", .forms = {"delete"}, .run = &deleteStep},
-    {.verb = "delete-beat", .forms = {"delete-beat"}, .run = &deleteBeatStep},
-    {.verb = "insert-rest", .forms = {"insert-rest"}, .run = &insertRestStep},
-    {.verb = "drum", .forms = {"drum [key]"}, .run = &drumStep},
+    {.verb = "typing",
+     .section = Section::Caret,
+     .forms = {"typing <insert|overwrite>"},
+     .run = &typingStep},
+    {.verb = "fret", .section = Section::Caret, .forms = {"fret <n>"}, .run = &fretStep},
+    {.verb = "pitch",
+     .section = Section::Caret,
+     .forms = {"pitch <C|D|E|F|G|A|B>[octave] [add]"},
+     .run = &pitchStep},
+    {.verb = "shift", .section = Section::Caret, .forms = {"shift <semitones>"}, .run = &shiftStep},
+    {.verb = "string",
+     .section = Section::Caret,
+     .forms = {"string <up|down>"},
+     .run = &stringStep},
+    {.verb = "duration",
+     .section = Section::Caret,
+     .forms = {"duration <d>"},
+     .run = &durationStep},
+    {.verb = "delete", .section = Section::Caret, .forms = {"delete"}, .run = &deleteStep},
+    {.verb = "delete-beat",
+     .section = Section::Caret,
+     .forms = {"delete-beat"},
+     .run = &deleteBeatStep},
+    {.verb = "insert-rest",
+     .section = Section::Caret,
+     .forms = {"insert-rest"},
+     .run = &insertRestStep},
+    {.verb = "drum", .section = Section::Caret, .forms = {"drum [key]"}, .run = &drumStep},
     {.verb = "effect",
+     .section = Section::Techniques,
      .forms = {"effect <tie|legato|slide|bend|vibrato|palm-mute|dead-note|let-ring|harmonic|"
                "ghost|accent|staccato|tenuto|staccatissimo>"},
      .run = &effectStep},
     {.verb = "bend",
+     .section = Section::Techniques,
      .forms = {"bend <none|bend|release|pre-bend|pre-release> [cents]"},
      .run = &bendStep},
-    {.verb = "strum", .forms = {"strum <down|up|none>"}, .run = &strumStep},
-    {.verb = "pick", .forms = {"pick <down|up|none>"}, .run = &pickStep},
-    {.verb = "tremolo", .forms = {"tremolo <8|16|32|none>"}, .run = &tremoloStep},
+    {.verb = "strum",
+     .section = Section::Techniques,
+     .forms = {"strum <down|up|none>"},
+     .run = &strumStep},
+    {.verb = "pick",
+     .section = Section::Techniques,
+     .forms = {"pick <down|up|none>"},
+     .run = &pickStep},
+    {.verb = "tremolo",
+     .section = Section::Techniques,
+     .forms = {"tremolo <8|16|32|none>"},
+     .run = &tremoloStep},
     {.verb = "whammy",
+     .section = Section::Techniques,
      .forms = {"whammy <dive|dip|pre-dive|return|none> [cents]"},
      .run = &whammyStep},
-    {.verb = "bass", .forms = {"bass <tap|slap|pop|none>"}, .run = &bassStep},
+    {.verb = "bass",
+     .section = Section::Techniques,
+     .forms = {"bass <tap|slap|pop|none>"},
+     .run = &bassStep},
     {.verb = "grace",
+     .section = Section::Techniques,
      .forms = {"grace <semitones> [duration] [on]", "grace none"},
      .run = &graceStep},
-    {.verb = "dynamic", .forms = {"dynamic <ppp|pp|p|mp|mf|f|ff|fff>"}, .run = &dynamicStep},
-    {.verb = "hairpin", .forms = {"hairpin <crescendo|diminuendo|none>"}, .run = &hairpinStep},
-    {.verb = "fermata", .forms = {"fermata <short|normal|long|none>"}, .run = &fermataStep},
-    {.verb = "slur", .forms = {"slur <on|none>"}, .run = &slurStep},
-    {.verb = "ottava", .forms = {"ottava <8va|8vb|15ma|15mb|none>"}, .run = &ottavaStep},
-    {.verb = "pedal", .forms = {"pedal <down|change|none>"}, .run = &pedalStep},
-    {.verb = "breath", .forms = {"breath <comma|caesura|none>"}, .run = &breathStep},
-    {.verb = "chord", .forms = {"chord <name|none>"}, .run = &chordStep},
-    {.verb = "text", .forms = {"text <words|none>"}, .run = &textStep},
-    {.verb = "room", .forms = {"room <spaces|none>"}, .run = &roomStep},
+    {.verb = "dynamic",
+     .section = Section::Techniques,
+     .forms = {"dynamic <ppp|pp|p|mp|mf|f|ff|fff>"},
+     .run = &dynamicStep},
+    {.verb = "hairpin",
+     .section = Section::Techniques,
+     .forms = {"hairpin <crescendo|diminuendo|none>"},
+     .run = &hairpinStep},
+    {.verb = "fermata",
+     .section = Section::Techniques,
+     .forms = {"fermata <short|normal|long|none>"},
+     .run = &fermataStep},
+    {.verb = "slur", .section = Section::Techniques, .forms = {"slur <on|none>"}, .run = &slurStep},
+    {.verb = "ottava",
+     .section = Section::Techniques,
+     .forms = {"ottava <8va|8vb|15ma|15mb|none>"},
+     .run = &ottavaStep},
+    {.verb = "pedal",
+     .section = Section::Techniques,
+     .forms = {"pedal <down|change|none>"},
+     .run = &pedalStep},
+    {.verb = "breath",
+     .section = Section::Techniques,
+     .forms = {"breath <comma|caesura|none>"},
+     .run = &breathStep},
+    {.verb = "chord",
+     .section = Section::Techniques,
+     .forms = {"chord <name|none>"},
+     .run = &chordStep},
+    {.verb = "text",
+     .section = Section::Techniques,
+     .forms = {"text <words|none>"},
+     .run = &textStep},
+    {.verb = "room", .section = Section::Layout, .forms = {"room <spaces|none>"}, .run = &roomStep},
     {.verb = "lyrics",
+     .section = Section::Techniques,
      .forms = {"lyrics <verse> <measure> <text>", "lyrics <verse> none"},
      .run = &lyricsStep},
     {.verb = "clef",
+     .section = Section::Techniques,
      .forms = {"clef <treble|treble-8vb|bass|bass-8vb|alto|tenor>"},
      .run = &clefStep},
-    {.verb = "simile", .forms = {"simile <1|2|none>"}, .run = &simileStep},
-    {.verb = "slide-in", .forms = {"slide-in <from-below|from-above|none>"}, .run = &slideInStep},
+    {.verb = "simile",
+     .section = Section::Techniques,
+     .forms = {"simile <1|2|none>"},
+     .run = &simileStep},
+    {.verb = "slide-in",
+     .section = Section::Techniques,
+     .forms = {"slide-in <from-below|from-above|none>"},
+     .run = &slideInStep},
     {.verb = "slide-out",
+     .section = Section::Techniques,
      .forms = {"slide-out <shift|legato|downwards|upwards|none>"},
      .run = &slideOutStep},
-    {.verb = "vibrato", .forms = {"vibrato <slight|wide|none>"}, .run = &vibratoStep},
-    {.verb = "accent", .forms = {"accent <accent|marcato|none>"}, .run = &accentStep},
-    {.verb = "trill", .forms = {"trill <on|semitones|none> [16|32|64]"}, .run = &trillStep},
+    {.verb = "vibrato",
+     .section = Section::Techniques,
+     .forms = {"vibrato <slight|wide|none>"},
+     .run = &vibratoStep},
+    {.verb = "accent",
+     .section = Section::Techniques,
+     .forms = {"accent <accent|marcato|none>"},
+     .run = &accentStep},
+    {.verb = "trill",
+     .section = Section::Techniques,
+     .forms = {"trill <on|semitones|none> [16|32|64]"},
+     .run = &trillStep},
     {.verb = "ornament",
+     .section = Section::Techniques,
      .forms = {"ornament <mordent|upper-mordent|turn|inverted-turn|none>"},
      .run = &ornamentStep},
-    {.verb = "fingering", .forms = {"fingering <1|2|3|4|5|t|none>..."}, .run = &fingeringStep},
-    {.verb = "pluck", .forms = {"pluck <p|i|m|a|c|none>"}, .run = &pluckStep},
+    {.verb = "fingering",
+     .section = Section::Techniques,
+     .forms = {"fingering <1|2|3|4|5|t|none>..."},
+     .run = &fingeringStep},
+    {.verb = "pluck",
+     .section = Section::Techniques,
+     .forms = {"pluck <p|i|m|a|c|none>"},
+     .run = &pluckStep},
     {.verb = "harmonic",
+     .section = Section::Techniques,
      .forms = {"harmonic <natural|artificial|pinch|tapped|semi|none>"},
      .run = &harmonicStep},
-    {.verb = "undo", .forms = {"undo"}, .run = &undoStep},
-    {.verb = "redo", .forms = {"redo"}, .run = &redoStep},
-    {.verb = "save", .forms = {"save"}, .run = &saveStep},
+    {.verb = "undo", .section = Section::History, .forms = {"undo"}, .run = &undoStep},
+    {.verb = "redo", .section = Section::History, .forms = {"redo"}, .run = &redoStep},
+    {.verb = "save", .section = Section::History, .forms = {"save"}, .run = &saveStep},
 });
 
 // Whether `form` is a form of `verb`: its first word.
@@ -1827,13 +2083,14 @@ constexpr bool formOf(std::string_view verb, std::string_view form) {
     return form.starts_with(verb) && (form.size() == verb.size() || form[verb.size()] == ' ');
 }
 
-// Whether each verb is declared once, with at least one form, and every form
-// is one of its step's verb: a verb declared twice would never run its second
-// declaration, and a form of another verb would show in the help under it.
+// Whether each verb is declared once, with at least one form and its section,
+// and every form is one of its step's verb: a verb declared twice would never
+// run its second declaration, and a form of another verb would show in the
+// help under it.
 constexpr bool declaredOnce() {
     for (std::size_t i = 0; i < kSteps.size(); ++i) {
         const StepDeclaration& step = kSteps[i];
-        if (step.verb.empty() || step.forms[0].empty()) {
+        if (step.verb.empty() || step.forms[0].empty() || step.section == Section::None) {
             return false;
         }
         for (const std::string_view form : step.forms) {
@@ -1849,7 +2106,7 @@ constexpr bool declaredOnce() {
     }
     return true;
 }
-static_assert(declaredOnce(), "each verb declared once, with forms of that verb");
+static_assert(declaredOnce(), "each verb declared once, with its section and forms of it");
 
 constexpr std::size_t formCount() {
     std::size_t count = 0;
@@ -1930,6 +2187,32 @@ std::span<const std::string_view> stepForms() noexcept {
 
 std::span<const std::string_view> stepVerbs() noexcept {
     return kStepVerbs;
+}
+
+const std::vector<StepSection>& stepSections() {
+    static const std::vector<StepSection> sections = [] {
+        std::vector<StepSection> all;
+        all.reserve(kSectionTexts.size());
+        for (const SectionText& text : kSectionTexts) {
+            all.push_back(StepSection{.name = text.name,
+                                      .about = text.about,
+                                      .notes = text.notes,
+                                      .verbs = {},
+                                      .forms = {}});
+        }
+        for (const StepDeclaration& step : kSteps) {
+            // The texts start at Song, after None.
+            StepSection& section = all[static_cast<std::size_t>(step.section) - 1];
+            section.verbs.push_back(step.verb);
+            for (const std::string_view form : step.forms) {
+                if (!form.empty()) {
+                    section.forms.push_back(form);
+                }
+            }
+        }
+        return all;
+    }();
+    return sections;
 }
 
 void runStep(core::Document& doc, std::string_view text, StepState& state) {

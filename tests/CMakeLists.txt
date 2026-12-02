@@ -121,7 +121,7 @@ target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="
 # The steps of `ghostnote-cli edit` against a song, without the executable; the
 # compact notation read back on the corpus files (ADR-0231).
 ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
-  cli/test_compact_notation.cpp
+  cli/test_compact_notation.cpp cli/test_song_changes.cpp
   LIBRARIES ghostnote_cli_steps ghostnote_cli_json ghostnote::io)
 # lock-breaks lays the song out with the music font.
 target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus"

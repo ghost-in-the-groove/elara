@@ -1,0 +1,80 @@
+# The help of edit by sections and the reply with what changed alone
+# (ADR-0232).
+
+# With no section, edit's own help, then the sections and their verbs.
+[[case]]
+name = 'edit_help_names_the_sections'
+run = 'edit --help'
+stdout = [
+  '--changes',
+  'Steps by section \(edit --help SECTION',
+  '\n  song        the tracks, their sound and tuning, the credits: add-track ',
+  '\n  techniques  marks on the caret.s note, beat or measure: effect bend ',
+  '\n  notation    the measure write takes',
+]
+absent = 'note <track> <m> <string> <fret> <duration>'
+
+[[case]]
+name = 'edit_help_section'
+run = 'edit --help notes'
+stdout = [
+  '^notes: whole measures',
+  '\n  write <track>\[\.<staff>\] <m> \[<measure>\]\n',
+  'strings from 1 \(the highest\)',
+]
+absent = 'add-track'
+
+# A step's verb shows its section.
+[[case]]
+name = 'edit_help_verb'
+run = 'edit --help tempo-from'
+stdout = ['^measures: ', '\n  tempo-from <m> <bpm\|none> \[at <n/d>\] \[beat <d>\] \[gradual\]\n']
+
+[[case]]
+name = 'edit_help_notation'
+run = '--json edit --help notation'
+json = '{"section":"notation","forms":[]}'
+stdout = 'Example: write 0 0 4 '
+
+[[case]]
+name = 'edit_help_json'
+run = '--json edit --help'
+json_has = [
+  '{"name":"history","verbs":["undo","redo","save"]}',
+  '{"name":"notation","verbs":[]}',
+]
+
+[[case]]
+name = 'edit_help_unknown_section'
+run = '--json edit --help chords'
+exit = 2
+json = '{"error":{"message":"not a section of the steps: chords","hint":"ghostnote-cli edit --help names the sections","valid":["song","measures","layout","notes","caret","techniques","history","notation"]}}'
+
+# What changed alone: the measures as spans, how many there are now, the
+# tracks, the issues raised, then the caret and the history.
+[[case]]
+name = 'edit_changes_json'
+run = '--json edit --changes "add-track electric-guitar" "append-measures 2" "note 0 1 6 3 4"'
+json = '{"changed":{"measures":[[0,1]],"measureCount":[0,2],"tracks":[0],"trackCount":[0,1],"song":[]},"issues":{"raised":[{"kind":"voice-incomplete","measure":1,"gap":"3/4"}],"cleared":[]},"undo":{"count":3,"next":"Edit measure"},"modified":true}'
+absent = ['"title"', '"measures":\[\{']
+
+[[case]]
+name = 'edit_changes_song'
+run = 'edit --out {out}/changes.ghost "add-track electric-guitar" "append-measures 4" "note 0 1 6 3 4"'
+makes = 'changes.ghost'
+
+[[case]]
+name = 'edit_changes_text'
+run = 'edit --in {out}/changes.ghost --changes "fill 0 1" "write 0 3 2 6:0" "title Riff"'
+stdout = [
+  '^changed: measures 1, 3; credits\n',
+  '\nraised: voice-incomplete \(track 0, staff 0, measure 3, voice 0\): 1/2 short, rests 2\n',
+  '\ncleared: voice-incomplete \(track 0, staff 0, measure 1, voice 0\): 3/4 short',
+  '\nundo: Edit song info \(3 step\(s\)\)',
+]
+
+[[case]]
+name = 'edit_changes_nothing'
+run = 'edit --in {out}/changes.ghost --changes "caret 0 2 0"'
+stdout = '^changed: nothing\n'
+absent = ['raised', 'cleared']

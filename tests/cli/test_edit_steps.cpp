@@ -4,6 +4,7 @@
 // rejected by the song (any other exception, exit 1).
 #include <ghostnote/core/document.hpp>
 #include <ghostnote/core/song.hpp>
+#include <ghostnote/core/validation.hpp>
 #include <ghostnote/notation/page_layout.hpp>
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
@@ -322,6 +323,59 @@ TEST_CASE("Edit steps: the help lists every step there is, and only those", "[cl
             CHECK_FALSE(std::string_view(error.what()).starts_with("unknown step"));
         }
     }
+}
+
+TEST_CASE("Edit steps: the help by sections holds every step once, in the table's order",
+          "[cli][edit][help]") {
+    // ADR-0232: edit --help SECTION lists a section's forms; together the
+    // sections list every form, each once, in the order of the declarations.
+    const auto& sections = ghostnote::cli::stepSections();
+    std::vector<std::string_view> names;
+    std::vector<std::string_view> forms;
+    std::vector<std::string_view> verbs;
+    for (const auto& section : sections) {
+        CAPTURE(section.name);
+        names.push_back(section.name);
+        CHECK_FALSE(section.about.empty());
+        CHECK_FALSE(section.notes.empty());
+        CHECK(section.verbs.empty() == section.forms.empty());
+        forms.insert(forms.end(), section.forms.begin(), section.forms.end());
+        verbs.insert(verbs.end(), section.verbs.begin(), section.verbs.end());
+        // A section's forms are in the order the help always lists them.
+        auto at = stepForms().begin();
+        for (const std::string_view form : section.forms) {
+            const auto found = std::find(at, stepForms().end(), form);
+            CHECK(found != stepForms().end());
+            at = found;
+        }
+    }
+    CHECK(names == std::vector<std::string_view>{"song", "measures", "layout", "notes", "caret",
+                                                 "techniques", "history", "notation"});
+    std::ranges::sort(forms);
+    std::vector<std::string_view> all(stepForms().begin(), stepForms().end());
+    std::ranges::sort(all);
+    CHECK(forms == all);
+    std::ranges::sort(verbs);
+    std::vector<std::string_view> known(ghostnote::cli::stepVerbs().begin(),
+                                        ghostnote::cli::stepVerbs().end());
+    std::ranges::sort(known);
+    CHECK(verbs == known);
+    CHECK(sections.back().verbs.empty()); // the notation has no step of its own
+}
+
+TEST_CASE("Edit steps: the notation section's example is a measure the write step takes",
+          "[cli][edit][help]") {
+    const std::string_view notes = ghostnote::cli::stepSections().back().notes;
+    const auto example = notes.find("Example: ");
+    REQUIRE(example != std::string_view::npos);
+    const std::string_view step = notes.substr(example + 9);
+    CAPTURE(step);
+    Run run = runSteps({"add-track electric-guitar", "append-measures 1"});
+    runStep(run.doc, step, run.state);
+    CHECK(run.doc.undoName() == "Write measure");
+    const auto& beats = run.doc.song().track(0).staff(0).measure(0).voices[0].beats;
+    CHECK(beats.size() == 5);
+    CHECK(ghostnote::core::validate(run.doc.song()).empty()); // the measure adds up
 }
 
 // ---- What the steps do now, kept while they move (candidate 7) ---------------
