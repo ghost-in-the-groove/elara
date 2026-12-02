@@ -16,15 +16,6 @@ ApplicationWindow {
     /// The song panel at the right of the score, where the tuner also docks:
     /// one of the two at a time.
     property bool showSongPane: false
-    /// The lower panel under the score (ADR-0265), opened from the View menu
-    /// (and `--lower-panel`), and the height the player gave it.
-    property bool showLowerPanel: false
-    property int lowerPanelHeight: 300
-    /// Whether it shows: it is open, there is a song, and the score keeps
-    /// Theme.scoreRoom over it. In a short window it gives way to the score.
-    readonly property bool lowerShown: showLowerPanel && hasScore
-                                       && content.height - Theme.scoreRoom >= Theme.panelRow
-                                       + Theme.ruler + 56
     /// Open the caret's measure once the score is laid out (from the command line).
     property bool showMeasure: false
     /// Open the lyrics of the caret's staff once the score is laid out (from
@@ -196,9 +187,6 @@ ApplicationWindow {
         documents.showPrevious();
     }
 
-    /// The update check, for what cannot name it by its id.
-    property alias updateCheck: updates
-
     /// What `loader` makes, made now if it has not been yet (START-1).
     function made(loader: Loader) {
         loader.active = true;
@@ -216,7 +204,7 @@ ApplicationWindow {
         const on = !lowerLanes.shownLanes.includes(lane);
         lowerLanes.show(lane, on);
         if (on)
-            showLowerPanel = true;
+            lowerPanelState.open = true;
     }
 
     /// The song panel, made now if it has not been yet (START-1).
@@ -236,8 +224,8 @@ ApplicationWindow {
             palette.opened = windowState.effects;
             if (!showTuner)
                 showSongPane = showSongPane || windowState.songPane;
-            showLowerPanel = showLowerPanel || windowState.lowerPanel;
-            lowerPanelHeight = windowState.lowerPanelHeight;
+            lowerPanelState.open = lowerPanelState.open || windowState.lowerPanel;
+            lowerPanelState.height = windowState.lowerPanelHeight;
             lowerLanes.state = windowState.lowerLanes;
             darkPage = windowState.darkPage;
             continuous = windowState.continuous;
@@ -249,8 +237,8 @@ ApplicationWindow {
         }
         windowState.effects = Qt.binding(() => palette.opened);
         windowState.songPane = Qt.binding(() => window.showSongPane);
-        windowState.lowerPanel = Qt.binding(() => window.showLowerPanel);
-        windowState.lowerPanelHeight = Qt.binding(() => window.lowerPanelHeight);
+        windowState.lowerPanel = Qt.binding(() => lowerPanelState.open);
+        windowState.lowerPanelHeight = Qt.binding(() => lowerPanelState.height);
         windowState.lowerLanes = Qt.binding(() => lowerLanes.state);
         windowState.darkPage = Qt.binding(() => window.darkPage);
         windowState.continuous = Qt.binding(() => window.continuous);
@@ -587,6 +575,26 @@ ApplicationWindow {
 
         appWindow: window
         settingsFile: window.windowStateFile
+    }
+
+    // The lower panel (ADR-0265): whether it is open (View > Piano roll,
+    // `--lower-panel`), the height the player gave it and whether it shows.
+    // Kept here and not as properties of the window: QML marks the window's
+    // signals it is bound to in a mask of 64 bits, and one more signal on the
+    // window can share a bit with one the render thread emits each frame, which
+    // would then wake the interface thread every frame (the smoke test checks).
+    QtObject {
+        id: lowerPanelState
+
+        objectName: "lowerPanelState"
+
+        property bool open: false
+        property int height: 300
+        /// It is open, there is a song, and the score keeps Theme.scoreRoom
+        /// over it: in a short window it gives way to the score.
+        readonly property bool shown: open && window.hasScore
+                                      && content.height - Theme.scoreRoom >= Theme.panelRow
+                                      + Theme.ruler + 56
     }
 
     // The lower panel's lanes (ADR-0265), kept with the window whether the
@@ -1254,13 +1262,17 @@ ApplicationWindow {
     Loader {
         id: updatesDialogLoader
 
+        // The check, named here where `updates` is not the dialog's own; not
+        // through a property of the window, where a signal bound in QML can
+        // make each frame wake the interface thread (ADR-0265).
+        readonly property Updates check: updates
+
         objectName: "updatesDialogLoader"
         active: false
         sourceComponent: UpdatesDialog {
             parent: window.contentItem
             anchors.centerIn: parent
-            // Named through the window: here `updates` is the dialog's own.
-            updates: window.updateCheck
+            updates: updatesDialogLoader.check
         }
     }
     // The command bar with the menus and the transport, the song string along
@@ -1660,8 +1672,8 @@ ApplicationWindow {
                         command: "view.pianoRoll"
                         text: qsTr("Piano roll")
                         enabled: window.hasScore
-                        chosen: window.hasScore && window.showLowerPanel
-                        onTriggered: window.showLowerPanel = !window.showLowerPanel
+                        chosen: window.hasScore && lowerPanelState.open
+                        onTriggered: lowerPanelState.open = !lowerPanelState.open
                     }
                     // The lower panel's view and lanes (ADR-0265).
                     AppMenu {
@@ -1671,19 +1683,19 @@ ApplicationWindow {
                         AppMenuItem {
                             command: "panel.zoomIn"
                             text: qsTr("Zoom in")
-                            enabled: window.lowerShown && window.lowerPanel().canZoomIn
+                            enabled: lowerPanelState.shown && window.lowerPanel().canZoomIn
                             onTriggered: window.lowerPanel().zoomIn()
                         }
                         AppMenuItem {
                             command: "panel.zoomOut"
                             text: qsTr("Zoom out")
-                            enabled: window.lowerShown && window.lowerPanel().canZoomOut
+                            enabled: lowerPanelState.shown && window.lowerPanel().canZoomOut
                             onTriggered: window.lowerPanel().zoomOut()
                         }
                         AppMenuItem {
                             command: "panel.wholeSong"
                             text: qsTr("The whole song")
-                            enabled: window.lowerShown
+                            enabled: lowerPanelState.shown
                             onTriggered: window.lowerPanel().showWholeSong()
                         }
                         AppMenuSeparator {}
@@ -2406,9 +2418,9 @@ ApplicationWindow {
             anchors.bottom: parent.bottom
             anchors.left: palette.right
             anchors.right: rightDock.left
-            height: window.lowerShown ? Math.min(window.lowerPanelHeight,
-                                                 content.height - Theme.scoreRoom) : 0
-            visible: window.lowerShown
+            height: lowerPanelState.shown ? Math.min(lowerPanelState.height,
+                                                     content.height - Theme.scoreRoom) : 0
+            visible: lowerPanelState.shown
             active: false
             sourceComponent: LowerPanel {
                 objectName: "lowerPanel"
@@ -2417,16 +2429,16 @@ ApplicationWindow {
                 cursorSeconds: audio.playingSong || audio.position > 0 ? audio.position : -1
                 playing: audio.playingSong
                 onSeekRequested: seconds => audio.seek(seconds)
-                onCloseRequested: window.showLowerPanel = false
-                onHeightChosen: height => window.lowerPanelHeight = Math.max(smallest, Math.min(
+                onCloseRequested: lowerPanelState.open = false
+                onHeightChosen: height => lowerPanelState.height = Math.max(smallest, Math.min(
                     height, content.height - Theme.scoreRoom))
             }
         }
         Connections {
-            target: window
+            target: lowerPanelState
 
-            function onLowerShownChanged() {
-                if (window.lowerShown)
+            function onShownChanged() {
+                if (lowerPanelState.shown)
                     window.made(lowerPanelLoader);
             }
         }

@@ -26,6 +26,7 @@
 #include <QColor>
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImage>
@@ -59,7 +60,9 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <thread>
 #include <utility>
+#include <vector>
 
 // Types a key into a window as the system does, shortcuts included: what Qt's
 // own tests type with (QTest::keyClick), exported by Qt GUI.
@@ -247,7 +250,86 @@ Startup::Startup(QQuickWindow* window, StartupOptions options, const bool& qmlWa
     connect(&timer_, &QTimer::timeout, this, &Startup::tick);
 }
 
+// A signal emitted on another thread by an object QML is connected to comes to
+// the interface thread as an event posted to a bare QObject that QML makes
+// for it (QQmlData::signalEmitted). QML marks the signals it is connected to
+// in a mask of 64 bits, a signal's index modulo 64, so on the window a signal
+// the render thread emits each frame passes for one bound in QML when it
+// shares its bit with one: each frame then posts an event and wakes the
+// interface thread (ADR-0265). Nothing in the app takes signals across
+// threads into QML, so the smoke test counts none.
+bool Startup::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::MetaCall && watched != nullptr &&
+        watched->metaObject() == &QObject::staticMetaObject && watched->parent() == nullptr) {
+        ++threadHops_;
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+// The signals the render thread emits on the window each frame (Qt Quick's
+// threaded render loop), emitted here on a thread of their own and what that
+// posted delivered: QML posts an event for each one it takes, bound in QML or
+// sharing a bit of its mask with one that is. The smoke test renders on the
+// interface thread, so this asks what its frames do not show. The names of
+// those taken, or nothing.
+QString Startup::renderSignalHops() {
+    if (window_ == nullptr) {
+        return {};
+    }
+    QStringList taken;
+    const auto emitted = [this](void (QQuickWindow::*signal)()) {
+        const int before = threadHops_;
+        std::thread([window = window_.data(), signal] { (window->*signal)(); }).join();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+        return threadHops_ > before;
+    };
+    const std::array<std::pair<void (QQuickWindow::*)(), const char*>, 9> frameSignals{{
+        {&QQuickWindow::beforeSynchronizing, "beforeSynchronizing"},
+        {&QQuickWindow::afterSynchronizing, "afterSynchronizing"},
+        {&QQuickWindow::beforeRendering, "beforeRendering"},
+        {&QQuickWindow::afterRendering, "afterRendering"},
+        {&QQuickWindow::beforeRenderPassRecording, "beforeRenderPassRecording"},
+        {&QQuickWindow::afterRenderPassRecording, "afterRenderPassRecording"},
+        {&QQuickWindow::beforeFrameBegin, "beforeFrameBegin"},
+        {&QQuickWindow::afterFrameEnd, "afterFrameEnd"},
+        {&QQuickWindow::frameSwapped, "frameSwapped"},
+    }};
+    // A signal's index counts the signals before it, each class's coming
+    // first among its methods.
+    const QMetaObject* meta = window_->metaObject();
+    std::vector<QByteArray> signalNames;
+    for (int method = 0; method < meta->methodCount(); ++method) {
+        if (meta->method(method).methodType() == QMetaMethod::Signal) {
+            signalNames.push_back(meta->method(method).name());
+        }
+    }
+    for (const auto& [signal, name] : frameSignals) {
+        if (!emitted(signal)) {
+            continue;
+        }
+        const auto at = std::ranges::find(signalNames, QByteArray(name));
+        QStringList sharing;
+        if (at != signalNames.end()) {
+            const auto index = static_cast<std::size_t>(at - signalNames.begin());
+            for (std::size_t other = index % 64; other < signalNames.size(); other += 64) {
+                if (other != index) {
+                    sharing.append(QString::fromLatin1(signalNames[other]));
+                }
+            }
+        }
+        taken.append(QStringLiteral("%1 (its bit shared with %2)")
+                         .arg(QLatin1StringView(name), sharing.join(QStringLiteral(", "))));
+    }
+    return taken.join(QStringLiteral(", "));
+}
+
 void Startup::start() {
+    if (options_.smokeTest) {
+        QCoreApplication::instance()->installEventFilter(this);
+    }
+    if (options_.lowerPanel) {
+        setLowerPanel("open", true);
+    }
     // Resized once it is on its screen: a size given as the window is created
     // is multiplied when it opens on a screen of another scale.
     if (options_.size && window_ != nullptr) {
@@ -1551,8 +1633,8 @@ void Startup::queueWindowState() {
             window_->setGeometry(QRect(20, 40, 760, 480));
             palette->setProperty("opened", false);
             window_->setProperty("showSongPane", true);
-            window_->setProperty("showLowerPanel", true);
-            window_->setProperty("lowerPanelHeight", 260);
+            setLowerPanel("open", true);
+            setLowerPanel("height", 260);
             if (auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"))) {
                 lanes->show(QStringLiteral("pan"), true);
             }
@@ -1582,8 +1664,7 @@ void Startup::queueWindowState() {
                     byHand ? "by hand" : qPrintable(view->property("fit").toString()),
                     window_->property("darkPage").toBool() ? "dark" : "light",
                     score_->continuous() ? "continuous" : "page",
-                    window_->property("showLowerPanel").toBool() ? "open" : "closed",
-                    window_->property("lowerPanelHeight").toInt(),
+                    lowerPanel("open").toBool() ? "open" : "closed", lowerPanel("height").toInt(),
                     lanes != nullptr ? qPrintable(lanes->shownLanes().join(QLatin1Char(' ')))
                                      : "none");
         return false;
@@ -1825,7 +1906,7 @@ void Startup::queueLowerPanel() {
         }
         before->rulerPaints = TimeRuler::paints();
         before->windowHeight = window_->height();
-        window_->setProperty("showLowerPanel", true);
+        setLowerPanel("open", true);
         return true;
     });
     steps_.emplace_back([this, check, before, scoreView] {
@@ -1873,15 +1954,14 @@ void Startup::queueLowerPanel() {
         return true;
     });
     steps_.emplace_back([this, check, before] {
-        check(window_->property("showLowerPanel").toBool() &&
-                  !window_->property("lowerShown").toBool(),
+        check(lowerPanel("open").toBool() && !lowerPanel("shown").toBool(),
               "it does not give way to the score in a short window");
         window_->setHeight(before->windowHeight);
         return true;
     });
     steps_.emplace_back([this, check] {
-        check(window_->property("lowerShown").toBool(), "it did not come back as the window grew");
-        window_->setProperty("showLowerPanel", false);
+        check(lowerPanel("shown").toBool(), "it did not come back as the window grew");
+        setLowerPanel("open", false);
         return true;
     });
     steps_.emplace_back([check, before, scoreView] {
@@ -1890,6 +1970,23 @@ void Startup::queueLowerPanel() {
               "closed, it did not give the score its room back");
         return false;
     });
+}
+
+// What the window keeps of the lower panel (`lowerPanelState` in Main.qml,
+// ADR-0265): "open", "height" and "shown".
+QVariant Startup::lowerPanel(const char* name) const {
+    const auto* state = window_ != nullptr
+                            ? window_->findChild<QObject*>(QStringLiteral("lowerPanelState"))
+                            : nullptr;
+    return state != nullptr ? state->property(name) : QVariant();
+}
+
+void Startup::setLowerPanel(const char* name, const QVariant& value) {
+    if (auto* state = window_ != nullptr
+                          ? window_->findChild<QObject*>(QStringLiteral("lowerPanelState"))
+                          : nullptr) {
+        state->setProperty(name, value);
+    }
 }
 
 // The item `name` made now, as its first use would: its loader is named after
@@ -3899,6 +3996,22 @@ void Startup::finish(bool ok, const QString& detail) {
             ok = false;
             outcome = QStringLiteral("%1 controls lack a name, a role or the keyboard")
                           .arg(controls_.problems().size());
+        }
+    }
+    // No signal came to QML from another thread, and none of those the
+    // render thread emits on the window each frame would (ADR-0265).
+    if (ok && options_.smokeTest && threadHops_ > 0) {
+        ok = false;
+        outcome = QStringLiteral("QML took %1 signals from another thread").arg(threadHops_);
+    }
+    if (ok && options_.smokeTest) {
+        if (const QString hops = renderSignalHops(); !hops.isEmpty()) {
+            ok = false;
+            outcome = QStringLiteral("each frame would wake the interface thread: QML takes the "
+                                     "window's %1 from the render thread, as it shares its bit of "
+                                     "QML's mask (a signal's index modulo 64) with a signal bound "
+                                     "in QML; keep that property off the window (ADR-0265)")
+                          .arg(hops);
         }
     }
     // The update check reaches GitHub over HTTPS (ADR-0192): a TLS backend

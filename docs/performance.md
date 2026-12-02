@@ -1030,3 +1030,53 @@ five captures add 0.6 MiB to a 68 MiB package.
 
 The likely path is a few captures made for Ghostnote, or asked of TONE3000
 creators under CC-BY, each with its author and licence shown.
+
+## The piano roll
+
+Each task of the piano roll (`docs/roadmap.md`, "The piano roll") is measured
+before and after with `scripts/usage.py` on the large and huge songs of Heavy
+use, the lower panel open, still, playing and typed into.
+
+**2026-12-02, the lower panel (ADR-0265).** Release packages of the branch
+base (`main` at cdd96b21) and of the branch, the base's `ghostnote.exe`
+swapped into a copy of the branch's package, measured in turns under load from
+other work on the reference machine; a run taken while the machine was over
+30 % busy is left out. A 1280 x 860 window (Qt's units) on the 150 % screen,
+the panel at its first height, 300; held 10 s, read over the last 4.5 s. The
+cases: the base; the branch with the panel closed; the branch with the panel
+open; and the branch closed in a window 300 shorter, whose score is as tall as
+the score over the open panel. Medians of two to four runs, private bytes in
+MiB.
+
+| Case | Large, still | Large, playing | Huge, still | Huge, playing |
+|---|---|---|---|---|
+| base | 220.6 | 220.0 | 292.2 | 303.9 |
+| panel closed | 223.1 (224.1 against 222.8 in six more pairs) | 219.3 | 295.2 | 303.4 |
+| panel open | 205.6 | 204.8 | 277.9 | 290.5 |
+| panel closed, window 300 shorter | 198.8 | 196.0 | 267.4 | 282.9 |
+
+- **Opening the panel holds less, not more**: the score above it shows fewer
+  bands (ADR-0248), 13 to 15 MiB less on both songs. Against the shorter
+  window with as tall a score, the open panel holds 7 to 11 MiB more, about
+  what the 300 rows of the window's buffers take (a colour pair and a depth
+  buffer of 1920 x 450 pixels, about 10 MiB): the panel's own items are within
+  the noise. Closed, it costs nothing that shows.
+- **Playing, it follows for nothing**: 62.5 frames and 125 wake-ups a second
+  in every case, and the processor between 4.5 and 12.5 % of a core as the
+  machine's load allowed, in no order between the cases. The ruler is painted
+  again only when the view turns a page.
+- **Typing with the panel open** (40 notes, one track of the large song): from
+  a key to its frame 15.8 ms (median) and 22.7 ms (95th percentile), against
+  15.9 and 23.2 ms for the base; the layout 3.2 against 3.5 ms. The panel's
+  marks are worked out again with each new sequence, off the frame's path.
+- **Opening at start** (`--lower-panel`): from the engine to the window loaded
+  252 to 292 ms against 248 to 263 ms for the base, ready to hold after 0.49 to
+  0.57 s against 0.48 to 0.54 s.
+- **What the measuring found.** The first build of the branch woke the
+  interface thread 188 times a second while playing, panel open or closed,
+  against 125 for the base, with 1870 context switches a second instead of
+  1490. Three properties added to the window had put signals bound in QML on
+  the bits of three signals the render thread emits every frame (ADR-0265,
+  decision 8), and Qt posted an event for each, every frame. With the panel's
+  state moved off the window, playback wakes it 125 times a second as before,
+  and the smoke test checks the window's frame signals.

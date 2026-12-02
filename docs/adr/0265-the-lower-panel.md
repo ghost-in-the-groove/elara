@@ -67,6 +67,23 @@ shows drawn, as one item, and drawn again only when what shows changes.
    song and each lane are commands with ids (ADR-0202), listed among the
    window's commands for the command line (ADR-0233); the tool row's buttons
    run the same commands and name their keys.
+8. **Its state kept off the window object.** Whether the panel is open, its
+   height and whether it shows live in an object of their own in `Main.qml`
+   (`lowerPanelState`), not as properties of the window, and `--lower-panel`
+   opens it after the window loads. QML marks the signals of an object it is
+   bound to in a mask of 64 bits, a signal's index modulo 64
+   (`QQmlData::signalHasEndpoint`), and when a signal is emitted on another
+   thread by an object whose bit is set, it posts an event to the object's
+   thread. The render thread emits the window's frame signals
+   (`beforeSynchronizing`, `afterRendering`, `frameSwapped`...) every frame, so
+   one more property on the window can put a signal bound in QML on a frame
+   signal's bit: three more properties there made playback wake the interface
+   thread three times a frame instead of two, with 25 % more context switches,
+   whatever the panel did. The smoke test now emits each frame signal on a
+   thread of its own once the window is made and fails if QML takes any,
+   naming the window's signals that share its bit; it found one more already in
+   `main`, the update check's alias, bound by the update dialog and sharing
+   `beforeSynchronizing`'s bit, now handed to the dialog through its loader.
 
 ## Consequences
 
@@ -77,3 +94,6 @@ shows drawn, as one item, and drawn again only when what shows changes.
   dynamics fill them in the tasks that follow (`docs/roadmap.md`).
 - Opening the panel costs a ruler, a grid and a few rectangles; its memory and
   the processor while it follows playback are in `docs/performance.md`.
+- A property added to the window can set off the smoke test's frame signal
+  check; the check names the signals sharing the bit, and the property goes to
+  an object of its own, as the lower panel's state did.

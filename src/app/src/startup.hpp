@@ -32,6 +32,7 @@ struct StartupOptions {
     std::optional<ScoreDocument::View> view;
     std::optional<double> seek; ///< seconds to move the transport to, paused
     bool continuous = false;    ///< show the continuous view (ADR-0057)
+    bool lowerPanel = false;    ///< open the lower panel (ADR-0265)
     /// Show the tracks shown in each view in turn, the continuous ones last,
     /// before holding (`--every-view`): what the views kept laid out cost is
     /// measured from outside (scripts/usage.py, ADR-0242).
@@ -103,6 +104,10 @@ public:
 
     void start();
 
+protected:
+    /// Counts, in the smoke test, the signals QML takes from another thread.
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
 private:
     void tick();
     void queueSteps();
@@ -113,6 +118,9 @@ private:
     void queueEffectsPalette();
     void queueMadeOnFirstUse();
     void queueLowerPanel();
+    [[nodiscard]] QVariant lowerPanel(const char* name) const;
+    void setLowerPanel(const char* name, const QVariant& value);
+    [[nodiscard]] QString renderSignalHops();
     [[nodiscard]] QObject* made(const QString& name) const;
     void queueTrackRow();
     void queueSymbols();
@@ -219,6 +227,7 @@ private:
     std::optional<QTemporaryDir> scratch_; ///< where checks save, made once
     std::optional<bool> saved_;            ///< what ScoreDocument::saveFinished() last said
     AccessibleControls controls_;          ///< the controls each step shows, held to ADR-0235
+    int threadHops_ = 0;                   ///< signals QML took from another thread (ADR-0265)
     QString tabOrder_;                     ///< how the Tab key went round the window, once it did
 };
 

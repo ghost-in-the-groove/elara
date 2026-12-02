@@ -479,6 +479,7 @@ int main(int argc, char* argv[]) {
         options.size = size;
     }
     options.continuous = parser.isSet(continuousOption);
+    options.lowerPanel = parser.isSet(lowerPanelOption);
     options.everyView = parser.isSet(everyViewOption);
     options.smokeTest = parser.isSet(smokeTest);
     options.effects = parser.isSet(effectsOption);
@@ -544,7 +545,6 @@ int main(int argc, char* argv[]) {
         {{QStringLiteral("initialFiles"), QVariant::fromValue(options.files)},
          {QStringLiteral("showTuner"), parser.isSet(tunerOption)},
          {QStringLiteral("showSongPane"), parser.isSet(songPaneOption)},
-         {QStringLiteral("showLowerPanel"), parser.isSet(lowerPanelOption)},
          {QStringLiteral("showMeasure"), parser.isSet(measureOption)},
          {QStringLiteral("showLyrics"), parser.isSet(lyricsOption)},
          {QStringLiteral("showMix"), parser.isSet(mixOption)},
@@ -576,7 +576,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     if (checking || options.track || options.view || options.seek || options.continuous ||
-        options.everyView || options.size || options.play) {
+        options.everyView || options.size || options.play || options.lowerPanel) {
         auto* startup = new ghostnote::app::Startup(window, options, qmlWarnings);
         startup->start();
     }
