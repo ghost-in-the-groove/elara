@@ -1266,12 +1266,12 @@
         <translation>Exportar como MIDI…</translation>
     </message>
     <message>
-        <source>Export as audio (%1)</source>
-        <translation>Exportar como audio (%1)</translation>
-    </message>
-    <message>
         <source>Export as MIDI, a channel a string…</source>
         <translation>Exportar como MIDI, un canal por cuerda…</translation>
+    </message>
+    <message>
+        <source>Export as audio (%1)</source>
+        <translation>Exportar como audio (%1)</translation>
     </message>
     <message>
         <source>Export as audio…</source>

@@ -156,7 +156,7 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
-    app/test_layout_memories.cpp
+    app/test_layout_memories.cpp app/test_page_bands.cpp
     app/test_start_times.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
@@ -178,6 +178,8 @@ if(TARGET ghostnote)
     app/test_layout_settings.cpp
     app/test_layout_adjustments.cpp
     app/test_short_measures.cpp app/test_insert_mode.cpp app/test_fretting.cpp
+    app/test_accessible_controls.cpp
+    "${PROJECT_SOURCE_DIR}/src/app/src/accessible_controls.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/score_document.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"

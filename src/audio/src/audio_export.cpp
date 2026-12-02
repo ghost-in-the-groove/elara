@@ -335,7 +335,7 @@ std::expected<bool, std::string> exportAudio(const core::Song& song, const Seque
     const auto blockFrames = static_cast<std::size_t>(std::max(1.0, options.sampleRate));
     const std::int64_t length = renderedLength(sequence, options);
     const std::size_t passes =
-        files.size() + (measureMix ? 1 : 0) + (normalised ? files.size() : 0);
+        files.size() + (measureMix ? 1U : 0U) + (normalised ? files.size() : 0);
     progress.total.store(length * static_cast<std::int64_t>(passes), std::memory_order_relaxed);
     // Several files render side by side (ADR-0253), each its own track on
     // one thread, as many at once as there are cores; one file renders its
