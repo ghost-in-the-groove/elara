@@ -10,6 +10,7 @@
 #include <ghostnote/audio/wav_reader.hpp>
 #include <ghostnote/core/song.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
@@ -35,9 +36,15 @@ namespace {
 
 constexpr std::uint32_t kRate = 48000;
 
-// A scratch file of this test's own, removed first.
+// A scratch file of this test's own, removed first, in a folder of this
+// process's that goes when the tests end, however they end (CONTRIBUTING,
+// rule 5).
 std::filesystem::path scratch(const std::string& name) {
-    auto path = std::filesystem::temp_directory_path() / ("ghostnote-audio-files-" + name);
+    static const std::filesystem::path folder =
+        ghostnote::testing::temporaryPath("ghostnote-audio-files");
+    static const ghostnote::testing::RemovedAfter removed(folder);
+    std::filesystem::create_directories(folder);
+    auto path = folder / name;
     std::filesystem::remove(path);
     return path;
 }
