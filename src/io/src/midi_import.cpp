@@ -1617,9 +1617,14 @@ void writeVoice(const std::vector<Chord>& chords, std::size_t voiceIndex, bool p
                 const std::vector<MeasureInfo>& measures, const Grids& grids,
                 const StaffLoudness& loudness, core::Staff& staff, bool& offStrings) {
     std::size_t next = 0;
+    // The tuning in force, followed measure by measure (staff.tuningAt() would
+    // look back from each).
+    const core::Tuning* tuning = staff.tuning() ? &*staff.tuning() : nullptr;
     for (std::size_t m = 0; m < measures.size(); ++m) {
         const MeasureInfo& measure = measures[m];
-        const core::Tuning* tuning = staff.tuningAt(m);
+        if (const auto& change = std::as_const(staff).measure(m).tuning; change && tuning) {
+            tuning = &*change;
+        }
         while (next < chords.size() && chords[next].end <= measure.start) {
             ++next;
         }
