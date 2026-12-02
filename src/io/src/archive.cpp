@@ -231,8 +231,8 @@ Bytes writeZip(std::span<const ZipEntry> entries) {
         }
     }
     // Deflate packs a score or a song far below a quarter of its text (the
-    // huge song's 165 MB of MusicXML into 1 MB): the buffer starts at a 32nd
-    // and grows if it must.
+    // huge song's 165 MB of MusicXML into 3.8 MB): the buffer starts at a
+    // 32nd and grows if it must.
     Bytes bytes;
     bytes.reserve(total / 32 + 4096);
     mz_zip_archive zip{};
