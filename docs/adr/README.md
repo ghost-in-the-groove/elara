@@ -188,6 +188,7 @@ one that replaces them.
 | [0230](0230-failures-that-say-how-to-put-the-call-right.md) | Failures that say how to put the call right | Accepted |
 | [0235](0235-every-control-named-and-reached-by-the-tab-key.md) | Every control named and reached by the Tab key | Accepted |
 | [0238](0238-every-export-on-the-export-queue.md) | Every export on the export queue | Accepted |
+| [0242](0242-the-views-kept-laid-out-are-bounded-by-their-bytes.md) | The views kept laid out are bounded by their bytes | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
 
 ## Template

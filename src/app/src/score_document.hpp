@@ -17,6 +17,7 @@
 #include <ghostnote/notation/page_layout.hpp>
 
 #include "job_lane.hpp"
+#include "layout_memories.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
 #include "track_list.hpp"
@@ -46,12 +47,7 @@
 namespace ghostnote::app {
 
 struct ScoreLayout;
-class LayoutMemories;
 struct SequenceResult;
-
-/// The layout issues of one page (ADR-0150): a layout that leaves the page as
-/// it was keeps the same list.
-using PageIssues = std::shared_ptr<const std::vector<notation::LayoutIssue>>;
 
 /// A song opened from a file, or new, and laid out on A4 pages. Opening and
 /// laying out run on worker threads; the window keeps showing the previous
