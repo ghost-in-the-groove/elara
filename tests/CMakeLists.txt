@@ -4,9 +4,14 @@
 
 include(Catch)
 
-# ghostnote_add_unit_tests(<module> SOURCES <files...> LIBRARIES <targets...>)
+# ghostnote_add_unit_tests(<module> [SOURCES <files...>] LIBRARIES <targets...>)
+# Without SOURCES, the tests are the module folder's test_*.cpp files, found
+# again when one is added or removed (ADR-0260).
 function(ghostnote_add_unit_tests module)
   cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES" ${ARGN})
+  if(NOT ARG_SOURCES)
+    file(GLOB ARG_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${module}/test_*.cpp")
+  endif()
   set(target ghostnote_${module}_tests)
   add_executable(${target} ${ARG_SOURCES})
   target_link_libraries(${target} PRIVATE ${ARG_LIBRARIES} Catch2::Catch2WithMain)
@@ -16,46 +21,7 @@ function(ghostnote_add_unit_tests module)
     DISCOVERY_MODE PRE_TEST)
 endfunction()
 
-ghostnote_add_unit_tests(core
-  SOURCES
-    core/test_version.cpp
-    core/test_clipboard.cpp
-    core/test_fraction.cpp
-    core/test_duration.cpp
-    core/test_pitch.cpp
-    core/test_pitch_line.cpp
-    core/test_tuning.cpp
-    core/test_measure.cpp
-    core/test_song.cpp
-    core/test_signature.cpp
-    core/test_timeline.cpp
-    core/test_jumps.cpp
-    core/test_document.cpp
-    core/test_measure_marks.cpp
-    core/test_effects.cpp
-    core/test_names.cpp
-    core/test_entry.cpp
-    core/test_move_to_string.cpp
-    core/test_edit_session.cpp
-    core/test_drum_entry.cpp
-    core/test_entry_effects.cpp
-    core/test_entry_dynamics.cpp
-    core/test_validation.cpp
-    core/test_lyrics.cpp
-    core/test_performance.cpp
-    core/test_retune.cpp
-    core/test_tuning_changes.cpp
-    core/test_transpose.cpp
-    core/test_parallel.cpp
-    core/test_measure_layout.cpp core/test_reset_layout.cpp
-    core/test_layout_settings.cpp
-    core/test_room.cpp
-    core/test_room_survives.cpp
-    core/test_named_loops.cpp
-    core/test_fill_rests.cpp
-    core/test_fretting.cpp
-    core/test_voice_lengths.cpp core/test_insert_mode.cpp
-  LIBRARIES ghostnote::core)
+ghostnote_add_unit_tests(core LIBRARIES ghostnote::core)
 target_compile_definitions(ghostnote_core_tests PRIVATE GHOSTNOTE_EXPECTED_VERSION="${PROJECT_VERSION}")
 
 ghostnote_add_unit_tests(audio
@@ -90,47 +56,25 @@ add_executable(ghostnote_make_test_sfz audio/make_test_sfz.cpp)
 target_link_libraries(ghostnote_make_test_sfz PRIVATE ghostnote::audio SndFile::sndfile)
 ghostnote_target_warnings(ghostnote_make_test_sfz)
 
-ghostnote_add_unit_tests(io
-  SOURCES io/test_native_format.cpp io/test_musicxml.cpp io/test_musicxml_export.cpp
-          io/test_musicxml_marks.cpp io/test_midi.cpp io/test_guitar_pro.cpp
-          io/test_guitar_pro_binary.cpp io/test_guitar_pro_gpx.cpp io/test_open.cpp
-          io/test_text_tab.cpp io/test_temporary_path.cpp
-  LIBRARIES ghostnote::io miniz::miniz pugixml::pugixml)
+ghostnote_add_unit_tests(io LIBRARIES ghostnote::io miniz::miniz pugixml::pugixml)
 target_compile_definitions(ghostnote_io_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 # The MusicXML marks test walks the tables both directions share (musicxml_shared.hpp).
 target_include_directories(ghostnote_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
 
-ghostnote_add_unit_tests(notation
-  SOURCES notation/test_cursor.cpp notation/test_layout_settings.cpp notation/test_room_layout.cpp notation/test_breaks_layout.cpp notation/test_measure_spacing.cpp notation/test_smufl.cpp notation/test_staff_layout.cpp notation/test_caret.cpp
-  notation/test_symbol.cpp notation/test_page_layout.cpp
-  notation/test_tab_layout.cpp notation/test_repeat_layout.cpp notation/test_tempo_layout.cpp
-  notation/test_dynamics_layout.cpp notation/test_navigation_layout.cpp
-  notation/test_incremental_layout.cpp notation/test_pdf.cpp notation/test_chord_layout.cpp notation/test_beat_text_layout.cpp notation/test_tuning_layout.cpp
-  notation/test_sound_change_layout.cpp
-  notation/test_lyrics_layout.cpp notation/test_fermata_layout.cpp
-  notation/test_slur_layout.cpp notation/test_slide_layout.cpp notation/test_ghost_layout.cpp
-  notation/test_clef_layout.cpp notation/test_octave_layout.cpp
-  notation/test_measure_repeat_layout.cpp
-  notation/test_ornament_layout.cpp notation/test_pedal_layout.cpp
-  notation/test_fingering_layout.cpp notation/test_layout_issues.cpp notation/test_layout_marks.cpp notation/test_voice_layout.cpp
-  notation/test_staff_size.cpp
-  LIBRARIES ghostnote::notation ghostnote::io)
+ghostnote_add_unit_tests(notation LIBRARIES ghostnote::notation ghostnote::io)
 # The incremental layout is checked against a full one on the corpus files.
 target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
   GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 
 # The steps of `ghostnote-cli edit` against a song, without the executable; the
 # compact notation read back on the corpus files (ADR-0231).
-ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
-  cli/test_compact_notation.cpp cli/test_song_changes.cpp cli/test_app_commands.cpp
-  cli/test_reply_pages.cpp
-  LIBRARIES ghostnote_cli_steps ghostnote_cli_json ghostnote::io)
+ghostnote_add_unit_tests(cli LIBRARIES ghostnote_cli_steps ghostnote_cli_json ghostnote::io)
 # lock-breaks lays the song out with the music font.
 target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus"
   GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 
 # Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).
-ghostnote_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES ghostnote::update)
+ghostnote_add_unit_tests(update LIBRARIES ghostnote::update)
 target_compile_definitions(ghostnote_update_tests PRIVATE GHOSTNOTE_EXPECTED_VERSION="${PROJECT_VERSION}")
 
 add_subdirectory(cli)
@@ -155,7 +99,7 @@ if(TARGET ghostnote)
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
     app/test_layout_memories.cpp app/test_lower_panel.cpp app/test_page_bands.cpp
-    app/test_start_times.cpp
+    app/test_start_times.cpp app/test_command_line.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
@@ -198,7 +142,7 @@ if(TARGET ghostnote)
       "${GHOSTNOTE_FONT_DIR}/Arimo-Bold.ttf")
   target_compile_definitions(ghostnote_app_tests PRIVATE
     GHOSTNOTE_APP_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote.svg"
-    GHOSTNOTE_APP_SMALL_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote-16.svg"
+    GHOSTNOTE_APP_SMALL_ICON_SVG="${PROJECT_SOURCE_DIR}/src/app/icons/ghostnote-small.svg"
     GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
     GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
   ghostnote_target_warnings(ghostnote_app_tests)

@@ -969,6 +969,25 @@ limits.
             added or QML is to receive named values, its smaller step (the
             tuning and the mix at the caret moved to `CaretEditor`) when that
             code is next touched
+    - [ ] The second pass of the architecture review (2026-12-02, candidates 8
+          to 19 of `docs/architecture-review.md`): 8 to 14 done, each in a
+          change of its own with its figures; 15 to 18 left to what their
+          sections name, 19 rejected
+      - [x] Test sources found by their names, and our sources given the
+            project's warnings from their targets, `document_set.cpp` among
+            them (candidate 8)
+      - [x] The app's command line read in one module that tests reach, its
+            rules between options in one place (candidate 9)
+      - [ ] The layout job run by `LayoutMemories`, its rules of reuse tested
+            without the window (candidate 10)
+      - [ ] A text tab's reading options in a module of their own, a change
+            made while a read runs no longer lost (candidate 11)
+      - [ ] The CLI's song file declared and opened one way, its warnings
+            kept (candidate 12)
+      - [ ] Values read from words once in the CLI, and `--measures` meaning
+            the same in every subcommand (candidate 13)
+      - [ ] The READMEs checked against the steps and options the code
+            declares (candidate 14)
     - [ ] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Ghostnote holds after
           import (`ghostnote-cli import --json`), over the self-made corpus and a

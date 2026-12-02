@@ -4,6 +4,7 @@
 
 #include "accessible_controls.hpp"
 #include "caret_editor.hpp"
+#include "command_line.hpp"
 #include "document_set.hpp"
 #include "score_document.hpp"
 #include <QElapsedTimer>
@@ -24,70 +25,6 @@
 #include <optional>
 
 namespace ghostnote::app {
-
-struct StartupOptions {
-    QUrl file;                ///< opened by the window as it loads: the first of files
-    QList<QUrl> files;        ///< every file named, each opened in a song of its own
-    std::optional<int> track; ///< a track to show, or ScoreDocument::kAllTracks
-    std::optional<ScoreDocument::View> view;
-    std::optional<double> seek; ///< seconds to move the transport to, paused
-    bool continuous = false;    ///< show the continuous view (ADR-0057)
-    bool lowerPanel = false;    ///< open the lower panel (ADR-0265)
-    /// Show the tracks shown in each view in turn, the continuous ones last,
-    /// before holding (`--every-view`): what the views kept laid out cost is
-    /// measured from outside (scripts/usage.py, ADR-0242).
-    bool everyView = false;
-    std::optional<QSize> size; ///< the window's size, in place of its own
-    bool smokeTest = false;    ///< check the window (and the file), then quit
-    bool effects = false;      ///< the note effects palette opens at the caret
-    bool commands = false;     ///< the command palette opens at start (`--commands`)
-    QString menu;              ///< a menu opens as the window shows (`--menu`)
-    bool tuner = false;        ///< the tuner opens at start
-    QString screenshot;        ///< save the window here once shown, then quit
-    QString soundFont;         ///< a SoundFont the window plays through (`--soundfont`,
-                               ///< or the included one with `--included-soundfont`)
-    QString guitarSfz;         ///< an SFZ instrument for the guitars (`--guitar-sfz`,
-                               ///< or the included one with `--included-guitar-sfz`)
-    QString bassSfz;           ///< an SFZ instrument for the basses (`--bass-sfz`)
-    /// Where recovery copies go (`--recovery-folder`); the smoke test then
-    /// recovers the copy a crash left there.
-    QString recoveryFolder;
-    /// The smoke test edits a new song and quits as a crash would once its
-    /// recovery copy is written (`--crash-after-recovery-copy`).
-    bool crashAfterRecoveryCopy = false;
-    /// Where the window keeps its state (`--window-state`); the smoke test
-    /// then changes it, or finds it as the run before left it (ADR-0137).
-    QString windowState;
-    /// Once the window is ready, stay open this many seconds doing nothing of
-    /// the check's own, then quit (`--hold`): what the app costs meanwhile is
-    /// measured from outside (scripts/usage.py).
-    std::optional<double> hold;
-    /// Start playback once the window is ready (`--play`).
-    bool play = false;
-    /// Stop playback this many seconds after `--play` started it, before the
-    /// hold (`--stop-after`).
-    std::optional<double> stopAfter;
-    /// Type this many frets at the caret once the window is ready (and
-    /// playing), timing each from its key to the frame that shows it
-    /// (`--type-notes`, KeyTimes).
-    int typeNotes = 0;
-    /// Open `cycleFiles` in turn this many times, each time editing the song,
-    /// showing it in every view, undoing and closing it (`--cycles`,
-    /// UseCycles). The files are not opened as the window loads.
-    int cycles = 0;
-    QList<QUrl> cycleFiles;
-    /// Minimise the window once it is ready, before the hold (`--minimised`).
-    bool minimised = false;
-    /// The smoke test edits a new song a page long above the caret and checks
-    /// that the caret holds still on screen (`--hold-still`).
-    bool holdStill = false;
-    /// The smoke test moves playback through a new song several pages long
-    /// as it would play and checks that the view follows it (`--follow`).
-    bool follow = false;
-    /// The smoke test checks for updates against GitHub's answers saved in
-    /// this folder, and checks the notice and the dialog (`--updates-from`).
-    QString updatesFrom;
-};
 
 /// Prints the outcome of `--smoke-test` ("smoke-test: ok" or "FAILED").
 void reportSmokeTest(bool ok, const QString& detail);
@@ -160,7 +97,6 @@ private:
     void queueSongs();
     void queueUpdates();
     [[nodiscard]] QString overlappingBars() const;
-    [[nodiscard]] bool checking() const;
 
     QPointer<QQuickWindow> window_;
     StartupOptions options_;

@@ -7,6 +7,7 @@ qt_standard_project_setup(REQUIRES 6.12
 # Painting of display lists and the list models the views show, in a library
 # of their own so that tests link them without the QML application.
 add_library(ghostnote_app_view STATIC
+  src/command_line.cpp
   src/command_search.cpp
   src/general_midi.cpp
   src/included_sound.cpp
@@ -25,14 +26,12 @@ add_library(ghostnote_app_view STATIC
 target_include_directories(ghostnote_app_view PUBLIC src)
 # Qt Network asks GitHub whether a newer Ghostnote is out (ADR-0192).
 target_link_libraries(ghostnote_app_view PUBLIC Qt6::Gui ghostnote::notation ghostnote::update PRIVATE ghostnote::audio ghostnote::io Qt6::Network)
-ghostnote_source_warnings(src/command_search.cpp src/general_midi.cpp src/included_sound.cpp src/key_map.cpp
-  src/keyboard_guide.cpp src/layout_memories.cpp src/lower_panel.cpp src/mix_changes.cpp src/page_bands.cpp src/recent_scores.cpp
-  src/recovery_store.cpp src/score_painter.cpp src/track_list.cpp src/updates.cpp src/window_state.cpp)
+ghostnote_own_source_warnings(ghostnote_app_view)
 
-# The app icon (ADR-0064), drawn from icons/ghostnote.svg (and icons/ghostnote-16.svg
-# at 16 pixels, ADR-0226) at build time by a tool of
-# its own: PNG images for the window, an .ico file for the Windows executable
-# and an .icns file for the macOS bundle. Linux desktops take the SVG itself.
+# The app icon (ADR-0064), drawn from icons/ghostnote.svg (and icons/ghostnote-small.svg
+# up to 24 pixels, ADR-0227) at build time by a tool of its own: PNG images for
+# the window, an .ico file for the Windows executable and an .icns file for the
+# macOS bundle. Linux desktops take the SVG itself.
 add_library(ghostnote_app_icon STATIC src/app_icon.cpp)
 target_include_directories(ghostnote_app_icon PUBLIC src)
 target_link_libraries(ghostnote_app_icon PUBLIC Qt6::Gui Qt6::Svg)
@@ -53,8 +52,8 @@ add_custom_command(
   # On Windows the tool finds the Qt libraries on PATH.
   COMMAND "${CMAKE_COMMAND}" -E env --modify "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     "$<TARGET_FILE:ghostnote_icon_files>" "${CMAKE_CURRENT_SOURCE_DIR}/icons/ghostnote.svg"
-    "${CMAKE_CURRENT_SOURCE_DIR}/icons/ghostnote-16.svg" "${GHOSTNOTE_ICON_DIR}"
-  DEPENDS ghostnote_icon_files icons/ghostnote.svg icons/ghostnote-16.svg
+    "${CMAKE_CURRENT_SOURCE_DIR}/icons/ghostnote-small.svg" "${GHOSTNOTE_ICON_DIR}"
+  DEPENDS ghostnote_icon_files icons/ghostnote.svg icons/ghostnote-small.svg
   COMMENT "Drawing the app icon"
   VERBATIM)
 
@@ -115,6 +114,7 @@ qt_add_qml_module(ghostnote
     qml/IconButton.qml
     qml/Icon.qml
     qml/Logo.qml
+    qml/PublisherLogo.qml
     qml/MusicSymbol.qml
     qml/TunerPane.qml
     qml/UpdatesDialog.qml
@@ -224,10 +224,7 @@ target_link_libraries(ghostnote PRIVATE
   ghostnote::audio_fluid)
 
 # Strict warnings for our sources only, not for moc/qmlcache output.
-ghostnote_source_warnings(src/main.cpp src/accessible_controls.cpp src/audio_controller.cpp
-  src/audio_file_export.cpp src/caret_editor.cpp src/measuring.cpp src/quit_as_crash.cpp src/score_document.cpp
-  src/score_page.cpp src/start_times.cpp src/startup.cpp src/time_ruler.cpp src/tuner_controller.cpp
-  src/pedal_controller.cpp)
+ghostnote_own_source_warnings(ghostnote)
 
 # Installing (ADR-0048): the app, then the Qt libraries, plugins and QML modules
 # it uses, found by Qt's deployment (windeployqt, macdeployqt, or Qt's own on
@@ -262,9 +259,13 @@ if(NOT WIN32 AND NOT APPLE)
   install(FILES icons/ghostnote.svg
     DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
     RENAME "${_ghostnote_app_id}.svg")
-  install(FILES "${GHOSTNOTE_ICON_DIR}/ghostnote-256.png"
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps"
-    RENAME "${_ghostnote_app_id}.png")
+  # The PNG images at 16 and 24 pixels give the desktop the small drawing
+  # (ADR-0227), which the SVG alone would not.
+  foreach(size IN ITEMS 16 24 256)
+    install(FILES "${GHOSTNOTE_ICON_DIR}/ghostnote-${size}.png"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps"
+      RENAME "${_ghostnote_app_id}.png")
+  endforeach()
 endif()
 # The SoundFont that comes with the packages (ADR-0069): every file of the
 # folder `ghostnote.py package` fetches MuseScore General and its licence into,

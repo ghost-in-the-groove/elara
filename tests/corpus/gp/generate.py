@@ -597,6 +597,38 @@ def duet() -> bytes:
                       ("PartConfiguration", parts)]))
 
 
+# ---- pitched-v6.gpx ---------------------------------------------------------------
+
+def pitched_v6() -> bytes:
+    """Guitar Pro 6 notes of an instrument without strings, a flute: each names
+    its pitch class (Tone, 0 to 11 from C) and octave (Octave, counted from MIDI
+    0) with the accidental it is written with, and no MIDI number or concert
+    pitch. C major: C, E flat, F sharp, A. F major: B flat written as natural to
+    the key, C flat, B sharp, and a G with no accidental."""
+    flute = Gp6Track("Flute", program=73, channel=0)
+
+    def note(tone: int, octave: int, accidental: str | None = "Natural") -> Note:
+        elements = [f"<Accidental>{accidental}</Accidental>"] if accidental else []
+        return Note(props=[prop("Tone", f"<Step>{tone}</Step>"),
+                           prop("Octave", f"<Number>{octave}</Number>")], elements=elements)
+
+    bar1 = [[Beat("Quarter", [note(0, 6)]), Beat("Quarter", [note(3, 6, "Flat")]),
+             Beat("Quarter", [note(6, 6, "Sharp")]), Beat("Quarter", [note(9, 5)])]]
+    bar2 = [[Beat("Quarter", [note(10, 5)]), Beat("Quarter", [note(11, 5, "Flat")]),
+             Beat("Quarter", [note(0, 6, "Sharp")]), Beat("Quarter", [note(7, 5, None)])]]
+    gpif = score(
+        info={"Title": "Corpus Pitched 6", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0"},
+        tempos=[(0, 0, "90", False)], tracks=[flute],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar1)]},
+                     {"time": "4/4", "key": (-1, "Major"), "bars": [("G2", bar2)]}],
+        header="<GPRevision>0</GPRevision>")
+    misc = b'<?xml version="1.0" encoding="utf-8"?>\n<Misc></Misc>\n'
+    parts = bytes([0, 0, 0, 1, 0, 0, 0, 0])  # neutral part settings
+    return bcfz(bcfs([("misc.xml", misc), ("score.gpif", gpif.encode("utf-8")),
+                      ("PartConfiguration", parts)]))
+
+
 # ---- double-coda.gp ---------------------------------------------------------------
 
 def double_coda() -> str:
@@ -625,6 +657,64 @@ def double_coda() -> str:
         info={"Title": "Corpus Navigation", "Artist": "Ghost in the Groove",
               "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
         tempos=[(0, 0, "120 2", False)], tracks=[guitar], master_bars=master_bars)
+
+
+# ---- slurs.gp ---------------------------------------------------------------------
+
+def slurs() -> str:
+    """Slurs as Guitar Pro 7-8 write them, a beat's <Legato>: origin on the
+    beats a slur leaves, destination on those it reaches. Bar 1: a slur over
+    three quarters, then one not slurred. Bar 2: two halves slurred."""
+    flute = Track("Flute", set_type="flute", set_name="Flute", program=73,
+                  staves=[{}])
+
+    def legato(origin: bool, destination: bool) -> str:
+        return (f'<Legato origin="{str(origin).lower()}" '
+                f'destination="{str(destination).lower()}" />')
+
+    def note(midi: int) -> Note:
+        return Note(midi=midi)
+
+    bar1 = [[Beat("Quarter", [note(72)], elements=[legato(True, False)]),
+             Beat("Quarter", [note(74)], elements=[legato(True, True)]),
+             Beat("Quarter", [note(76)], elements=[legato(False, True)]),
+             Beat("Quarter", [note(77)])]]
+    bar2 = [[Beat("Half", [note(79)], elements=[legato(True, False)]),
+             Beat("Half", [note(77)], elements=[legato(False, True)])]]
+    return score(
+        info={"Title": "Corpus Slurs", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "80 2", False)], tracks=[flute],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
+# ---- harmonic-case.gp ------------------------------------------------------------
+
+def harmonic_case() -> str:
+    """Harmonic kinds in whatever case, as programs other than Guitar Pro write
+    them: natural, ARTIFICIAL, pinch and tap, then semi, a feedback harmonic
+    the model has no kind for, a kind no program writes, and a plain note."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def harmonic(string: int, fret: int, kind: str, at: float) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret,
+                    props=[prop("HarmonicType", f"<HType>{kind}</HType>"),
+                           prop("HarmonicFret", f"<HFret>{at}</HFret>")])
+
+    bar1 = [[Beat("Quarter", [harmonic(5, 12, "natural", 12)]),
+             Beat("Quarter", [harmonic(4, 5, "ARTIFICIAL", 17)]),
+             Beat("Quarter", [harmonic(3, 7, "pinch", 19)]),
+             Beat("Quarter", [harmonic(2, 2, "tap", 14)])]]
+    bar2 = [[Beat("Quarter", [harmonic(5, 3, "semi", 15)]),
+             Beat("Quarter", [harmonic(4, 7, "Feedback", 12)]),
+             Beat("Quarter", [harmonic(3, 5, "squeal", 12)]),
+             Beat("Quarter", [Note(string=2, fret=4, midi=GUITAR[2] + 4)])]]
+    return score(
+        info={"Title": "Corpus Harmonic Case", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "100 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
 
 
 # ---- simile.gp --------------------------------------------------------------------
@@ -729,14 +819,141 @@ def reported_losses() -> str:
         ])
 
 
+# ---- whammy-bar.gp, whammy-bar-v6.gpx ------------------------------------------------
+
+def whammy(origin: float, middle: float, destination: float,
+           offsets: tuple[float, float, float, float] = (0, 50, 50, 100)) -> str:
+    """A Guitar Pro 7-8 <Whammy>: values in hundredths of a tone (-100 a whole
+    tone down), offsets in percent of the beat; every attribute written."""
+    first, middle1, middle2, last = offsets
+    return (f'<Whammy originValue="{origin:.6f}" middleValue="{middle:.6f}" '
+            f'destinationValue="{destination:.6f}" originOffset="{first:.6f}" '
+            f'middleOffset1="{middle1:.6f}" middleOffset2="{middle2:.6f}" '
+            f'destinationOffset="{last:.6f}" />')
+
+
+def bar_vibrato(strength: str) -> str:
+    """Vibrato played with the whammy bar over a whole beat."""
+    return prop("VibratoWTremBar", f"<Strength>{strength}</Strength>")
+
+
+def whammy_bar() -> str:
+    """Guitar Pro 7-8 whammy bar (ADR-0060) as a beat's <Whammy>: a dip, a dive,
+    a pre-dive released and a raise held; then vibrato with the bar over a chord,
+    over a note that has a vibrato of its own, and a beat without."""
+    guitar = Track("Guitar", set_type="electricGuitar", set_name="Electric Guitar", program=27,
+                   transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def note(string: int, fret: int, **kwargs) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret, **kwargs)
+
+    bar1 = [[Beat("Quarter", [note(3, 7)], elements=[whammy(0, -100, 0)]),
+             Beat("Quarter", [note(3, 7)], elements=[whammy(0, -250, -500, (0, 35, 35, 100))]),
+             Beat("Quarter", [note(3, 7)], elements=[whammy(-100, -100, 0)]),
+             Beat("Quarter", [note(3, 7)], elements=[whammy(0, 50, 0, (0, 30, 60, 100))])]]
+    bar2 = [[Beat("Half", [note(2, 9), note(3, 9)], props=[bar_vibrato("Wide")]),
+             Beat("Quarter", [note(4, 10, elements=["<Vibrato>Wide</Vibrato>"])],
+                  props=[bar_vibrato("Slight")]),
+             Beat("Quarter", [note(4, 12)])]]
+    return score(
+        info={"Title": "Corpus Whammy Bar", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "100 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
+def whammy_bar_v6() -> bytes:
+    """Guitar Pro 6 whammy bar as a beat's properties, offsets left out where
+    Guitar Pro leaves them at their defaults: a dip with no offsets, a pre-dive
+    released with middle offsets but no middle value, and a dive and return
+    with every offset; a bend with a middle value and no offsets; vibrato with
+    the bar."""
+    guitar = Gp6Track("Guitar", program=29, channel=0, tuning=GUITAR)
+
+    def note(string: int, fret: int, **kwargs) -> Note:
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret, **kwargs)
+
+    def bar(**values: float) -> list[str]:
+        names = {"origin": "OriginValue", "middle": "MiddleValue",
+                 "destination": "DestinationValue", "origin_at": "OriginOffset",
+                 "middle1": "MiddleOffset1", "middle2": "MiddleOffset2",
+                 "destination_at": "DestinationOffset"}
+        return [prop("WhammyBar")] + [prop("WhammyBar" + names[key], f"<Float>{value}</Float>")
+                                      for key, value in values.items()]
+
+    bend = [prop("Bended"), prop("BendOriginValue", "<Float>0</Float>"),
+            prop("BendMiddleValue", "<Float>100</Float>"),
+            prop("BendDestinationValue", "<Float>50</Float>")]
+    bar1 = [[Beat("Quarter", [note(3, 7)], props=bar(origin=0, middle=-100, destination=0)),
+             Beat("Quarter", [note(3, 7)],
+                  props=bar(origin=-100, destination=0, middle1=25, middle2=25)),
+             Beat("Quarter", [note(3, 7)],
+                  props=bar(origin=-100, middle=-300, destination=0, middle1=25, middle2=51,
+                            destination_at=75)),
+             Beat("Quarter", [note(3, 7, props=bend)])]]
+    bar2 = [[Beat("Whole", [note(4, 10)], props=[bar_vibrato("Wide")])]]
+    gpif = score(
+        info={"Title": "Corpus Whammy Bar 6", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0"},
+        tempos=[(0, 0, "100", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)],
+        header="<GPRevision>0</GPRevision>")
+    misc = b'<?xml version="1.0" encoding="utf-8"?>\n<Misc></Misc>\n'
+    parts = bytes([0, 0, 0, 1, 0, 0, 0, 0])  # neutral part settings
+    return bcfz(bcfs([("misc.xml", misc), ("score.gpif", gpif.encode("utf-8")),
+                      ("PartConfiguration", parts)]))
+
+
+# ---- fingers.gp ----------------------------------------------------------------------
+
+def fingers() -> str:
+    """The fingers that play each note (ADR-0093): the fretting hand's in
+    <LeftFingering>, the plucking hand's in <RightFingering>, each a letter from
+    the thumb to the little finger (P, I, M, A, C); a chord fingered note by
+    note, an open string plucked only, a note fretted with the thumb and a note
+    with neither."""
+    guitar = Track("Classical Guitar", set_type="classicalGuitar", set_name="Nylon Guitar",
+                   program=24, transpose=(0, -1), staves=[{"tuning": GUITAR}])
+
+    def fingered(string: int, fret: int, left: str = "", right: str = "") -> Note:
+        elements = []
+        if left:
+            elements.append(f"<LeftFingering>{left}</LeftFingering>")
+        if right:
+            elements.append(f"<RightFingering>{right}</RightFingering>")
+        return Note(string=string, fret=fret, midi=GUITAR[string] + fret, elements=elements)
+
+    # Frets 1 to 4 on the A string, a finger each, plucked thumb to ring.
+    bar1 = [[Beat("Quarter", [fingered(1, fret, left, right)])
+             for fret, left, right in ((1, "I", "P"), (2, "M", "I"), (3, "A", "M"),
+                                       (4, "C", "A"))]]
+    # A C major chord, the open G plucked only; the low F sharp fretted with
+    # the thumb over the neck; a note with no fingering.
+    bar2 = [[Beat("Half", [fingered(1, 3, "A", "P"), fingered(2, 2, "M", "I"),
+                           fingered(3, 0, right="M"), fingered(4, 1, "I", "A")]),
+             Beat("Quarter", [fingered(0, 2, "P")]),
+             Beat("Quarter", [fingered(5, 0)])]]
+    return score(
+        info={"Title": "Corpus Fingers", "Artist": "Ghost in the Groove",
+              "Copyright": "CC0 1.0", "Tabber": "Ghostnote contributors"},
+        tempos=[(0, 0, "80 2", False)], tracks=[guitar],
+        master_bars=[{"time": "4/4", "bars": [("G2", bar)]} for bar in (bar1, bar2)])
+
+
 FILES = {
     "guitar-techniques.gp": lambda: gp_file(guitar_techniques()),
+    "fingers.gp": lambda: gp_file(fingers()),
+    "whammy-bar.gp": lambda: gp_file(whammy_bar()),
+    "whammy-bar-v6.gpx": whammy_bar_v6,
     "reported-losses.gp": lambda: gp_file(reported_losses()),
     "double-coda.gp": lambda: gp_file(double_coda()),
     "simile.gp": lambda: gp_file(simile()),
+    "slurs.gp": lambda: gp_file(slurs()),
+    "harmonic-case.gp": lambda: gp_file(harmonic_case()),
     "sound-change.gp": lambda: gp_file(sound_change()),
         "band.gp": lambda: gp_file(band(), part_configuration(BAND_PARTS)),
     "duet.gpx": duet,
+    "pitched-v6.gpx": pitched_v6,
 }
 
 
