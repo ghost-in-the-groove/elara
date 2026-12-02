@@ -277,6 +277,38 @@ def bass_strings_format0() -> bytes:
     return smf(0, q, [track(events)])
 
 
+def guitar_strings_named() -> bytes:
+    """A guitar a channel a string as Ghostnote's export writes it (ADR-0258):
+    its tuning and capo named in a text event, drop D with a capo at the
+    second fret; each string's channel with the overdriven guitar's program
+    and a pitch bend range of 24 semitones (RPN 0); a bend on the B string as
+    pitch bend; standard tuning named again from the third measure."""
+    q = 480
+    conductor = [(0, text(0x03, "Corpus Named Strings")), (0, time_signature(4, 4, 24)),
+                 (0, tempo(90))]
+    guitar = [(0, text(0x03, "Overdrive")),
+              (0, text(0x01, "tuning: D2 A2 D3 G3 B3 E4, capo 2"))]
+    for channel in range(6):
+        guitar.append((0, program(channel, 29)))
+        for number, value in [(101, 0), (100, 0), (6, 24), (38, 0), (101, 127), (100, 127)]:
+            guitar.append((0, controller(channel, number, value)))
+    # (string, start in quarters, length in quarters, key), drop D above the
+    # capo: the strings sound E2 B2 E3 A3 C#4 F#4 open.
+    notes = [(6, 0, 2, 40), (5, 0, 2, 49), (4, 0, 2, 54),  # a power chord, frets 0 2 2
+             (6, 2, 2, 40), (5, 2, 2, 49), (4, 2, 2, 54),
+             (3, 4, 1, 59), (2, 5, 2, 64), (1, 7, 1, 66)]  # frets 2, 3 (bent), 0
+    # From the third measure, standard tuning above the capo: F#2 B2 E3 A3 C#4 F#4.
+    guitar.append((8 * q, text(0x01, "tuning: E2 A2 D3 G3 B3 E4, capo 2")))
+    notes += [(6, 8, 2, 42), (5, 8, 2, 50), (4, 10, 2, 59)]  # frets 0, 3, 7
+    for string, start, length, key in notes:
+        note(guitar, string - 1, start * q, length * q, key, 96)
+    # The B string's note bent a whole step by half its length: 683 of 8192
+    # for 24 semitones, a step each 16th note.
+    for i, value in enumerate([0, 171, 341, 512, 683]):
+        guitar.append((5 * q + i * q // 4, pitch_bend(1, value)))
+    return smf(1, q, [track(conductor), track(guitar)])
+
+
 FILES = {
     "played-piano.mid": played_piano,
     "drums.mid": drums,
@@ -284,6 +316,7 @@ FILES = {
     "karaoke.kar": karaoke,
     "guitar-strings.mid": guitar_strings,
     "bass-strings-format0.mid": bass_strings_format0,
+    "guitar-strings-named.mid": guitar_strings_named,
 }
 
 

@@ -23,6 +23,7 @@ ghostnote_add_unit_tests(core
     core/test_fraction.cpp
     core/test_duration.cpp
     core/test_pitch.cpp
+    core/test_pitch_line.cpp
     core/test_tuning.cpp
     core/test_measure.cpp
     core/test_song.cpp

@@ -490,9 +490,12 @@ void readStrings(std::vector<Source>& sources, std::size_t first,
 
     std::vector<std::pair<std::span<const std::size_t>, Strung>> guitars;
     if (!named.empty()) {
-        const NamedTuning& tuning = named.front().value;
-        if (runs.size() == 1 && std::ssize(runs.front()) <= tuning.tuning.stringCount()) {
-            guitars.emplace_back(runs.front(), Strung{.tuning = tuning.tuning});
+        // A channel for each string of the tuning with the most.
+        const auto strings = std::ranges::max(named, {}, [](const Timed<NamedTuning>& tuning) {
+                                 return tuning.value.tuning.stringCount();
+                             }).value.tuning.stringCount();
+        if (runs.size() == 1 && std::ssize(runs.front()) <= strings) {
+            guitars.emplace_back(runs.front(), Strung{.tuning = named.front().value.tuning});
         }
     } else {
         for (const std::span<const std::size_t> run : runs) {
