@@ -948,6 +948,73 @@ TEST_CASE("Guitar Pro: what other importers are reported to lose is kept",
     CHECK(marks(3) == std::tuple(false, false, core::Accent::None));
 }
 
+TEST_CASE("Guitar Pro: the whammy bar of Guitar Pro 6 to 8 is the beat's", "[io][guitarpro]") {
+    // ADR-0275: Guitar Pro 7-8 write a beat's <Whammy>, 6 its WhammyBar
+    // properties, values in hundredths of a tone; an offset left out is at its
+    // default. Vibrato with the bar is the vibrato of the beat's notes.
+    using Points = std::vector<core::BendPoint>;
+    const auto curve = [](Points points) {
+        return core::BendCurve(std::move(points));
+    };
+    {
+        const ImportResult result = load("whammy-bar.gp");
+        CHECK(result.warnings.empty());
+        CHECK(core::validate(result.song).empty());
+        const core::Staff& staff = result.song.track(0).staff(0);
+        const auto& bar1 = staff.measure(0).voices[0].beats;
+        REQUIRE(bar1.size() == 4);
+        CHECK(bar1[0].effects.whammyBar == curve({{.position = 0, .cents = 0},
+                                                  {.position = 50, .cents = -200},
+                                                  {.position = 100, .cents = 0}}));
+        CHECK(bar1[1].effects.whammyBar == curve({{.position = 0, .cents = 0},
+                                                  {.position = 35, .cents = -500},
+                                                  {.position = 100, .cents = -1000}}));
+        CHECK(bar1[2].effects.whammyBar == curve({{.position = 0, .cents = -200},
+                                                  {.position = 50, .cents = -200},
+                                                  {.position = 100, .cents = 0}}));
+        CHECK(bar1[3].effects.whammyBar == curve({{.position = 0, .cents = 0},
+                                                  {.position = 30, .cents = 100},
+                                                  {.position = 60, .cents = 100},
+                                                  {.position = 100, .cents = 0}}));
+        for (const core::Beat& beat : bar1) {
+            CHECK(beat.notes.at(0).effects.bend.isEmpty());
+        }
+        const auto& bar2 = staff.measure(1).voices[0].beats;
+        REQUIRE(bar2.size() == 3);
+        REQUIRE(bar2[0].notes.size() == 2);
+        CHECK(bar2[0].notes[0].effects.vibrato == core::Vibrato::Wide);
+        CHECK(bar2[0].notes[1].effects.vibrato == core::Vibrato::Wide);
+        CHECK(bar2[0].effects.whammyBar.isEmpty());
+        CHECK(bar2[1].notes.at(0).effects.vibrato == core::Vibrato::Wide); // its own
+        CHECK(bar2[2].notes.at(0).effects.vibrato == core::Vibrato::None);
+    }
+    {
+        const ImportResult result = load("whammy-bar-v6.gpx");
+        CHECK(result.warnings.empty());
+        const core::Staff& staff = result.song.track(0).staff(0);
+        const auto& bar1 = staff.measure(0).voices[0].beats;
+        REQUIRE(bar1.size() == 4);
+        // No offsets: the middle half-way.
+        CHECK(bar1[0].effects.whammyBar == curve({{.position = 0, .cents = 0},
+                                                  {.position = 50, .cents = -200},
+                                                  {.position = 100, .cents = 0}}));
+        // Middle offsets without a middle value name no point.
+        CHECK(bar1[1].effects.whammyBar ==
+              curve({{.position = 0, .cents = -200}, {.position = 100, .cents = 0}}));
+        CHECK(bar1[2].effects.whammyBar == curve({{.position = 0, .cents = -200},
+                                                  {.position = 25, .cents = -600},
+                                                  {.position = 51, .cents = -600},
+                                                  {.position = 75, .cents = 0}}));
+        // A note's bend keeps its middle without offsets too.
+        CHECK(bar1[3].effects.whammyBar.isEmpty());
+        CHECK(bar1[3].notes.at(0).effects.bend == curve({{.position = 0, .cents = 0},
+                                                         {.position = 50, .cents = 200},
+                                                         {.position = 100, .cents = 100}}));
+        CHECK(staff.measure(1).voices[0].beats.at(0).notes.at(0).effects.vibrato ==
+              core::Vibrato::Wide);
+    }
+}
+
 TEST_CASE("Guitar Pro: a note's fingerings are both hands' fingers", "[io][guitarpro]") {
     // ADR-0093: LeftFingering names the fretting hand's finger, RightFingering
     // the plucking hand's, P, I, M, A and C from the thumb to the little finger.
