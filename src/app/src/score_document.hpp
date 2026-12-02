@@ -325,6 +325,10 @@ public:
 
     /// Opens a file (a file: URL) and lays out its first track.
     Q_INVOKABLE void open(const QUrl& file);
+    /// Reads `text` as text tablature (ADR-0209) and lays out its first track,
+    /// as open() does a file: the import warnings say what was guessed, and
+    /// the song, held by no file, is unsaved until it is saved as one.
+    Q_INVOKABLE void openText(const QString& text);
 
     // ---- Recovery copies (ADR-0106) -------------------------------------------
 

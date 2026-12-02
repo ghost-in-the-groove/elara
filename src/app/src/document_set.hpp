@@ -86,6 +86,15 @@ public:
     /// (ScoreDocument::newSong()) and shows it: in the song shown when that
     /// one is empty, else in one of its own after the others.
     Q_INVOKABLE void newSong(const QString& presetId);
+    /// Opens the text the system clipboard holds as text tablature
+    /// (openTablature()); an empty clipboard opens nothing and says so
+    /// through failed().
+    Q_INVOKABLE void pasteTablature();
+    /// Reads `text` as text tablature in a song of its own
+    /// (ScoreDocument::openText()) and shows it: in the song shown when that
+    /// one is empty, else after the others. Text without a staff closes its
+    /// song again, saying why through failed().
+    Q_INVOKABLE void openTablature(const QString& text);
     /// The copies an earlier run left in recoveryFolder()
     /// (ScoreDocument::recoverable()).
     Q_INVOKABLE QVariantList recoverable();
@@ -122,10 +131,12 @@ signals:
     void failed(const QString& message);
 
 private:
-    /// A song and the file it is being opened from, if any.
+    /// A song and the file it is being opened from, if any, or whether it is
+    /// being read from text pasted.
     struct Entry {
         ScoreDocument* document = nullptr; // a child of this set
         QUrl opening;
+        bool pasting = false;
     };
 
     /// A new empty song, its signals followed, at the end of the tabs.

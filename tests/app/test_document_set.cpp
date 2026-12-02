@@ -8,8 +8,10 @@
 #include "document_set.hpp"
 #include "recovery_store.hpp"
 #include "score_document.hpp"
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QGuiApplication>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -147,6 +149,53 @@ TEST_CASE("songs: a file that does not open closes again and says why") {
     REQUIRE(settle([&] { return alone.current()->status() != ScoreDocument::Status::Loading; }));
     CHECK(alone.count() == 1);
     CHECK(alone.current()->song() == nullptr);
+}
+
+TEST_CASE("songs: tablature pasted opens in a song of its own, saying what was guessed") {
+    DocumentSet songs;
+    QStringList failures;
+    QObject::connect(&songs, &DocumentSet::failed,
+                     [&](const QString& message) { failures.append(message); });
+    QGuiApplication::clipboard()->setText(
+        QStringLiteral("Title: Pasted Riff\n"
+                       "e|--0---2---|\nB|-----------|\nG|-----------|\n"
+                       "D|-----------|\nA|-----------|\nE|-----------|\n"));
+    songs.pasteTablature();
+    ScoreDocument* pasted = songs.current();
+    CHECK(songs.count() == 1); // into the empty song
+    CHECK(pasted->status() == ScoreDocument::Status::Loading);
+    CHECK(titleOf(songs, 0) == QStringLiteral("Pasted tablature"));
+    REQUIRE(settle([&] { return allReady(songs); }));
+    REQUIRE(pasted->song() != nullptr);
+    CHECK(pasted->title() == QStringLiteral("Pasted Riff"));
+    CHECK(pasted->source().isEmpty());
+    CHECK(pasted->importWarnings().contains(
+        QStringLiteral("no time signature written: 4/4 assumed")));
+    // No file holds it: closing asks first, and a recovery copy keeps it.
+    CHECK(pasted->modified());
+    CHECK(songs.unsaved());
+
+    // The next goes beside it; text without a staff closes again and says why.
+    songs.openTablature(QStringLiteral("Just words.\n"));
+    CHECK(songs.count() == 2);
+    REQUIRE(settle([&] { return songs.count() == 1; }));
+    CHECK(songs.current() == pasted);
+    REQUIRE(failures.size() == 1);
+    CHECK(failures.front().startsWith(QStringLiteral("Pasted text: no tablature found")));
+
+    // An empty clipboard says so and opens nothing.
+    QGuiApplication::clipboard()->clear();
+    songs.pasteTablature();
+    CHECK(songs.count() == 1);
+    REQUIRE(failures.size() == 2);
+    CHECK(failures.back() == QStringLiteral("The clipboard holds no text."));
+}
+
+TEST_CASE("songs: the Open dialog gives text tablature a line of its own") {
+    const QStringList filters = ScoreDocument::nameFilters();
+    CHECK(filters.front().contains(QStringLiteral("*.txt")));
+    CHECK(filters.contains(QStringLiteral("Text tablature (*.txt)")));
+    CHECK(filters.back() == QStringLiteral("All files (*)"));
 }
 
 TEST_CASE("songs: closing one shows the next, and the only one leaves an empty song") {

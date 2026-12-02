@@ -42,6 +42,7 @@ constexpr auto kCommands = std::to_array<AppCommand>({
     byStep("edit.copy", "copy <m> <n> [track <t> [<count>]]"),
     byStep("edit.paste", "paste <m> [track <t>]"),
     byStep("edit.pasteAsNew", "paste <m> [track <t>] insert"),
+    inWindow("edit.pasteTablature", "files", "import"),
     inWindow("edit.selectAll", "view"),
     byStep("edit.insertMeasure", "insert-measures <at>"),
     byStep("edit.deleteMeasure", "remove-measures <at>"),

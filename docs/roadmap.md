@@ -170,8 +170,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         (ADR-0007's way, done); deep on demand: "Reading options" beside the
         warnings sets the tuning, the time signature and the spacing of a
         beat, the song read again as they change, one undo step
-  - [ ] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
-        in the Open dialog's filters
+  - [x] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
+        in the Open dialog's filters (ADR-0255)
 - [x] `ghostnote-cli import <file> --json` snapshot tests per corpus file
 - [x] Export as MusicXML… and Export as MIDI… in the app, beside Export as PDF…,
       telling what the format leaves out

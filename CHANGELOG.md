@@ -24,6 +24,8 @@ writes songs.
   triplets shown by the spacing, the time signature a rhythm line adds up to,
   pre-bends written `(7)b9`, hammer-ons, slides and bends written against a
   bar line, and a guitar and a bass typed as one run of lines are read too.
+  Edit ▸ Paste tablature opens text tablature copied from anywhere as a song
+  of its own, and the Open dialog lists text tablature on a line of its own.
 - Saves `.ghost` files and exports MusicXML, MIDI and PDF, saying what a format
   leaves out.
 - Keeps a copy of unsaved changes and offers it back after a crash.
