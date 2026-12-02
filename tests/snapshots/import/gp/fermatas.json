@@ -1,0 +1,256 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [
+  "fermatas on no beat dropped (measure 2)"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Fermatas",
+   "artist": "Ghost in the Groove",
+   "copyright": "CC0 1.0",
+   "transcriber": "Ghostnote contributors"
+  },
+  "tempo": {
+   "bpm": 90
+  },
+  "measures": [
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.795
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G3",
+            "string": 3,
+            "fret": 0
+           }
+          ],
+          "effects": {
+           "fermata": "short"
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "A3",
+            "string": 3,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "B3",
+            "string": 3,
+            "fret": 4
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "C4",
+            "string": 3,
+            "fret": 5
+           }
+          ],
+          "effects": {
+           "fermata": "long"
+          }
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "A3",
+            "string": 3,
+            "fret": 2
+           }
+          ],
+          "effects": {
+           "fermata": "normal"
+          }
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "G3",
+            "string": 3,
+            "fret": 0
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Bass",
+    "instrument": {
+     "name": "Electric Bass",
+     "kind": "fretted",
+     "midiProgram": 33,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.795
+    },
+    "staves": [
+     {
+      "clef": "bass-8vb",
+      "tuning": "E1 A1 D2 G2",
+      "measures": [
+       [
+        [
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "A1",
+            "string": 3,
+            "fret": 0
+           }
+          ],
+          "effects": {
+           "fermata": "short"
+          }
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "A1",
+            "string": 3,
+            "fret": 0
+           }
+          ],
+          "effects": {
+           "fermata": "normal"
+          }
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "B1",
+            "string": 3,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "B1",
+            "string": 3,
+            "fret": 2
+           }
+          ]
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "C#2",
+            "string": 3,
+            "fret": 4
+           }
+          ]
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "C#2",
+            "string": 3,
+            "fret": 4
+           }
+          ]
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "D2",
+            "string": 3,
+            "fret": 5
+           }
+          ],
+          "effects": {
+           "fermata": "long"
+          }
+         },
+         {
+          "duration": "8",
+          "notes": [
+           {
+            "pitch": "D2",
+            "string": 3,
+            "fret": 5
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "1",
+          "notes": [
+           {
+            "pitch": "A1",
+            "string": 3,
+            "fret": 0
+           }
+          ],
+          "effects": {
+           "fermata": "normal"
+          }
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 9.8333,
+ "issues": []
+}
