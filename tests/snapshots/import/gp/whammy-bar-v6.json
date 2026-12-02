@@ -1,0 +1,171 @@
+{
+ "format": "guitarpro",
+ "out": null,
+ "warnings": [],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Whammy Bar 6",
+   "artist": "Ghost in the Groove",
+   "copyright": "CC0 1.0"
+  },
+  "tempo": {
+   "bpm": 100
+  },
+  "measures": [
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Guitar",
+    "instrument": {
+     "name": "Overdriven Guitar",
+     "kind": "fretted",
+     "midiProgram": 29,
+     "writtenOffset": 12
+    },
+    "mix": {
+     "volume": 0.795
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ],
+          "effects": {
+           "whammyBar": [
+            [
+             0,
+             0
+            ],
+            [
+             50,
+             -200
+            ],
+            [
+             100,
+             0
+            ]
+           ]
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ],
+          "effects": {
+           "whammyBar": [
+            [
+             0,
+             -200
+            ],
+            [
+             100,
+             0
+            ]
+           ]
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7
+           }
+          ],
+          "effects": {
+           "whammyBar": [
+            [
+             0,
+             -200
+            ],
+            [
+             25,
+             -600
+            ],
+            [
+             51,
+             -600
+            ],
+            [
+             75,
+             0
+            ]
+           ]
+          }
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "D4",
+            "string": 3,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               100,
+               100
+              ]
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "1",
+          "notes": [
+           {
+            "pitch": "A4",
+            "string": 2,
+            "fret": 10,
+            "effects": {
+             "vibrato": "wide"
+            }
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 4.8,
+ "issues": []
+}

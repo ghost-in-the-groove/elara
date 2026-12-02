@@ -67,9 +67,13 @@ No setting is added: the strip height is the page's, as before.
   turn) holds 338.5 to 344.7 instead of 377.8 to 378.3 as notation and
   tablature, 365.2 to 367.9 instead of 380.4 to 381.2 as notation. Shown in
   each of the six views in turn it holds more, 396.1 to 407.6 instead of
-  379.7 to 384.9: by the counts above, the 128 MiB budget of ADR-0242 now
-  keeps the three views of strips (101 MB) where it kept two (121 MB), and
-  the process holds more than those counts say. That is left open.
+  379.7 to 384.9, because its views are smaller and the 128 MiB budget of
+  ADR-0242 keeps more of them: counted by the app after each layout, five
+  views of 112.9 MiB where it kept two of 77.7 MiB, the heap 35.2 MiB larger,
+  as much as the counts. Going back to any of the five lays out nothing.
+  (Corrected the same day: first estimated from the song of `[memory]`, not
+  that of `usage.py`, as three views kept where two, the process holding more
+  than the counts said.)
 
 - A strip's heights differ from those of the strip cut from the endless page
   by the rounding of the sums, a billionth of a staff space at most; what is

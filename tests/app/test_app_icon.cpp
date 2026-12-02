@@ -15,6 +15,7 @@
 
 namespace {
 
+using ghostnote::app::drawnSmall;
 using ghostnote::app::icnsFile;
 using ghostnote::app::icoFile;
 using ghostnote::app::renderIcon;
@@ -56,7 +57,7 @@ const QByteArray kPngSignature = QByteArray::fromHex("89504e470d0a1a0a");
 } // namespace
 
 TEST_CASE("The app icon is drawn as a rounded tile at any size", "[app][icon]") {
-    // The full drawing and the one for the smallest size (ADR-0226).
+    // The full drawing and the one for the smallest sizes (ADR-0227).
     for (const char* path : {GHOSTNOTE_APP_ICON_SVG, GHOSTNOTE_APP_SMALL_ICON_SVG}) {
         INFO(path);
         const QByteArray svg = readSvg(QString::fromUtf8(path));
@@ -70,6 +71,14 @@ TEST_CASE("The app icon is drawn as a rounded tile at any size", "[app][icon]") 
         }
     }
     CHECK(renderIcon(QByteArrayLiteral("not an image"), 32).isNull());
+}
+
+TEST_CASE("The icon keeps only the eyes up to 24 pixels", "[app][icon]") {
+    // The parentheses blur into the tile below 32 pixels (ADR-0227).
+    CHECK(drawnSmall(16));
+    CHECK(drawnSmall(24));
+    CHECK_FALSE(drawnSmall(32));
+    CHECK_FALSE(drawnSmall(256));
 }
 
 TEST_CASE("A Windows icon file holds each size as PNG", "[app][icon]") {
