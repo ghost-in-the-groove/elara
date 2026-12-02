@@ -36,6 +36,7 @@ ghostnote-cli [--json] import <FILE> [--out FILE.ghost] [--force]  # .musicxml, 
 ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .xml, .mxl, .mid, .midi
 ghostnote-cli [--json] edit [--in FILE] [--out FILE] [--changes] <STEP>...   # undoable edits
 ghostnote-cli [--json] edit --help [SECTION]       # the steps by section, or one section's forms
+ghostnote-cli [--json] app-commands               # the app's commands and the steps that do each
 ghostnote-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
                                  # strings and frets that keep the hand from jumping
 ghostnote-cli [--json] font [--metadata FILE] [--glyph NAME | --glyphs]  # the notation font
@@ -286,6 +287,16 @@ steps do and their verbs: `song`, `measures`, `layout`, `notes`, `caret`,
 count, and a step's verb shows its section (`edit --help tempo-from`). With
 `--json`: `{"sections": [{"name", "about", "verbs"}]}` and `{"section",
 "about", "forms", "notes"}`.
+
+`app-commands` lists every command of the app (ADR-0233): the menus' ids,
+the menu items without one (`menu: Sound > Saved loops > a loop`) and the
+command palette's own (`effect.*` for a family), each with the steps that do
+it (`edit.pasteAsNew  paste <m> [track <t>] insert`) or the reason it needs
+the window (`playing`, `view`, `files`, `settings`, `help`), and the
+`ghostnote-cli` command that does the same outside the window, if any. With
+`--json`: `{"commands": [{"id", "steps" | "window", "command"}], "bySteps",
+"window"}`. The case `cli.app_commands_match_the_window` reads the window's
+QML and fails when a command there is not in the table.
 
 `--changes` replies with what the steps changed in place of the song:
 `{"changed": {"measures": [[1, 1], [3, 3]], "tracks": [], "song":

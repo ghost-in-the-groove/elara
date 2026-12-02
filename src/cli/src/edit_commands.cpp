@@ -8,6 +8,7 @@
 #include <ghostnote/core/validation.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "app_commands.hpp"
 #include "common.hpp"
 #include "edit_steps.hpp"
 #include "song_changes.hpp"
@@ -536,6 +537,53 @@ int runFretting(bool json, const FrettingOptions& options) {
     return kExitOk;
 }
 
+// The app's commands and how ghostnote-cli reaches each (ADR-0233).
+int runAppCommands(bool json) {
+    const auto commands = appCommands();
+    std::size_t bySteps = 0;
+    for (const AppCommand& command : commands) {
+        if (!command.steps.empty()) {
+            ++bySteps;
+        }
+    }
+    if (json) {
+        JsonWriter out;
+        out.beginObject().key("commands").beginArray();
+        for (const AppCommand& command : commands) {
+            out.beginObject().field("id", command.id);
+            if (command.steps.empty()) {
+                out.field("window", command.window);
+            } else {
+                out.field("steps", command.steps);
+            }
+            if (!command.command.empty()) {
+                out.field("command", command.command);
+            }
+            out.endObject();
+        }
+        out.endArray()
+            .field("bySteps", bySteps)
+            .field("window", commands.size() - bySteps)
+            .endObject();
+        std::cout << out.text() << '\n';
+        return kExitOk;
+    }
+    std::string text;
+    for (const AppCommand& command : commands) {
+        text += std::format("{:<28} ", command.id);
+        text += command.steps.empty() ? std::format("needs the window: {}", command.window)
+                                      : std::string(command.steps);
+        if (!command.command.empty()) {
+            text += std::format(" (ghostnote-cli {})", command.command);
+        }
+        text += '\n';
+    }
+    text += std::format("{} commands: {} by steps, {} need the window\n", commands.size(), bySteps,
+                        commands.size() - bySteps);
+    std::cout << text;
+    return kExitOk;
+}
+
 } // namespace
 
 void addEditCommands(CLI::App& app, Context& context) {
@@ -568,6 +616,11 @@ void addEditCommands(CLI::App& app, Context& context) {
                                ? printEditHelp(context.json, *editCommand, options->help)
                                : runEdit(context.json, *options);
     });
+
+    app.add_subcommand("app-commands",
+                       "List the app's commands and the edit steps that do each, or why it "
+                       "needs the window (playing, the view, files, settings, help)")
+        ->callback([&context] { context.exitCode = runAppCommands(context.json); });
 
     auto fretting = std::make_shared<FrettingOptions>();
     auto* frettingCommand = app.add_subcommand(
