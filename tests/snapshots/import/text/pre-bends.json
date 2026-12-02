@@ -1,0 +1,165 @@
+{
+ "format": "text",
+ "out": null,
+ "warnings": [
+  "Electric Guitar: rhythm guessed from the spacing (2 times, first in measure 1)",
+  "no time signature written: 4/4 assumed"
+ ],
+ "song": {
+  "format": "ghostnote",
+  "formatVersion": 1,
+  "generator": "Ghostnote",
+  "info": {
+   "title": "Corpus Pre-bends"
+  },
+  "tempo": {
+   "bpm": 120
+  },
+  "measures": [
+   {},
+   {}
+  ],
+  "tracks": [
+   {
+    "name": "Electric Guitar",
+    "instrument": {
+     "name": "Electric Guitar",
+     "kind": "fretted",
+     "midiProgram": 27,
+     "writtenOffset": 12
+    },
+    "staves": [
+     {
+      "clef": "treble-8vb",
+      "tuning": "E2 A2 D3 G3 B3 E4",
+      "measures": [
+       [
+        [
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 2,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "F#4",
+            "string": 2,
+            "fret": 7,
+            "effects": {
+             "bend": [
+              [
+               0,
+               200
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               100,
+               0
+              ]
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       ],
+       [
+        [
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "G4",
+            "string": 2,
+            "fret": 8,
+            "effects": {
+             "bend": [
+              [
+               0,
+               0
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               100,
+               200
+              ]
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "duration": "4",
+          "notes": [
+           {
+            "pitch": "E4",
+            "string": 2,
+            "fret": 5,
+            "effects": {
+             "ghost": true
+            }
+           }
+          ]
+         },
+         {
+          "duration": "2",
+          "notes": [
+           {
+            "pitch": "G4",
+            "string": 2,
+            "fret": 8,
+            "effects": {
+             "bend": [
+              [
+               0,
+               200
+              ],
+              [
+               50,
+               200
+              ],
+              [
+               100,
+               0
+              ]
+             ]
+            }
+           }
+          ]
+         }
+        ]
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "durationSeconds": 4,
+ "issues": []
+}

@@ -199,6 +199,7 @@ one that replaces them.
 | [0244](0244-a-views-geometry-is-held-once-its-pages-shared.md) | A view's geometry is held once, its pages shared and told apart by address | Accepted |
 | [0245](0245-strips-are-stacked-straight.md) | Strips are stacked straight, each from its own top | Accepted |
 | [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
+| [0254](0254-what-the-first-text-tab-reader-left.md) | What the first text tab reader left | Accepted |
 | [0257](0257-a-midi-guitar-read-a-channel-a-string.md) | A MIDI guitar read a channel a string | Accepted |
 
 ## Template

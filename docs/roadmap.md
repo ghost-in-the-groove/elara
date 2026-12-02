@@ -162,10 +162,10 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Rhythm, which text tabs rarely hold, guessed from the spacing inside
         each bar against the time signature (written above or 4/4, said);
         where a rhythm line (`q e s` or `W H Q E S`) is written, taken from it
-  - [ ] What the first version leaves: lyrics between the blocks, triplets in
+  - [x] What the first version leaves: lyrics between the blocks, triplets in
         the spacing, a time signature taken from a rhythm line, pre-bends
         written `(7)b9`, techniques across a bar line, a guitar and a bass
-        written as one run of ten lines
+        written as one run of ten lines (ADR-0254)
   - [ ] Simple: it opens with what it guessed, each guess listed as a warning
         (ADR-0007's way, done); deep on demand: "Reading options" beside the
         warnings sets the tuning, the time signature and the spacing of a
