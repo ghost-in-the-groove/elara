@@ -7,11 +7,14 @@
 #include <ghostnote/core/validation.hpp>
 #include <ghostnote/notation/display_list.hpp>
 #include <ghostnote/notation/layout_issues.hpp>
+#include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 #include <ghostnote/notation/staff_size.hpp>
 
 #include <cstddef>
+#include <expected>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace ghostnote::app {
@@ -47,6 +50,21 @@ struct LayoutMemory {
     [[nodiscard]] std::size_t heldBytes() const;
 };
 
+/// What a layout of one view gives (ADR-0175): its pages, their layout issues
+/// and the measure issues of the tracks shown, each list the same object as
+/// the last layout's when it is the same, so that the window sees no change.
+struct ViewLaidOut {
+    std::shared_ptr<const notation::SharedPages> pages{};
+    std::vector<PageIssues> issues{}; ///< of each of pages (ADR-0150)
+    int issueCount = 0;
+    /// The voices of the tracks shown that do not fill their measure.
+    std::shared_ptr<const std::vector<core::Issue>> measureIssues{};
+    double staffSpace = 0.0; ///< mm the staves were laid out with (ADR-0171)
+    bool hasTablature = false;
+    bool kept = false;    ///< the pages are those this view laid out before
+    int milliseconds = 0; ///< what laying the pages out took, their issues apart
+};
+
 /// The memories of the views of a song shown last (ADR-0175): a track or every
 /// track, as notation, tablature or both, on pages or as one continuous page.
 /// Going back to a view shown before lays out only what was edited since, and
@@ -57,12 +75,15 @@ struct LayoutMemory {
 class LayoutMemories {
 public:
     struct View {
-        int track = 0; ///< from 0, or ScoreDocument::kAllTracks
+        int track = 0; ///< from 0, or kAllTracks
         notation::TrackView view = notation::TrackView::Both;
         bool continuous = false;
         friend bool operator==(const View&, const View&) = default;
     };
 
+    /// `View::track` for every track of the song at once
+    /// (ScoreDocument::kAllTracks).
+    static constexpr int kAllTracks = -1;
     /// The most views kept, however small.
     static constexpr std::size_t kMost = 6;
     /// The bytes the views kept may hold together, the one shown last
@@ -71,8 +92,21 @@ public:
 
     explicit LayoutMemories(std::size_t budget = kBudget) noexcept : budget_(budget) {}
 
+    /// Lays out `view` of `song` with `font` through the memory of that view,
+    /// now the one used last. The song this view was last laid out for gives
+    /// the pages kept, laid out again for nothing. Another song lays out only
+    /// what changed since (ADR-0052), finds the layout issues of the pages it
+    /// changed, on every core, and the measure issues of the measures it
+    /// changed (ADR-0051), keeps them for the next layout and trims the
+    /// memories to the budget. What the layout throws is the error given, and
+    /// the memory then holds no song's pages. One layout at a time, on the
+    /// layout lane.
+    [[nodiscard]] std::expected<ViewLaidOut, std::string>
+    layOut(std::shared_ptr<const core::Song> song, const View& view,
+           const notation::EngravingFont& font);
+
     /// The memory of `view`, now the one used last: a new one when it was not
-    /// kept.
+    /// kept. layOut() is what uses it; tests fill it as a layout would.
     [[nodiscard]] LayoutMemory& of(const View& view);
 
     /// Counts the bytes of the memory used last, once its layout is done, and
@@ -100,5 +134,9 @@ private:
     std::vector<Kept> kept_; // the view used last first
     std::size_t budget_;
 };
+
+/// The tracks of `song` that `track` shows: that one, or every track for
+/// LayoutMemories::kAllTracks.
+[[nodiscard]] std::vector<std::size_t> shownTracks(const core::Song& song, int track);
 
 } // namespace ghostnote::app
