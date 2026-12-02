@@ -6,6 +6,7 @@
 #include <ghostnote/audio/wav_writer.hpp>
 #include <ghostnote/core/instrument.hpp>
 
+#include "../temporary_path.hpp"
 #include "pitch_detection.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -66,11 +67,11 @@ double rms(std::span<const float> x) {
     return x.empty() ? 0.0 : std::sqrt(sum / static_cast<double>(x.size()));
 }
 
-// A folder of its own under the system's temporary folder, removed after.
+// A folder of its own under the system's temporary folder, named for this
+// process, removed after.
 struct TempFolder {
     std::filesystem::path path;
-    explicit TempFolder(std::string_view name)
-        : path(std::filesystem::temp_directory_path() / std::filesystem::path(std::string(name))) {
+    explicit TempFolder(std::string_view name) : path(ghostnote::testing::temporaryPath(name)) {
         std::filesystem::remove_all(path);
         std::filesystem::create_directories(path);
     }
