@@ -171,7 +171,6 @@ Sheet {
                 implicitWidth: 28
                 implicitHeight: 28
                 padding: 6
-                takesFocus: false
                 visible: root.tempo.own === true && root.tempo.first !== true
                 iconPath: Icons.close
                 tip: qsTr("Remove the tempo change")

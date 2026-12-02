@@ -53,13 +53,44 @@ Rectangle {
         }
     }
 
+    // A count of what needs a look, in the warning colour: a click, or Space
+    // once Tab has reached it (ADR-0235), lists what it counts.
+    component Notice: AbstractButton {
+        id: notice
+
+        implicitWidth: implicitContentWidth + leftPadding + rightPadding
+        implicitHeight: implicitContentHeight + topPadding + bottomPadding
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.TabFocus
+
+        contentItem: Label {
+            text: notice.text
+            font.pixelSize: Theme.fontSmall
+            font.underline: notice.hovered
+            color: Theme.warning
+        }
+
+        background: Rectangle {
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: 3
+            color: "transparent"
+            border.width: notice.visualFocus ? 2 : 0
+            border.color: Theme.accentInk
+        }
+
+        HoverHandler {
+            cursorShape: Qt.PointingHandCursor
+        }
+    }
+
     component SmallTool: IconButton {
         implicitWidth: 26
         implicitHeight: 22
         padding: 3
         leftPadding: 5
         rightPadding: 5
-        takesFocus: false
     }
 
     implicitHeight: 28
@@ -117,22 +148,11 @@ Rectangle {
         Dot {
             visible: root.document.importWarnings.length > 0
         }
-        Label {
+        Notice {
             objectName: "importWarningsLabel"
             visible: root.document.importWarnings.length > 0
             text: qsTr("%n change(s) on import", "", root.document.importWarnings.length)
-            font.pixelSize: Theme.fontSmall
-            font.underline: importWarningsArea.containsMouse
-            color: Theme.warning
-
-            MouseArea {
-                id: importWarningsArea
-
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.importWarningsRequested()
-            }
+            onClicked: root.importWarningsRequested()
         }
         // The voices that do not fill their measure (ADR-0021): made only
         // while there are some.
@@ -146,25 +166,12 @@ Rectangle {
                 Dot {
                     anchors.verticalCenter: parent.verticalCenter
                 }
-                Label {
+                Notice {
                     objectName: "measureIssuesLabel"
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("%n measure(s) do not add up", "",
                                root.document.measureIssueCount)
-                    font.pixelSize: Theme.fontSmall
-                    font.underline: measureIssuesArea.containsMouse
-                    color: Theme.warning
-                    Accessible.role: Accessible.Button
-                    Accessible.name: text
-
-                    MouseArea {
-                        id: measureIssuesArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.measureIssuesRequested()
-                    }
+                    onClicked: root.measureIssuesRequested()
                 }
             }
         }
@@ -180,24 +187,11 @@ Rectangle {
                 Dot {
                     anchors.verticalCenter: parent.verticalCenter
                 }
-                Label {
+                Notice {
                     objectName: "layoutIssuesLabel"
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("%n layout issue(s)", "", root.document.layoutIssueCount)
-                    font.pixelSize: Theme.fontSmall
-                    font.underline: layoutIssuesArea.containsMouse
-                    color: Theme.warning
-                    Accessible.role: Accessible.Button
-                    Accessible.name: text
-
-                    MouseArea {
-                        id: layoutIssuesArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.layoutIssuesRequested()
-                    }
+                    onClicked: root.layoutIssuesRequested()
                 }
             }
         }
@@ -239,7 +233,7 @@ Rectangle {
                 implicitWidth: 48
                 implicitHeight: 22
                 hoverEnabled: true
-                focusPolicy: Qt.NoFocus
+                focusPolicy: Qt.TabFocus
                 text: Math.round(root.view.zoom * 100) + "%"
                 Accessible.name: qsTr("Zoom: %1").arg(text)
                 ToolTip.visible: hovered
@@ -250,6 +244,8 @@ Rectangle {
                 background: Rectangle {
                     radius: Theme.radiusSmall
                     color: zoomLevel.down ? Theme.pressed : zoomLevel.hovered ? Theme.hover : "transparent"
+                    border.width: zoomLevel.visualFocus ? 2 : 0
+                    border.color: Theme.accentInk
                 }
 
                 contentItem: Label {

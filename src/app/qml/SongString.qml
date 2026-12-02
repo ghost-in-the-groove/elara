@@ -3,7 +3,8 @@
 // played is lit, the measure playing rides it as a fret number rides a string
 // of tablature, the measures are ticks, the sections inlays and the A-B loop
 // a band; a taller tick stands at the caret's measure. A click or a drag
-// moves playback there.
+// moves playback there; from the keyboard, Left and Right move it a measure,
+// Home and End to the ends.
 import QtQuick
 import QtQuick.Controls
 import Ghostnote.App
@@ -57,6 +58,20 @@ Item {
     function secondsAt(x: real): real {
         return span * Math.max(0, Math.min(1, (x - inset) / reach));
     }
+    /// Where a measure's step from the position lands: the next measure's
+    /// start, or back to the start of the measure playing, and from there of
+    /// the one before.
+    function stepFrom(seconds: real, forward: bool): real {
+        let at = 0;
+        for (let index = 0; index < measureStarts.length; ++index) {
+            if (measureStarts[index] <= seconds + 1e-3)
+                at = index;
+        }
+        const start = measureStarts.length > 0 ? measureStarts[at] : 0;
+        if (forward)
+            return at + 1 < measureStarts.length ? measureStarts[at + 1] : duration;
+        return seconds > start + 0.05 ? start : at > 0 ? measureStarts[at - 1] : 0;
+    }
     /// "m:ss" for a number of seconds.
     function clock(seconds: real): string {
         const whole = Math.max(0, Math.floor(seconds));
@@ -74,8 +89,35 @@ Item {
     }
 
     implicitHeight: 16
+    // Tab reaches it (ADR-0235).
+    activeFocusOnTab: true
     Accessible.role: Accessible.Slider
     Accessible.name: qsTr("Position in the song")
+
+    Keys.onPressed: event => {
+        const plain = event.modifiers === Qt.NoModifier || event.modifiers === Qt.KeypadModifier;
+        if (!plain)
+            return;
+        if (event.key === Qt.Key_Left || event.key === Qt.Key_Right)
+            root.seekRequested(root.stepFrom(root.position, event.key === Qt.Key_Right));
+        else if (event.key === Qt.Key_Home)
+            root.seekRequested(0);
+        else if (event.key === Qt.Key_End)
+            root.seekRequested(root.duration);
+        else
+            return;
+        event.accepted = true;
+    }
+
+    // Only Tab gives it the keyboard: the ring shows for it.
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.radiusSmall
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.lilac
+        visible: root.activeFocus
+    }
 
     // The string, thicker under the pointer.
     Rectangle {

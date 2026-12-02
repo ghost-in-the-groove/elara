@@ -198,9 +198,9 @@ change never moves what is beside them.
 | Part | Use it for |
 |---|---|
 | `Icon` with a path from `Icons` | Every icon: one family of line drawings on a 24 grid, round ends, one width. Add a new one to `Icons.qml`; never write a path where it is used. A sign the page prints from the music font (note values, dynamics, articulations, ornaments, fermatas, the pedal, the ottavas, the pick strokes) is that glyph, through `MusicSymbol`, so that a tool looks like what it writes. |
-| `IconButton` | A tool with an icon and a tooltip. `keys: KeyMap.labels["file.open"]` names the keys of its command after the tip, the platform's way; `nightBar` on the command bar; `takesFocus: false` for tools of the score. |
+| `IconButton` | A tool with an icon and a tooltip. `keys: KeyMap.labels["file.open"]` names the keys of its command after the tip, the platform's way; `nightBar` on the command bar. The Tab key reaches it; a click leaves the keyboard where it was. |
 | `SegmentedControl` | A few choices of which one is always chosen. |
-| `Picker` | One choice from a list; `swatches` puts a dot of colour before each. |
+| `Picker` | One choice from a list; `swatches` puts a dot of colour before each; `takesFocus: false` for one of the score, which Tab reaches but a click leaves the keyboard with the score. |
 | `Field`, `Stepper`, `Fader` | A line of text, a number, a slider (`centred` for a pan, `tint` for a track's hue). |
 | `Chip` | A mark that is on or off, or one of a few words to pick. |
 | `TextButton` | A button with words: `kind: "main"` once per dialog or pane, `"danger"` for what takes something away. |
@@ -225,8 +225,18 @@ Rules that keep the parts one family:
   from the key map, which the player changes in Edit ▸ Keys… (`KeyMap.labels`,
   `KeyMap.tip()`, ADR-0202); only the keys that type in the score are written
   as they are (`KeyNames.native`).
-- A tool of the score never takes the keyboard from it (`focusPolicy: Qt.NoFocus`);
-  the focus ring shows only for the keyboard.
+- A tool of the score is reached by the Tab key but a click never takes the
+  keyboard from the score (`focusPolicy: Qt.TabFocus`); the focus ring shows
+  only for the keyboard.
+- Every control has an accessible name (its words, or `Accessible.name` in
+  `qsTr()`), a role (Qt's own controls have one; anything else clickable
+  declares `Accessible.role`) and is reached by the Tab key; Space or Enter
+  does what a click does. An item that only helps the pointer, its work done
+  from the keyboard elsewhere, says so with `Accessible.ignored: true` and a
+  comment that says where. The Tab key goes round the window as it is read,
+  which is the order the items are declared in. `app.smoke` holds every
+  control the window shows to this, and the main window's tab order
+  (ADR-0235).
 - A state under the pointer changes at once or within `quick`; nothing moves
   while the window is at rest, and no animation of a control or a panel runs
   for longer than `calm`. The score's own scrolling, to the caret and after

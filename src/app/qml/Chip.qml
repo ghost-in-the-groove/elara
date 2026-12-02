@@ -13,7 +13,8 @@ AbstractButton {
 
     implicitHeight: 26
     implicitWidth: Math.ceil(label.implicitWidth) + 20
-    focusPolicy: Qt.NoFocus
+    // Tab reaches it (ADR-0235); a click leaves the keyboard where it was.
+    focusPolicy: Qt.TabFocus
     hoverEnabled: true
     opacity: enabled ? 1.0 : 0.38
     Accessible.role: Accessible.CheckBox
@@ -34,7 +35,9 @@ AbstractButton {
         radius: Theme.radiusSmall
         color: root.pressed ? Theme.pressed : root.on ? Theme.accentWash
                                                       : root.hovered ? Theme.hover : "transparent"
-        border.color: root.on ? Qt.alpha(Theme.accentInk, 0.5) : Theme.line
+        border.width: root.visualFocus ? 2 : 1
+        border.color: root.visualFocus ? Theme.accentInk
+                                       : root.on ? Qt.alpha(Theme.accentInk, 0.5) : Theme.line
     }
 
     ToolTip.visible: hovered && tip.length > 0
