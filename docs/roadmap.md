@@ -1002,7 +1002,7 @@ limits.
             them (candidate 8)
       - [x] The app's command line read in one module that tests reach, its
             rules between options in one place (candidate 9)
-      - [ ] The layout job run by `LayoutMemories`, its rules of reuse tested
+      - [x] The layout job run by `LayoutMemories`, its rules of reuse tested
             without the window (candidate 10)
       - [ ] A text tab's reading options in a module of their own, a change
             made while a read runs no longer lost (candidate 11)
