@@ -464,6 +464,7 @@ Rectangle {
 
                     Stepper {
                         Layout.preferredWidth: 140
+                        Accessible.name: qsTr("Reference A4")
                         from: 400
                         to: 480
                         value: tuner.a4

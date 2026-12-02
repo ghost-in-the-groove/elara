@@ -20,6 +20,8 @@ ghostnote-cli [--json] pitch <PITCH|MIDI> [--flats] [--a4 440]
 ghostnote-cli [--json] fret --string N --fret N [--tuning guitar] [--capo 0] [--flats]
 ghostnote-cli [--json] positions <PITCH> [--tuning guitar] [--capo 0] [--max-fret 30]
 ghostnote-cli [--json] tunings
+ghostnote-cli [--json] instruments                     # presets a track starts from, the drum kit's pieces
+ghostnote-cli [--json] keys                            # every key, as --key and the key step take them
 ghostnote-cli [--json] key <KEY>                       # e.g. "D major", "Bb minor"
 ghostnote-cli [--json] spell <MIDI> [--key "C major"]
 ghostnote-cli [--json] meter <N/D> [--bpm 120] [--beat-unit quarter|dotted-quarter|eighth|...]
@@ -32,7 +34,7 @@ ghostnote-cli [--json] export <FILE.ghost> <OUT> [--force]        # .musicxml, .
 ghostnote-cli [--json] edit [--in FILE] [--out FILE] <STEP>...   # undoable edits
 ghostnote-cli [--json] fretting <FILE> [--measures FIRST COUNT] [--track T]...
                                  # strings and frets that keep the hand from jumping
-ghostnote-cli [--json] font [--metadata FILE] [--glyph NAME]      # the notation font
+ghostnote-cli [--json] font [--metadata FILE] [--glyph NAME | --glyphs]  # the notation font
 ghostnote-cli [--json] sequence <FILE> [--notes] [--events] [--speed 100] [--metronome]
                              [--count-in-at SECONDS]
 ghostnote-cli [--json] render-audio <FILE> [--out FILE.wav] [--sample-rate 48000] [--tail 2]
@@ -61,6 +63,16 @@ spelling, MIDI number and equal-tempered frequency. `--tuning` takes a preset
 name from `tunings` or open strings from the lowest tab line, e.g.
 `"D2 A2 D3 G3 B3 E4"`. Durations are written as in `rests`: `4` quarter, `8.`
 dotted eighth, `8*3:2` triplet eighth, `breve` double whole note.
+
+Every name a command takes is listed by a command (ADR-0230): `tunings` the
+tuning presets, `instruments` the instrument presets of `new --track` and
+`add-track` (`{"instruments": [{"id", "name", "kind", "program", "staves",
+"tuning"}]}`, the drum kit with its `"drums"`, `{"key", "name"}`, the keys
+the `drum` step takes), `keys` every key (`{"keys": [{"name", "fifths"}]}`),
+`font --glyphs` the SMuFL names `--glyph` takes, `devices` and `midi-inputs`
+what `--device` and `--input` take; `edit --help` spells the words each step
+takes (`strum <down|up|none>`), and a step whose names are listed elsewhere
+says where when it fails.
 
 `tune` reads a WAV file (PCM or float) or a FLAC file (channels mixed to mono), detects the
 pitch in windows half a window apart (ADR-0028) and reports the median of the

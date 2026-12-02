@@ -48,23 +48,19 @@ Rectangle {
     color: Theme.bar
     clip: true
 
-    // The heading of a group of fields; one that folds hides or shows them.
+    // The heading of a group of fields, which hides or shows them.
     component GroupHeading: AbstractButton {
         id: heading
 
         property bool open: true
-        property bool folds: true
 
         Layout.fillWidth: true
         Layout.topMargin: 8
         implicitHeight: 24
-        focusPolicy: folds ? Qt.TabFocus : Qt.NoFocus
-        hoverEnabled: folds
+        focusPolicy: Qt.TabFocus
+        hoverEnabled: true
         Accessible.name: text
-        onClicked: {
-            if (folds)
-                open = !open;
-        }
+        onClicked: open = !open
 
         background: Rectangle {
             radius: 4
@@ -86,7 +82,6 @@ Rectangle {
             Icon {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                visible: heading.folds
                 width: 14
                 height: 14
                 path: heading.open ? Icons.chevronDown : Icons.chevronRight
@@ -199,23 +194,36 @@ Rectangle {
 
                     required property var modelData
 
+                    function go() {
+                        root.document.caretToMixChange(lane.track, dot.modelData.index);
+                        root.mixRequested();
+                    }
+
                     objectName: "mixDot"
                     x: modelData.x * groove.width - width / 2
                     y: 2 + modelData.y * groove.inner - height / 2
                     width: 14
                     height: 14
-                    ToolTip.visible: pointer.hovered
+                    // Tab reaches each change, and Space or Enter takes the
+                    // caret to it (ADR-0235).
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: go()
+                    Keys.onReturnPressed: go()
+                    Keys.onEnterPressed: go()
+                    Accessible.role: Accessible.Button
+                    Accessible.name: lane.describe(modelData)
+                    ToolTip.visible: pointer.hovered || activeFocus
                     ToolTip.delay: 300
                     ToolTip.text: lane.describe(modelData)
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: pointer.hovered ? 9 : 7
+                        width: pointer.hovered || dot.activeFocus ? 9 : 7
                         height: width
                         radius: width / 2
                         color: lane.hue
-                        border.width: 1
-                        border.color: Theme.bar
+                        border.width: dot.activeFocus ? 2 : 1
+                        border.color: dot.activeFocus ? Theme.accentInk : Theme.bar
                     }
                     HoverHandler {
                         id: pointer
@@ -223,10 +231,7 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                     }
                     TapHandler {
-                        onTapped: {
-                            root.document.caretToMixChange(lane.track, dot.modelData.index);
-                            root.mixRequested();
-                        }
+                        onTapped: dot.go()
                     }
                 }
             }
@@ -242,7 +247,7 @@ Rectangle {
 
         implicitWidth: 24
         implicitHeight: 22
-        focusPolicy: Qt.NoFocus
+        focusPolicy: Qt.TabFocus
         hoverEnabled: true
         Accessible.role: Accessible.CheckBox
         Accessible.name: tip
@@ -254,6 +259,8 @@ Rectangle {
         background: Rectangle {
             radius: Theme.radiusSmall - 1
             color: toggle.checked ? toggle.tint : toggle.hovered ? Theme.pressed : Theme.hover
+            border.width: toggle.visualFocus ? 2 : 0
+            border.color: Theme.accentInk
         }
         contentItem: Label {
             text: toggle.text
@@ -368,6 +375,7 @@ Rectangle {
 
                     Stepper {
                         Layout.fillWidth: true
+                        Accessible.name: qsTr("Tempo")
                         from: 10
                         to: 999
                         value: root.document.tempo
@@ -488,6 +496,7 @@ Rectangle {
 
                     Stepper {
                         Layout.fillWidth: true
+                        Accessible.name: qsTr("Length")
                         from: 1
                         to: 9999
                         value: root.document.measureCount
@@ -497,9 +506,17 @@ Rectangle {
                     }
                 }
 
-                GroupHeading {
-                    folds: false
+                // The tracks' heading, with nothing to fold.
+                Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 8
+                    Layout.preferredHeight: 24
+                    verticalAlignment: Text.AlignVCenter
                     text: qsTr("Tracks")
+                    font.pixelSize: Theme.fontSmall
+                    font.weight: Font.DemiBold
+                    color: Theme.inkSoft
+                    Accessible.role: Accessible.Heading
                 }
 
                 Repeater {
@@ -542,9 +559,26 @@ Rectangle {
                         Layout.preferredHeight: closedHeight + (tuningOpen ? tuning.implicitHeight + 14 : 0)
                         radius: Theme.radiusCard
                         clip: true
-                        // A card of its own; the track shown wears its hue.
-                        border.width: 1
-                        border.color: shown ? Qt.alpha(hue, 0.6) : Theme.line
+                        // Tab reaches the track: Space or Enter shows it, F2
+                        // types another name (ADR-0235).
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.document.track = row.index
+                        Keys.onReturnPressed: root.document.track = row.index
+                        Keys.onEnterPressed: root.document.track = row.index
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_F2 && !renaming) {
+                                rename();
+                                event.accepted = true;
+                            }
+                        }
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.name
+                        Accessible.description: modelData.detail
+                        Accessible.checked: shown
+                        // A card of its own; the track shown wears its hue,
+                        // and the one Tab reached the ring of the keyboard.
+                        border.width: activeFocus ? 2 : 1
+                        border.color: activeFocus ? Theme.accentInk : shown ? Qt.alpha(hue, 0.6) : Theme.line
                         color: shown ? Qt.alpha(hue, Theme.dark ? 0.14 : 0.09)
                                      : hover.hovered ? Theme.hover : "transparent"
                         // The tuning stays in sight as it opens.
@@ -610,6 +644,9 @@ Rectangle {
                                     font.weight: Font.DemiBold
                                     color: Theme.ink
                                     elide: Text.ElideRight
+                                    // A double click types another name, as F2
+                                    // does on the row, which says the name.
+                                    Accessible.ignored: true
 
                                     TapHandler {
                                         onDoubleTapped: row.rename()
@@ -720,7 +757,6 @@ Rectangle {
 
                                 Layout.fillWidth: true
                                 Layout.leftMargin: 4
-                                focusPolicy: Qt.NoFocus
                                 tint: row.hue
                                 from: 0
                                 to: 1
@@ -737,7 +773,6 @@ Rectangle {
                                 id: pan
 
                                 Layout.preferredWidth: 68
-                                focusPolicy: Qt.NoFocus
                                 tint: row.hue
                                 centred: true
                                 from: -1

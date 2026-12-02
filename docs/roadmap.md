@@ -954,10 +954,11 @@ limits.
           checked with a screen reader on each platform (Narrator, VoiceOver,
           Orca); the themes' contrast checked; colour never the only sign of
           anything
-      - [ ] First, held by `app.smoke`: every control the window shows has an
+      - [x] First, held by `app.smoke`: every control the window shows has an
             accessible name and takes the keyboard's focus, and one that lacks
             either fails the test, so that new panels keep it from their first
-            pull request
+            pull request; the main window's tab order goes as it is read
+            (ADR-0235)
       - [ ] Then checked by hand with a screen reader on each platform, and the
             themes' contrast measured
   - [ ] 1.0, once every open task before Milestone 10 not marked "After 1.0" is
@@ -1345,8 +1346,9 @@ servers of tools, at the two protocols and at what keeps the tokens down
         preset, a tuning, a key, a step's word) answered with the names
         allowed or the command that lists them, a wrong step with its right
         form (ADR-0230)
-  - [ ] Every name a command takes listed by a command: the instrument
-        presets beside `tunings`
+  - [x] Every name a command takes listed by a command: the instrument
+        presets beside `tunings` (`instruments`, `keys`, `font --glyphs`;
+        ADR-0230)
   - [ ] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a
         compact notation, one line per measure and staff in the terms of the
         edit steps, at most a third of the bytes of `dump --json` for the same

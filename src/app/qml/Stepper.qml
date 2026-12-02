@@ -16,6 +16,10 @@ T.SpinBox {
     bottomPadding: 0
     editable: true
     hoverEnabled: true
+    // Tab reaches it and hands the keyboard to its number (ADR-0235); a click
+    // on its ends leaves the keyboard where it was, with the score when it
+    // typed there.
+    focusPolicy: Qt.TabFocus
     font.pixelSize: Theme.fontBody
     opacity: enabled ? 1.0 : 0.38
 
