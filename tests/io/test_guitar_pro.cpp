@@ -464,6 +464,28 @@ TEST_CASE("Guitar Pro: a master bar's TripletFeel is its triplet feel", "[io][gu
     CHECK(imported->warnings == std::vector<std::string>{"triplet feel dropped (measure 9)"});
 }
 
+TEST_CASE("Guitar Pro: a harmonic's kind is read in whatever case", "[io][guitarpro]") {
+    // Other programs write HType in lower case; a feedback harmonic and a kind
+    // no program writes are dropped, each with its own warning.
+    const ImportResult result = load("harmonic-case.gp");
+    CHECK(result.warnings ==
+          std::vector<std::string>{"Guitar: feedback harmonics dropped (measure 2)",
+                                   "Guitar: unknown harmonics dropped (measure 2)"});
+    const core::Staff& staff = result.song.track(0).staff(0);
+    using core::HarmonicKind;
+    const auto harmonic = [&](std::size_t m, std::size_t b) {
+        return staff.measure(m).voices[0].beats.at(b).notes.at(0).effects.harmonic;
+    };
+    CHECK(harmonic(0, 0) == core::Harmonic{.kind = HarmonicKind::Natural, .fretTenths = 120});
+    CHECK(harmonic(0, 1) == core::Harmonic{.kind = HarmonicKind::Artificial, .fretTenths = 170});
+    CHECK(harmonic(0, 2) == core::Harmonic{.kind = HarmonicKind::Pinch, .fretTenths = 190});
+    CHECK(harmonic(0, 3) == core::Harmonic{.kind = HarmonicKind::Tapped, .fretTenths = 140});
+    CHECK(harmonic(1, 0) == core::Harmonic{.kind = HarmonicKind::Semi, .fretTenths = 150});
+    for (std::size_t b = 1; b < 4; ++b) {
+        CHECK(harmonic(1, b).kind == HarmonicKind::None);
+    }
+}
+
 TEST_CASE("Guitar Pro: a simile mark makes a measure repeat", "[io][guitarpro][simile]") {
     // ADR-0102: Simple repeats the bar before, FirstOfDouble and
     // SecondOfDouble the two bars before; the bar's own beats (Guitar Pro

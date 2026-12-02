@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -629,6 +630,31 @@ std::optional<Finger> fingerOf(std::string_view text) {
     return found->second;
 }
 
+/// Whether two names have the same letters, in whatever case.
+bool sameLetters(std::string_view text, std::string_view name) noexcept {
+    return std::ranges::equal(text, name, [](unsigned char a, unsigned char b) {
+        return std::tolower(a) == std::tolower(b);
+    });
+}
+
+/// The harmonic a note's <HType> names, in whatever case; nullopt for none
+/// the model has.
+std::optional<HarmonicKind> harmonicNamed(std::string_view kind) noexcept {
+    static constexpr std::array<std::pair<std::string_view, HarmonicKind>, 5> kKinds{{
+        {"Natural", HarmonicKind::Natural},
+        {"Artificial", HarmonicKind::Artificial},
+        {"Pinch", HarmonicKind::Pinch},
+        {"Tap", HarmonicKind::Tapped},
+        {"Semi", HarmonicKind::Semi},
+    }};
+    for (const auto& [name, value] : kKinds) {
+        if (sameLetters(kind, name)) {
+            return value;
+        }
+    }
+    return std::nullopt;
+}
+
 // ---- The score -----------------------------------------------------------------
 
 /// What the reader uses of a <Beat>, found in one pass over its children and
@@ -1199,18 +1225,14 @@ private:
             const double fret = fields.harmonicFret.child("HFret").text().as_double(12.0);
             const auto tenths =
                 static_cast<std::int16_t>(std::clamp(std::lround(fret * 10.0), 0L, 300L));
-            if (kind == "Natural") {
-                effects.harmonic = {.kind = HarmonicKind::Natural, .fretTenths = tenths};
-            } else if (kind == "Artificial") {
-                effects.harmonic = {.kind = HarmonicKind::Artificial, .fretTenths = tenths};
-            } else if (kind == "Pinch") {
-                effects.harmonic = {.kind = HarmonicKind::Pinch, .fretTenths = tenths};
-            } else if (kind == "Tap") {
-                effects.harmonic = {.kind = HarmonicKind::Tapped, .fretTenths = tenths};
-            } else if (kind == "Semi") {
-                effects.harmonic = {.kind = HarmonicKind::Semi, .fretTenths = tenths};
-            } else if (!kind.empty() && kind != "NoHarmonic") {
+            // Guitar Pro writes the kind capitalised, but files from other
+            // programs write it in lower case.
+            if (const auto known = harmonicNamed(kind)) {
+                effects.harmonic = {.kind = *known, .fretTenths = tenths};
+            } else if (sameLetters(kind, "Feedback")) {
                 warnings_.add(who, "feedback harmonics dropped", m);
+            } else if (!kind.empty() && !sameLetters(kind, "NoHarmonic")) {
+                warnings_.add(who, "unknown harmonics dropped", m);
             }
         }
         // The fingers of the fretting and the plucking hand (ADR-0093).
