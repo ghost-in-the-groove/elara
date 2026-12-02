@@ -154,10 +154,13 @@ void ScorePage::itemChange(ItemChange change, const ItemChangeData& value) {
     }
 }
 
-// Before the first paint, paint now; afterwards wait for the size to settle,
-// the old texture stretched meanwhile.
+// Before the first paint, paint now; afterwards, or while the first paint is
+// on its way, wait for the size to settle, the texture drawn meanwhile in its
+// shape. The view zooms over a few frames, and a paint started at each would
+// be thrown away for the next: a page coming into view would show nothing,
+// and a note typed meanwhile would not be seen, until the zoom stopped.
 void ScorePage::schedule() {
-    if (painted_) {
+    if (painted_ || painting_ != 0) {
         settle_.start();
     } else {
         repaint();
