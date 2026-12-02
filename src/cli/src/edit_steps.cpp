@@ -22,6 +22,7 @@
 #include <ghostnote/notation/staff_layout.hpp>
 #include <ghostnote/notation/staff_size.hpp>
 
+#include "compact_notation.hpp"
 #include "names.hpp"
 
 #include <algorithm>
@@ -508,12 +509,32 @@ std::unique_ptr<Command> mixChangeStep(const Song& song, const Step& step) {
                      none ? std::nullopt : std::optional<double>(value), gradual);
 }
 
-// tempo <bpm>: what the first measure plays, as tempo-from 0 (ADR-0042)
+// The song's own tempo, counted in `unit`: what tempo and tempo-from 0 set
+// when they name the beat.
+std::unique_ptr<Command> startTempo(const Song& song, int bpm, Duration unit) {
+    const Tempo tempo = checked("tempo", [bpm, unit] { return Tempo(bpm, unit); });
+    if (tempo == song.startTempo()) {
+        return nullptr;
+    }
+    return std::make_unique<SetStartTempo>(tempo);
+}
+
+// tempo <bpm> [beat <d>]: what the first measure plays, as tempo-from 0
+// (ADR-0042), counted in the beat it counts in or the one named (ADR-0231)
 std::unique_ptr<Command> tempoStep(const Song& song, const Step& step) {
+    if (step.has(2)) {
+        if (step.word(2) != "beat" || !step.has(3) || step.has(4)) {
+            throw StepSyntaxError(std::format("tempo: not beat <d>: {}", step.rest(2)),
+                                  wordsOf({"beat"}));
+        }
+        return startTempo(song, step.number<int>(1), step.duration(3));
+    }
     return changeTempo(song, 0, step.number<int>(1));
 }
 
-// tempo-from <m> <bpm> | none
+// tempo-from <m> <bpm|none> [at <n/d>] [beat <d>] [gradual]: a change at the
+// start of the measure, or `at` whole notes into it, counted in the beat in
+// force there or the one named (ADR-0082, ADR-0231)
 std::unique_ptr<Command> tempoFromStep(const Song& song, const Step& step) {
     const std::size_t measure = step.index(1);
     std::optional<double> bpm;
@@ -526,7 +547,51 @@ std::unique_ptr<Command> tempoFromStep(const Song& song, const Step& step) {
         }
         bpm = value;
     }
-    return changeTempo(song, measure, bpm);
+    Fraction offset;
+    std::optional<Duration> unit;
+    bool gradual = false;
+    for (std::size_t i = 3; step.has(i); ++i) {
+        if (step.word(i) == "gradual" && bpm) {
+            gradual = true;
+        } else if (step.word(i) == "at" && step.has(i + 1)) {
+            offset = wholeNotes(step.word(++i));
+        } else if (step.word(i) == "beat" && step.has(i + 1) && bpm) {
+            unit = step.duration(++i);
+        } else {
+            throw StepSyntaxError(
+                std::format("tempo-from: not at <n/d>, beat <d> or gradual: {}", step.word(i)),
+                wordsOf({"at", "beat", "gradual"}));
+        }
+    }
+    if (offset == Fraction{} && !gradual && !unit) {
+        return changeTempo(song, measure, bpm);
+    }
+    if (offset == Fraction{} && measure == 0) {
+        if (gradual) {
+            throw StepSyntaxError("tempo-from: the first measure starts at the song's tempo, "
+                                  "which is not gradual");
+        }
+        return bpm ? startTempo(song, static_cast<int>(*bpm), *unit) : nullptr;
+    }
+    MeasureHeader header = song.measureHeader(measure);
+    if (offset >= header.timeSignature.measureLength()) {
+        throw StepSyntaxError(std::format("tempo-from: at {} is past the measure's {}",
+                                          offset.toString(),
+                                          header.timeSignature.measureLength().toString()));
+    }
+    std::erase_if(header.tempoChanges,
+                  [&offset](const TempoChange& change) { return change.offset == offset; });
+    if (bpm) {
+        const Duration beat = unit.value_or(beatUnitBefore(song, measure, offset));
+        const TempoChange change{.offset = offset, .tempo = Tempo(*bpm, beat), .gradual = gradual};
+        header.tempoChanges.insert(
+            std::ranges::upper_bound(header.tempoChanges, offset, {}, &TempoChange::offset),
+            change);
+    }
+    if (header == song.measureHeader(measure)) {
+        return nullptr;
+    }
+    return std::make_unique<SetMeasureHeader>(measure, std::move(header));
 }
 
 // tempo-gradual <m> <on|off> (ADR-0082)
@@ -924,6 +989,37 @@ std::unique_ptr<Command> noteStep(const Song& song, const Step& step) {
     return editMeasure(song, track, step.index(2), [&](Measure& measure) {
         measure.voices[0].beats.push_back(Beat{.duration = duration, .notes = {note}});
     });
+}
+
+// write <track>[.<staff>] <m> [<measure>]: the measure's content as read
+// prints it (ADR-0231), in place of what it holds.
+std::unique_ptr<Command> writeStep(const Song& song, const Step& step) {
+    const std::string_view name = step.word(1);
+    const std::size_t dot = name.find('.');
+    const auto number = [&step, name](std::string_view text) {
+        std::size_t value = 0;
+        const auto* end = text.data() + text.size();
+        const auto [at, error] = std::from_chars(text.data(), end, value);
+        if (text.empty() || error != std::errc{} || at != end) {
+            throw StepSyntaxError(std::format(
+                "{}: not a track or a track's staff such as 0 or 0.1: {}", step.verb(), name));
+        }
+        return value;
+    };
+    const std::size_t track = number(name.substr(0, dot));
+    const std::size_t staff = dot == std::string_view::npos ? 0 : number(name.substr(dot + 1));
+    const std::size_t measure = step.index(2);
+    if (staff >= song.track(track).staffCount()) {
+        throw StepSyntaxError(std::format("write: track {} has no staff {}", track, staff));
+    }
+    const std::string text = step.has(3) ? step.rawRest(3) : std::string();
+    Measure content = parseMeasureText(
+        song, StaffMeasure{.track = track, .staff = staff, .measure = measure}, text);
+    if (content == song.track(track).staff(staff).measure(measure)) {
+        return nullptr;
+    }
+    return std::make_unique<ReplaceMeasure>(track, staff, measure, std::move(content),
+                                            "Write measure");
 }
 
 // rest <track> <measure> <duration>
@@ -1584,8 +1680,10 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
     {.verb = "mix-change",
      .forms = {"mix-change <track> <m> <volume|pan|program> <value|none> [at <n/d>] [gradual]"},
      .run = &mixChangeStep},
-    {.verb = "tempo", .forms = {"tempo <bpm>"}, .run = &tempoStep},
-    {.verb = "tempo-from", .forms = {"tempo-from <m> <bpm|none>"}, .run = &tempoFromStep},
+    {.verb = "tempo", .forms = {"tempo <bpm> [beat <d>]"}, .run = &tempoStep},
+    {.verb = "tempo-from",
+     .forms = {"tempo-from <m> <bpm|none> [at <n/d>] [beat <d>] [gradual]"},
+     .run = &tempoFromStep},
     {.verb = "tempo-gradual", .forms = {"tempo-gradual <m> <on|off>"}, .run = &tempoGradualStep},
     {.verb = "feel",
      .forms = {"feel <m> <none|eighth|sixteenth|dotted-eighth|dotted-sixteenth|scottish-eighth|"
@@ -1636,6 +1734,7 @@ constexpr auto kSteps = std::to_array<StepDeclaration>({
      .forms = {"tuning <track> [<preset>|<notes>|none] [capo <n>] [staff <s>] [from <m>] [frets]"},
      .run = &tuningStep},
     {.verb = "note", .forms = {"note <track> <m> <string> <fret> <duration>"}, .run = &noteStep},
+    {.verb = "write", .forms = {"write <track>[.<staff>] <m> [<measure>]"}, .run = &writeStep},
     {.verb = "rest", .forms = {"rest <track> <m> <duration>"}, .run = &restStep},
     {.verb = "fill", .forms = {"fill <track> <m>"}, .run = &fillStep},
     {.verb = "fill-rests", .forms = {"fill-rests <track> <first> [last]"}, .run = &fillRestsStep},

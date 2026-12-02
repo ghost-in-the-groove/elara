@@ -1360,12 +1360,12 @@ servers of tools, at the two protocols and at what keeps the tokens down
   - [x] Every name a command takes listed by a command: the instrument
         presets beside `tunings` (`instruments`, `keys`, `font --glyphs`;
         ADR-0230)
-  - [ ] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a
+  - [x] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a
         compact notation, one line per measure and staff in the terms of the
         edit steps, at most a third of the bytes of `dump --json` for the same
         measures, and written back by `edit` to the same song (an ADR);
         `find <FILE>` filtering notes, techniques, sections and issues in
-        Ghostnote and printing the matches only
+        Ghostnote and printing the matches only (the `write` step; ADR-0231)
   - [ ] `edit --help [SECTION]`: the steps' grammar by section (the song,
         measures, notes, techniques, the caret...), drawn from the steps'
         table; with no section, the sections named first; `edit --json` able
