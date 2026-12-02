@@ -970,6 +970,14 @@
         <translation>Exportar la canción como MIDI, un canal por cuerda</translation>
     </message>
     <message>
+        <source>Export the song as audio</source>
+        <translation>Exportar la canción como audio</translation>
+    </message>
+    <message>
+        <source>WAV audio (*.wav)</source>
+        <translation>Audio WAV (*.wav)</translation>
+    </message>
+    <message>
         <source>Measures that do not add up</source>
         <translation>Compases que no cuadran</translation>
     </message>
@@ -1077,6 +1085,10 @@
     <message>
         <source>Export as MIDI, a channel a string…</source>
         <translation>Exportar como MIDI, un canal por cuerda…</translation>
+    </message>
+    <message>
+        <source>Export as audio…</source>
+        <translation>Exportar como audio…</translation>
     </message>
     <message>
         <source>Quit</source>
@@ -2446,6 +2458,18 @@
             <numerusform>%n problema de maquetación</numerusform>
             <numerusform>%n problemas de maquetación</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Exporting %1 · %2 %</source>
+        <translation>Exportando %1 · %2 %</translation>
+    </message>
+    <message>
+        <source>Audio export</source>
+        <translation>Exportación de audio</translation>
+    </message>
+    <message>
+        <source>Stop exporting</source>
+        <translation>Detener la exportación</translation>
     </message>
     <message>
         <source>Page view</source>
@@ -4542,6 +4566,14 @@
     <message>
         <source>A drum track plays the kit: its sound is the kit&apos;s.</source>
         <translation>Una pista de batería toca su kit: su sonido es el del kit.</translation>
+    </message>
+    <message>
+        <source>%1 is being exported. Stop it first, or wait until it is written.</source>
+        <translation>Se está exportando %1. Deténla antes, o espera a que se escriba.</translation>
+    </message>
+    <message>
+        <source>Stopped exporting %1: nothing was written.</source>
+        <translation>Exportación de %1 detenida: no se escribió nada.</translation>
     </message>
     <message>
         <source>That goes on a note: put the caret on one.</source>
