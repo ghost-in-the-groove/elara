@@ -9,6 +9,7 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "../temporary_path.hpp"
 #include "shared_pages.hpp"
 #include "song_edits.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -376,10 +377,9 @@ TEST_CASE("Layout issues: the corpus stays clean through random edits",
                 if (!found.empty()) {
                     // The song as edited, to see it: ghostnote-cli render FILE
                     // --tracks all --view VIEW --layout page --issues.
-                    const std::filesystem::path saved =
-                        std::filesystem::temp_directory_path() /
+                    const std::filesystem::path saved = ghostnote::testing::temporaryPath(
                         std::format("ghostnote-issues-{}-{}-{}.ghost", entry.path().stem().string(),
-                                    viewName(view), step);
+                                    viewName(view), step));
                     ghostnote::io::saveNative(*song, saved);
                     const LayoutIssue& issue = found.front().issue;
                     FAIL_CHECK(std::format(
