@@ -36,12 +36,18 @@ struct RenderOptions {
     std::optional<std::pair<double, double>> range{};
     /// Only this track, at its place in the mix: a stem (ADR-0210); the
     /// metronome's is Sequence::metronomeTrack(). Every track when empty.
+    /// The other tracks' sounds and events are not made (ADR-0253).
     std::optional<std::size_t> track{};
     /// Through the master's chain, as playback is: today the soft limiter
     /// every mix goes through. Off, the tracks summed and nothing else, a
     /// sample above full scale kept (ADR-0252).
     bool master = true;
 };
+
+/// How many frames a renderer made of `sequence` with `options` renders in
+/// all (OfflineRenderer::length()), known before one is made.
+[[nodiscard]] std::int64_t renderedLength(const Sequence& sequence,
+                                          const RenderOptions& options) noexcept;
 
 /// A note event as the renderer dispatched it: at a sample frame.
 struct LoggedEvent {

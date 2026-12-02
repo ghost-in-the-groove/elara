@@ -44,7 +44,9 @@ Four targets with different rules:
   byte for byte (ADR-0222); its mix changes move them as it plays, from the
   sequence's `mixPoints()` and `mixValueAt()` (ADR-0191). It renders a range
   as playback plays it from its start, paused at its end, or one track alone
-  as a stem (`RenderOptions::range`, `track`, ADR-0210);
+  as a stem (`RenderOptions::range`, `track`, ADR-0210), making only that
+  track's sound (ADR-0253); `renderedLength()` says how many frames it
+  renders before one is made;
 - export as audio (ADR-0210): `renderInto()` writes what a renderer has left
   into an `AudioSink`, a `WavFileWriter` or a file `ghostnote_audio_sndfile`
   encodes (ADR-0251), a block at a time, each block written on a thread of
@@ -55,9 +57,11 @@ Four targets with different rules:
   master's chain (`RenderOptions::master`), normalised to a peak or to a
   loudness when asked (`Normalisation`): measured as it renders into a
   scratch file of floats, then read back, scaled by one gain (the mix's for
-  stems) and encoded, so the song renders once. Each file is written under a
-  temporary name and renamed once every one is whole; a stop or a failure
-  leaves none (`ExportProgress`, ADR-0252);
+  stems) and encoded, so the song renders once. Several files render side
+  by side, a stem on each core, the same bytes as one after another
+  (ADR-0253). Each file is written under a temporary name and renamed once
+  every one is whole; a stop or a failure leaves none (`ExportProgress`,
+  ADR-0252);
 - loudness (ADR-0252): `LoudnessMeter` measures the integrated loudness of
   ITU-R BS.1770-4, gated as EBU R 128 says (K-weighting, blocks of 400 ms
   every 100 ms, -70 LUFS and 10 LU below), holding a number every 100 ms,

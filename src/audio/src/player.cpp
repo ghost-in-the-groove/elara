@@ -250,7 +250,7 @@ PreparedSong::Parts prepareSong(const std::vector<Player::KeptSound>& keptBefore
     auto events = detail::eventsByTrack(sequence, tracks + 1, sampleRate); // the metronome's last
     const bool clicks = !events[tracks].empty();
     auto loaded = std::make_unique<Player::Loaded>(tracks, sampleRate, maxBlockFrames);
-    loaded->headroom = detail::headroom(std::span(events).first(tracks));
+    loaded->headroom = detail::headroom(sequence, tracks);
     loaded->endFrame = std::llround(sequence.duration() * sampleRate);
     loaded->left.assign(maxBlockFrames, 0.0f);
     loaded->right.assign(maxBlockFrames, 0.0f);
