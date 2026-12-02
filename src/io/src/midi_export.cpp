@@ -1009,8 +1009,8 @@ void addStringNotes(MidiTrack& out, std::span<const int> channels, const Song& s
             edges.push_back({end, 0, key, kOff, string});
             // The line, straight between its points, a step at a time while
             // the note sounds.
-            const auto tickOf = [&](double seconds) {
-                return start + std::llround(seconds / perTick);
+            const auto tickOf = [&](double seconds) -> std::int64_t {
+                return start + static_cast<std::int64_t>(std::llround(seconds / perTick));
             };
             for (std::size_t p = 1; p < line.size(); ++p) {
                 const core::PitchPoint& a = line[p - 1];
