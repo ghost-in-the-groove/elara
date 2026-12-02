@@ -1624,7 +1624,9 @@ void Startup::queueMadeOnFirstUse() {
     steps_.emplace_back([this] {
         static constexpr std::array kMadeOnFirstUse{
             "songPane",   "pedalDialog",   "recoveryDialog", "layoutSettingsDialog",
-            "keysDialog", "keyboardGuide", "updatesDialog"};
+            "keysDialog", "keyboardGuide", "updatesDialog",  "measurePopup",
+            "symbolCard", "chordPopup",    "textPopup",      "gripCard",
+            "mixPopup",   "lyricsPopup"};
         for (const char* name : kMadeOnFirstUse) {
             if (window_->findChild<QObject*>(QLatin1StringView(name)) != nullptr &&
                 editProblem_.isEmpty()) {
@@ -2135,7 +2137,7 @@ void Startup::queueLyricsPopup() {
         const int verse = editor_->caretVerseCount();
         check(editor_->setVerse(verse, score_->caretMeasure(), QStringLiteral("la_")) == 0,
               "the verse did not go on whole");
-        auto* popup = window_->findChild<QObject*>(QStringLiteral("lyricsPopup"));
+        auto* popup = made(QStringLiteral("lyricsPopup"));
         check(popup != nullptr, "there is none");
         if (popup != nullptr) {
             popup->setProperty("verse", verse);
