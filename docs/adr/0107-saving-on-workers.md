@@ -1,6 +1,6 @@
 # 0107. Saving and PDF export on workers
 
-- Status: Accepted
+- Status: Accepted; MusicXML and MIDI export moved to the export queue by 0238
 - Date: 2026-11-26
 
 ## Context
