@@ -411,7 +411,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         rate, from the same place in the music
 - [x] Transport, playback cursor and click-to-seek in the app, `ghostnote-cli render --cursor-at`
   and `--time-at`
-- [ ] Export as audio: File ▸ Export as audio… and `ghostnote-cli render-audio`,
+- [x] Export as audio: File ▸ Export as audio… and `ghostnote-cli render-audio`,
       rendering what the app plays, its effects and rigs included, through the
       same code as playback
   - [x] Written to the file as it is made, so its memory does not grow with
@@ -447,9 +447,12 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         track's sound and events, the same bytes; 0.33 s instead of 1.53 s
         (five minutes 1.18 s instead of 6.87 s), at 81 MiB instead of 71
         (ADR-0253)
-  - [ ] Tested: a render matches playback's output for the same song,
+  - [x] Tested: a render matches playback's output for the same song,
         sample by sample, with the built-in synthesizer (it matches the
-        offline render held in memory today)
+        offline render held in memory today): the file an export writes, the
+        whole song, a range and each stem, at two sample rates and three
+        device block sizes; playback now moves mix changes along the render's
+        grid, held where it pauses or ends (ADR-0191)
 
 ## Milestone 5 - Editor
 
