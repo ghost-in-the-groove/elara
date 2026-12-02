@@ -79,7 +79,7 @@ ApplicationWindow {
         if (hasScore && showTuning) {
             showTuning = false;
             showSongPane = true;
-            songPane.openTuning(0);
+            window.songPane().openTuning(0);
         }
         keepOneSide(true);
     }
@@ -134,7 +134,9 @@ ApplicationWindow {
         } else if (rememberSettings) {
             audio.restoreSound();
         }
-        recoveryDialog.offer(documents.recoverable());
+        const recoverable = documents.recoverable();
+        if (recoverable.length > 0)
+            made(recoveryDialogLoader).offer(recoverable);
     }
 
     onClosing: close => {
@@ -183,6 +185,20 @@ ApplicationWindow {
     /// Shows the song in the previous tab, from the first round to the last.
     function previousSong() {
         documents.showPrevious();
+    }
+
+    /// The update check, for what cannot name it by its id.
+    property alias updateCheck: updates
+
+    /// What `loader` makes, made now if it has not been yet (START-1).
+    function made(loader: Loader) {
+        loader.active = true;
+        return loader.item;
+    }
+
+    /// The song panel, made now if it has not been yet (START-1).
+    function songPane(): SongPane {
+        return made(songPaneLoader) as SongPane;
     }
 
     function toggleTuner() {
@@ -259,7 +275,7 @@ ApplicationWindow {
             return;
         }
         pendingAction = action;
-        unsavedDialog.open();
+        made(unsavedDialogLoader).open();
     }
 
     function runPendingAction() {
@@ -316,26 +332,28 @@ ApplicationWindow {
 
     /// Lists the layout issues of the pages shown (ADR-0150).
     function showLayoutIssues() {
-        layoutIssuesDialog.lines = score.layoutIssueList();
-        layoutIssuesDialog.open();
+        const dialog = made(layoutIssuesDialogLoader);
+        dialog.lines = score.layoutIssueList();
+        dialog.open();
     }
 
     /// Takes the caret to layout issue `index` and brings it into view.
     function showLayoutIssue(index: int) {
-        layoutIssuesDialog.close();
+        layoutIssuesDialogLoader.item?.close();
         edit(() => score.showLayoutIssue(index));
     }
 
     /// Lists the voices of the tracks shown that do not fill their measure.
     function showMeasureIssues() {
-        measureIssuesDialog.lines = score.measureIssueList();
-        measureIssuesDialog.open();
+        const dialog = made(measureIssuesDialogLoader);
+        dialog.lines = score.measureIssueList();
+        dialog.open();
     }
 
     /// Takes the caret to measure issue `index`: after the last beat of a
     /// short voice, where typing goes on.
     function showMeasureIssue(index: int) {
-        measureIssuesDialog.close();
+        measureIssuesDialogLoader.item?.close();
         edit(() => score.showMeasureIssue(index));
     }
 
@@ -366,12 +384,13 @@ ApplicationWindow {
         }
         if (first < 0)
             return;
-        saveLoopDialog.first = first;
-        saveLoopDialog.last = last;
+        const dialog = made(saveLoopDialogLoader);
+        dialog.first = first;
+        dialog.last = last;
         const section = score.sectionAt(first);
-        loopNameField.text = section.length > 0
-                             ? section : qsTr("Measures %1 to %2").arg(first + 1).arg(last + 1);
-        saveLoopDialog.open();
+        dialog.name = section.length > 0
+                      ? section : qsTr("Measures %1 to %2").arg(first + 1).arg(last + 1);
+        dialog.open();
     }
 
     /// Saves, then runs `action` once the song is on the disk.
@@ -401,10 +420,21 @@ ApplicationWindow {
         musicXmlDialog.open();
     }
 
-    /// Asks where to export the song as a MIDI file, as it plays.
-    function exportMidi() {
+    /// Asks where to export the song as a MIDI file, as it plays: with
+    /// `stringChannels`, each guitar's strings on a channel of their own, as
+    /// MIDI guitars send them (ADR-0258).
+    function exportMidi(stringChannels) {
+        midiDialog.stringChannels = stringChannels;
         midiDialog.selectedFile = score.exportFile("mid");
         midiDialog.open();
+    }
+
+    /// Asks where to export the song as audio, as the mixer has it, through
+    /// the sound chosen (ADR-0250). It renders on a worker: the status bar
+    /// shows how far it got and stops it.
+    function exportAudio() {
+        audioDialog.selectedFile = score.exportFile("wav");
+        audioDialog.open();
     }
 
     // The songs open, a tab each (ADR-0160). A file that does not open says
@@ -501,11 +531,11 @@ ApplicationWindow {
         id: updates
 
         onChecked: {
-            if (updates.tell() && !updatesDialog.visible)
+            if (updates.tell() && !(updatesDialogLoader.item?.visible ?? false))
                 toast.offer(updates.status === "new-release"
                             ? qsTr("Ghostnote %1 is out.").arg(updates.newVersion)
                             : qsTr("Main has %n change(s) this build lacks.", "", updates.changes),
-                            qsTr("Details"), () => updatesDialog.open());
+                            qsTr("Details"), () => window.made(updatesDialogLoader).open());
         }
     }
     Timer {
@@ -518,7 +548,7 @@ ApplicationWindow {
     /// Asks GitHub whether a newer Ghostnote is out and shows the answer.
     function checkForUpdates() {
         updates.check();
-        updatesDialog.open();
+        made(updatesDialogLoader).open();
     }
 
     // Where the window was, its panels, zoom, page and view, for the next
@@ -557,12 +587,32 @@ ApplicationWindow {
             scoreView.turnPage(-1);
     }
 
-    PedalDialog {
-        id: pedalDialog
+    // The dialogs the welcome pane does not show are made the first time
+    // they open, then kept (START-1, ADR-0247). Each is parented to the
+    // window's content, as it is when declared in the window.
+    Loader {
+        id: readingOptionsDialogLoader
 
-        anchors.centerIn: parent
-        modal: true
-        pedal: footPedal
+        objectName: "readingOptionsDialogLoader"
+        active: false
+        sourceComponent: ReadingOptionsDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            document: score
+        }
+    }
+
+    Loader {
+        id: pedalDialogLoader
+
+        objectName: "pedalDialogLoader"
+        active: false
+        sourceComponent: PedalDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            modal: true
+            pedal: footPedal
+        }
     }
 
     AudioController {
@@ -605,7 +655,7 @@ ApplicationWindow {
             }
             if (window.showLayoutSettings) {
                 window.showLayoutSettings = false;
-                layoutSettingsDialog.open();
+                window.made(layoutSettingsDialogLoader).open();
             }
             if (window.showEffects) {
                 window.showEffects = false;
@@ -681,39 +731,60 @@ ApplicationWindow {
     FileDialog {
         id: midiDialog
 
-        title: qsTr("Export the song as MIDI")
+        property bool stringChannels: false
+
+        title: stringChannels ? qsTr("Export the song as MIDI, a channel a string")
+                              : qsTr("Export the song as MIDI")
         fileMode: FileDialog.SaveFile
         nameFilters: [qsTr("MIDI files (*.mid *.midi)")]
         defaultSuffix: "mid"
-        onAccepted: score.exportMidi(selectedFile)
+        onAccepted: score.exportMidi(selectedFile, stringChannels)
+    }
+
+    FileDialog {
+        id: audioDialog
+
+        title: qsTr("Export the song as audio")
+        fileMode: FileDialog.SaveFile
+        nameFilters: [qsTr("WAV audio (*.wav)")]
+        defaultSuffix: "wav"
+        onAccepted: audio.exportAudio(selectedFile)
     }
 
     // What an export left out, one line each.
-    AppDialog {
-        id: detailsDialog
+    Loader {
+        id: detailsDialogLoader
 
-        property var lines: []
+        objectName: "detailsDialogLoader"
+        active: false
+        sourceComponent: AppDialog {
+            id: detailsDialog
 
-        anchors.centerIn: parent
-        width: Math.min(560, window.width - 48)
-        modal: true
-        standardButtons: Dialog.Close
+            property var lines: []
 
-        ListView {
-            implicitHeight: Math.min(contentHeight, window.height * 0.5)
-            width: detailsDialog.availableWidth
-            clip: true
-            spacing: 6
-            model: detailsDialog.lines
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar {}
-            delegate: Label {
-                required property string modelData
+            objectName: "detailsDialog"
+            parent: window.contentItem
+            anchors.centerIn: parent
+            width: Math.min(560, window.width - 48)
+            modal: true
+            standardButtons: Dialog.Close
 
-                width: ListView.view.width
-                text: "• " + modelData
-                wrapMode: Text.Wrap
-                color: Theme.ink
+            ListView {
+                implicitHeight: Math.min(contentHeight, window.height * 0.5)
+                width: detailsDialog.availableWidth
+                clip: true
+                spacing: 6
+                model: detailsDialog.lines
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Label {
+                    required property string modelData
+
+                    width: ListView.view.width
+                    text: "• " + modelData
+                    wrapMode: Text.Wrap
+                    color: Theme.ink
+                }
             }
         }
     }
@@ -721,221 +792,251 @@ ApplicationWindow {
     // The voices that do not fill their measure, one line each: choosing one
     // takes the caret there; Fill with rests fills the short ones of the
     // measure the caret goes to.
-    AppDialog {
-        id: measureIssuesDialog
+    Loader {
+        id: measureIssuesDialogLoader
 
-        property var lines: []
+        objectName: "measureIssuesDialogLoader"
+        active: false
+        sourceComponent: AppDialog {
+            id: measureIssuesDialog
 
-        objectName: "measureIssuesDialog"
-        anchors.centerIn: parent
-        width: Math.min(560, window.width - 48)
-        modal: true
-        title: qsTr("Measures that do not add up")
-        standardButtons: Dialog.Close
+            property var lines: []
 
-        ListView {
-            implicitHeight: Math.min(contentHeight, window.height * 0.5)
-            width: measureIssuesDialog.availableWidth
-            clip: true
-            model: measureIssuesDialog.lines
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: Scroll {}
-            delegate: Item {
-                id: measureIssueRow
+            objectName: "measureIssuesDialog"
+            parent: window.contentItem
+            anchors.centerIn: parent
+            width: Math.min(560, window.width - 48)
+            modal: true
+            title: qsTr("Measures that do not add up")
+            standardButtons: Dialog.Close
 
-                required property string modelData
-                required property int index
+            ListView {
+                implicitHeight: Math.min(contentHeight, window.height * 0.5)
+                width: measureIssuesDialog.availableWidth
+                clip: true
+                model: measureIssuesDialog.lines
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: Scroll {}
+                delegate: Item {
+                    id: measureIssueRow
 
-                width: ListView.view.width
-                implicitHeight: measureIssueLabel.implicitHeight + 12
-                // Tab reaches each line, and Space or Enter shows it (ADR-0235).
-                activeFocusOnTab: true
-                Keys.onSpacePressed: window.showMeasureIssue(measureIssueRow.index)
-                Keys.onReturnPressed: window.showMeasureIssue(measureIssueRow.index)
-                Keys.onEnterPressed: window.showMeasureIssue(measureIssueRow.index)
-                onActiveFocusChanged: {
-                    if (activeFocus)
-                        ListView.view.positionViewAtIndex(index, ListView.Contain);
-                }
-                Accessible.role: Accessible.Button
-                Accessible.name: modelData
+                    required property string modelData
+                    required property int index
 
-                HoverHandler {
-                    id: measureIssueHover
+                    width: ListView.view.width
+                    implicitHeight: measureIssueLabel.implicitHeight + 12
+                    // Tab reaches each line, and Space or Enter shows it (ADR-0235).
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: window.showMeasureIssue(measureIssueRow.index)
+                    Keys.onReturnPressed: window.showMeasureIssue(measureIssueRow.index)
+                    Keys.onEnterPressed: window.showMeasureIssue(measureIssueRow.index)
+                    onActiveFocusChanged: {
+                        if (activeFocus)
+                            ListView.view.positionViewAtIndex(index, ListView.Contain);
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData
 
-                    cursorShape: Qt.PointingHandCursor
-                }
+                    HoverHandler {
+                        id: measureIssueHover
 
-                TapHandler {
-                    onTapped: window.showMeasureIssue(measureIssueRow.index)
-                }
+                        cursorShape: Qt.PointingHandCursor
+                    }
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.radiusSmall
-                    color: measureIssueHover.hovered ? Theme.hover : "transparent"
-                    border.width: measureIssueRow.activeFocus ? 2 : 0
-                    border.color: Theme.accentInk
-                }
+                    TapHandler {
+                        onTapped: window.showMeasureIssue(measureIssueRow.index)
+                    }
 
-                Label {
-                    id: measureIssueLabel
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusSmall
+                        color: measureIssueHover.hovered ? Theme.hover : "transparent"
+                        border.width: measureIssueRow.activeFocus ? 2 : 0
+                        border.color: Theme.accentInk
+                    }
 
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 8
-                    width: parent.width - 16
-                    text: measureIssueRow.modelData
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.fontBody
-                    color: Theme.ink
+                    Label {
+                        id: measureIssueLabel
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 8
+                        width: parent.width - 16
+                        text: measureIssueRow.modelData
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.fontBody
+                        color: Theme.ink
+                    }
                 }
             }
         }
     }
 
     // A name for the measures about to be saved as a loop (ADR-0197).
-    AppDialog {
-        id: saveLoopDialog
+    Loader {
+        id: saveLoopDialogLoader
 
-        property int first: 0
-        property int last: 0
+        objectName: "saveLoopDialogLoader"
+        active: false
+        sourceComponent: AppDialog {
+            id: saveLoopDialog
 
-        objectName: "saveLoopDialog"
-        anchors.centerIn: parent
-        width: Math.min(420, window.width - 48)
-        modal: true
-        title: qsTr("Save the loop")
-        standardButtons: Dialog.Save | Dialog.Cancel
-        onOpened: {
-            loopNameField.selectAll();
-            loopNameField.forceActiveFocus();
-        }
-        onAccepted: score.saveLoop(loopNameField.text, first, last)
+            property int first: 0
+            property int last: 0
+            /// The name offered, in the field when the dialog opens.
+            property alias name: loopNameField.text
 
-        ColumnLayout {
-            width: saveLoopDialog.availableWidth
-            spacing: 8
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Measures %1 to %2, by the name:")
-                      .arg(saveLoopDialog.first + 1).arg(saveLoopDialog.last + 1)
-                wrapMode: Text.Wrap
-                color: Theme.inkSoft
+            objectName: "saveLoopDialog"
+            parent: window.contentItem
+            anchors.centerIn: parent
+            width: Math.min(420, window.width - 48)
+            modal: true
+            title: qsTr("Save the loop")
+            standardButtons: Dialog.Save | Dialog.Cancel
+            onOpened: {
+                loopNameField.selectAll();
+                loopNameField.forceActiveFocus();
             }
-            Field {
-                id: loopNameField
+            onAccepted: score.saveLoop(loopNameField.text, first, last)
 
-                objectName: "loopNameField"
-                Layout.fillWidth: true
-                placeholderText: qsTr("Solo, slow part…")
-                onAccepted: saveLoopDialog.accept()
+            ColumnLayout {
+                width: saveLoopDialog.availableWidth
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Measures %1 to %2, by the name:")
+                          .arg(saveLoopDialog.first + 1).arg(saveLoopDialog.last + 1)
+                    wrapMode: Text.Wrap
+                    color: Theme.inkSoft
+                }
+                Field {
+                    id: loopNameField
+
+                    objectName: "loopNameField"
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Solo, slow part…")
+                    onAccepted: saveLoopDialog.accept()
+                }
             }
         }
     }
 
     // What the layout could not keep (ADR-0150), one line each: choosing one
     // takes the caret to it.
-    AppDialog {
-        id: layoutIssuesDialog
+    Loader {
+        id: layoutIssuesDialogLoader
 
-        property var lines: []
+        objectName: "layoutIssuesDialogLoader"
+        active: false
+        sourceComponent: AppDialog {
+            id: layoutIssuesDialog
 
-        objectName: "layoutIssuesDialog"
-        anchors.centerIn: parent
-        width: Math.min(560, window.width - 48)
-        modal: true
-        title: qsTr("What the layout could not keep")
-        standardButtons: Dialog.Close
+            property var lines: []
 
-        ListView {
-            id: layoutIssueList
+            objectName: "layoutIssuesDialog"
+            parent: window.contentItem
+            anchors.centerIn: parent
+            width: Math.min(560, window.width - 48)
+            modal: true
+            title: qsTr("What the layout could not keep")
+            standardButtons: Dialog.Close
 
-            implicitHeight: Math.min(contentHeight, window.height * 0.5)
-            width: layoutIssuesDialog.availableWidth
-            clip: true
-            model: layoutIssuesDialog.lines
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: Scroll {}
-            delegate: Item {
-                id: issueRow
+            ListView {
+                id: layoutIssueList
 
-                required property string modelData
-                required property int index
+                implicitHeight: Math.min(contentHeight, window.height * 0.5)
+                width: layoutIssuesDialog.availableWidth
+                clip: true
+                model: layoutIssuesDialog.lines
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: Scroll {}
+                delegate: Item {
+                    id: issueRow
 
-                width: ListView.view.width
-                implicitHeight: issueLabel.implicitHeight + 12
-                // Tab reaches each line, and Space or Enter shows it (ADR-0235).
-                activeFocusOnTab: true
-                Keys.onSpacePressed: window.showLayoutIssue(issueRow.index)
-                Keys.onReturnPressed: window.showLayoutIssue(issueRow.index)
-                Keys.onEnterPressed: window.showLayoutIssue(issueRow.index)
-                onActiveFocusChanged: {
-                    if (activeFocus)
-                        ListView.view.positionViewAtIndex(index, ListView.Contain);
-                }
-                Accessible.role: Accessible.Button
-                Accessible.name: modelData
+                    required property string modelData
+                    required property int index
 
-                HoverHandler {
-                    id: issueHover
+                    width: ListView.view.width
+                    implicitHeight: issueLabel.implicitHeight + 12
+                    // Tab reaches each line, and Space or Enter shows it (ADR-0235).
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: window.showLayoutIssue(issueRow.index)
+                    Keys.onReturnPressed: window.showLayoutIssue(issueRow.index)
+                    Keys.onEnterPressed: window.showLayoutIssue(issueRow.index)
+                    onActiveFocusChanged: {
+                        if (activeFocus)
+                            ListView.view.positionViewAtIndex(index, ListView.Contain);
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData
 
-                    cursorShape: Qt.PointingHandCursor
-                }
+                    HoverHandler {
+                        id: issueHover
 
-                TapHandler {
-                    onTapped: window.showLayoutIssue(issueRow.index)
-                }
+                        cursorShape: Qt.PointingHandCursor
+                    }
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.radiusSmall
-                    color: issueHover.hovered ? Theme.hover : "transparent"
-                    border.width: issueRow.activeFocus ? 2 : 0
-                    border.color: Theme.accentInk
-                }
+                    TapHandler {
+                        onTapped: window.showLayoutIssue(issueRow.index)
+                    }
 
-                Label {
-                    id: issueLabel
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.radiusSmall
+                        color: issueHover.hovered ? Theme.hover : "transparent"
+                        border.width: issueRow.activeFocus ? 2 : 0
+                        border.color: Theme.accentInk
+                    }
 
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 8
-                    width: parent.width - 16
-                    text: issueRow.modelData
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.fontBody
-                    color: Theme.ink
+                    Label {
+                        id: issueLabel
+
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 8
+                        width: parent.width - 16
+                        text: issueRow.modelData
+                        wrapMode: Text.Wrap
+                        font.pixelSize: Theme.fontBody
+                        color: Theme.ink
+                    }
                 }
             }
         }
     }
 
-    AppDialog {
-        id: unsavedDialog
+    Loader {
+        id: unsavedDialogLoader
 
-        objectName: "unsavedDialog"
-        anchors.centerIn: parent
-        // A fixed width: three buttons and a label would size each other.
-        width: Math.min(460, window.width - 48)
-        modal: true
-        title: qsTr("Save the changes?")
-        standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
-        onAccepted: {
-            const action = window.pendingAction;
-            window.pendingAction = null;
-            window.saveThen(action);
-        }
-        onDiscarded: {
-            close();
-            window.runPendingAction();
-        }
-        onRejected: window.pendingAction = null
+        objectName: "unsavedDialogLoader"
+        active: false
+        sourceComponent: AppDialog {
+            id: unsavedDialog
 
-        Label {
-            width: unsavedDialog.availableWidth
-            text: qsTr("“%1” has changes that are not saved.").arg(score.title)
-            wrapMode: Text.Wrap
-            color: Theme.ink
+            objectName: "unsavedDialog"
+            parent: window.contentItem
+            anchors.centerIn: parent
+            // A fixed width: three buttons and a label would size each other.
+            width: Math.min(460, window.width - 48)
+            modal: true
+            title: qsTr("Save the changes?")
+            standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
+            onAccepted: {
+                const action = window.pendingAction;
+                window.pendingAction = null;
+                window.saveThen(action);
+            }
+            onDiscarded: {
+                close();
+                window.runPendingAction();
+            }
+            onRejected: window.pendingAction = null
+
+            Label {
+                width: unsavedDialog.availableWidth
+                text: qsTr("“%1” has changes that are not saved.").arg(score.title)
+                wrapMode: Text.Wrap
+                color: Theme.ink
+            }
         }
     }
 
@@ -953,44 +1054,57 @@ ApplicationWindow {
         top: commandBar.height + 8
     }
 
-    RecoveryDialog {
-        id: recoveryDialog
+    Loader {
+        id: recoveryDialogLoader
 
-        objectName: "recoveryDialog"
-        // Each copy recovered opens in a tab of its own.
-        onRecoverRequested: file => documents.recover(file)
-        onDiscardRequested: file => documents.discardRecovery(file)
+        objectName: "recoveryDialogLoader"
+        active: false
+        sourceComponent: RecoveryDialog {
+            objectName: "recoveryDialog"
+            parent: window.contentItem
+            // Each copy recovered opens in a tab of its own.
+            onRecoverRequested: file => documents.recover(file)
+            onDiscardRequested: file => documents.discardRecovery(file)
+        }
     }
 
-    AppDialog {
-        id: about
+    Loader {
+        id: aboutDialogLoader
 
-        anchors.centerIn: parent
-        modal: true
-        title: qsTr("About Ghostnote")
-        standardButtons: Dialog.Close
+        objectName: "aboutDialogLoader"
+        active: false
+        sourceComponent: AppDialog {
+            id: about
 
-        ColumnLayout {
-            spacing: 8
+            objectName: "aboutDialog"
+            parent: window.contentItem
+            anchors.centerIn: parent
+            modal: true
+            title: qsTr("About Ghostnote")
+            standardButtons: Dialog.Close
 
-            Logo {
-                Layout.preferredHeight: 40
-                Layout.preferredWidth: 40 * aspect
-                Layout.bottomMargin: 6
-                color: Theme.ink
-                bracketColor: Theme.accentInk
-            }
-            Label {
-                text: qsTr("Version %1 (alpha)").arg(Qt.application.version)
-                color: Theme.ink
-            }
-            Label {
-                text: qsTr("Free software under the GNU AGPL 3.0 or later.")
-                color: Theme.inkSoft
-            }
-            Label {
-                text: qsTr("Music font: Bravura (SIL OFL). Text font: Arimo (SIL OFL).")
-                color: Theme.inkSoft
+            ColumnLayout {
+                spacing: 8
+
+                Logo {
+                    Layout.preferredHeight: 40
+                    Layout.preferredWidth: 40 * aspect
+                    Layout.bottomMargin: 6
+                    color: Theme.ink
+                    bracketColor: Theme.accentInk
+                }
+                Label {
+                    text: qsTr("Version %1 (alpha)").arg(Qt.application.version)
+                    color: Theme.ink
+                }
+                Label {
+                    text: qsTr("Free software under the GNU AGPL 3.0 or later.")
+                    color: Theme.inkSoft
+                }
+                Label {
+                    text: qsTr("Music font: Bravura (SIL OFL). Text font: Arimo (SIL OFL).")
+                    color: Theme.inkSoft
+                }
             }
             // The publisher's ghost beside the copyright (ADR-0227).
             RowLayout {
@@ -1010,28 +1124,43 @@ ApplicationWindow {
         }
     }
 
-    LayoutSettingsDialog {
-        id: layoutSettingsDialog
+    Loader {
+        id: layoutSettingsDialogLoader
 
-        anchors.centerIn: parent
-        document: score
+        objectName: "layoutSettingsDialogLoader"
+        active: false
+        sourceComponent: LayoutSettingsDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            document: score
+        }
     }
 
-    KeysDialog {
-        id: keysDialog
+    Loader {
+        id: keysDialogLoader
 
-        anchors.centerIn: parent
-        menus: menuBar
+        objectName: "keysDialogLoader"
+        active: false
+        sourceComponent: KeysDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            menus: menuBar
+        }
     }
 
-    KeyboardGuide {
-        id: keyboardGuide
+    Loader {
+        id: keyboardGuideLoader
 
-        anchors.centerIn: parent
-        editor: caretEditor
-        onChooseKeys: {
-            close();
-            keysDialog.open();
+        objectName: "keyboardGuideLoader"
+        active: false
+        sourceComponent: KeyboardGuide {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            editor: caretEditor
+            onChooseKeys: {
+                close();
+                window.made(keysDialogLoader).open();
+            }
         }
     }
 
@@ -1043,61 +1172,74 @@ ApplicationWindow {
 
     // Clears the layout adjustments (ADR-0152) of the selected measures or of
     // every measure of the staves shown, saying how many it clears.
-    AppDialog {
-        id: clearLayoutDialog
+    Loader {
+        id: clearLayoutDialogLoader
 
-        /// The selected measures rather than every measure.
-        property bool selected: false
-        readonly property var counts: visible ? score.layoutAdjustmentCount(selected) : ({})
+        objectName: "clearLayoutDialogLoader"
+        active: false
+        sourceComponent: AppDialog {
+            id: clearLayoutDialog
 
-        objectName: "clearLayoutDialog"
-        anchors.centerIn: parent
-        width: Math.min(460, window.width - 48)
-        modal: true
-        title: qsTr("Clear layout adjustments")
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onAboutToShow: selected = score.hasSelection
-        onAccepted: score.clearLayoutAdjustments(selected)
+            /// The selected measures rather than every measure.
+            property bool selected: false
+            readonly property var counts: visible ? score.layoutAdjustmentCount(selected) : ({})
 
-        ColumnLayout {
-            width: clearLayoutDialog.availableWidth
-            spacing: 12
+            objectName: "clearLayoutDialog"
+            parent: window.contentItem
+            anchors.centerIn: parent
+            width: Math.min(460, window.width - 48)
+            modal: true
+            title: qsTr("Clear layout adjustments")
+            standardButtons: Dialog.Ok | Dialog.Cancel
+            onAboutToShow: selected = score.hasSelection
+            onAccepted: score.clearLayoutAdjustments(selected)
 
-            SegmentedControl {
-                objectName: "clearLayoutRange"
-                labels: [qsTr("Selected measures"), score.track < 0
-                                                     ? qsTr("Every track") : qsTr("This track")]
-                enabledChoices: [score.hasSelection, true]
-                currentIndex: clearLayoutDialog.selected ? 0 : 1
-                onActivated: index => clearLayoutDialog.selected = index === 0
-            }
-            Label {
-                objectName: "clearLayoutCount"
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: Theme.ink
-                text: {
-                    const counts = clearLayoutDialog.counts;
-                    if ((counts.total ?? 0) === 0)
-                        return qsTr("There are no layout adjustments to clear here.");
-                    const parts = [];
-                    if (counts.room > 0)
-                        parts.push(qsTr("room before %n beat(s)", "", counts.room));
-                    if (counts.spacing > 0)
-                        parts.push(qsTr("the spacing of %n measure(s)", "", counts.spacing));
-                    if (counts.breaks > 0)
-                        parts.push(qsTr("%n break(s)", "", counts.breaks));
-                    return qsTr("This clears %1.").arg(parts.join(", "));
+            ColumnLayout {
+                width: clearLayoutDialog.availableWidth
+                spacing: 12
+
+                SegmentedControl {
+                    objectName: "clearLayoutRange"
+                    labels: [qsTr("Selected measures"), score.track < 0
+                                                         ? qsTr("Every track") : qsTr("This track")]
+                    enabledChoices: [score.hasSelection, true]
+                    currentIndex: clearLayoutDialog.selected ? 0 : 1
+                    onActivated: index => clearLayoutDialog.selected = index === 0
+                }
+                Label {
+                    objectName: "clearLayoutCount"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Theme.ink
+                    text: {
+                        const counts = clearLayoutDialog.counts;
+                        if ((counts.total ?? 0) === 0)
+                            return qsTr("There are no layout adjustments to clear here.");
+                        const parts = [];
+                        if (counts.room > 0)
+                            parts.push(qsTr("room before %n beat(s)", "", counts.room));
+                        if (counts.spacing > 0)
+                            parts.push(qsTr("the spacing of %n measure(s)", "", counts.spacing));
+                        if (counts.breaks > 0)
+                            parts.push(qsTr("%n break(s)", "", counts.breaks));
+                        return qsTr("This clears %1.").arg(parts.join(", "));
+                    }
                 }
             }
         }
     }
 
-    UpdatesDialog {
-        id: updatesDialog
+    Loader {
+        id: updatesDialogLoader
 
-        anchors.centerIn: parent
-        updates: updates
+        objectName: "updatesDialogLoader"
+        active: false
+        sourceComponent: UpdatesDialog {
+            parent: window.contentItem
+            anchors.centerIn: parent
+            // Named through the window: here `updates` is the dialog's own.
+            updates: window.updateCheck
+        }
     }
     // The command bar with the menus and the transport, the song string along
     // its lower edge, and the tool row under it while a score is open.
@@ -1209,7 +1351,22 @@ ApplicationWindow {
                         command: "file.exportMidi"
                         text: qsTr("Export as MIDI…")
                         enabled: window.hasScore
-                        onTriggered: window.exportMidi()
+                        onTriggered: window.exportMidi(false)
+                    }
+                    AppMenuItem {
+                        command: "file.exportMidiStrings"
+                        // Each guitar's strings on a channel of their own,
+                        // bends and slides as pitch bend (ADR-0258).
+                        text: qsTr("Export as MIDI, a channel a string…")
+                        enabled: window.hasScore
+                        onTriggered: window.exportMidi(true)
+                    }
+                    AppMenuItem {
+                        command: "file.exportAudio"
+                        // One at a time: the status bar stops the one rendered.
+                        text: qsTr("Export as audio…")
+                        enabled: window.hasScore && !score.audioExporting
+                        onTriggered: window.exportAudio()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
@@ -1253,6 +1410,21 @@ ApplicationWindow {
                         text: qsTr("Paste as new measures")
                         enabled: window.hasScore && score.canPaste
                         onTriggered: window.edit(() => score.paste(true))
+                    }
+                    AppMenuItem {
+                        command: "edit.pasteTablature"
+                        // Text tablature from another program, read as a song of its
+                        // own (ADR-0209, ADR-0255).
+                        text: qsTr("Paste tablature")
+                        onTriggered: documents.pasteTablature()
+                    }
+                    AppMenuItem {
+                        command: "edit.readingOptions"
+                        // What the text tablature the song was read from is
+                        // read with instead of guessing (ADR-0256).
+                        text: qsTr("Reading options…")
+                        enabled: window.hasScore && score.readable
+                        onTriggered: window.made(readingOptionsDialogLoader).open()
                     }
                     AppMenuItem {
                         command: "edit.selectAll"
@@ -1370,7 +1542,7 @@ ApplicationWindow {
                         objectName: "keysItem"
                         command: "edit.keys"
                         text: qsTr("Keys…")
-                        onTriggered: keysDialog.open()
+                        onTriggered: window.made(keysDialogLoader).open()
                     }
                 }
 
@@ -1583,7 +1755,7 @@ ApplicationWindow {
                         command: "layout.clearAdjustments"
                         text: qsTr("Clear layout adjustments…")
                         enabled: window.atCaret
-                        onTriggered: clearLayoutDialog.open()
+                        onTriggered: window.made(clearLayoutDialogLoader).open()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
@@ -1598,7 +1770,7 @@ ApplicationWindow {
                         command: "layout.settings"
                         text: qsTr("Layout settings…")
                         enabled: window.hasScore
-                        onTriggered: layoutSettingsDialog.open()
+                        onTriggered: window.made(layoutSettingsDialogLoader).open()
                     }
                 }
 
@@ -1705,7 +1877,7 @@ ApplicationWindow {
                         command: "sound.pedal"
                         text: footPedal.listening ? qsTr("MIDI pedal: %1").arg(footPedal.inputName)
                                               : qsTr("MIDI pedal…")
-                        onTriggered: pedalDialog.open()
+                        onTriggered: window.made(pedalDialogLoader).open()
                     }
                     AppMenuItem {
                         objectName: "trainerItem"
@@ -1881,7 +2053,7 @@ ApplicationWindow {
                         // The score's keys and the commands' (ADR-0205).
                         objectName: "keyboardGuideItem"
                         text: qsTr("Keyboard guide…")
-                        onTriggered: keyboardGuide.open()
+                        onTriggered: window.made(keyboardGuideLoader).open()
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
@@ -1901,7 +2073,7 @@ ApplicationWindow {
                     AppMenuItem {
                         command: "help.about"
                         text: qsTr("About Ghostnote")
-                        onTriggered: about.open()
+                        onTriggered: window.made(aboutDialogLoader).open()
                     }
                 }
             }
@@ -2147,22 +2319,30 @@ ApplicationWindow {
         Item {
             id: rightDock
 
+            objectName: "rightDock"
             /// The panel it shows: "song", "tuner" or none.
             readonly property string panel: window.showTuner ? "tuner"
                                             : window.showSongPane && window.hasScore ? "song" : ""
             /// The one it showed last, which stays in it while it closes.
             property string held
 
+            /// Both panels are this wide once in.
+            readonly property real fullWidth: 320
+
             onPanelChanged: {
                 if (panel.length > 0)
                     held = panel;
+            }
+            onHeldChanged: {
+                if (held === "song")
+                    window.made(songPaneLoader);
             }
             Component.onCompleted: held = panel
 
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            width: panel.length > 0 ? songPane.fullWidth : 0
+            width: panel.length > 0 ? fullWidth : 0
             visible: width > 0
             clip: true
 
@@ -2173,18 +2353,24 @@ ApplicationWindow {
                 }
             }
 
-            SongPane {
-                id: songPane
+            // Made the first time it shows, then kept: the welcome pane
+            // never shows it (START-1, ADR-0247).
+            Loader {
+                id: songPaneLoader
 
-                objectName: "songPane"
+                objectName: "songPaneLoader"
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                width: fullWidth
+                active: false
                 visible: rightDock.held === "song"
-                document: score
-                onCloseRequested: window.showSongPane = false
-                onMixRequested: scoreView.openMixPopupAtCaret()
+                sourceComponent: SongPane {
+                    objectName: "songPane"
+                    width: fullWidth
+                    document: score
+                    onCloseRequested: window.showSongPane = false
+                    onMixRequested: scoreView.openMixPopupAtCaret()
+                }
             }
 
             TunerPane {
@@ -2381,10 +2567,11 @@ ApplicationWindow {
                             act();
                             return;
                         }
-                        detailsDialog.title = toast.message;
-                        detailsDialog.lines = toast.details;
+                        const dialog = window.made(detailsDialogLoader);
+                        dialog.title = toast.message;
+                        dialog.lines = toast.details;
                         toast.shown = false;
-                        detailsDialog.open();
+                        dialog.open();
                     }
                 }
             }
@@ -2398,9 +2585,15 @@ ApplicationWindow {
         editor: caretEditor
         view: scoreView
         onImportWarningsRequested: {
-            detailsDialog.title = qsTr("What opening the file changed or left out");
-            detailsDialog.lines = score.importWarnings;
-            detailsDialog.open();
+            // Text tablature shows its guesses beside the options that fix them.
+            if (score.readable) {
+                window.made(readingOptionsDialogLoader).open();
+                return;
+            }
+            const dialog = window.made(detailsDialogLoader);
+            dialog.title = qsTr("What opening the file changed or left out");
+            dialog.lines = score.importWarnings;
+            dialog.open();
         }
         onLayoutIssuesRequested: window.showLayoutIssues()
         onMeasureIssuesRequested: window.showMeasureIssues()

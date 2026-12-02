@@ -7,6 +7,7 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "shared_pages.hpp"
 #include "song_edits.hpp"
 #include <catch2/catch_test_macros.hpp>
 
@@ -17,6 +18,7 @@
 #include <numeric>
 #include <optional>
 #include <random>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,9 +43,11 @@ using ghostnote::notation::layoutPages;
 using ghostnote::notation::PageLayoutCache;
 using ghostnote::notation::PageLayoutOptions;
 using ghostnote::notation::selectTracks;
+using ghostnote::notation::SharedPages;
 using ghostnote::notation::StaffSelection;
 using ghostnote::notation::TrackView;
 using ghostnote::notation::test::edit;
+using ghostnote::notation::test::values;
 
 namespace {
 
@@ -114,7 +118,7 @@ TEST_CASE("Laying out again after an edit gives the pages a full layout gives",
         std::shared_ptr<const Song> song = open(name, 40);
         const std::vector<StaffSelection> staves = everyStaff(*song);
         PageLayoutCache cache;
-        REQUIRE(cache.layout(song, staves, bravura(), options) ==
+        REQUIRE(values(cache.layout(song, staves, bravura(), options)) ==
                 layoutPages(*song, staves, bravura(), options));
         std::mt19937 random(7);
         for (int step = 0; step < 60; ++step) {
@@ -122,7 +126,8 @@ TEST_CASE("Laying out again after an edit gives the pages a full layout gives",
             Song next = *song;
             edit(next, random);
             song = std::make_shared<const Song>(std::move(next));
-            const std::vector<DisplayList> again = cache.layout(song, staves, bravura(), options);
+            const std::vector<DisplayList> again =
+                values(cache.layout(song, staves, bravura(), options));
             REQUIRE(again == layoutPages(*song, staves, bravura(), options));
             systems += cache.lastReuse().systems;
             laidOut += cache.lastReuse().laidOut;
@@ -130,6 +135,82 @@ TEST_CASE("Laying out again after an edit gives the pages a full layout gives",
     }
     // Most systems were reused, so the comparisons above checked reuse.
     CHECK(laidOut * 2 < systems);
+}
+
+TEST_CASE("Laying out again after an edit gives the strips a whole layout gives",
+          "[notation][strips][incremental]") {
+    PageLayoutOptions options;
+    options.stripHeight = options.height;
+    options.height = 0.0;
+    std::size_t strips = 0;
+    std::size_t kept = 0;
+    for (const char* name : {"gp/band.gp", "gp/guitar-techniques.gp", "gp/techniques.gp5",
+                             "gp/dal-segno.gp5", "musicxml/piano-voices.musicxml"}) {
+        CAPTURE(name);
+        std::shared_ptr<const Song> song = open(name, 40);
+        const std::vector<StaffSelection> staves = everyStaff(*song);
+        PageLayoutCache cache;
+        REQUIRE(values(cache.layout(song, staves, bravura(), options)) ==
+                layoutPages(*song, staves, bravura(), options));
+        std::mt19937 random(11);
+        for (int step = 0; step < 40; ++step) {
+            CAPTURE(step);
+            Song next = *song;
+            edit(next, random);
+            song = std::make_shared<const Song>(std::move(next));
+            const std::vector<DisplayList> again =
+                values(cache.layout(song, staves, bravura(), options));
+            REQUIRE(again == layoutPages(*song, staves, bravura(), options));
+            strips += cache.lastReuse().pages;
+            kept += cache.lastReuse().kept;
+        }
+    }
+    // Most strips came back as they were, so the comparisons above checked
+    // them.
+    CHECK(kept * 2 > strips);
+}
+
+TEST_CASE("An edit hands back the strips it left alone, and those after a taller system",
+          "[notation][strips][incremental]") {
+    PageLayoutOptions options;
+    options.stripHeight = options.height;
+    options.height = 0.0;
+    const std::vector<StaffSelection> staves = everyStaff(quarters(1));
+    auto song = std::make_shared<const Song>(quarters(400));
+    PageLayoutCache cache;
+    const SharedPages strips = cache.layout(song, staves, bravura(), options);
+    REQUIRE(strips.size() > 4);
+    REQUIRE(strips[2]->systems.size() > 2);
+    // Inside the first system of the third strip, so that the system before
+    // it does not read it.
+    const ghostnote::notation::SystemBox& opening = strips[2]->systems.front();
+    REQUIRE(opening.measureCount > 2);
+    const std::size_t measure = opening.firstMeasure + 1;
+
+    const auto raised = [&](int midi) {
+        Song next = *song;
+        next.track(0).staff(0).measure(measure).voices[0].beats[2].notes.front().pitch =
+            Pitch::fromMidi(midi);
+        return std::make_shared<const Song>(std::move(next));
+    };
+    // A note a step up: the one strip it is on is filled again.
+    const SharedPages step = cache.layout(raised(64), staves, bravura(), options);
+    REQUIRE(step.size() == strips.size());
+    for (std::size_t s = 0; s < strips.size(); ++s) {
+        CAPTURE(s);
+        CHECK((step[s] == strips[s]) == (s != 2));
+    }
+    CHECK(cache.lastReuse().kept == strips.size() - 1);
+    CHECK(values(step) == layoutPages(*raised(64), staves, bravura(), options));
+
+    // A note far above the staff makes its system taller: the strips before
+    // it come back as they were, and the strips are those a whole layout
+    // gives.
+    const SharedPages high = cache.layout(raised(100), staves, bravura(), options);
+    CHECK(high[0] == strips[0]);
+    CHECK(high[1] == strips[1]);
+    CHECK(high[2] != strips[2]);
+    CHECK(values(high) == layoutPages(*raised(100), staves, bravura(), options));
 }
 
 TEST_CASE("An edit lays out again only the measures and systems around it",
@@ -155,10 +236,11 @@ TEST_CASE("An edit lays out again only the measures and systems around it",
     CHECK(full.laidOut == full.systems);
     REQUIRE(full.systems > 10);
 
-    // The same song again lays out nothing.
+    // The same song again lays out nothing and hands back the very pages.
     CHECK(cache.layout(first, staves, bravura(), options) == pages);
     CHECK(cache.lastReuse().measured == 0);
     CHECK(cache.lastReuse().laidOut == 0);
+    CHECK(cache.lastReuse().kept == pages.size());
 
     // One note of measure 50, D4 to E4, which keeps its width and so the line
     // breaks: that measure and the one after it are measured again (it may
@@ -167,7 +249,7 @@ TEST_CASE("An edit lays out again only the measures and systems around it",
     // width, and the breaks may move over several systems.)
     song.track(0).staff(0).measure(50).voices[0].beats[2].notes.front().pitch = Pitch::fromMidi(64);
     auto edited = std::make_shared<const Song>(song);
-    CHECK(cache.layout(edited, staves, bravura(), options) ==
+    CHECK(values(cache.layout(edited, staves, bravura(), options)) ==
           layoutPages(*edited, staves, bravura(), options));
     const PageLayoutCache::Reuse reuse = cache.lastReuse();
     CHECK(reuse.measured == 2);
@@ -178,9 +260,106 @@ TEST_CASE("An edit lays out again only the measures and systems around it",
     // Another number of measures starts again.
     song.appendMeasures(1);
     auto longer = std::make_shared<const Song>(song);
-    CHECK(cache.layout(longer, staves, bravura(), options) ==
+    CHECK(values(cache.layout(longer, staves, bravura(), options)) ==
           layoutPages(*longer, staves, bravura(), options));
     CHECK(cache.lastReuse().measured == 97);
+}
+
+TEST_CASE("The cache says how many bytes it keeps, a page it shares counted once",
+          "[notation][pages][incremental]") {
+    using ghostnote::notation::heldBytes;
+    const std::vector<StaffSelection> staves = everyStaff(quarters(48));
+    PageLayoutOptions options;
+    PageLayoutCache cache;
+    CHECK(cache.heldBytes() == 0);
+
+    // It keeps the pages it gives (ADR-0244), and besides them only where
+    // its systems are and the measures' widths.
+    const auto song = std::make_shared<const Song>(quarters(48));
+    const SharedPages pages = cache.layout(song, staves, bravura(), options);
+    const std::size_t pageBytes = heldBytes(std::span(pages));
+    CHECK(cache.heldBytes() > pageBytes);
+    CHECK(cache.heldBytes() < pageBytes + pageBytes / 2);
+
+    // The pages shown are those it keeps, so they count once; another page
+    // shown counts besides.
+    CHECK(cache.heldBytes(pages) == cache.heldBytes());
+    const SharedPages copy{std::make_shared<const DisplayList>(*pages.front())};
+    CHECK(cache.heldBytes(copy) == cache.heldBytes() + heldBytes(*copy.front()));
+
+    // A layout that fails keeps nothing: the pages shown are all there is.
+    options.firstMeasure = 48;
+    CHECK_THROWS(cache.layout(song, staves, bravura(), options));
+    CHECK(cache.heldBytes() == 0);
+    CHECK(cache.heldBytes(pages) == pageBytes);
+}
+
+TEST_CASE("An edit hands back the pages it left alone as the very pages they were",
+          "[notation][pages][incremental]") {
+    // Four quarter notes a measure, C4 up: an E4 for the D4 of a measure keeps
+    // its width and its system as high as it was, so no system moves.
+    Song song = quarters(400);
+    const std::vector<StaffSelection> staves = everyStaff(song);
+    const PageLayoutOptions options;
+    PageLayoutCache cache;
+    const auto first = std::make_shared<const Song>(song);
+    const SharedPages pages = cache.layout(first, staves, bravura(), options);
+    REQUIRE(pages.size() > 3);
+    CHECK(cache.lastReuse().pages == pages.size());
+    CHECK(cache.lastReuse().kept == 0);
+
+    // A measure in the middle of the third page.
+    const auto& boxes = pages[2]->measures;
+    const std::size_t measure = boxes[boxes.size() / 2].index;
+    song.track(0).staff(0).measure(measure).voices[0].beats[2].notes.front().pitch =
+        Pitch::fromMidi(64);
+    const auto edited = std::make_shared<const Song>(song);
+    const SharedPages again = cache.layout(edited, staves, bravura(), options);
+    CHECK(values(again) == layoutPages(*edited, staves, bravura(), options));
+    REQUIRE(again.size() == pages.size());
+    for (std::size_t p = 0; p < pages.size(); ++p) {
+        CAPTURE(p);
+        CHECK((again[p] == pages[p]) == (p != 2));
+    }
+    CHECK(cache.lastReuse().pages == pages.size());
+    CHECK(cache.lastReuse().kept == pages.size() - 1);
+    // The other systems of the third page are copied from it, not laid out.
+    CHECK(cache.lastReuse().laidOut <= 2);
+    CHECK(cache.lastReuse().moved == 0);
+}
+
+TEST_CASE("A system an edit moves is laid out again where it lands",
+          "[notation][pages][incremental]") {
+    // A C7 makes its system taller: it and the systems under it on its page
+    // move. Their items are laid out again where they land, not moved, so the
+    // pages are those of a whole layout (ADR-0244).
+    Song song = quarters(400);
+    const std::vector<StaffSelection> staves = everyStaff(song);
+    const PageLayoutOptions options;
+    PageLayoutCache cache;
+    const auto first = std::make_shared<const Song>(song);
+    const SharedPages pages = cache.layout(first, staves, bravura(), options);
+    REQUIRE(pages.size() > 3);
+    REQUIRE(pages[2]->systems.size() > 3);
+
+    // Inside the first system of the third page, so that the system before
+    // it, the last of the second page, does not read it.
+    const ghostnote::notation::SystemBox& opening = pages[2]->systems.front();
+    REQUIRE(opening.measureCount > 2);
+    const std::size_t measure = opening.firstMeasure + 1;
+    song.track(0).staff(0).measure(measure).voices[0].beats[2].notes.front().pitch =
+        Pitch::fromMidi(96);
+    const auto edited = std::make_shared<const Song>(song);
+    const SharedPages again = cache.layout(edited, staves, bravura(), options);
+    CHECK(values(again) == layoutPages(*edited, staves, bravura(), options));
+    CHECK(again[0] == pages[0]);
+    CHECK(again[1] == pages[1]);
+    CHECK(again[2] != pages[2]);
+    CHECK(cache.lastReuse().moved > 0);
+
+    // And back as it was.
+    CHECK(values(cache.layout(first, staves, bravura(), options)) ==
+          layoutPages(*first, staves, bravura(), options));
 }
 
 TEST_CASE("A repeat start after a double barline measures the measure before it again",
@@ -197,7 +376,7 @@ TEST_CASE("A repeat start after a double barline measures the measure before it 
     for (const bool start : {true, false}) {
         song.measureHeader(50).repeatStart = start;
         auto edited = std::make_shared<const Song>(song);
-        CHECK(cache.layout(edited, staves, bravura(), options) ==
+        CHECK(values(cache.layout(edited, staves, bravura(), options)) ==
               layoutPages(*edited, staves, bravura(), options));
         CHECK(cache.lastReuse().measured == 3); // 49, 50 and 51
     }
@@ -226,7 +405,7 @@ TEST_CASE("A sound change lays out again only the measures around it",
         CAPTURE(changes.size());
         song.setMixChanges(0, changes);
         auto edited = std::make_shared<const Song>(song);
-        CHECK(cache.layout(edited, staves, bravura(), options) ==
+        CHECK(values(cache.layout(edited, staves, bravura(), options)) ==
               layoutPages(*edited, staves, bravura(), options));
         const PageLayoutCache::Reuse reuse = cache.lastReuse();
         if (changes.size() == 2) {
@@ -272,7 +451,7 @@ TEST_CASE("An edit to the tempo a gradual change goes to lays out the ramp's sys
             song.measureHeader(40).tempoChanges = {TempoChange{.offset = {}, .tempo = Tempo(*bpm)}};
         }
         const auto edited = std::make_shared<const Song>(song);
-        CHECK(cache.layout(edited, staves, bravura(), options) ==
+        CHECK(values(cache.layout(edited, staves, bravura(), options)) ==
               layoutPages(*edited, staves, bravura(), options));
     }
 }
@@ -302,7 +481,7 @@ TEST_CASE("An edit to a syllable held into later systems lays those systems out 
     const PageLayoutOptions options;
     PageLayoutCache cache;
     auto first = std::make_shared<const Song>(song);
-    REQUIRE(cache.layout(first, staves, bravura(), options) ==
+    REQUIRE(values(cache.layout(first, staves, bravura(), options)) ==
             layoutPages(*first, staves, bravura(), options));
     REQUIRE(cache.lastReuse().systems >= 3);
 
@@ -318,7 +497,7 @@ TEST_CASE("An edit to a syllable held into later systems lays those systems out 
             sing(0, Syllable{.text = "Ah"});
         }
         const auto edited = std::make_shared<const Song>(song);
-        CHECK(cache.layout(edited, staves, bravura(), options) ==
+        CHECK(values(cache.layout(edited, staves, bravura(), options)) ==
               layoutPages(*edited, staves, bravura(), options));
         CHECK(cache.lastReuse().laidOut < cache.lastReuse().systems);
     }

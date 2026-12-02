@@ -10,9 +10,12 @@
 #include <CLI/CLI.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <exception>
 #include <format>
 #include <iostream>
+#include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,6 +27,24 @@
 #endif
 
 namespace {
+
+// The help's formatter: the list of commands gives each the first part of its
+// description, up to a colon (the command's own --help has the whole), so
+// that the list keeps to the bytes of a reply (ADR-0234).
+class HelpFormatter : public CLI::Formatter {
+public:
+    [[nodiscard]] std::string make_subcommand(const CLI::App* sub) const override {
+        constexpr std::size_t kNameWidth = 16;
+        std::string description = sub->get_description();
+        description.resize(std::min(description.find(": "), description.size()));
+        std::stringstream out;
+        out << std::format("  {:<{}}", sub->get_display_name(true), kNameWidth - 2);
+        CLI::detail::streamOutAsParagraph(out, description, get_right_column_width(),
+                                          std::string(kNameWidth, ' '), true);
+        out << '\n';
+        return out.str();
+    }
+};
 
 int runVersion(bool json) {
     if (json) {
@@ -90,6 +111,11 @@ int main(int argc, char** argv) {
 #endif
 
     CLI::App app{"Ghostnote command-line tools (headless)", "ghostnote-cli"};
+    auto formatter = std::make_shared<HelpFormatter>();
+    formatter->column_width(26);
+    formatter->long_option_alignment_ratio(6.f / 26.f);
+    formatter->right_column_width(70);
+    app.formatter(formatter);
     app.require_subcommand(1);
     app.fallthrough();
 
@@ -112,6 +138,7 @@ int main(int argc, char** argv) {
     addTheoryCommands(app, context);
     addEditCommands(app, context);
     addFileCommands(app, context);
+    addReadCommands(app, context);
     addFontCommands(app, context);
     addRenderCommands(app, context);
     addPedalCommands(app, context);

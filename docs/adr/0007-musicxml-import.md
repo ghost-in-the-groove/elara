@@ -1,6 +1,6 @@
 # 0007. MusicXML import
 
-- Status: Accepted
+- Status: Accepted; files read part by part since 0239
 - Date: 2026-11-23
 
 ## Context

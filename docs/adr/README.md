@@ -188,8 +188,27 @@ one that replaces them.
 | [0226](0226-the-app-is-called-ghostnote.md) | The app is called Ghostnote | Accepted |
 | [0227](0227-the-logo-with-engraved-parentheses.md) | The logo with engraved parentheses | Accepted |
 | [0230](0230-failures-that-say-how-to-put-the-call-right.md) | Failures that say how to put the call right | Accepted |
+| [0231](0231-measures-read-in-a-compact-notation.md) | Measures read in a compact notation, written back by a step | Accepted |
+| [0232](0232-the-steps-help-by-sections-and-a-reply-with-what-changed.md) | The steps' help by sections, and a reply with what changed | Accepted |
+| [0233](0233-every-app-command-reached-by-a-step-or-the-window.md) | Every command of the app reached by a step, or named as the window's | Accepted |
+| [0234](0234-replies-cut-into-pages-and-held-to-their-bytes.md) | Replies cut into pages and held to their bytes | Accepted |
 | [0235](0235-every-control-named-and-reached-by-the-tab-key.md) | Every control named and reached by the Tab key | Accepted |
 | [0238](0238-every-export-on-the-export-queue.md) | Every export on the export queue | Accepted |
+| [0239](0239-musicxml-files-read-part-by-part.md) | MusicXML files read part by part | Accepted |
+| [0240](0240-the-soundfonts-voices-counted-its-settings-kept.md) | The SoundFont's voices counted, its settings kept | Accepted |
+| [0242](0242-the-views-kept-laid-out-are-bounded-by-their-bytes.md) | The views kept laid out are bounded by their bytes | Accepted |
+| [0243](0243-one-entry-lays-out-a-view-on-pages-or-strips.md) | One entry lays out a view on pages or strips | Accepted |
+| [0244](0244-a-views-geometry-is-held-once-its-pages-shared.md) | A view's geometry is held once, its pages shared and told apart by address | Accepted |
+| [0245](0245-strips-are-stacked-straight.md) | Strips are stacked straight, each from its own top | Accepted |
+| [0246](0246-a-measured-start-is-a-persons-start.md) | A measured start is a person's start | Accepted |
+| [0247](0247-what-the-welcome-pane-does-not-show-is-made-on-first-use.md) | What the welcome pane does not show is made on first use | Accepted |
+| [0248](0248-a-page-is-painted-in-bands-loaded-near-the-view.md) | A page is painted in bands, loaded near the view | Accepted |
+| [0250](0250-audio-exported-from-the-window-on-the-export-queue.md) | Audio exported from the window on the export queue | Accepted |
+| [0254](0254-what-the-first-text-tab-reader-left.md) | What the first text tab reader left | Accepted |
+| [0255](0255-tablature-pasted-into-the-app.md) | Tablature pasted into the app | Accepted |
+| [0256](0256-reading-options-for-text-tablature.md) | Reading options for text tablature | Accepted |
+| [0257](0257-a-midi-guitar-read-a-channel-a-string.md) | A MIDI guitar read a channel a string | Accepted |
+| [0258](0258-midi-export-a-channel-a-string.md) | MIDI export a channel a string | Accepted |
 
 ## Template
 

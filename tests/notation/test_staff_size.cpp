@@ -7,6 +7,8 @@
 #include <ghostnote/notation/staff_layout.hpp>
 #include <ghostnote/notation/staff_size.hpp>
 
+#include "restacked.hpp"
+#include "shared_pages.hpp"
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
@@ -22,6 +24,7 @@ using ghostnote::core::Clef;
 using ghostnote::core::Duration;
 using ghostnote::core::FretPosition;
 using ghostnote::core::Instrument;
+using ghostnote::core::LayoutSettings;
 using ghostnote::core::Note;
 using ghostnote::core::NoteValue;
 using ghostnote::core::Pitch;
@@ -33,12 +36,14 @@ using ghostnote::core::Tuning;
 using ghostnote::notation::EngravingFont;
 using ghostnote::notation::FittedPages;
 using ghostnote::notation::fittedStaffSpace;
+using ghostnote::notation::Flow;
 using ghostnote::notation::kA4;
 using ghostnote::notation::kLeastStaffShare;
 using ghostnote::notation::kLeastStaffSpace;
 using ghostnote::notation::kLetter;
 using ghostnote::notation::layoutFitted;
 using ghostnote::notation::layoutPages;
+using ghostnote::notation::layoutView;
 using ghostnote::notation::narrowedStaffSpace;
 using ghostnote::notation::PageLayoutOptions;
 using ghostnote::notation::pageOptions;
@@ -49,8 +54,13 @@ using ghostnote::notation::StaffSelection;
 using ghostnote::notation::TrackView;
 using ghostnote::notation::typicalSystemHeight;
 using ghostnote::notation::ViewLayout;
+using ghostnote::notation::ViewOptions;
+using ghostnote::notation::ViewPages;
 using ghostnote::notation::WidthOverflow;
 using ghostnote::notation::widthOverflow;
+using ghostnote::notation::test::restacked;
+using ghostnote::notation::test::snappedTo;
+using ghostnote::notation::test::values;
 
 namespace {
 
@@ -302,7 +312,7 @@ TEST_CASE("View layout: an edit elsewhere keeps the narrowed staff space and lay
     const auto wide = std::make_shared<const Song>(wideMeasure(48));
     const auto staves = both(*wide);
     ViewLayout view;
-    const FittedPages first = view.layout(wide, staves, bravura(), PaperFit{});
+    const ViewPages first = view.layout(wide, staves, bravura(), LayoutSettings{});
     const double narrowed = layoutFitted(*wide, staves, bravura(), PaperFit{}).staffSpace;
     CHECK(first.staffSpace == narrowed);
 
@@ -312,10 +322,11 @@ TEST_CASE("View layout: an edit elsewhere keeps the narrowed staff space and lay
     Note& note = edited->track(0).staff(0).measure(2).voices[0].beats[0].notes[0];
     note.position->fret = 7;
     note.pitch = Pitch::fromMidi(Tuning::standardGuitar().midiAt(note.position->string, 7));
-    const FittedPages second =
-        view.layout(std::shared_ptr<const Song>(edited), staves, bravura(), PaperFit{});
+    const ViewPages second =
+        view.layout(std::shared_ptr<const Song>(edited), staves, bravura(), LayoutSettings{});
     CHECK(second.staffSpace == narrowed);
-    CHECK(second.pages == layoutPages(*edited, staves, bravura(), pageOptions(kA4, narrowed)));
+    CHECK(values(second.pages) ==
+          layoutPages(*edited, staves, bravura(), pageOptions(kA4, narrowed)));
     CHECK(view.lastReuse().measured < view.lastReuse().measures);
 
     // The wide measure made short: back to the staves' staff space.
@@ -323,7 +334,137 @@ TEST_CASE("View layout: an edit elsewhere keeps the narrowed staff space and lay
     shorter->measureHeader(1).timeSignature = TimeSignature(4, 4);
     auto& beats = shorter->track(0).staff(0).measure(1).voices[0].beats;
     beats.resize(16);
-    const FittedPages third =
-        view.layout(std::shared_ptr<const Song>(shorter), staves, bravura(), PaperFit{});
+    const ViewPages third =
+        view.layout(std::shared_ptr<const Song>(shorter), staves, bravura(), LayoutSettings{});
     CHECK(third.staffSpace == 1.75);
+}
+
+// One entry lays out a view (ADR-0243): the paper, the options, the fitting,
+// the endless page and the strips worked out from the song's layout settings.
+TEST_CASE("A view on pages: the paper and options of the settings, the staff space fitted",
+          "[notation]") {
+    // Twelve guitars at once are laid out at a smaller staff space (ADR-0171).
+    const Song song = guitars(12, 24);
+    const auto staves = both(song);
+    LayoutSettings settings;
+    settings.density = 120;
+    settings.margin = 12.0;
+    const FittedPages view = layoutView(song, staves, bravura(), settings);
+    const FittedPages fitted =
+        layoutFitted(song, staves, bravura(), paperFit(settings), pageOptions(settings));
+    REQUIRE(view.staffSpace < settings.staffSpace);
+    CHECK(view.staffSpace == fitted.staffSpace);
+    CHECK(view.options == fitted.options);
+    CHECK(view.pages == fitted.pages);
+
+    // Not fitted: at the staff space the settings ask for.
+    const FittedPages asked = layoutView(song, staves, bravura(), settings, {.fit = false});
+    CHECK(asked.staffSpace == settings.staffSpace);
+    CHECK(asked.options == pageOptions(settings));
+    CHECK(asked.pages == layoutPages(song, staves, bravura(), pageOptions(settings)));
+}
+
+TEST_CASE("A view in strips: stacked straight, as high as a page at its staff space",
+          "[notation]") {
+    const Song song = guitars(12, 24);
+    const auto staves = both(song);
+    const LayoutSettings settings;
+    PageLayoutOptions endless = pageOptions(settings);
+    endless.height = 0.0;
+    const FittedPages page = layoutFitted(song, staves, bravura(), paperFit(settings), endless);
+    REQUIRE(page.pages.size() == 1);
+
+    const FittedPages strips =
+        layoutView(song, staves, bravura(), settings, {.flow = Flow::Strips});
+    CHECK(strips.staffSpace == page.staffSpace);
+    PageLayoutOptions cut = page.options;
+    cut.stripHeight = pageOptions(kA4, page.staffSpace, settings.margin).height;
+    CHECK(strips.options == cut);
+    CHECK(strips.pages == layoutPages(song, staves, bravura(), cut));
+    CHECK(strips.pages.size() > 1);
+    // The endless page, to the rounding of the sums.
+    CHECK(snappedTo(restacked(strips.pages), page.pages.front()) == page.pages.front());
+
+    // As high as asked.
+    const FittedPages low =
+        layoutView(song, staves, bravura(), settings, {.flow = Flow::Strips, .stripHeight = 40.0});
+    cut.stripHeight = 40.0;
+    CHECK(low.options == cut);
+    CHECK(low.pages == layoutPages(song, staves, bravura(), cut));
+}
+
+TEST_CASE("A view as a scroll: one endless page, as wide as asked", "[notation]") {
+    const Song song = guitars(1, 24);
+    const auto staves = both(song);
+    const LayoutSettings settings;
+    PageLayoutOptions endless = pageOptions(settings);
+    endless.height = 0.0;
+    CHECK(layoutView(song, staves, bravura(), settings, {.flow = Flow::Scroll}).pages ==
+          layoutFitted(song, staves, bravura(), paperFit(settings), endless).pages);
+
+    // 200 staff spaces wide at the staff space asked for: paper that wide.
+    const FittedPages scroll =
+        layoutView(song, staves, bravura(), settings, {.flow = Flow::Scroll, .width = 200.0});
+    PaperFit wide = paperFit(settings);
+    wide.paper.width = 200.0 * settings.staffSpace;
+    const FittedPages expected = layoutFitted(song, staves, bravura(), wide, endless);
+    REQUIRE(scroll.pages.size() == 1);
+    CHECK(scroll.staffSpace == settings.staffSpace);
+    CHECK(std::abs(scroll.options.width - 200.0) < 1e-9);
+    CHECK(scroll.options == expected.options);
+    CHECK(scroll.pages == expected.pages);
+}
+
+TEST_CASE("A view: the measures, systems, credits and threads asked for reach the layout",
+          "[notation]") {
+    const Song song = guitars(1, 24);
+    const auto staves = both(song);
+    const LayoutSettings settings;
+    const FittedPages view = layoutView(song, staves, bravura(), settings,
+                                        {.firstMeasure = 4,
+                                         .measureCount = 8,
+                                         .measuresPerSystem = 2,
+                                         .credits = false,
+                                         .threads = 1});
+    PageLayoutOptions expected = pageOptions(settings);
+    expected.firstMeasure = 4;
+    expected.measureCount = 8;
+    expected.measuresPerSystem = 2;
+    expected.credits = false;
+    expected.threads = 1;
+    CHECK(view.options == expected);
+    CHECK(view.pages == layoutPages(song, staves, bravura(), expected));
+}
+
+TEST_CASE("View layout: a layout is the view's, on pages and in strips, also after an edit",
+          "[notation]") {
+    const auto song = std::make_shared<const Song>(guitars(12, 24));
+    const auto staves = both(*song);
+    const LayoutSettings settings;
+    for (const Flow flow : {Flow::Pages, Flow::Strips}) {
+        ViewLayout view;
+        const ViewOptions options{.flow = flow};
+        const ViewPages first = view.layout(song, staves, bravura(), settings, options);
+        const FittedPages whole = layoutView(*song, staves, bravura(), settings, options);
+        CHECK(values(first.pages) == whole.pages);
+        CHECK(first.staffSpace == whole.staffSpace);
+        CHECK(first.options == whole.options);
+
+        // The song laid out last, again: the very pages or strips it gave
+        // (ADR-0244, ADR-0245).
+        const ViewPages same = view.layout(song, staves, bravura(), settings, options);
+        CHECK(values(same.pages) == whole.pages);
+        CHECK(same.pages == first.pages);
+
+        // Another fret in one measure: only what it changed laid out again.
+        auto edited = std::make_shared<Song>(*song);
+        Note& note = edited->track(3).staff(0).measure(10).voices[0].beats[0].notes[0];
+        note.position->fret = 7;
+        note.pitch = Pitch::fromMidi(Tuning::standardGuitar().midiAt(note.position->string, 7));
+        const ViewPages again =
+            view.layout(std::shared_ptr<const Song>(edited), staves, bravura(), settings, options);
+        CHECK(values(again.pages) ==
+              layoutView(*edited, staves, bravura(), settings, options).pages);
+        CHECK(view.lastReuse().laidOut < view.lastReuse().systems);
+    }
 }

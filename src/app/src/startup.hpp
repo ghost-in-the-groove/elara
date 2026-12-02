@@ -32,18 +32,22 @@ struct StartupOptions {
     std::optional<ScoreDocument::View> view;
     std::optional<double> seek; ///< seconds to move the transport to, paused
     bool continuous = false;    ///< show the continuous view (ADR-0057)
-    std::optional<QSize> size;  ///< the window's size, in place of its own
-    bool smokeTest = false;     ///< check the window (and the file), then quit
-    bool effects = false;       ///< the note effects palette opens at the caret
-    bool commands = false;      ///< the command palette opens at start (`--commands`)
-    QString menu;               ///< a menu opens as the window shows (`--menu`)
-    bool tuner = false;         ///< the tuner opens at start
-    QString screenshot;         ///< save the window here once shown, then quit
-    QString soundFont;          ///< a SoundFont the window plays through (`--soundfont`,
-                                ///< or the included one with `--included-soundfont`)
-    QString guitarSfz;          ///< an SFZ instrument for the guitars (`--guitar-sfz`,
-                                ///< or the included one with `--included-guitar-sfz`)
-    QString bassSfz;            ///< an SFZ instrument for the basses (`--bass-sfz`)
+    /// Show the tracks shown in each view in turn, the continuous ones last,
+    /// before holding (`--every-view`): what the views kept laid out cost is
+    /// measured from outside (scripts/usage.py, ADR-0242).
+    bool everyView = false;
+    std::optional<QSize> size; ///< the window's size, in place of its own
+    bool smokeTest = false;    ///< check the window (and the file), then quit
+    bool effects = false;      ///< the note effects palette opens at the caret
+    bool commands = false;     ///< the command palette opens at start (`--commands`)
+    QString menu;              ///< a menu opens as the window shows (`--menu`)
+    bool tuner = false;        ///< the tuner opens at start
+    QString screenshot;        ///< save the window here once shown, then quit
+    QString soundFont;         ///< a SoundFont the window plays through (`--soundfont`,
+                               ///< or the included one with `--included-soundfont`)
+    QString guitarSfz;         ///< an SFZ instrument for the guitars (`--guitar-sfz`,
+                               ///< or the included one with `--included-guitar-sfz`)
+    QString bassSfz;           ///< an SFZ instrument for the basses (`--bass-sfz`)
     /// Where recovery copies go (`--recovery-folder`); the smoke test then
     /// recovers the copy a crash left there.
     QString recoveryFolder;
@@ -104,8 +108,11 @@ private:
     void queueSteps();
     void queueMeasurePopup();
     void queueTuningFields();
+    void queueReadingOptions();
     void queueLyricsPopup();
     void queueEffectsPalette();
+    void queueMadeOnFirstUse();
+    [[nodiscard]] QObject* made(const QString& name) const;
     void queueTrackRow();
     void queueSymbols();
     void queueSymbolClick();
@@ -137,6 +144,7 @@ private:
     void queueSoundFont();
     void queueSfz();
     void queueSave();
+    void queueAudioExport();
     void queueCrashAfterRecoveryCopy();
     void queueRecover();
     void queueWindowState();

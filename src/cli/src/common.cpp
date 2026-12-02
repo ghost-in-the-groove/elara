@@ -152,6 +152,38 @@ Failure unknownKey(std::string_view text) {
             .valid = keyNames()};
 }
 
+std::optional<Failure> pageFailure(const PageOptions& options, std::size_t count,
+                                   std::string_view items) {
+    if (options.maxBytes < kLeastReplyBytes || options.maxBytes > kMostReplyBytes) {
+        return Failure{.message = std::format("--max-bytes {}: a reply takes {} to {} bytes",
+                                              options.maxBytes, kLeastReplyBytes, kMostReplyBytes),
+                       .hint = std::format("{} when --max-bytes is not given", kReplyBytes)};
+    }
+    if (options.from > 0 && options.from >= count) {
+        return Failure{
+            .message = std::format("--from {}: the reply has {} {}", options.from, count, items),
+            .hint = std::format("--from counts the {} from 0, as the line more: says", items)};
+    }
+    return std::nullopt;
+}
+
+std::string moreText(const ReplyPage& page, std::string_view items) {
+    return std::format("more: {} {}, {} bytes: --from {}\n", page.more, items, page.moreBytes,
+                       page.end);
+}
+
+void writeMore(JsonWriter& json, const ReplyPage& page) {
+    if (page.more == 0) {
+        return;
+    }
+    json.key("more")
+        .beginObject()
+        .field("count", page.more)
+        .field("bytes", page.moreBytes)
+        .field("from", page.end)
+        .endObject();
+}
+
 int fail(const Failure& failure) {
     return printFailure(failure, kExitError);
 }

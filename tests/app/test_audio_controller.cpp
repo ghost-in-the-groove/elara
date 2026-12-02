@@ -12,9 +12,13 @@
 #include "audio_controller.hpp"
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
+#include "start_times.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QThread>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 #include <catch2/catch_approx.hpp>
@@ -29,6 +33,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -277,6 +282,31 @@ TEST_CASE("transport: the first Play makes the song's sounds on a worker, then p
     // From where the transport was moved meanwhile.
     rig.device.play(0.5);
     CHECK(rig.reaches(1.5));
+}
+
+TEST_CASE("transport: an audio export plays the tracks through the sound chosen, on a worker") {
+    // The SoundFont or SFZ instruments the tracks play with now: the export
+    // makes the sounds of its own, on the export queue's worker.
+    Rig rig;
+    const auto bank = std::make_shared<SlowBank>();
+    rig.audio.setSoundBank(bank);
+    pump(100);
+    const int before = bank->made();
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    std::optional<bool> written;
+    const auto onFinished =
+        QObject::connect(&rig.score, &ScoreDocument::exportFinished,
+                         [&written](const QUrl& /*file*/, bool ok) { written = ok; });
+    rig.audio.exportAudio(QUrl::fromLocalFile(folder.filePath(QStringLiteral("song.wav"))));
+    CHECK(rig.score.audioExporting());
+    REQUIRE(settle([&written] { return written.has_value(); }));
+    QObject::disconnect(onFinished);
+    CHECK(*written);
+    // One sound for the song's one track.
+    CHECK(bank->made() == before + 1);
+    CHECK_FALSE(bank->madeOnInterfaceThread());
+    CHECK(QFile::exists(folder.filePath(QStringLiteral("song.wav"))));
 }
 
 TEST_CASE("transport: a second Play while the song's sounds are made takes the first back") {
@@ -767,4 +797,14 @@ TEST_CASE("transport: the speed trainer slows down, and starts over when it chan
     CHECK(rig.audio.trainerPass() == 0);
     CHECK_FALSE(rig.audio.nextPassWaiting());
     CHECK(rig.score.speed() == 80);
+}
+
+TEST_CASE("The sound a start restores is stamped once its worker has opened it",
+          "[app][measuring]") {
+    // A font that is not there is tried on the worker all the same.
+    AudioController audio([] { return std::make_unique<FakeDevice>(); });
+    audio.setSoundFont(QStringLiteral("no such font.sf2"));
+    REQUIRE(audio.loadingSoundFont());
+    REQUIRE(settle([&audio] { return !audio.loadingSoundFont(); }));
+    CHECK_FALSE(ghostnote::app::stampStart(ghostnote::app::StartPoint::SoundRestored));
 }

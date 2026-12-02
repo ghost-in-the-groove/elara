@@ -1,0 +1,16 @@
+# Every command of the app reached by edit steps or named as needing the
+# window (ADR-0233), against the menus and the command palette of the window.
+[[case]]
+name = 'app_commands_match_the_window'
+script = 'app_commands.py {build} {src}/../../src/app/qml'
+stdout = '^\d+ menu commands, \d+ menu items without an id, \d+ of the palette; the table: \d+ commands\n$'
+
+[[case]]
+name = 'app_commands_list'
+run = 'app-commands'
+stdout = [
+  '\nedit\.pasteAsNew +paste <m> \[track <t>\] insert\n',
+  '\nsound\.play +needs the window: playing \(ghostnote-cli play\)\n',
+  '\neffect\.\* +effect <name>\n',
+  '\n\d+ commands: \d+ by steps, \d+ need the window\n$',
+]

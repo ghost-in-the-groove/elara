@@ -23,6 +23,7 @@ ghostnote_add_unit_tests(core
     core/test_fraction.cpp
     core/test_duration.cpp
     core/test_pitch.cpp
+    core/test_pitch_line.cpp
     core/test_tuning.cpp
     core/test_measure.cpp
     core/test_song.cpp
@@ -80,6 +81,7 @@ set_tests_properties(audio.flac_against_libflac PROPERTIES
   PASS_REGULAR_EXPRESSION "flac check: ok")
 
 find_package(miniz CONFIG REQUIRED) # the .mxl tests build archives
+find_package(pugixml CONFIG REQUIRED) # the MusicXML import test counts its trees
 # Writes the test SoundFont for the ghostnote-cli tests that play one (ADR-0043).
 add_executable(ghostnote_make_test_soundfont audio/make_test_soundfont.cpp)
 ghostnote_target_warnings(ghostnote_make_test_soundfont)
@@ -92,8 +94,8 @@ ghostnote_add_unit_tests(io
   SOURCES io/test_native_format.cpp io/test_musicxml.cpp io/test_musicxml_export.cpp
           io/test_musicxml_marks.cpp io/test_midi.cpp io/test_guitar_pro.cpp
           io/test_guitar_pro_binary.cpp io/test_guitar_pro_gpx.cpp io/test_open.cpp
-          io/test_text_tab.cpp
-  LIBRARIES ghostnote::io miniz::miniz)
+          io/test_text_tab.cpp io/test_temporary_path.cpp
+  LIBRARIES ghostnote::io miniz::miniz pugixml::pugixml)
 target_compile_definitions(ghostnote_io_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 # The MusicXML marks test walks the tables both directions share (musicxml_shared.hpp).
 target_include_directories(ghostnote_io_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/io/src")
@@ -117,9 +119,15 @@ ghostnote_add_unit_tests(notation
 target_compile_definitions(ghostnote_notation_tests PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}"
   GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus")
 
-# The steps of `ghostnote-cli edit` against a song, without the executable.
+# The steps of `ghostnote-cli edit` against a song, without the executable; the
+# compact notation read back on the corpus files (ADR-0231).
 ghostnote_add_unit_tests(cli SOURCES cli/test_edit_steps.cpp cli/test_json_writer.cpp cli/test_names.cpp
-  LIBRARIES ghostnote_cli_steps ghostnote_cli_json)
+  cli/test_compact_notation.cpp cli/test_song_changes.cpp cli/test_app_commands.cpp
+  cli/test_reply_pages.cpp
+  LIBRARIES ghostnote_cli_steps ghostnote_cli_json ghostnote::io)
+# lock-breaks lays the song out with the music font.
+target_compile_definitions(ghostnote_cli_tests PRIVATE GHOSTNOTE_CORPUS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/corpus"
+  GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 
 # Whether a newer Ghostnote is out, from GitHub's answers (ADR-0192).
 ghostnote_add_unit_tests(update SOURCES update/test_check.cpp LIBRARIES ghostnote::update)
@@ -129,12 +137,12 @@ add_subdirectory(cli)
 
 # Benchmarks: built on demand (`python scripts/ghostnote.py bench`, release preset),
 # never part of CTest or the gate.
-add_executable(ghostnote_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_core.cpp
-  bench/bench_io.cpp bench/bench_notation.cpp)
+add_executable(ghostnote_benchmarks EXCLUDE_FROM_ALL bench/bench_audio.cpp bench/bench_cli.cpp
+  bench/bench_core.cpp bench/bench_io.cpp bench/bench_notation.cpp)
 # libsndfile encodes the sampler's and the FLAC decoder's input, as in the tests;
 # FluidSynth plays the SoundFont rows.
 target_link_libraries(ghostnote_benchmarks PRIVATE ghostnote::audio ghostnote::audio_fluid ghostnote::core ghostnote::io
-  ghostnote::notation SndFile::sndfile Catch2::Catch2WithMain)
+  ghostnote::notation ghostnote_cli_steps SndFile::sndfile Catch2::Catch2WithMain)
 target_compile_definitions(ghostnote_benchmarks PRIVATE GHOSTNOTE_FONT_DIR="${GHOSTNOTE_FONT_DIR}")
 ghostnote_target_warnings(ghostnote_benchmarks)
 
@@ -146,6 +154,8 @@ if(TARGET ghostnote)
     app/test_recent_scores.cpp app/test_recovery_store.cpp app/test_job_lane.cpp
     app/test_window_state.cpp app/test_updates.cpp app/bench_score_painter.cpp
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
+    app/test_layout_memories.cpp app/test_page_bands.cpp
+    app/test_start_times.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
@@ -170,9 +180,11 @@ if(TARGET ghostnote)
     "${PROJECT_SOURCE_DIR}/src/app/src/document_set.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/caret_editor.cpp"
     "${PROJECT_SOURCE_DIR}/src/app/src/audio_controller.cpp"
-    "${PROJECT_SOURCE_DIR}/src/app/src/pedal_controller.cpp")
+    "${PROJECT_SOURCE_DIR}/src/app/src/audio_file_export.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/src/pedal_controller.cpp"
+    "${PROJECT_SOURCE_DIR}/src/app/src/start_times.cpp")
   set_target_properties(ghostnote_app_tests PROPERTIES AUTOMOC ON)
-  target_link_libraries(ghostnote_app_tests PRIVATE Qt6::Qml ghostnote::notation ghostnote::core
+  target_link_libraries(ghostnote_app_tests PRIVATE Qt6::Qml Qt6::Quick ghostnote::notation ghostnote::core
     ghostnote::audio_juce ghostnote::audio_fluid)
   # The fonts the document lays scores out with, where the app has them.
   qt_add_resources(ghostnote_app_tests "test_fonts"
@@ -214,6 +226,9 @@ if(TARGET ghostnote)
     COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/quartet.gp4")
   add_test(NAME app.smoke_open_views
     COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/guitar-techniques.gp")
+  # Text tablature opened, read again with a reading option and back (ADR-0256).
+  add_test(NAME app.smoke_open_text_tab
+    COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/text/riff.txt")
   add_test(NAME app.smoke_open_missing
     COMMAND ghostnote --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/missing.gp")
   # The tuner opened at start. Without an audio input (as in CI) it says so
@@ -277,6 +292,13 @@ if(TARGET ghostnote)
   add_test(NAME app.cycles
     COMMAND ghostnote --cycles 3 "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp"
       "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/melody.gp3")
+  # A start with settings of its own, as a person's start reads and writes
+  # them, reports its moments from the process to the first frame (START-5,
+  # START-2).
+  add_test(NAME app.start_times
+    COMMAND ghostnote --hold 1 --settings "${CMAKE_CURRENT_BINARY_DIR}/app_start_settings")
+  set_tests_properties(app.start_times PROPERTIES
+    PASS_REGULAR_EXPRESSION "start: main [0-9.]+ ms, application [0-9.]+ ms, engine [0-9.]+ ms, loaded [0-9.]+ ms, first frame [0-9.]+ ms [(]from (the process|main)[)].*smoke-test: ok")
   set_tests_properties(app.hold_after_playback PROPERTIES
     PASS_REGULAR_EXPRESSION "hold: 1 s[\r\n]+held: 0.5 s, [0-9]+ wake-ups, [0-9]+ frames[\r\n]+.*smoke-test: ok")
   set_tests_properties(app.type_notes PROPERTIES
@@ -292,9 +314,9 @@ if(TARGET ghostnote)
   set_tests_properties(app.smoke_updates PROPERTIES
     PASS_REGULAR_EXPRESSION "updates: new-on-main, 1 change.*notice: .*dialog: .*2099-01-01.*Keep the caret where it was after an undo.*smoke-test: ok;updates: unknown-build.*smoke-test: ok")
   set_tests_properties(app.smoke app.smoke_narrow app.smoke_menu app.smoke_open_tracks
-    app.smoke_open_views app.smoke_open_missing app.smoke_songs
+    app.smoke_open_views app.smoke_open_text_tab app.smoke_open_missing app.smoke_songs
     app.smoke_tuner app.smoke_tuner_track app.smoke_song_pane app.smoke_measure app.smoke_lyrics
-    app.smoke_mix app.smoke_effects app.hold app.hold_after_playback app.type_notes app.cycles
+    app.smoke_mix app.smoke_effects app.hold app.hold_after_playback app.type_notes app.cycles app.start_times
     app.smoke_hold_still app.smoke_follow app.smoke_updates
     PROPERTIES
       ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
@@ -303,10 +325,11 @@ if(TARGET ghostnote)
   # The new song's edits end in a song with a measure wider than the page: the
   # status bar counts the layout issue (ADR-0150). Two of the layouts are the
   # Letter paper chosen in the layout settings and its undo, seventeen the
-  # commands of the Layout menu, one each, and three the grips: a drag, a drag
-  # ended by Escape and the undo of the first, one each however many steps.
+  # commands of the Layout menu, one each, three the grips: a drag, a drag
+  # ended by Escape and the undo of the first, one each however many steps,
+  # and two the hour the audio export is stopped in and its undo.
   set_tests_properties(app.smoke PROPERTIES
-    PASS_REGULAR_EXPRESSION "layout issues: 1 \\(measureTooWide in measure 2\\)[\r\n]+.*smoke-test: ok \\(1 pages, [0-9]+ painted, 34 layouts\\)")
+    PASS_REGULAR_EXPRESSION "layout issues: 1 \\(measureTooWide in measure 2\\)[\r\n]+.*smoke-test: ok \\(1 pages, [0-9]+ painted, 36 layouts\\)")
   # A file's smoke test lays out once more for the note a click puts on a
   # staff of notation, which it undoes (ADR-0200).
   # Two more than quartet.gp4 lays out alone: the tuning fields follow a capo

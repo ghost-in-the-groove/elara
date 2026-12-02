@@ -17,6 +17,7 @@ add_library(ghostnote_core STATIC
   src/parallel.cpp
   src/performance.cpp
   src/pitch.cpp
+  src/pitch_line.cpp
   src/retune.cpp
   src/signature.cpp
   src/song.cpp

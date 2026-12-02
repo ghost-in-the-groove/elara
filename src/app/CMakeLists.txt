@@ -12,7 +12,9 @@ add_library(ghostnote_app_view STATIC
   src/included_sound.cpp
   src/key_map.cpp
   src/keyboard_guide.cpp
+  src/layout_memories.cpp
   src/mix_changes.cpp
+  src/page_bands.cpp
   src/recent_scores.cpp
   src/recovery_store.cpp
   src/score_painter.cpp
@@ -23,8 +25,8 @@ target_include_directories(ghostnote_app_view PUBLIC src)
 # Qt Network asks GitHub whether a newer Ghostnote is out (ADR-0192).
 target_link_libraries(ghostnote_app_view PUBLIC Qt6::Gui ghostnote::notation ghostnote::update PRIVATE ghostnote::io Qt6::Network)
 ghostnote_source_warnings(src/command_search.cpp src/general_midi.cpp src/included_sound.cpp src/key_map.cpp
-  src/keyboard_guide.cpp src/mix_changes.cpp src/recent_scores.cpp src/recovery_store.cpp
-  src/score_painter.cpp src/track_list.cpp src/updates.cpp src/window_state.cpp)
+  src/keyboard_guide.cpp src/layout_memories.cpp src/mix_changes.cpp src/page_bands.cpp src/recent_scores.cpp
+  src/recovery_store.cpp src/score_painter.cpp src/track_list.cpp src/updates.cpp src/window_state.cpp)
 
 # The app icon (ADR-0064), drawn from icons/ghostnote.svg (and icons/ghostnote-small.svg
 # up to 24 pixels, ADR-0227) at build time by a tool of its own: PNG images for
@@ -121,6 +123,7 @@ qt_add_qml_module(ghostnote
     qml/TuningFields.qml
     qml/PracticeControls.qml
     qml/PedalDialog.qml
+    qml/ReadingOptionsDialog.qml
     qml/KeysDialog.qml
     qml/KeyboardGuide.qml
     qml/SongTabs.qml
@@ -130,6 +133,8 @@ qt_add_qml_module(ghostnote
     src/accessible_controls.cpp
     src/audio_controller.hpp
     src/audio_controller.cpp
+    src/audio_file_export.hpp
+    src/audio_file_export.cpp
     src/key_names.hpp
     src/qml_types.hpp
     src/quit_as_crash.hpp
@@ -145,6 +150,8 @@ qt_add_qml_module(ghostnote
     src/measuring.cpp
     src/score_page.hpp
     src/score_page.cpp
+    src/start_times.hpp
+    src/start_times.cpp
     src/startup.hpp
     src/startup.cpp
     src/tuner_controller.hpp
@@ -215,8 +222,9 @@ target_link_libraries(ghostnote PRIVATE
 
 # Strict warnings for our sources only, not for moc/qmlcache output.
 ghostnote_source_warnings(src/main.cpp src/accessible_controls.cpp src/audio_controller.cpp
-  src/caret_editor.cpp src/measuring.cpp src/quit_as_crash.cpp src/score_document.cpp
-  src/score_page.cpp src/startup.cpp src/tuner_controller.cpp src/pedal_controller.cpp)
+  src/audio_file_export.cpp src/caret_editor.cpp src/measuring.cpp src/quit_as_crash.cpp src/score_document.cpp
+  src/score_page.cpp src/start_times.cpp src/startup.cpp src/tuner_controller.cpp
+  src/pedal_controller.cpp)
 
 # Installing (ADR-0048): the app, then the Qt libraries, plugins and QML modules
 # it uses, found by Qt's deployment (windeployqt, macdeployqt, or Qt's own on

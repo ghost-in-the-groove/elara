@@ -3,7 +3,10 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace ghostnote::notation {
 
@@ -154,6 +157,55 @@ double textWidth(std::string_view text, double size, TextFace face) noexcept {
 
 double textWidth(const TextItem& text) noexcept {
     return textWidth(text.text, text.size, text.face);
+}
+
+namespace {
+
+template <class T>
+std::size_t capacityBytes(const std::vector<T>& items) noexcept {
+    return items.capacity() * sizeof(T);
+}
+
+} // namespace
+
+std::size_t heldBytes(const DisplayList& list) noexcept {
+    std::size_t bytes = sizeof(list) + capacityBytes(list.systems) + capacityBytes(list.staves) +
+                        capacityBytes(list.measures) + capacityBytes(list.columns) +
+                        capacityBytes(list.glyphs) + capacityBytes(list.lines) +
+                        capacityBytes(list.beams) + capacityBytes(list.texts) +
+                        capacityBytes(list.curves) + capacityBytes(list.polygons);
+    for (const MeasureBox& measure : list.measures) {
+        bytes += capacityBytes(measure.onsets);
+    }
+    // An empty string's capacity is the room it has in the object itself.
+    const std::size_t inside = std::string().capacity();
+    for (const TextItem& text : list.texts) {
+        if (text.text.capacity() > inside) {
+            bytes += text.text.capacity() + 1;
+        }
+    }
+    for (const PolygonItem& polygon : list.polygons) {
+        bytes += capacityBytes(polygon.points);
+    }
+    return bytes;
+}
+
+std::size_t heldBytes(std::span<const DisplayList> lists) noexcept {
+    std::size_t bytes = 0;
+    for (const DisplayList& list : lists) {
+        bytes += heldBytes(list);
+    }
+    return bytes;
+}
+
+std::size_t heldBytes(std::span<const std::shared_ptr<const DisplayList>> pages) noexcept {
+    std::size_t bytes = 0;
+    for (const auto& page : pages) {
+        if (page) {
+            bytes += heldBytes(*page);
+        }
+    }
+    return bytes;
 }
 
 } // namespace ghostnote::notation

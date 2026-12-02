@@ -145,11 +145,28 @@ Windows 11, MSVC 19.44, `release` preset (RelWithDebInfo).
 | 2026-11-29 | lay out the notation of one 500-measure track of the large song on A4 pages, on one thread: as it is; with a sound change at the start of every measure | 7.7 ms; 10.2 ms | first version (ADR-0208): each measure of the track's first staff looks for its sound changes with one binary search, which finds none in a song without them; 500 names above the staff cost about 5 µs each. An edit of a sound change lays out again only its measure and the next |
 | 2026-12-01 | what a sequence of the large song holds, from `bench -- "[memory]"` (notes and measures by capacity, events by count): as it is; with every four measures repeated | `PlayedNote` 64 B before and after, `NoteEvent` 32 B; 160k played notes 10.2 MB, 320k events 10.2 MB, 20.5 MB in all; 320k notes and 640k events, 41.0 MB | each played note knows where it is written (ADR-0211): measure, beat, grace, note and string fit in what four 64-bit indices and the 6 bytes after `struck` left, as 32-bit indices, so the link costs a note no memory. Sizes from the `dev` build, which optimisation does not change. Its time, a `repeatSource()` per written note and four more fields per played one, is still to be measured with `bench -- "[audio]"` |
 | 2026-12-01 | import a 2.8 MB text tab with `ghostnote-cli import` (5,000 six-string staves of four measures, 20,000 measures, each with a PM line, chord names and a line of prose): processor time; peak working set | 4.0 s; 115 MiB (opening the same song from `.ghost`, with the same report: 1.8 s; 152 MiB) | first version (ADR-0209), one pass over the lines, which stay views into the text; what each column holds is counted once per staff. Time and memory grow in step with the file: 5,000, 10,000, 20,000 and 40,000 measures take 1.2, 2.4, 5.4 and 11.7 s and 40, 65, 115 and 214 MiB (a busier run). Measured with the debug build, the others' builds running |
+| 2026-12-02 | import a 3 MB text tab with `ghostnote-cli import` (5,000 six-string staves of four measures, each with a PM line, chord names and a line of prose): as it is; with a verse under every staff (80,000 syllables); with a four-string bass under every guitar, written as runs of ten lines, and the same staves with a blank line between: processor time; peak working set | 2.7 s, 99.6 MiB (the build before: 3.2 s, 99.2 MiB); 3.4 s, 127.6 MiB; 5.2 s, 171.6 MiB against 4.9 s, 171.5 MiB | what the first version left (ADR-0254): each string is read once across its whole staff, bar lines included, so the reader is still one pass over the lines. The verse costs what the song holds of it: the same song opened from `.ghost` takes 34 MiB more with its lyrics than without. Parting the runs compares the pitch classes of the letters with the tuning presets (a first try built a tuning for every parting it scored and took 1.8 s more). Debug build, lowest of two or three runs, the machine busy with other builds |
+| 2026-12-02 | import the 3 MB text tab of the row above with `ghostnote-cli import`, release build: as it is; placed by a beat of four columns (`--beat-columns 4`, ADR-0256); with a verse under every staff; with a bass under every guitar as runs of ten lines, and the same staves apart; twice as long (10,000 staves, 40,000 measures, 5.9 MB). Opening the same song from `.ghost` (`dump`), without and with the verse: processor time; peak working set | 0.17 s, 38.1 MiB; 0.16 s, 38.1 MiB; 0.22 s, 45.5 MiB; 0.36 s and 0.33 s, 61.4 MiB; 0.34 s, 66.9 MiB. From `.ghost`: 0.06 s, 54.5 MiB; 0.08 s, 66.1 MiB | the release figures the debug rows left to take (ADR-0209, ADR-0254): 16 times faster and 2.6 times lighter than the debug build. Time and memory grow in step with the file (twice the staves, twice the time and 29 MiB more): the reader is still one pass over the lines. Reading the text costs about three times what opening its `.ghost` does, and holds less at its peak. Processor time and peak working set read from the process's handle once it ends (Windows counts the time in 15.6 ms steps), lowest time and highest peak of seven runs, another session's tests running |
+| 2026-12-02 | the large song of the benchmarks (33 MB of MusicXML) imported from a file; written as a `.ghost` file; exported as `.mxl` (`bench -- "[io]"`, the two builds run alternately three times, the machine busy with other builds) | 90 to 105 ms; 71 to 73 ms; 360 to 438 ms before. Now 80.6 ms (one run of three 185 ms); 70 to 72 ms (one 80 ms); 363 to 393 ms | IO-4 and IO-2 of the resource study. A file is read part by part, each part parsed on its own on the thread that reads it and freed once read, at most four at a time (ADR-0239): the parsing that ran on one thread before any part was read is now spread over four. Finding the parts takes 3 ms for the 33 MB; walking through every tag of each part took 32 ms and was not kept. The `.mxl` export reserves 150 bytes of text per beat or note for the compact text archives get (measured 148, against 258 for indented text), and the zip buffer starts at a 32nd of what it packs instead of a quarter; the archive written is the same, entry for entry. The text import (`import the large song from MusicXML`) still parses the text whole and did not change |
 | 2026-12-01 | export the large song of Heavy use (20 guitar tracks, 1000 s) with `ghostnote-cli render-audio --out`, built-in synthesizer, release build: one minute of it (`--measures 1 30`) as 16-bit WAV; the same as 32-bit floats; as 20 stems; the whole song (wall, processor; peak working set / private) | 0.52 s, 1.72 s; 0.50 s, 1.73 s; 3.23 s, 3.58 s; 5.53 s, 30.1 s. 68.7 / 63.6 MiB; 68.3 / 63.2; 68.7 / 64.0; 68.5 / 63.8 | first version (ADR-0210): the file is written a second at a time as it renders, so a minute and the whole song peak at the same memory (the debug build: 110 MiB for one minute and for five). A minute renders 115 times faster than real time. The whole song committed 75 MiB on 2026-11-27, when every event dispatched was logged; it is logged now only with `--events`. The stems render one after another, each its track alone on one thread, and each renderer sequences every track: rendering them side by side, or all from one renderer, is where to look when stems are slow. Median of three, with other builds running on the machine |
 | 2026-12-01 | one second of the large song playing in the player, 512-frame blocks, built-in synthesizer: all 20 tracks heard; 19 of them muted | 10.58 ms; 10.45 ms before. Now 10.66 ms; 0.58 ms | a track that mute or solo keeps quiet runs no sound once it is mixed at silence (ADR-0222, AUDIO-1): its events are only followed, so that the notes it holds are struck again when it is heard again. Soloing one track of twenty costs about what that track does alone (18x less than before). The offline renderer leaves such a track out too; 76 WAV files of corpus songs with tracks muted and soloed, whole, one measure and as stems, are the same bytes before and after. Before and after run alternately, three rounds, lowest mean of each |
 | 2026-12-01 | the same through MuseScore General | 73.7 ms; 73.9 ms before. Now 73.8 ms; 3.70 ms | 20x less with one track heard. FluidSynth ends the voices a reset silenced only as it renders, so a muted track's sound runs one more block, unmixed, before it stops; without it a paused player would never go idle |
+| 2026-12-02 | the voices each track's sound holds as the large song of the benchmarks renders through MuseScore General, read every 64 frames and after every note struck (`bench -- "[voices]"`, its first 30 s): its 20 tracks as electric guitars; as grand pianos | 12.75 voices on average and 16 at most a track, for 1.88 notes held and 2 at most (6.80 voices a note held); 34.0 and 42 (18.1 a note held) | AUDIO-4 of the resource study (ADR-0240): the voices are mostly the release tails of notes let go, which are the sound. Against the single-thread row above (74.9 ms a second for 255 voices in this check's runs) a voice costs 0.29 ms of one core for each second it sounds. The large song of `scripts/usage.py` plays grand pianos, its MusicXML naming no instrument: its render through the SoundFont (464 s of processor time for 1000 s, Heavy use) pays for 34 voices a track, not 13. Polyphony and interpolation were tried and not kept (`docs/resource-study/audio-playback.md`, AUDIO-4) |
 | 2026-12-01 | one second of a sound with no voice sounding, 512-frame blocks: built-in synthesizer; SoundFont (MuseScore General); SFZ sampler; the sampler through the distortion | 7.6 µs; 135 µs; 4.1 µs; 0.78 ms | AUDIO-2 measured: at most 0.08 % of a core for a track resting through the distortion, 0.014 % through a SoundFont (twenty resting SoundFont tracks: 0.27 %, against 7.4 % to play them). Not skipped: the gain is that small, and a skip would let FluidSynth's output depend on how its renders are split (its 64-frame blocks) unless it caught up before the next note, while the drive would have to know its tail had passed. A track with sound changes runs one such sound per program, also left as is |
 | 2026-12-02 | export the large song from the app's document (`ghostnote_app_tests "Export benchmarks"`, release build, the two builds run alternately three times): the time the export call holds the interface thread, as MusicXML; as `.mxl`; as MIDI (median of five calls each) | 100 to 155 ms; 349 to 389 ms; 29 to 32 ms before. Now 0.016 to 0.032 ms; 0.014 to 0.018 ms; 0.015 to 0.016 ms (longest 0.069 ms) | UI-1 and IO-1 of the resource study: MusicXML and MIDI are written on the export queue's worker, as the PDF is (ADR-0238), with the song shared, not copied. The time until the file is on the disk is unchanged (103 to 153 ms; 358 to 362 ms; 30 to 36 ms), and so are the bytes written. MIDI now goes through `io`'s atomic write (flushed, then renamed) like the others |
+| 2026-12-02 | export the large song as audio from the app's document, through the built-in synthesizer into a 16-bit WAV file, its 1000 s (`ghostnote_app_tests "Export benchmarks"`, release build, three runs of five calls each): the time the call holds the interface thread; the time until the file is written | 0.017 to 0.030 ms (median), 0.253 ms at most; 2.8 to 5.3 s | ADR-0250: rendered on the export queue's worker a second at a time, the window going on; the window reads how far it got five times a second, and a stop is heard after the second being rendered. The render and the bytes are `ghostnote-cli render-audio`'s (5.53 s for the same song on 2026-12-01); the spread here is other builds sharing the machine |
+| 2026-12-02 | an edit in the app on the large song of the benchmarks (20 tracks, 500 measures), release build, offscreen, 48 tempo changes and 44 mix changes with their undos, song panel closed and open, two runs: the time the song's change signal takes (median) and how many times the track list is built per edit | 4.3 to 5.7 ms, 23 builds; mix changes 4.5 to 5.9 ms, 23 builds, before. Now 0.65 to 0.76 ms, 1 build; mix changes 0.78 to 0.93 ms, 1 build | UI-2 of the resource study: `tracks()` was built by the track list model, the two sound menus and each of the 20 rows of the song panel, which exist with the panel closed too. It is now built once for each state of the song and handed out after that, a row asks the panel's own count, and the tuning presets are parsed once instead of on every lookup. The 1.1 to 1.8 ms recorded on 2026-11-24 predate the sound menus. Measured with timers that are not kept |
+| 2026-12-02 | what the app's layout worker keeps of the views of the large song, from `bench -- "[memory]"` (the systems kept for the next edit and the pages or strips, vectors by capacity): the six views of one track; of every track; of one track of 1500 measures. Counting the largest, every track as notation and tablature on pages, after a layout | 28.4 MB (6.3 MB the largest); 468.6 MB (108.4 MB the largest, both continuous); 85.2 MB. 0.25 ms, 1.12 ms before | the views kept are bounded by 128 MiB as well as by six (ADR-0242, LAYOUT-2, DESIGN-1), the one laid out last always kept: the largest view of every track fits with views of one track around it, and the six views of one track of a song three times as long all stay. The cache counts each system once, when it lays it out, so only the pages are counted whole after a layout |
+| 2026-12-02 | the app holding the large song of Heavy use, release build, `scripts/usage.py`, held 10 s, working set / private MiB: open on one track; every track shown (`--track all`); every track shown in each of the six views in turn (`--every-view`) | 245.9 / 261.4; 320.5 / 341.3; 545.5 / 585.7 before. Now 245.7 / 259.2; 320.3 / 340.5; 360.3 / 371.7 | the five views of every track kept besides the one shown took 225 MiB; with the budget, 40 MiB. The peak while the six views are laid out stays (663 / 693 before, 690 / 724 after): a view is laid out whole before the views used longest ago go. Median of three, other sessions' builds and tests running on the machine |
+| 2026-12-02 | `ghostnote-cli` on the large song of Heavy use, release build: one track as PDF pages; every track as notation and tablature on fitted PDF pages; the same in strips; `edit lock-breaks` of every track | 0.133, 0.221, 0.184, 0.319 s before; 0.124, 0.225, 0.193, 0.340 s after | one entry lays out a view on pages, in strips or as a scroll (ADR-0243): the same steps in the same order, and the PDF files and the strips and scroll as `--json` the same bytes before and after. Lowest of eleven runs of each build in turn, the machine busy with other builds (medians up to four times higher). `lock-breaks` now fits the staff space as the view does, so on 20 tracks it locks the 51 systems the view shows (at 0.61 mm) instead of 167 (at 1.75 mm) |
+| 2026-12-02 | the large song laid out again after a one-note edit, release build, the two builds run in turn (`bench`, "Notation benchmarks" and `[relayout]`): the 20 staves on A4 pages; one track; through the view as the app lays it out, every track as notation and tablature on pages; one track; every track in strips. Telling which of the 20 staves' 126 pages an edit left as they were | 4.5 to 4.8 ms; 0.55 to 0.85 ms; 12.5 to 14.1 ms; 1.0 to 1.6 ms; 35.6 to 39.2 ms; 2.1 to 2.4 ms before. Now 1.37 ms; 0.22 ms; 3.8 to 6.5 ms; 0.20 to 0.28 ms; 32.8 to 34.5 ms; 10 to 17 µs | the cache keeps the pages it hands back and of each system only where it is on them (ADR-0244, LAYOUT-1): a page an edit left alone comes back as the same page (124 of 126, 41 of 42), told apart by address (LAYOUT-4), and a page filled again copies the systems that did not move. A change of breaks that lays out 100 of 150 systems moves 40 more, laid out again: 1.7 ms instead of 1.3 to 1.6. Strips gain no time until LAYOUT-3: their one endless page is filled again |
+| 2026-12-02 | what the app's layout worker keeps of the views of the large song, from `bench -- "[memory]"` (vectors by capacity, a page the cache and the view share counted once): the six views of one track; of every track; of one track of 1500 measures; every track as notation and tablature on pages; the same in strips | 28.4 MB; 468.6 MB; 85.2 MB; 104.6 MB; 108.4 MB before. Now 20.1 MB; 335.6 MB; 60.3 MB; 52.3 MB; 102.5 MB | the geometry is held once (ADR-0244): the systems kept besides the pages go. A view of strips still keeps its endless page (46.6 MB) besides its strips (55.9 MB) until LAYOUT-3. Counting the bytes a view holds looks each page up among the cache's: 0.19 ms instead of 0.11 |
+| 2026-12-02 | the app holding the large song of Heavy use, packed build, `ghostnote.py usage -- --only idle`, held 10 s, working set / private MiB, two runs of each build in turn (each the median of three): open on one track; every track shown; every track shown in each of the six views in turn | 244.5 / 260.7 and 243.4 / 259.2; 316.2 / 339.6 and 320.0 / 340.5; 354.1 / 368.8 and 377.6 / 392.1 before. Now 241.6 / 257.8 and 242.1 / 258.3; 286.3 / 307.7 and 284.8 / 308.2; 350.4 / 363.7 and 349.0 / 376.4 | every track shown holds 32 MiB less (ADR-0244). The six views stay near the 128 MiB budget of ADR-0242, which now holds more views laid out |
+| 2026-12-02 | the continuous view of the large song laid out again after a one-note edit, release build, the two builds run in turn three times (`bench -- "[relayout]"`): every track as notation and tablature in strips; one track | 30.7 to 31.5 ms; 1.25 to 1.48 ms before, on the quietest run (up to 67.8 ms and 3.9 ms with other builds running). Now 3.7 to 3.9 ms; 0.20 ms (up to 9.7 ms and 0.57 ms) | the strips are stacked straight, each from its own top (ADR-0245, LAYOUT-3), so to the page cache a strip is a page (ADR-0244): 41 of 42 strips, 17 of 18, handed back as they were. Strips now cost what pages do (3.7 to 4.0 ms, 0.20 ms) |
+| 2026-12-02 | what the app's layout worker keeps of the views of the large song, from `bench -- "[memory]"`: the six views of every track; every track as notation and tablature in strips; the six views of one track; of one track of 1500 measures | 335.6 MB; 102.5 MB; 20.1 MB; 60.3 MB before. Now 213.6 MB; 46.6 MB; 13.3 MB; 40.1 MB | a view of strips no longer keeps the endless page they were cut from besides the strips (ADR-0245) |
+| 2026-12-02 | the app holding the large song of Heavy use, packed build, private MiB, two runs of each build in turn: every track in the continuous view as notation and tablature; as notation (held 8 s); every track shown in each of the six views in turn (`ghostnote.py usage -- --only idle`, held 10 s, each the median of three) | 377.8 and 378.3; 380.4 and 381.2; 379.7 and 384.9 before. Now 344.7 and 338.5; 367.9 and 365.2; 407.6 and 396.1 | a view of strips holds 13 to 40 MiB less (ADR-0245). The six views in turn hold more: by the counts of `[memory]` the 128 MiB budget of ADR-0242 now keeps the three views of strips (101 MB) where it kept two (121 MB), and the process holds more than those counts say (peak 504 to 520 before, 562 to 591 now); left open. Typing 40 notes, the views of one track and every track shown on pages unchanged |
+| 2026-12-02 | the bytes of `ghostnote-cli`'s replies to an agent on a song of 128 measures and four tracks (`tests/cli/reply_bytes.py`, held at `tests/cli/reply_bytes.json`): `read`, all its pages; its first page; `--json read`, all pages; `find --issues` on the song in 5/4 (512 issues), all pages; `edit --changes` raising those 512 issues; `edit --help`; the list of commands; `render --help` | 27,397 B; 4,023 B; 28,884 B; 22,371 B in six pages; 4,054 B (45 listed); 2,614 B; 3,323 B (was 5,581); 4,005 B (was 4,876) | ADR-0234: replies cut into pages of 4096 bytes with a cursor, up to 32768 when asked; joining the pages costs 1 % over one reply of 27,155 B. A change that raises a figure raises it in `reply_bytes.json` and says why |
+| 2026-12-02 | read the large song in the compact notation (`bench -- "[read]"`, release build): 4 measures of its 20 tracks; 4 measures of one track; the whole song; the 80 `write` lines of the 4 measures run back on it, unchanged | 0.65 ms; 30 us; 78 ms; 0.37 ms | first version (ADR-0231): what the chat's `read` tool will run on the open song, whose limit is 5 ms; the 4 measures are 6.0 KB of text, the whole song 724 KB against 8.7 MB from `dump --json`. The debug build takes 10.9 ms, 0.32 ms, 561 ms and 6.8 ms. Through `ghostnote-cli`, a call is mostly opening the file: about 1 s in the debug build whatever is read |
 
 The painting and export benchmarks (`-- "[app]"`) live with the app tests, which need Qt;
 `bench` builds and runs them after the others when the app is built.
@@ -656,6 +673,29 @@ Against the rows above:
 
 None of these has been traced to a change yet.
 
+**2026-12-02, MusicXML files read part by part.** IO-4 and IO-2 of the
+resource study (ADR-0239). The three file scenarios of `scripts/usage.py`,
+the release CLI of `main` against the CLI with the change, run alternately
+seven times each, medians. The machine was busy with other builds, so the
+wall times varied too much to compare (the import took 0.82 to 3.51 s before
+and 0.88 to 4.81 s after); the benchmark row of 2026-12-02 in Results is the
+one for time. The memory did not vary. Times: wall s, CPU s. Memory: peak
+working set / peak private MiB.
+
+| Scenario | Before | After |
+|---|---|---|
+| CLI: import the huge MusicXML, save `.ghost` | 1.64, 1.58; 413 / 408 | 1.39, 1.17; 181 / 176 |
+| CLI: export the huge song as MusicXML | 1.41, 2.20; 337 / 333 | 1.59, 1.92; 337 / 333 |
+| CLI: export it as `.mxl` | 2.77, 3.67; 224 / 373 | 2.03, 2.61; 224 / 222 |
+
+How many parts may be in flight at once set the import's peak: 146 MiB with
+one, 159 with two, 172 with three, 179 with four, 232 with eight and 379 with
+all twenty (three to five runs each). Four was kept: on the large song of the
+benchmarks it reads the file in 89 to 106 ms, eight in 84 to 86 ms and all
+twenty in 90 to 101 ms, against 119 to 122 ms for the whole tree in the same
+runs. The `.mxl` export committed 151 MiB it never touched: each part's text
+reserved room for indented XML, and the zip buffer a quarter of its input.
+
 ## Switching tracks
 
 How long the app takes, after another track or "All tracks" is chosen, to show
@@ -736,6 +776,140 @@ What the numbers point at next:
 - **The 31 ms from a key to its note on one track, 60 ms on all tracks.** The
   layout is under a third of it on one track, about 40 % on all; the rest is
   the page's paint and the frame.
+
+**2026-12-02, PAINT-1 and PAINT-2: a page painted in bands (ADR-0248).** The
+release builds of the branch base (c25b26b6: `main` with START-1) and of the
+branch with bands (c291bda2), side by side, measured in turns (base, bands, bands,
+base) under the measurement lock, 07:27 to 07:51 UTC; a case taken while
+the machine was over 30 % busy was taken again. The large song of Heavy
+use, one track, in a window of 1200 x 600 (Qt's units): held 12 s, its
+memory read 6 s after the first frame, and typed into
+(`--type-notes 40`), at 100, 200 and 400 % on three pixel ratios. The
+reference machine's main screen is 5160 x 2160 at 150 %, measured at its
+own ratio of 1.5 and at 1 (`QT_SCALE_FACTOR`); its second screen is
+2880 x 1800 at 225 %, a ratio of 2.25. Medians of the two runs of each
+build.
+
+| Case | Key to frame, median; 95th percentile | Private bytes | Graphics memory, dedicated; shared |
+|---|---|---|---|
+| ratio 1, 100 % | 19.6 to 13.7 ms; 22.6 to 18.2 ms | 164.5 to 164.1 MiB | 25.0 to 25.6; 6.7 to 7.7 MiB |
+| ratio 1, 200 % | 25.9 to 15.6 ms; 29.5 to 20.5 ms | 190.0 to 178.5 MiB | 35.3 to 26.3; 16.7 to 8.7 MiB |
+| ratio 1, 400 % | 43.3 to 20.4 ms; 47.5 to 23.4 ms | 271.7 to 204.7 MiB | 77.6 to 34.8; 56.7 to 14.7 MiB |
+| ratio 1.5, 100 % | 22.1 to 14.9 ms; 26.8 to 20.0 ms | 179.0 to 181.5 MiB | 44.3 to 43.6; 10.7 to 11.7 MiB |
+| ratio 1.5, 200 % | 33.9 to 17.0 ms; 38.7 to 21.8 ms | 226.5 to 211.7 MiB | 66.5 to 49.8; 32.7 to 14.7 MiB |
+| ratio 1.5, 400 % | 74.3 to 24.3 ms; 95.5 to 29.4 ms | 416.1 to 253.0 MiB | 162.0 to 66.8; 124.7 to 28.7 MiB |
+| ratio 2.25, 100 % | 30.8 to 16.1 ms; 53.9 to 21.2 ms | 208.2 to 214.5 MiB | 78.3 to 77.2; 20.7 to 18.7 MiB |
+| ratio 2.25, 200 % | 54.5 to 21.1 ms; 61.1 to 28.1 ms | 314.9 to 280.7 MiB | 130.8 to 90.1; 72.7 to 28.7 MiB |
+| ratio 2.25, 400 % | 75.4 to 35.5 ms; 79.9 to 46.8 ms | 439.4 to 302.0 MiB | 193.4 to 127.6; 132.7 to 52.7 MiB |
+
+The layout stays at 2.5 to 3.3 ms of each key. `bench` (the painting
+benchmarks, the same release build): an A4 page of notation and tablature
+at 200 % on a high-density screen paints in 21.0 ms, one band of it (a
+system, 22.6 of the page's 169.7 staff spaces) in 3.3 ms, and cutting the
+page into its seven bands takes 0.04 ms.
+
+What it shows:
+- **A typed note paints one band**, a system, instead of its page: a run of
+  40 notes painted 45 to 54 bands, those loaded at the start included,
+  where the base painted 40 or 41 pages. From a key to its frame takes 21 ms
+  at 200 % on the dense screen, about as long as a plain screen at 100 %
+  took before.
+- **The textures follow the window.** At 200 % and 400 % the bands loaded
+  hold far less than the pages did: on the dense screen 34 to 137 MiB less
+  of private bytes and 41 to 66 MiB less on the graphics card.
+- **At 100 % nothing is saved**, since a page is inside the view: on the
+  dense screen the window holds 6 MiB more, the items of the pages shown
+  being held as their bands' too.
+- **The worst key of a run** at 200 % and 400 % took 163 to 308 ms in the
+  base. With bands it takes 26 to 45 ms at 200 %; at 400 % 28 to 55 ms in
+  four runs of six and 166 to 191 ms in the other two, not traced.
+
+## The start, moment by moment
+
+The app stamps six moments of its start, and `--hold` prints them as
+milliseconds from the creation of the process (ADR-0246). `scripts/usage.py`
+starts the package as a person does (`--settings`, the sound of the last
+session restored), warm and cold, and as the checks do. The full table and how
+it was taken are in `docs/resource-study/startup-and-footprint.md`.
+
+**2026-12-02, release package, reference machine.** The release package of
+the branch at e2ae60a4, whose code is `main` at 3f962415 with the stamps.
+Command: `python scripts/ghostnote.py usage --no-package -- --only "start"
+--runs 5`, under the measurement lock, 02:18 to 02:20 UTC, medians of five
+runs. Settings: the defaults otherwise, held 3 s in a 1280 x 860 window, the
+included SoundFont restored. Other work kept the machine 20 % busy on
+average, with peaks of 66 %.
+
+| Measure | Baseline |
+|---|---|
+| a person's start, warm: main, window loaded, first frame | 20, 532, 618 ms |
+| a person's start, cold: the same | 164, 848, 926 ms |
+| the checks' start, cold: the same | 133, 705, 793 ms |
+| the SoundFont the start restores, read on its worker: warm, cold | 546, 871 ms |
+| loading the window (engine to loaded): a person's warm and cold, the checks' cold | 455, 594, 500 ms |
+| held: private bytes, a person's cold start and the checks' | 134.6 MiB, 124.1 MiB |
+
+What the numbers point at next:
+- **Loading the window, 63 % to 74 % of the start**: START-1, building less
+  of the window before its first frame.
+- **A person's cold start loads its window 94 ms more slowly than the
+  checks' start**, not yet explained: the SoundFont it restores is asked for
+  only at the end of the load and read 23 ms after it, so the settings it
+  reads and writes are what is left to look at. Opening the SoundFont later
+  (START-2's second half) would gain no time to the first frame on this
+  evidence, only about 10 MiB until a song is played.
+- **A cold start loses 114 to 145 ms before main**, loading the program and
+  its libraries from a copy just written.
+
+**2026-12-02, START-1: what the welcome pane does not show made on first use
+(ADR-0247).** The release packages of `main` at 07fbbebd (before) and of the
+branch with the steps kept (after), measured in turns in one session under
+the measurement lock, 04:52 to 05:11 UTC, with no build or test of other work
+running. Settings as above.
+
+Warm starts holding the welcome pane, the checks' start (`--size 1280x860
+--hold 1`), 20 of each interleaved; one pair taken while the machine was over
+22 % busy was dropped and taken again:
+
+| Measure, medians | Before | After | Paired difference |
+|---|---|---|---|
+| engine to window loaded | 398.9 ms | 252.5 ms | -129.6 ms |
+| window loaded to first frame | 84.0 ms | 77.4 ms | -4.1 ms |
+| first frame, from the process | 583.4 ms | 415.8 ms | -129.3 ms |
+
+`python scripts/usage.py --bin STAGE/bin --stage STAGE --only "start" --runs
+5` on each package, two passes in turns (before, after, before, after), then
+`--only "welcome pane, idle"` once each; medians of five runs:
+
+| Measure | Before, passes 1 / 2 | After, passes 1 / 2 |
+|---|---|---|
+| a person's start, warm: window loaded, first frame | 423, 499 / 511, 592 ms | 293, 367 / 361, 447 ms |
+| a person's start, cold: the same | 648, 724 / 747, 832 ms | 607, 688 / 503, 578 ms |
+| the checks' start, cold: the same | 618, 695 / 756, 847 ms | 596, 675 / 507, 581 ms |
+| "start, show the welcome pane, quit": processor time | 0.66 / 0.78 s | 0.50 / 0.62 s |
+| held, a person's warm start: private bytes; handles | 137.1 / 133.5 MiB; 1878 / 1859 | 115.0 / 117.0 MiB; 1260 / 1260 |
+| the welcome pane held 10 s: working set, private bytes | 137.3, 122.3 MiB | 116.2, 106.5 MiB |
+
+Each step against the build before it, the same warm start, 15 to 20 pairs,
+paired median from the engine to the window loaded: the song panel -66.9 ms,
+the six larger dialogs -26.4 ms, the seven popups over the score -32.7 ms,
+the seven small dialogs -11.7 ms; not kept, within the noise: the command
+palette -4.2 ms and the tuner pane -1.3 ms.
+
+What it shows:
+- **The window loads in a third less time**: 130 ms of the 400 it took, and
+  the first frame of a warm start comes 130 to 145 ms sooner.
+- **What is not made is not held**: a held window keeps 16 to 22 MiB less
+  and about 600 fewer handles.
+- **Cold starts gain less evenly**, 20 to 266 ms to the first frame in these
+  passes: reading the program from a copy just written weighs more there,
+  and moves with the machine.
+- **The 94 ms a person's cold start loaded its window more slowly does not
+  come back**: 19, -30, -1 and -26 ms against the checks' start in these
+  four passes. Marks around the window's completion, in a build not kept,
+  put a person's warm start at 14 to 20 ms more to the first frame, 13 of
+  them before the engine (`docs/resource-study/startup-and-footprint.md`).
+  The 94 ms was the load of that earlier pass.
 
 ## Amp captures
 

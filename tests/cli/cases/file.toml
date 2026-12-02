@@ -149,6 +149,27 @@ json_has = [
   '{"issues":[]}',
 ]
 
+# A channel a string (ADR-0258): the guitar's tuning, capo, strings and
+# frets go out and come back.
+[[case]]
+name = 'export_midi_string_channels'
+run = '--json export {out}/cli-imported.ghost {out}/cli-strings.mid --string-channels --force'
+json_has = '{"format":"midi"}'
+stdout = 'staccato dropped'
+absent = ['fret positions dropped', 'capo dropped']
+makes = 'cli-strings.mid'
+
+[[case]]
+name = 'import_reads_string_channels'
+run = '--json import {out}/cli-strings.mid'
+json_has = '{"clef":"treble-8vb","tuning":"D2 A2 D3 G3 B3 E4","capo":2}'
+
+[[case]]
+name = 'export_string_channels_only_to_midi'
+run = 'export {out}/cli-imported.ghost {out}/cli-strings.musicxml --string-channels'
+exit = 2
+stderr = '--string-channels writes MIDI'
+
 [[case]]
 name = 'import_rejects_damaged_midi'
 run = 'import {out}/damaged.mid'
@@ -193,6 +214,27 @@ stdout = '"format":"text","out":null,"warnings":\[[^]]*"no time signature writte
 name = 'import_text_tab_text'
 run = 'import {corpus}/text/rhythm-line.txt'
 stdout = 'imported [^\n]*rhythm-line\.txt \(text tablature\).*warning: Electric Guitar: rhythm guessed from the spacing \(measure 3\)'
+
+# Reading options (ADR-0256): the tuning, the meter and a beat's columns told
+# instead of guessed.
+[[case]]
+name = 'import_text_tab_reading_options'
+run = '--json import {corpus}/text/riff.txt --tuning guitar-drop-d --time 4/4 --beat-columns 4'
+json_has = [
+  '{"tuning":"D2 A2 D3 G3 B3 E4"}',
+  '{"warnings":["Electric Guitar: repeat with no start written: repeated from the first measure of its staff (measure 2)"]}',
+]
+
+[[case]]
+name = 'import_reading_options_only_for_text_tab'
+run = 'import {corpus}/musicxml/melody.musicxml --time 3/4'
+exit = 2
+stderr = 'hint: they tell how to read text tablature'
+
+[[case]]
+name = 'import_rejects_beat_columns_without_values'
+run = 'import {corpus}/text/riff.txt --beat-columns 5'
+exit = 2
 
 [[case]]
 name = 'import_text_tab_without_staff'

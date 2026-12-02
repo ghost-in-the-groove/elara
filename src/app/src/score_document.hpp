@@ -4,6 +4,7 @@
 #pragma once
 
 #include <ghostnote/audio/sequence.hpp>
+#include <ghostnote/audio/sound_bank.hpp>
 #include <ghostnote/core/clipboard.hpp>
 #include <ghostnote/core/document.hpp>
 #include <ghostnote/core/duration.hpp>
@@ -12,11 +13,15 @@
 #include <ghostnote/core/measure_layout.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/core/validation.hpp>
+#include <ghostnote/io/text_tab.hpp>
 #include <ghostnote/notation/display_list.hpp>
 #include <ghostnote/notation/layout_issues.hpp>
 #include <ghostnote/notation/page_layout.hpp>
 
+#include "audio_file_export.hpp"
 #include "job_lane.hpp"
+#include "layout_memories.hpp"
+#include "page_bands.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
 #include "track_list.hpp"
@@ -35,6 +40,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -46,12 +52,8 @@
 namespace ghostnote::app {
 
 struct ScoreLayout;
-class LayoutMemories;
 struct SequenceResult;
-
-/// The layout issues of one page (ADR-0150): a layout that leaves the page as
-/// it was keeps the same list.
-using PageIssues = std::shared_ptr<const std::vector<notation::LayoutIssue>>;
+struct TextReading;
 
 /// A song opened from a file, or new, and laid out on A4 pages. Opening and
 /// laying out run on worker threads; the window keeps showing the previous
@@ -78,6 +80,9 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(QStringList credits READ credits NOTIFY songChanged)
     Q_PROPERTY(QStringList trackNames READ trackNames NOTIFY songChanged)
     Q_PROPERTY(QStringList importWarnings READ importWarnings NOTIFY importWarningsChanged)
+    Q_PROPERTY(bool readable READ readable NOTIFY readingChanged)
+    Q_PROPERTY(QVariantMap readingOptions READ readingOptions NOTIFY readingChanged)
+    Q_PROPERTY(QVariantList beatColumnChoices READ beatColumnChoices CONSTANT)
     Q_PROPERTY(int measureCount READ measureCount NOTIFY songChanged)
     /// The song's named loops (ADR-0197): each {name, first, last}, measures
     /// counted from 0, in the order of their measures.
@@ -161,6 +166,9 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(bool modified READ modified NOTIFY historyChanged)
     Q_PROPERTY(bool savesInPlace READ savesInPlace NOTIFY sourceChanged)
     Q_PROPERTY(bool saving READ saving NOTIFY savingChanged)
+    Q_PROPERTY(bool audioExporting READ audioExporting NOTIFY audioExportChanged)
+    Q_PROPERTY(double audioExportProgress READ audioExportProgress NOTIFY audioExportChanged)
+    Q_PROPERTY(QString audioExportName READ audioExportName NOTIFY audioExportChanged)
     /// Where the song is copied while it has unsaved changes (ADR-0106); no
     /// copies are written while it is empty.
     Q_PROPERTY(QString recoveryFolder READ recoveryFolder WRITE setRecoveryFolder NOTIFY
@@ -261,6 +269,18 @@ public:
     /// ("Drums: volume changes dropped (measure 2)"); empty for a new song
     /// and once another file is opened without any.
     [[nodiscard]] QStringList importWarnings() const { return importWarnings_; }
+    /// Whether the song was read from text tablature, pasted or a .txt file,
+    /// whose text it keeps to read again with other reading options
+    /// (ADR-0256). False for a new song and any other file.
+    [[nodiscard]] bool readable() const { return readText_ != nullptr; }
+    /// What the text tablature was read with: "tunings", one {"strings",
+    /// "tuning"} for each size of staff read, the tuning a preset id or open
+    /// strings from the lowest, empty when the text says it; "numerator" and
+    /// "denominator", 0 when the text says the meter; "beatColumns", 0 when
+    /// the rhythm is guessed from the spacing.
+    [[nodiscard]] QVariantMap readingOptions() const;
+    /// The columns a beat may take, 0 (guessed) first.
+    [[nodiscard]] static QVariantList beatColumnChoices();
     [[nodiscard]] int measureCount() const;
     [[nodiscard]] static int maxVerses() { return static_cast<int>(core::kMaxVerses); }
     /// Seconds the song lasts when played, repeats included.
@@ -329,6 +349,18 @@ public:
 
     /// Opens a file (a file: URL) and lays out its first track.
     Q_INVOKABLE void open(const QUrl& file);
+    /// Reads `text` as text tablature (ADR-0209) and lays out its first track,
+    /// as open() does a file: the import warnings say what was guessed, and
+    /// the song, held by no file, is unsaved until it is saved as one.
+    Q_INVOKABLE void openText(const QString& text);
+    /// Reads the song's text tablature again with `options`, as
+    /// readingOptions() gives them, on a worker: the song read replaces this
+    /// one as one undo step ("Reading options"), and the import warnings
+    /// become what that reading guessed; undo gives back the song, the
+    /// options and the warnings before. The same options change nothing; a
+    /// tuning or a time signature not understood is refused through
+    /// editFailed().
+    Q_INVOKABLE void readAgain(const QVariantMap& options);
 
     // ---- Recovery copies (ADR-0106) -------------------------------------------
 
@@ -426,7 +458,10 @@ public:
     /// trackTuning() names them "fretted", "notes", "preset" and "capo") and,
     /// for a track whose volume or pan changes during the song, "mixLane"
     /// (mixLanes(), ADR-0193).
+    /// Built once for each state of the song, however many read it.
     [[nodiscard]] QVariantList tracks() const;
+    /// How many times tracks() was built so far: once per state of the song.
+    [[nodiscard]] int trackListBuilds() const noexcept { return trackListBuilds_; }
     /// tracks() as a model the song panel keeps its rows in: what changes
     /// changes only its rows. Follows songChanged.
     [[nodiscard]] QAbstractItemModel* trackList() { return &trackList_; }
@@ -699,14 +734,35 @@ public:
     /// editFailed() why it could not be written, then exportFinished().
     Q_INVOKABLE void exportMusicXml(const QUrl& file);
     /// Writes the song as a Standard MIDI File to `file` (".mid" is added when
-    /// it ends in neither ".mid" nor ".midi"), as it plays. On the export
-    /// queue as exportMusicXml(): report() tells what MIDI left out, or
-    /// editFailed() why it could not be written, then exportFinished().
-    Q_INVOKABLE void exportMidi(const QUrl& file);
+    /// it ends in neither ".mid" nor ".midi"), as it plays; with
+    /// `stringChannels`, each fretted track's strings on a channel of their
+    /// own, as MIDI guitars send them (ADR-0258). On the export queue as
+    /// exportMusicXml(): report() tells what MIDI left out, or editFailed()
+    /// why it could not be written, then exportFinished().
+    Q_INVOKABLE void exportMidi(const QUrl& file, bool stringChannels = false);
     /// The file an export suggests for `extension` ("pdf", "musicxml",
     /// "mid"): the song's file with that extension, or the song's title (or
     /// "Untitled") in the documents folder for a song without a file.
     Q_INVOKABLE [[nodiscard]] QUrl exportFile(const QString& extension) const;
+    /// Renders the song into `file` (".wav" is added when missing), as
+    /// writeSongAudio() does: as written, its tracks as the mixer has them,
+    /// through `bank` (the built-in synthesizer when null). On the export
+    /// queue's worker a second at a time (ADR-0210, ADR-0250), the window
+    /// going on: audioExportProgress() tells how far it got, and
+    /// stopAudioExport() stops it, leaving no file. report() when it is
+    /// written, notice() when stopped, editFailed() when it could not be, then
+    /// exportFinished(). One at a time: another asked for while one is
+    /// rendered fails.
+    void exportAudio(const QUrl& file, std::shared_ptr<const audio::SoundBank> bank = {});
+    /// Stops the audio export being rendered, after the second it is on, or
+    /// before it starts when it waits behind another export.
+    Q_INVOKABLE void stopAudioExport();
+    /// Whether an audio export is being rendered or waits to be.
+    [[nodiscard]] bool audioExporting() const noexcept { return audioExport_ != nullptr; }
+    /// How far the audio export got, from 0 to 1; 0 when none is rendered.
+    [[nodiscard]] double audioExportProgress() const noexcept;
+    /// The name of the file the audio export writes, without its folder.
+    [[nodiscard]] QString audioExportName() const { return audioExportName_; }
 
     // ---- Keyboard entry -----------------------------------------------------
 
@@ -848,6 +904,15 @@ public:
 
     /// Page `index`, shared with the painting threads; null when out of range.
     [[nodiscard]] std::shared_ptr<const notation::DisplayList> page(int index) const;
+    /// The bands page `index` is painted in (ADR-0248), shared with the
+    /// painting threads; null when out of range. They are cut when first asked
+    /// for, once for each page laid out: a page a relayout left as it was keeps
+    /// them while a band of it is shown (`ScorePage` holds them), and those of
+    /// the others go once the events turn after the next relayout or page cut.
+    [[nodiscard]] std::shared_ptr<const PageBands> bands(int index) const;
+    /// Where the bands of page `index` lie: the top and the bottom of each, in
+    /// staff spaces from the top of the page, top to bottom (ADR-0248).
+    Q_INVOKABLE QList<qreal> bandEdges(int index) const;
     /// The painter of every page.
     [[nodiscard]] static const ScorePainter& painter();
 
@@ -932,6 +997,7 @@ signals:
     /// export left out ("Exported song.mid. MIDI left out 3 things.").
     void report(const QString& message, const QStringList& details);
     void importWarningsChanged();
+    void readingChanged();
     /// An edit or a save that failed, with the reason to show.
     void editFailed(const QString& message);
     /// previewTrackMix() moved a fader: previewMixes() holds the new mixes.
@@ -946,6 +1012,8 @@ signals:
     void saveFinished(const QUrl& file, bool saved);
     /// An export on a worker is done: `written` tells whether `file` was.
     void exportFinished(const QUrl& file, bool written);
+    /// An audio export started or finished, or got further.
+    void audioExportChanged();
 
 private:
     /// Opens `file`, recovered from `recovered` when it is a recovery copy.
@@ -974,6 +1042,13 @@ private:
     void reportExport(const QString& local, const std::vector<std::string>& warnings,
                       const QString& format);
     void setImportWarnings(const QStringList& warnings);
+    /// A song just opened: read from `text` when it is text tablature.
+    void startReading(std::shared_ptr<const std::string> text);
+    /// Puts the song read again in place, as one undo step.
+    void readAgainDone(const TextReading& reading);
+    /// After an undo or redo: the reading options and warnings of the state
+    /// returned to, when a reading starts there.
+    void restoreReading();
     /// Another song: the session starts on its track `track`.
     void startSession(std::size_t track);
     /// Tells inputChanged() when the input duration is no longer `before`.
@@ -996,6 +1071,10 @@ private:
     /// Takes in a layout; `preview` when it is the layout of a preview's song,
     /// which leaves the song being edited, its sequence and its view alone.
     void apply(const ScoreLayout& layout, bool edit, bool preview = false);
+    /// Lets the cuts no band shown holds go once the events turn, when every
+    /// band shown has taken the cut of its page: so the pages a layout changed
+    /// are cut once, though each is cut before any of its bands holds it.
+    void letBandsGo() const;
     /// Lays out `song`, a preview of the song being edited, as an edit's
     /// layout is laid out.
     void requestPreview(std::shared_ptr<const core::Song> song);
@@ -1026,9 +1105,16 @@ private:
     audio::SequenceOptions practice_;                 ///< speed() and metronome()
     std::vector<core::TrackMix> previewMixes_;        // previewTrackMix()
     TrackList trackList_{this};                       ///< tracks(), kept up to date
-    std::optional<core::Document> document_;          ///< the song being edited
-    std::shared_ptr<const std::vector<notation::DisplayList>> pages_;
+    mutable QVariantList tracks_;                     ///< tracks() of tracksOf_
+    /// The song tracks_ was built for.
+    mutable std::weak_ptr<const core::Song> tracksOf_;
+    mutable int trackListBuilds_ = 0;        ///< trackListBuilds()
+    std::optional<core::Document> document_; ///< the song being edited
+    std::shared_ptr<const notation::SharedPages> pages_;
     std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
+    /// The bands of each of pages_ cut so far (bands()).
+    mutable std::vector<std::shared_ptr<const PageBands>> bands_;
+    mutable bool bandsLetGo_ = false; ///< letBandsGo() is waiting for the events
     /// What the last layouts of each view shown laid out and found, so that an
     /// edit lays out and checks only what it changed (ADR-0052, ADR-0150) and
     /// a view shown before comes back as it was (ADR-0175); shared with the
@@ -1081,6 +1167,22 @@ private:
     std::unique_ptr<JobLane<ScoreLayout>> layouts_;
     /// Sequencing: only the newest is played.
     std::unique_ptr<JobLane<SequenceResult>> sequences_;
+    /// Reading text tablature again (ADR-0256): only the newest is put in place.
+    std::unique_ptr<JobLane<TextReading>> rereads_;
+    /// The text the song was read from, kept to read it again; null for a
+    /// song read from anything else.
+    std::shared_ptr<const std::string> readText_;
+    /// What it was read with, and the sizes of the staves it holds.
+    io::TextTabOptions readOptions_;
+    std::vector<int> readStrings_;
+    /// The options and warnings of each reading, by the revision its state
+    /// has, and of the state each reading again left: undo and redo return
+    /// to them (restoreReading()).
+    struct Reading {
+        io::TextTabOptions options;
+        QStringList warnings;
+    };
+    std::map<std::uint64_t, Reading> readings_;
     std::shared_ptr<RecoveryStore> recovery_;        ///< shared with the write running
     QTimer recoveryTimer_;                           ///< writes the copy when it fires
     std::shared_ptr<const core::Song> recoverySong_; ///< the song the copy holds or will
@@ -1088,10 +1190,16 @@ private:
     QString recoveredFrom_;           ///< a recovered copy, to discard once this run's is written
     std::uint64_t documentsMade_ = 0; ///< documents opened or made so far: a save knows its own
     int saving_ = 0;                  ///< saves being written
-    double viewCentre_ = -1.0;        ///< viewCentre()
+    /// The audio export rendered or waiting, shared with its worker; null
+    /// when there is none.
+    std::shared_ptr<AudioExportProgress> audioExport_;
+    QString audioExportName_;       ///< audioExportName()
+    double audioExportShown_ = 0.0; ///< the progress last told
+    QTimer audioExportTimer_;       ///< reads its progress while it renders
+    double viewCentre_ = -1.0;      ///< viewCentre()
     /// Saves run here, one at a time and in order; exports (PDF, MusicXML,
-    /// MIDI), one at a time, in the other. Destroyed with the document after
-    /// the jobs left in them.
+    /// MIDI, audio), one at a time, in the other. Destroyed with the document
+    /// after the jobs left in them, an audio export stopped first.
     QThreadPool saveQueue_;
     QThreadPool exportQueue_;
 };

@@ -243,7 +243,7 @@ std::pair<const core::Voice&, core::TimeSignature> voiceOf(const core::Song& son
 
 } // namespace
 
-void writeIssues(JsonWriter& json, const core::Song& song, const std::vector<core::Issue>& issues) {
+void writeIssues(JsonWriter& json, const core::Song& song, std::span<const core::Issue> issues) {
     json.beginArray();
     for (const auto& issue : issues) {
         json.beginObject()
@@ -318,26 +318,30 @@ void printSongText(const core::Song& song) {
         std::cout << "  no issues\n";
     }
     for (const auto& issue : issues) {
-        std::cout << std::format("  issue: {} (track {}, staff {}, measure {}, voice {})",
-                                 core::issueName(issue.kind), issue.track, issue.staff,
-                                 issue.measure, issue.voice);
-        if (isVoiceLength(issue.kind)) {
-            const auto [voice, time] = voiceOf(song, issue);
-            const core::Fraction gap = core::voiceGap(voice, time);
-            if (gap > core::Fraction(0)) {
-                std::cout << std::format(": {} short", gap.toString());
-                if (const auto rests = core::restsToFill(voice, time)) {
-                    std::cout << ", rests";
-                    for (const core::Duration& rest : *rests) {
-                        std::cout << ' ' << rest.toString();
-                    }
-                }
-            } else {
-                std::cout << std::format(": {} long", (core::Fraction(0) - gap).toString());
-            }
-        }
-        std::cout << '\n';
+        std::cout << "  issue: " << issueText(song, issue) << '\n';
     }
+}
+
+std::string issueText(const core::Song& song, const core::Issue& issue) {
+    std::string text =
+        std::format("{} (track {}, staff {}, measure {}, voice {})", core::issueName(issue.kind),
+                    issue.track, issue.staff, issue.measure, issue.voice);
+    if (isVoiceLength(issue.kind)) {
+        const auto [voice, time] = voiceOf(song, issue);
+        const core::Fraction gap = core::voiceGap(voice, time);
+        if (gap > core::Fraction(0)) {
+            text += std::format(": {} short", gap.toString());
+            if (const auto rests = core::restsToFill(voice, time)) {
+                text += ", rests";
+                for (const core::Duration& rest : *rests) {
+                    (text += ' ') += rest.toString();
+                }
+            }
+        } else {
+            text += std::format(": {} long", (core::Fraction(0) - gap).toString());
+        }
+    }
+    return text;
 }
 
 std::string displayPath(const std::filesystem::path& path) {

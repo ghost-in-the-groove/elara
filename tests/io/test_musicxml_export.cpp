@@ -5,6 +5,7 @@
 #include <ghostnote/io/musicxml.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "../temporary_path.hpp"
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -1653,10 +1654,38 @@ TEST_CASE("MusicXML export: compressed .mxl archives import back", "[musicxml][e
     requireSame(song, reimport(compressed).song);
 }
 
+TEST_CASE("MusicXML export: an .mxl archive starts small and grows as deflate needs",
+          "[musicxml][export]") {
+    // Deflate packs a score into far less than a quarter of its text, so the
+    // archive's buffer starts at a 32nd of what it packs.
+    core::Song song;
+    const auto* preset = core::findInstrumentPreset("electric-guitar");
+    REQUIRE(preset != nullptr);
+    for (int t = 0; t < 4; ++t) {
+        song.addTrack(core::Track::fromPreset(*preset));
+    }
+    song.appendMeasures(60);
+    for (std::size_t t = 0; t < song.trackCount(); ++t) {
+        core::Staff& staff = song.track(t).staff(0);
+        for (std::size_t m = 0; m < song.measureCount(); ++m) {
+            for (int b = 0; b < 8; ++b) {
+                staff.measure(m).voices[0].beats.push_back(core::Beat{
+                    .duration = core::Duration(core::NoteValue::Eighth),
+                    .notes = {staff.frettedNote(6, b % 5), staff.frettedNote(5, b % 5)}});
+            }
+        }
+    }
+    const ExportResult plain = exportMusicXml(song);
+    const ExportResult compressed = exportMusicXml(song, {.compressed = true});
+    REQUIRE(plain.data.size() > 1'000'000);
+    CHECK(compressed.data.capacity() < plain.data.size() / 16);
+    requireSame(song, reimport(compressed).song);
+}
+
 TEST_CASE("MusicXML export: files are written by extension and atomically", "[musicxml][export]") {
     const core::Song song = everythingSong();
-    const auto directory =
-        std::filesystem::temp_directory_path() / "ghostnote-musicxml-export-test";
+    const auto directory = ghostnote::testing::temporaryPath("ghostnote-musicxml-export-test");
+    const ghostnote::testing::RemovedAfter removed(directory);
     std::filesystem::remove_all(directory);
     std::filesystem::create_directories(directory);
     for (const char* name : {"song.musicxml", "song.xml", "song.mxl"}) {
@@ -1692,7 +1721,8 @@ TEST_CASE("MusicXML export: a file written from parts on several threads holds t
     // The parts go to the disk one after the other without being joined first.
     const core::Song song = everythingSong();
     const ExportResult serial = exportMusicXml(song, {.threads = 1});
-    const auto directory = std::filesystem::temp_directory_path() / "ghostnote-musicxml-parts-test";
+    const auto directory = ghostnote::testing::temporaryPath("ghostnote-musicxml-parts-test");
+    const ghostnote::testing::RemovedAfter removed(directory);
     std::filesystem::remove_all(directory);
     std::filesystem::create_directories(directory);
     for (const unsigned threads : {1U, 2U, 3U, 8U}) {

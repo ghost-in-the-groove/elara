@@ -6,7 +6,9 @@
 #include <ghostnote/core/tuning.hpp>
 
 #include "json_writer.hpp"
+#include "reply_pages.hpp"
 
+#include <cstddef>
 #include <expected>
 #include <filesystem>
 #include <optional>
@@ -74,6 +76,26 @@ int printFailure(const Failure& failure, int exitCode);
 /// A key that is none: every key there is.
 [[nodiscard]] Failure unknownKey(std::string_view text);
 
+/// A reply that may be long, cut into pages (ADR-0234): the bytes it may take
+/// (--max-bytes) and the item its page starts from (--from).
+struct PageOptions {
+    std::size_t maxBytes = kReplyBytes;
+    std::size_t from = 0;
+};
+
+/// Why --max-bytes asks for what a reply may not take, or --from starts past
+/// the `count` items there are (`items` names them: "lines"), if either does.
+[[nodiscard]] std::optional<Failure> pageFailure(const PageOptions& options, std::size_t count,
+                                                 std::string_view items);
+
+/// The line a page ends with when there are more items after it: "more: 43
+/// lines, 3120 bytes: --from 37".
+[[nodiscard]] std::string moreText(const ReplyPage& page, std::string_view items);
+
+/// The same as a field of a JSON reply, when there are more:
+/// "more": {"count", "bytes", "from"}.
+void writeMore(JsonWriter& json, const ReplyPage& page);
+
 /// A runtime failure: kExitError.
 int fail(const Failure& failure);
 int fail(std::string_view message);
@@ -91,6 +113,7 @@ void addFontCommands(CLI::App& app, Context& context);
 void addRenderCommands(CLI::App& app, Context& context);
 void addTheoryCommands(CLI::App& app, Context& context);
 void addPedalCommands(CLI::App& app, Context& context);
+void addReadCommands(CLI::App& app, Context& context);
 void addUpdateCommands(CLI::App& app, Context& context);
 
 } // namespace ghostnote::cli

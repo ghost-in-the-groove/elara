@@ -3,12 +3,19 @@
 #include <ghostnote/io/musicxml.hpp>
 #include <ghostnote/io/native_format.hpp>
 
+#include "../temporary_path.hpp"
+#include "musicxml_parts.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <miniz.h>
+#include <pugixml.hpp>
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -1707,4 +1714,208 @@ TEST_CASE("MusicXML: transposed keys move by the whole interval, so flat keys st
           core::KeySignature(-6, core::KeyMode::Major));
     CHECK(result.song.track(0).instrument().writtenOffset == 9);
     CHECK(noteOf(result.song, 0, 0).pitch == core::Pitch(core::Step::G, -1, 4));
+}
+
+namespace {
+
+// What pugixml holds, counted by allocation functions of the test's own while
+// a CountedTrees lives: its trees, and its copies of the text it parses.
+std::atomic<std::size_t> heldBytes{0};
+std::atomic<std::size_t> peakBytes{0};
+
+constexpr std::size_t kSizeRoom = alignof(std::max_align_t);
+
+void* countedAllocate(std::size_t size) {
+    void* block = std::malloc(size + kSizeRoom);
+    if (block == nullptr) {
+        return nullptr;
+    }
+    std::memcpy(block, &size, sizeof size);
+    const std::size_t now = heldBytes.fetch_add(size) + size;
+    std::size_t peak = peakBytes.load();
+    while (now > peak && !peakBytes.compare_exchange_weak(peak, now)) {
+    }
+    return static_cast<char*>(block) + kSizeRoom;
+}
+
+void countedDeallocate(void* memory) {
+    if (memory == nullptr) {
+        return;
+    }
+    void* block = static_cast<char*>(memory) - kSizeRoom;
+    std::size_t size = 0;
+    std::memcpy(&size, block, sizeof size);
+    heldBytes.fetch_sub(size);
+    std::free(block);
+}
+
+struct CountedTrees {
+    pugi::allocation_function allocate = pugi::get_memory_allocation_function();
+    pugi::deallocation_function deallocate = pugi::get_memory_deallocation_function();
+
+    CountedTrees() {
+        heldBytes = 0;
+        peakBytes = 0;
+        pugi::set_memory_management_functions(countedAllocate, countedDeallocate);
+    }
+    ~CountedTrees() { pugi::set_memory_management_functions(allocate, deallocate); }
+    CountedTrees(const CountedTrees&) = delete;
+    CountedTrees& operator=(const CountedTrees&) = delete;
+
+    [[nodiscard]] static std::size_t peak() { return peakBytes.load(); }
+};
+
+// A score of `parts` parts of `measures` measures of quarter notes with
+// lyrics, each part a sizeable tree. A comment and the lyrics hold the text
+// of part tags, which must not be taken for the parts themselves.
+std::string manyParts(std::size_t parts, int measures) {
+    std::string xml = R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                      "\n<!-- parts: <part id=\"none\"> -->\n"
+                      R"(<score-partwise version="4.0"><work><work-title>Parts</work-title>)"
+                      "</work><part-list>";
+    for (std::size_t p = 0; p < parts; ++p) {
+        xml +=
+            std::format(R"(<score-part id="P{0}"><part-name>Part {0}</part-name></score-part>)", p);
+    }
+    xml += "</part-list>\n";
+    for (std::size_t p = 0; p < parts; ++p) {
+        xml += std::format(R"(<part id="P{}">)", p);
+        for (int m = 0; m < measures; ++m) {
+            xml += std::format(R"(<measure number="{}">)", m + 1);
+            if (m == 0) {
+                xml += "<attributes><divisions>1</divisions><time><beats>4</beats>"
+                       "<beat-type>4</beat-type></time></attributes>";
+            }
+            for (int b = 0; b < 4; ++b) {
+                xml += std::format(R"(<note><pitch><step>{}</step><octave>{}</octave></pitch>)"
+                                   "<duration>1</duration><voice>1</voice><type>quarter</type>"
+                                   "<lyric><text>la &lt;/part&gt; {}</text></lyric></note>",
+                                   "CDEFGAB"[(m + b + static_cast<int>(p)) % 7], 3 + p % 3, b);
+            }
+            xml += "</measure>";
+        }
+        xml += "</part>\n";
+    }
+    xml += "</score-partwise>\n";
+    return xml;
+}
+
+std::filesystem::path writeFile(const std::string& name, std::string_view text) {
+    const auto path = ghostnote::testing::temporaryPath(name);
+    std::ofstream(path, std::ios::binary) << text;
+    return path;
+}
+
+} // namespace
+
+TEST_CASE("MusicXML: a file's parts are parsed one at a time, each tree freed once read",
+          "[musicxml]") {
+    // A file is parsed in place, part by part on the thread that reads the
+    // part: the tree of a part read is gone before the next is parsed, so
+    // reading on one thread never holds more than one part's tree. The song
+    // and warnings are those of the text parsed whole.
+    constexpr std::size_t kParts = 8;
+    const std::string xml = manyParts(kParts, 60);
+    const auto path = writeFile("ghostnote-io-parts-freed.musicxml", xml);
+    const ghostnote::testing::RemovedAfter removed(path);
+    std::size_t whole = 0;
+    {
+        const CountedTrees counted;
+        std::string copy = xml;
+        pugi::xml_document document;
+        REQUIRE(document.load_buffer_inplace(copy.data(), copy.size(),
+                                             pugi::parse_default | pugi::parse_embed_pcdata));
+        whole = CountedTrees::peak();
+    }
+    const auto text = importMusicXml(xml, {.threads = 1});
+    REQUIRE(text.has_value());
+    CHECK(text->song.trackCount() == kParts);
+    for (const unsigned threads : {1U, 2U}) {
+        CAPTURE(threads, whole);
+        const CountedTrees counted;
+        const auto file = importMusicXmlFile(path, {.threads = threads});
+        const std::size_t held = CountedTrees::peak();
+        CAPTURE(held);
+        REQUIRE(file.has_value());
+        // The trees of the parts in flight, and of the part list.
+        CHECK(held * kParts < whole * (threads + 1));
+        CHECK(file->song == text->song);
+        CHECK(file->warnings == text->warnings);
+    }
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("MusicXML: a file reads as its text does, parsed part by part or whole", "[musicxml]") {
+    const auto same = [](const std::filesystem::path& path, std::string_view text) {
+        const auto whole = importMusicXml(text);
+        const auto file = importMusicXmlFile(path);
+        REQUIRE(whole.has_value() == file.has_value());
+        if (whole) {
+            CHECK(file->song == whole->song);
+            CHECK(file->warnings == whole->warnings);
+        } else {
+            CHECK(file.error().message == whole.error().message);
+        }
+    };
+    // The parts the scan finds in a text: none when it is parsed whole.
+    const auto partsFound = [](std::string_view text) {
+        const auto spans = ghostnote::io::detail::partSpans(text);
+        return spans ? spans->parts.size() : 0;
+    };
+    for (const auto& entry : std::filesystem::directory_iterator(corpusDir())) {
+        if (entry.path().extension() == ".mxl") {
+            continue;
+        }
+        CAPTURE(entry.path().filename().string());
+        const std::string text = readText(entry.path());
+        same(entry.path(), text);
+        CHECK(partsFound(text) == parse(text).song.trackCount());
+    }
+    const std::string good = manyParts(4, 3);
+    const auto at = [&good](std::string_view what) {
+        const std::size_t found = good.find(what);
+        REQUIRE(found != std::string::npos);
+        return found;
+    };
+    // A part that does not parse fails the import at the byte the whole text
+    // gives; so does a part left open, and one cut short by a </part> in a
+    // comment.
+    std::string broken = good;
+    broken.replace(broken.find("</voice>", at(R"(<part id="P2">)")), 8, "</staff>");
+    std::string open = good;
+    open.erase(open.rfind("</part>"), 7);
+    std::string commented = good;
+    commented.insert(commented.find("</note>", at(R"(<part id="P1">)")), "<!-- </part> -->");
+    // Text in another encoding than UTF-8, which pugixml converts: its parts
+    // are found, but it is parsed whole.
+    std::string latin = good;
+    latin.replace(at("UTF-8"), 5, "ISO-8859-1");
+    latin.replace(latin.rfind("la &lt;"), 2, "caf\xE9");
+    // Something else between the parts, and a part with nothing in it.
+    std::string mixed = good;
+    const std::size_t last = at(R"(<part id="P3">)");
+    mixed.replace(last, mixed.rfind("</part>") + 7 - last, R"(<part id="P3"/>)");
+    mixed.insert(at(R"(<part id="P1">)"), "<!-- between --><?pi <part id=\"x\">?>");
+    // A file starting with a byte order mark.
+    const std::string marked = "\xEF\xBB\xBF" + good;
+    struct Variant {
+        const char* name;
+        const std::string* text;
+        std::size_t parts; // the parts the scan finds
+    };
+    const std::array<Variant, 6> variants{{{.name = "broken", .text = &broken, .parts = 4},
+                                           {.name = "open", .text = &open, .parts = 0},
+                                           {.name = "commented", .text = &commented, .parts = 0},
+                                           {.name = "latin", .text = &latin, .parts = 4},
+                                           {.name = "mixed", .text = &mixed, .parts = 4},
+                                           {.name = "marked", .text = &marked, .parts = 4}}};
+    for (const Variant& variant : variants) {
+        CAPTURE(variant.name);
+        const auto path =
+            writeFile(std::format("ghostnote-io-{}.musicxml", variant.name), *variant.text);
+        const ghostnote::testing::RemovedAfter removed(path);
+        same(path, *variant.text);
+        CHECK(partsFound(*variant.text) == variant.parts);
+        std::filesystem::remove(path);
+    }
 }

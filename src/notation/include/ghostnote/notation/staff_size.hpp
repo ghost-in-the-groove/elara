@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The staff size that lets the staves shown fit a page (ADR-0171), and its
-// widest measure fit the page's width (ADR-0176), and the pages laid out at it.
+// widest measure fit the page's width (ADR-0176), and the pages laid out at it;
+// a view laid out on pages or strips through one entry (ADR-0243).
 #pragma once
 
+#include <ghostnote/core/layout_settings.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/notation/display_list.hpp>
 #include <ghostnote/notation/page_layout.hpp>
@@ -10,6 +12,7 @@
 #include <ghostnote/notation/staff_layout.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <vector>
@@ -52,6 +55,10 @@ struct WidthOverflow {
     std::size_t measure = 0; ///< the first measure of that system
 };
 [[nodiscard]] WidthOverflow widthOverflow(std::span<const DisplayList> pages,
+                                          const PageLayoutOptions& options);
+
+/// The same for pages a layout shares (ADR-0244).
+[[nodiscard]] WidthOverflow widthOverflow(std::span<const std::shared_ptr<const DisplayList>> pages,
                                           const PageLayoutOptions& options);
 
 /// The staff space, in millimetres, at which a system fits `paper` between
@@ -102,22 +109,80 @@ struct FittedPages {
                                        const EngravingFont& font, const PaperFit& fit,
                                        const PageLayoutOptions& rest = {});
 
-/// Lays out the versions of a song in one view, each like layoutFitted(),
+/// How a view sets its systems out (ADR-0057, ADR-0243).
+enum class Flow : std::uint8_t {
+    Pages,  ///< on pages of the paper
+    Strips, ///< in strips as high as a page, stacked straight (ADR-0245)
+    Scroll, ///< on one endless page
+};
+
+/// What a view is laid out with besides its staves and the song's layout
+/// settings (ADR-0243): how its systems flow, whether its staff space is
+/// fitted, and what the command line narrows.
+struct ViewOptions {
+    Flow flow = Flow::Pages;
+    /// The staff space fitted to the staves shown and narrowed for a measure
+    /// wider than the page, as PaperFit::fit.
+    bool fit = true;
+    std::size_t firstMeasure = 0;
+    std::size_t measureCount = kAllMeasures; ///< clipped to the end of the song
+    std::size_t measuresPerSystem = 0;       ///< 0 picks the breaks
+    bool credits = true;
+    /// Staff spaces wide the endless page of strips or a scroll is, at the
+    /// staff space the settings ask for; 0 for the paper's width.
+    double width = 0.0;
+    /// Staff spaces high a strip is; 0 for a page's height at the staff space
+    /// laid out.
+    double stripHeight = 0.0;
+    unsigned threads = 0; ///< as PageLayoutOptions::threads
+
+    friend bool operator==(const ViewOptions&, const ViewOptions&) = default;
+};
+
+/// `staves` laid out as `view` asks on the paper of `settings` (ADR-0153,
+/// ADR-0243): the page options of the settings, the staff space fitted like
+/// layoutFitted() when `view.fit`, for a scroll one endless page, and for
+/// strips the strips of layoutPages() (ADR-0245). `pages` holds the pages, the
+/// strips or the one endless page; `options` what the systems
+/// were laid out with, which layoutIssues() reads. Throws like layoutFitted().
+[[nodiscard]] FittedPages layoutView(const core::Song& song, std::span<const StaffSelection> staves,
+                                     const EngravingFont& font,
+                                     const core::LayoutSettings& settings,
+                                     const ViewOptions& view = {});
+
+/// What a view layout gives: like FittedPages, but the pages are shared with
+/// the layout, which keeps them for the next one (ADR-0244), so that a page an
+/// edit left alone comes back as the same page.
+struct ViewPages {
+    SharedPages pages;
+    double staffSpace = 0.0;   ///< mm the pages have
+    PageLayoutOptions options; ///< they were laid out with
+};
+
+/// Lays out the versions of a song in one view, each like layoutView(),
 /// through a PageLayoutCache, so that an edit lays out again only what it
-/// changed (ADR-0052). The staff space a measure wider than the page needed is
-/// kept while that measure is as it was, so that an edit elsewhere costs one
+/// changed (ADR-0052) and hands back the pages it left alone as they were
+/// (ADR-0244). The staff space a measure wider than the page needed is kept
+/// while that measure is as it was, so that an edit elsewhere costs one
 /// layout; an edit of that measure, other staves or another fit start again
 /// from the staves' staff space (ADR-0176). One call at a time.
 class ViewLayout {
 public:
-    /// Throws like layoutFitted(); the next layout then starts again.
-    [[nodiscard]] FittedPages layout(std::shared_ptr<const core::Song> song,
-                                     std::span<const StaffSelection> staves,
-                                     const EngravingFont& font, const PaperFit& fit,
-                                     const PageLayoutOptions& rest = {});
+    /// Throws like layoutView(); the next layout then starts again.
+    [[nodiscard]] ViewPages layout(std::shared_ptr<const core::Song> song,
+                                   std::span<const StaffSelection> staves,
+                                   const EngravingFont& font, const core::LayoutSettings& settings,
+                                   const ViewOptions& view = {});
 
     /// What the last layout of the cache reused.
     [[nodiscard]] PageLayoutCache::Reuse lastReuse() const { return cache_.lastReuse(); }
+
+    /// The bytes kept for the next layout and those of `shown` besides, as
+    /// PageLayoutCache::heldBytes() says.
+    [[nodiscard]] std::size_t
+    heldBytes(std::span<const std::shared_ptr<const DisplayList>> shown = {}) const {
+        return cache_.heldBytes(shown);
+    }
 
 private:
     PageLayoutCache cache_;

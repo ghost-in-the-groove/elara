@@ -119,14 +119,15 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
 - [x] MusicXML export (text and `.mxl`) with `ghostnote-cli export`, tested by round trip
 - [x] MIDI import/export with `ghostnote-cli import`/`export`, tested by round trip
   - [x] Played velocities as a dynamic per measure, accents and ghost notes (ADR-0045)
-- [ ] MIDI guitars, one channel per string, as they send it and Guitar Pro's
+- [x] MIDI guitars, one channel per string, as they send it and Guitar Pro's
       MIDI capture takes it (`docs/piano-roll-study.md`)
-  - [ ] Import: a guitar spread over one channel a string read as one track,
+  - [x] Import: a guitar spread over one channel a string read as one track,
         each note on its channel's string, instead of a track per channel
-  - [ ] Export as MIDI with one channel per string, in the app and
+        (ADR-0257)
+  - [x] Export as MIDI with one channel per string, in the app and
         `ghostnote-cli export`: the strings and frets kept, and bends, slides and
         vibrato written as each string's pitch bend instead of dropped; as many
-        guitars as MIDI's sixteen channels hold, the rest told
+        guitars as MIDI's sixteen channels hold, the rest told (ADR-0258)
 - [ ] Export as MIDI as it sounds, an option beside the export as written (which
       stays the one read back the same, ADR-0009), in the app and
       `ghostnote-cli export`: what playback plays, for a DAW; its time and memory
@@ -141,7 +142,7 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         keyswitches of the SFZ library chosen for the track (ADR-0068, ADR-0070)
         or General MIDI's muted guitar and harmonics programs; what neither
         carries told
-- [ ] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
+- [x] Text tablature (ASCII), as most tabs on the web are written: a `.txt`
       file opened or text pasted into the app (Edit ▸ Paste tablature) becomes
       a song; `ghostnote-cli import` reads it, with snapshot tests and a fuzz test
       as the other importers have, on files of a self-made corpus
@@ -149,8 +150,8 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] `ghostnote-cli import` reads `.txt` files, with a self-made corpus, its
         snapshots and a fuzz test (ADR-0209)
   - [x] As light as reading a text: one pass over the lines, the time and
-        memory of a long file recorded in `docs/performance.md` (debug build;
-        the release figure still to take)
+        memory of a long file recorded in `docs/performance.md` (release
+        build: 20,000 measures in 0.17 s and 38 MiB)
   - [x] Staves found among the prose: blocks of four to eight lines of dashes
         and frets, bar lines, the tuning from the letters at their start (or
         standard tuning, said), the capo and a tuning written above them; chord
@@ -161,16 +162,18 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
   - [x] Rhythm, which text tabs rarely hold, guessed from the spacing inside
         each bar against the time signature (written above or 4/4, said);
         where a rhythm line (`q e s` or `W H Q E S`) is written, taken from it
-  - [ ] What the first version leaves: lyrics between the blocks, triplets in
+  - [x] What the first version leaves: lyrics between the blocks, triplets in
         the spacing, a time signature taken from a rhythm line, pre-bends
         written `(7)b9`, techniques across a bar line, a guitar and a bass
-        written as one run of ten lines
-  - [ ] Simple: it opens with what it guessed, each guess listed as a warning
+        written as one run of ten lines (ADR-0254)
+  - [x] Simple: it opens with what it guessed, each guess listed as a warning
         (ADR-0007's way, done); deep on demand: "Reading options" beside the
         warnings sets the tuning, the time signature and the spacing of a
-        beat, the song read again as they change, one undo step
-  - [ ] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
-        in the Open dialog's filters
+        beat, the song read again as they change, one undo step; `ghostnote-cli
+        import` takes them as `--tuning`, `--time` and `--beat-columns`
+        (ADR-0256)
+  - [x] In the app: Edit ▸ Paste tablature, and `.txt` given a line of its own
+        in the Open dialog's filters (ADR-0255)
 - [x] `ghostnote-cli import <file> --json` snapshot tests per corpus file
 - [x] Export as MusicXML… and Export as MIDI… in the app, beside Export as PDF…,
       telling what the format leaves out
@@ -379,8 +382,11 @@ Done when a song can be built, edited, undone and saved/loaded from the CLI.
         the song: one minute and the whole large song peak at the same 68 MiB,
         a minute rendered about 115 times faster than real time
         (`docs/performance.md`, ADR-0210)
-  - [ ] In the app: rendered on a worker, the window going on, its progress
-        shown and stoppable (`renderInto` already asks after each block)
+  - [x] In the app: rendered on a worker, the window going on, its progress
+        shown and stoppable (`renderInto` already asks after each block):
+        File > Export as audio…, the status bar showing how far it got with
+        a button that stops it, no file left when stopped; the call holds
+        the interface thread for 0.02 ms (ADR-0250)
   - [x] WAV in 16 and 24 bits, with TPDF dither from a fixed seed
         (`--no-dither` to leave it out), and 32-bit float: `--format`
   - [ ] FLAC; MP3 and Ogg Vorbis through encoders whose licences fit
@@ -877,10 +883,13 @@ limits.
             (DESIGN-6). Measured 2026-12-01: the generated songs are not flat,
             memory after the huge song closes grows from 357 to 773 MiB over
             the cycles, not yet traced
-      - [ ] Start-up split at four points, from the process to the first
+      - [x] Start-up split at four points, from the process to the first
             frame, cold and warm, and measured as a person starts it, with the
             sound of the last session restored
-            (`docs/resource-study/startup-and-footprint.md`, START-5, START-2)
+            (`docs/resource-study/startup-and-footprint.md`, START-5, START-2).
+            Measured 2026-12-02: loading the window is 63 % to 74 % of the
+            start, and a person's cold start loads it 94 ms more slowly than
+            the checks' start, not yet explained
     - [ ] The resource study's findings each done, or closed with the
           measurement and the reason recorded (`docs/resource-study/README.md`:
           45 findings in eight areas, none of high impact); each change
@@ -889,34 +898,52 @@ limits.
             written on the export queue as PDF is, under 1 ms left on the
             interface thread (UI-1, IO-1: 0.07 ms at most, from 100 to 389 ms
             on the large song; ADR-0238)
-      - [ ] The track list built once for an edit, not once more for every row
-            of the song panel, and the tuning presets parsed once (UI-2)
+      - [x] The track list built once for an edit, not once more for every row
+            of the song panel, and the tuning presets parsed once (UI-2: 23
+            builds an edit down to 1, the change signal 4.3 to 5.9 ms down to
+            0.65 to 0.93 ms on the large song)
       - [x] A muted or soloed-out track costs nothing while it stays silent: a
             note held when it comes back still heard, the offline render the
             same byte for byte (AUDIO-1); a track with no voice sounding
             measured, and skipped if it shows (AUDIO-2: at most 0.08 % of a
             core a track, not skipped; ADR-0222)
-      - [ ] The views kept laid out bounded by bytes, the budget taken from the
+      - [x] The views kept laid out bounded by bytes, the budget taken from the
             measured working set of the six "All tracks" views of the large
-            song (LAYOUT-2, DESIGN-1)
-      - [ ] A view's geometry held once: the pages an edit left alone handed
+            song (LAYOUT-2, DESIGN-1): 128 MiB besides the six views, the
+            one shown last always kept; the six views of every track held
+            idle in 360 MiB of working set instead of 546 (ADR-0242)
+      - [x] A view's geometry held once: the pages an edit left alone handed
             back as they are, so they are told apart by address (LAYOUT-1,
             LAYOUT-4); the continuous view's relayout recorded, then stacked
-            straight into strips if it shows (LAYOUT-3)
-        - [ ] Before the strips change, one entry to lay out a view on pages
+            straight into strips if it shows (LAYOUT-3: every track in strips
+            laid out again after a one-note edit in 3.7 to 3.9 ms instead of
+            30.7 to 31.5, its view keeping 46.6 MB instead of 102.5; ADR-0245)
+        - [x] Before the strips change, one entry to lay out a view on pages
               or strips, shared by the app, the PDF export and `ghostnote-cli`, so
               LAYOUT-3 changes one place (`docs/architecture-review.md`,
               candidate 5); checked on the way: `edit lock-breaks` fitting the
-              staff space as the view does
-      - [ ] Importing MusicXML frees each part's tree once the part is read,
-            the 412 MiB recorded for the huge song taken again (IO-4); `.mxl`
-            export reserves what compact text needs (IO-2)
-      - [ ] The SoundFont's cost known before any setting changes: the voices
+              staff space as the view does (`layoutView()`, ADR-0243;
+              `lock-breaks` laid out unfitted and now locks the systems the
+              view shows)
+        - [x] The geometry held once and the pages an edit left alone handed
+              back as the same pages, told apart by address (LAYOUT-1,
+              LAYOUT-4; ADR-0244): the six views of every track keep 335.6
+              MB instead of 468.6, laying the 20 staves out again after a
+              one-note edit takes 1.4 ms instead of 4.5 to 4.8, and telling
+              their pages apart 10 to 17 µs instead of 2.1 to 2.4 ms
+      - [x] Importing MusicXML frees each part's tree once the part is read,
+            the 412 MiB recorded for the huge song taken again (IO-4: 413 to
+            181 MiB, ADR-0239); `.mxl` export reserves what compact text needs
+            (IO-2: 373 to 222 MiB committed)
+      - [x] The SoundFont's cost known before any setting changes: the voices
             sounding on each track recorded over the large song; a change kept
-            only if nothing is heard to differ (AUDIO-4)
-      - [ ] What the welcome pane does not show made on first use, a step at a
+            only if nothing is heard to differ (AUDIO-4: 12.8 voices a guitar
+            track, 34 a piano track, 0.29 ms of a core a voice each second;
+            fewer voices and linear interpolation change the render, not kept;
+            ADR-0240)
+      - [x] What the welcome pane does not show made on first use, a step at a
             time, each kept only if the start-up split shows it (START-1)
-      - [ ] Page textures bounded by the window, a page painted and loaded in
+      - [x] Page textures bounded by the window, a page painted and loaded in
             bands, only if the measurement at 200 % on a high-density screen
             asks for it (PAINT-1, PAINT-2, UI-6, DESIGN-2)
       - [ ] The findings of low impact, each with its measurement first: UI-3
@@ -1330,7 +1357,7 @@ servers of tools, at the two protocols and at what keeps the tokens down
   - [ ] The answer appended as it streams, at most once a frame; the score
         laid out only when an edit lands; a long chat drawing only the messages
         in view
-- [ ] `ghostnote-cli` ready for agents, before the chat's tools are built on
+- [x] `ghostnote-cli` ready for agents, before the chat's tools are built on
       it, since `read`, `edit`, `find` and `ghostnote-cli mcp --in FILE` are
       the command line in another wrapper: every failure said so that the
       call can be put right, every name it takes listed, the song read by
@@ -1347,24 +1374,25 @@ servers of tools, at the two protocols and at what keeps the tokens down
   - [x] Every name a command takes listed by a command: the instrument
         presets beside `tunings` (`instruments`, `keys`, `font --glyphs`;
         ADR-0230)
-  - [ ] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a
+  - [x] `read <FILE> [--measures FIRST LAST] [--tracks T...]`: measures in a
         compact notation, one line per measure and staff in the terms of the
         edit steps, at most a third of the bytes of `dump --json` for the same
         measures, and written back by `edit` to the same song (an ADR);
         `find <FILE>` filtering notes, techniques, sections and issues in
-        Ghostnote and printing the matches only
-  - [ ] `edit --help [SECTION]`: the steps' grammar by section (the song,
+        Ghostnote and printing the matches only (the `write` step; ADR-0231)
+  - [x] `edit --help [SECTION]`: the steps' grammar by section (the song,
         measures, notes, techniques, the caret...), drawn from the steps'
         table; with no section, the sections named first; `edit --json` able
         to reply with what changed alone (the measures, the issues raised or
-        cleared, the undo step's name)
-  - [ ] Every command of the app reached by a step of `ghostnote-cli edit` or
+        cleared, the undo step's name) (`edit --changes`; ADR-0232)
+  - [x] Every command of the app reached by a step of `ghostnote-cli edit` or
         named in a list of those that need the window (playing, the view,
         files), held by a test, so that a panel's new command comes with its
-        step
-  - [ ] The bytes of `read`, `find`, `edit`'s reply and the help held by the
+        step (`ghostnote-cli app-commands`; ADR-0233)
+  - [x] The bytes of `read`, `find`, `edit`'s reply and the help held by the
         tests under the limits of "Few tokens"; a change that raises them
-        says why
+        says why (pages of 4 KB with a cursor, `tests/cli/reply_bytes.py`;
+        ADR-0234)
 - [ ] Ghostnote's tools over MCP (specification 2025-11-25), served by the app on
       the song the player sees
   - [ ] The tools: `context` (the caret, the selection, the song's summary),

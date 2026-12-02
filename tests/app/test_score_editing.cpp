@@ -14,10 +14,12 @@
 #include <ghostnote/notation/display_list.hpp>
 
 #include "caret_editor.hpp"
+#include "page_bands.hpp"
 #include "score_document.hpp"
 #include "songs_to_edit.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QList>
 #include <QObject>
 #include <QRectF>
 #include <QString>
@@ -34,6 +36,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -609,6 +612,64 @@ TEST_CASE("editing: measure spans are a rectangle a system, over the measures as
     CHECK(score.measureSpans(99, 0, 3).isEmpty());
 }
 
+TEST_CASE("editing: a page's bands are cut once and kept while shown, others let go") {
+    using ghostnote::app::PageBands;
+    Editing editing;
+    ScoreDocument& score = editing.score;
+    score.setMeasureCount(500);
+    REQUIRE(settle(
+        [&] { return !score.busy() && score.pageCount() >= 5 && editing.measures() == 500; }));
+    // A band of the first and the last page shown: their cuts are held.
+    const auto first = score.bands(0);
+    REQUIRE(first);
+    CHECK(first->page == score.page(0));
+    CHECK(first->bands.size() >= first->page->systems.size());
+    CHECK(score.bands(0) == first);
+    const QList<qreal> edges = score.bandEdges(0);
+    REQUIRE(edges.size() == static_cast<qsizetype>(2 * first->bands.size()));
+    for (qsizetype e = 1; e < edges.size(); ++e) {
+        CHECK(edges[e - 1] <= edges[e]);
+    }
+    const int last = score.pageCount() - 1;
+    const auto lastCut = score.bands(last);
+    REQUIRE(lastCut);
+    CHECK(score.bands(99) == nullptr);
+
+    // A cut no band holds yet stays while other pages are cut, as the pages
+    // of one layout are, so each is cut once; it goes once the events turn.
+    const std::weak_ptr<const PageBands> second = score.bands(1);
+    CHECK_FALSE(second.expired());
+    (void)score.bands(2);
+    CHECK_FALSE(second.expired());
+    CHECK(score.bands(1) == second.lock());
+    CHECK(settle([&] { return second.expired(); }));
+    CHECK(score.bands(0) == first);
+
+    // An edit on the last page: it is cut again, the first page left as it
+    // was keeps its cut, and the cut of the second, left as it was but no
+    // longer held, goes with the layout. Held across a turn of the events,
+    // so that only the layout's call can let it go.
+    auto held = score.bands(1);
+    QCoreApplication::processEvents();
+    const std::weak_ptr<const PageBands> third = held;
+    const auto secondPage = held->page;
+    held.reset();
+    REQUIRE_FALSE(third.expired());
+    const auto before = score.page(last);
+    editing.move(Move::NextMeasure, 499);
+    REQUIRE(score.caret().measure == 499);
+    editing.fret(3);
+    REQUIRE(settle([&] { return !score.busy() && score.page(last) != before; }));
+    REQUIRE(score.page(1) == secondPage);
+    CHECK(settle([&] { return third.expired(); }));
+    const auto again = score.bands(last);
+    REQUIRE(again);
+    CHECK(again != lastCut);
+    CHECK(again->page == score.page(last));
+    REQUIRE(score.page(0) == first->page);
+    CHECK(score.bands(0) == first);
+}
+
 TEST_CASE("editing: the song's tempo keeps the beat it counts in") {
     // ADR-0042: in 6/8 counted in dotted quarters, the song pane's tempo and
     // the first measure's set the dotted quarters a minute.
@@ -1056,5 +1117,41 @@ TEST_CASE(
     score.undo();
     REQUIRE(song.laidOut());
     CHECK_FALSE(score.tracks().front().toMap().value(QStringLiteral("solo")).toBool());
+    CHECK(song.unchanged());
+}
+
+TEST_CASE("editing: the track list is built once for each state of the song, however many read "
+          "it") {
+    // The song panel's model, each of its rows, the sound menus and every
+    // property bound to tracks() read it after an edit: one edit builds it
+    // once, its undo once more, and reading it again builds nothing.
+    const char* source = GENERATE(from_range(kSongsToEdit));
+    INFO(source);
+    SongToEdit song(source);
+    ScoreDocument& score = song.score;
+    const auto volume = [&score] {
+        return score.tracks().front().toMap().value(QStringLiteral("volume")).toDouble();
+    };
+    const double opened = volume();
+    const int built = score.trackListBuilds();
+    const auto readByEveryRow = [&score] {
+        for (int row = 0; row < 21; ++row) {
+            CHECK_FALSE(score.tracks().isEmpty());
+        }
+    };
+    readByEveryRow();
+    CHECK(score.trackListBuilds() == built);
+
+    score.setTrackMix(0, 0.25, -0.5, false, false);
+    readByEveryRow();
+    CHECK(score.trackListBuilds() == built + 1);
+    CHECK(volume() == 0.25);
+
+    score.undo();
+    readByEveryRow();
+    CHECK(score.trackListBuilds() == built + 2);
+    CHECK(volume() == opened);
+    REQUIRE(song.laidOut());
+    CHECK(score.trackListBuilds() == built + 2);
     CHECK(song.unchanged());
 }

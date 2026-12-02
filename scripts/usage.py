@@ -22,11 +22,13 @@ wait4's rusage, where the peak is the resident set and private bytes are not
 reported).
 
 Beyond one process and one sample, the app reports what only it can see, and
-only when a check asks: while held (`--hold`) the wake-ups of its event loop
-and the frames it shows over the second half; notes typed at the caret, each
-timed from its key to the frame that shows it (`--type-notes`); and cycles of
-open, edit, every view, undo and close (`--cycles`), with a `mark:` line at
-each step this script samples memory, threads and handles at. Threads,
+only when a check asks: while held (`--hold`) when each moment of its start
+came, and the wake-ups of its event loop and the frames it shows over the
+second half; notes typed at the caret, each timed from its key to the frame
+that shows it (`--type-notes`); and cycles of open, edit, every view, undo and
+close (`--cycles`), with a `mark:` line at each step this script samples
+memory, threads and handles at. A start as a person's (`--settings`, ADR-0246)
+is measured warm and, from a fresh copy of the package, cold. Threads,
 handles and the context switches of each of the process's threads are read
 from outside (Windows: NtQuerySystemInformation and GetGuiResources; Linux:
 /proc); the switches over a span are those of the threads alive at its end.
@@ -38,6 +40,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import statistics
 import struct
 import subprocess
@@ -45,6 +48,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -343,6 +347,32 @@ def parse_keys(output: str) -> dict | None:
     return {"typed": int(found[1]), "shown": int(found[2]), **dict(zip(_KEY_TIMES, values))}
 
 
+_START = re.compile(r"^start: (.*) \(from (the process|main)\)\s*$", re.MULTILINE)
+_MOMENT = re.compile(r"([a-z ]+) ([0-9.]+) ms")
+START_MOMENTS = ("main", "application", "engine", "loaded", "first frame", "sound restored")
+
+
+def moment_key(moment: str) -> str:
+    """The key of a moment of the start: `first frame` is `first_frame_ms`."""
+    return moment.replace(" ", "_") + "_ms"
+
+
+def parse_start(output: str) -> dict | None:
+    """The app's `start:` lines (under `--hold`): when each moment of its start
+    came, in milliseconds from the process's creation, or from main where the
+    system does not tell it, as `<moment>_ms` with spaces as underscores."""
+    found = list(_START.finditer(output))
+    if not found:
+        return None
+    start: dict = {"from": found[0][2]}
+    for line in found:
+        for name, value in _MOMENT.findall(line[1]):
+            name = name.strip()
+            if name in START_MOMENTS:
+                start[moment_key(name)] = float(value)
+    return start
+
+
 _MARK_KEYS = ("ws_mib", "private_mib", "threads", "handles", "gdi", "user")
 
 
@@ -475,6 +505,40 @@ def write_song(path: Path, tracks: int, measures: int) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Cold starts
+
+
+def can_start_cold() -> bool:
+    """Whether fresh_copy() can leave a copy out of the file cache here."""
+    return WINDOWS or hasattr(os, "posix_fadvise")
+
+
+def fresh_copy(source: Path, target: Path) -> Path:
+    """Copies the folder source to target so that the file cache holds none
+    of it, as on the first start after installing or after a restart: on
+    Windows written unbuffered (robocopy /J), elsewhere copied, then each
+    file's pages dropped from the cache (posix_fadvise). Returns target."""
+    if target.exists():
+        shutil.rmtree(target)
+    if WINDOWS:
+        done = subprocess.run(["robocopy", str(source), str(target), "/E", "/J", "/NFL", "/NDL",
+                               "/NJH", "/NJS", "/NP"], capture_output=True, text=True)
+        if done.returncode >= 8:  # robocopy: 0 to 7 is success
+            raise OSError(f"robocopy failed ({done.returncode}): {done.stdout[-500:]}")
+        return target
+    shutil.copytree(source, target, symlinks=True)
+    for file in target.rglob("*"):
+        if file.is_file() and not file.is_symlink():
+            fd = os.open(file, os.O_RDONLY)
+            try:
+                os.fsync(fd)  # written pages are dropped only once on disk
+                os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            finally:
+                os.close(fd)
+    return target
+
+
+# ---------------------------------------------------------------------------
 # Scenarios
 
 
@@ -486,6 +550,9 @@ class Scenario:
     hold: float = 0.0
     app: bool = False
     runs: int | None = None  # in place of --runs: the cycles are one long run each
+    # The command of each run in place of cmd, given its number: the cold
+    # starts make a fresh copy of the package for each.
+    prepare: Callable[[int], list[str]] | None = None
 
 
 def _median(values: list[float | None]) -> float | None:
@@ -498,10 +565,11 @@ def run_scenarios(scenarios: list[Scenario], runs: int, env: dict[str, str]) -> 
     for scenario in scenarios:
         samples: list[Run] = []
         size = None
-        for _ in range(scenario.runs or runs):
+        for number in range(scenario.runs or runs):
             if scenario.output is not None and scenario.output.exists():
                 scenario.output.unlink()
-            run = measure(scenario.cmd, env=env, hold=scenario.hold)
+            cmd = scenario.prepare(number) if scenario.prepare else scenario.cmd
+            run = measure(cmd, env=env, hold=scenario.hold)
             if run.exit_code != 0:
                 print(f"[usage] {scenario.name}: exit {run.exit_code}\n{run.output[-2000:]}",
                       file=sys.stderr)
@@ -530,6 +598,12 @@ def run_scenarios(scenarios: list[Scenario], runs: int, env: dict[str, str]) -> 
                 row[f"hold_{key}"] = _median([r.hold.get(key) for r in samples])
             for key in ("wake_ups_per_s", "frames_per_s"):
                 row[f"hold_{key}"] = _median([h.get(key) for h in held])
+        starts = [m for m in (parse_start(r.output) for r in samples) if m is not None]
+        if starts:
+            row["start_from"] = starts[0]["from"]
+            for moment in START_MOMENTS:
+                key = moment_key(moment)
+                row[f"start_{key}"] = _median([m.get(key) for m in starts])
         keys = [k for k in (parse_keys(r.output) for r in samples) if k is not None]
         if keys:
             for key in keys[0]:
@@ -562,6 +636,10 @@ def _line(row: dict) -> str:
                  f"{_fmt(row.get('hold_wake_ups_per_s'))} wake-ups/s, "
                  f"{_fmt(row.get('hold_switches_per_s'))} switches/s, "
                  f"{_fmt(row.get('hold_frames_per_s'))} frames/s")
+    if "start_from" in row:
+        text += "; start: " + ", ".join(
+            f"{m} {_fmt(row['start_' + moment_key(m)], 0)} ms" for m in START_MOMENTS
+            if row.get("start_" + moment_key(m)) is not None)
     if "keys_typed" in row:
         text += (f"; {row['keys_shown']:g} of {row['keys_typed']:g} notes shown, to the frame "
                  f"{_fmt(row['keys_frame_median_ms'])} / {_fmt(row['keys_frame_p95_ms'])} / "
@@ -611,6 +689,14 @@ def markdown(results: list[dict]) -> str:
             f"{_fmt(r.get('hold_wake_ups_per_s'))} | {_fmt(r.get('hold_switches_per_s'))} | "
             f"{_fmt(r.get('hold_frames_per_s'))} | {_count(r.get('hold_threads'))} | "
             f"{_count(r.get('hold_handles'))} |\n" for r in held)
+    started = [r for r in results if "start_from" in r]
+    if started:
+        text += ("\n| Start-up, ms from the process | Main | Application made | Engine loading "
+                 "| Window loaded | First frame | Sound restored |\n|---|---|---|---|---|---|---|\n")
+        text += "".join(
+            f"| {r['name']}{'' if r['start_from'] == 'the process' else ' (from main)'} | "
+            + " | ".join(_fmt(r.get("start_" + moment_key(m)), 0) for m in START_MOMENTS)
+            + " |\n" for r in started)
     typing = [r for r in results if "keys_typed" in r]
     if typing:
         text += ("\n| Typing | Notes shown / typed | Key to frame ms: median, 95th percentile, "
@@ -851,6 +937,19 @@ def main(argv: list[str] | None = None) -> int:
                              hold=args.hold, app=True),
                     Scenario("app: large song open and idle", [a, str(large), *size, "--hold",
                                                                hold], hold=args.hold, app=True),
+                ]
+                if "--every-view" in help_text:
+                    # One view of every track kept laid out, then the six of them
+                    # (ADR-0175, ADR-0242).
+                    scenarios += [
+                        Scenario("app: large song, every track shown, idle",
+                                 [a, str(large), *size, "--track", "all", "--hold", hold],
+                                 hold=args.hold, app=True),
+                        Scenario("app: large song, every track shown in its six views, idle",
+                                 [a, str(large), *size, "--track", "all", "--every-view", "--hold",
+                                  hold], hold=args.hold, app=True),
+                    ]
+                scenarios += [
                     Scenario("app: large song playing (built-in synth)",
                              [a, str(large), *size, "--hold", hold, "--play"], hold=args.hold,
                              app=True),
@@ -876,6 +975,39 @@ def main(argv: list[str] | None = None) -> int:
                              [a, str(large), *size, "--hold", hold, "--play", "--minimised"],
                              hold=args.hold, app=True),
                 ]
+            if "--settings" in help_text:
+                # A person's start: settings of its own, the sound of the
+                # last session restored (with none saved, the included
+                # SoundFont). Warm: the settings kept from run to run, none
+                # at the first. Cold: from a fresh copy of the package for
+                # each run, where the cache can be left out, and settings of
+                # its own, so that the sound it restores is the copy's.
+                settings = work / "settings"
+                shutil.rmtree(settings, ignore_errors=True)
+                scenarios.append(Scenario(
+                    "app: start as a person does, warm",
+                    [a, *size, "--hold", "3", "--settings", str(settings)], hold=3.0, app=True))
+                stage = args.stage.resolve() if args.stage else None
+                if stage is not None and can_start_cold() and bin_dir.is_relative_to(stage):
+                    inside = bin_dir.relative_to(stage) / app.name
+
+                    def cold(person: bool):
+                        def prepare(number: int) -> list[str]:
+                            copy = fresh_copy(stage, work / f"cold-{number}")
+                            extra = ["--hold", "3"]
+                            if person:
+                                own = work / f"cold-{number}-settings"
+                                shutil.rmtree(own, ignore_errors=True)
+                                extra += ["--settings", str(own)]
+                            return [str(copy / inside), *size, *extra]
+                        return prepare
+
+                    scenarios += [
+                        Scenario("app: start as a person does, cold", [], hold=3.0, app=True,
+                                 prepare=cold(True)),
+                        Scenario("app: start for the checks (welcome pane), cold", [], hold=3.0,
+                                 app=True, prepare=cold(False)),
+                    ]
             if "--type-notes" in help_text:
                 notes = str(args.notes)
                 for where, track in (("one track", []), ("all tracks", ["--track", "all"])):

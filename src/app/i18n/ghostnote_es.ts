@@ -966,6 +966,18 @@
         <translation>Abrir partituras</translation>
     </message>
     <message>
+        <source>Export the song as MIDI, a channel a string</source>
+        <translation>Exportar la canción como MIDI, un canal por cuerda</translation>
+    </message>
+    <message>
+        <source>Export the song as audio</source>
+        <translation>Exportar la canción como audio</translation>
+    </message>
+    <message>
+        <source>WAV audio (*.wav)</source>
+        <translation>Audio WAV (*.wav)</translation>
+    </message>
+    <message>
         <source>Measures that do not add up</source>
         <translation>Compases que no cuadran</translation>
     </message>
@@ -1071,6 +1083,14 @@
         <translation>Exportar como MIDI…</translation>
     </message>
     <message>
+        <source>Export as MIDI, a channel a string…</source>
+        <translation>Exportar como MIDI, un canal por cuerda…</translation>
+    </message>
+    <message>
+        <source>Export as audio…</source>
+        <translation>Exportar como audio…</translation>
+    </message>
+    <message>
         <source>Quit</source>
         <translation>Salir</translation>
     </message>
@@ -1105,6 +1125,14 @@
     <message>
         <source>Paste as new measures</source>
         <translation>Pegar como compases nuevos</translation>
+    </message>
+    <message>
+        <source>Paste tablature</source>
+        <translation>Pegar tablatura</translation>
+    </message>
+    <message>
+        <source>Reading options…</source>
+        <translation>Opciones de lectura…</translation>
     </message>
     <message>
         <source>Select every measure</source>
@@ -2048,6 +2076,53 @@
     </message>
 </context>
 <context>
+    <name>ReadingOptionsDialog</name>
+    <message>
+        <source>Reading options</source>
+        <translation>Opciones de lectura</translation>
+    </message>
+    <message>
+        <source>Tell what the text leaves to guess. The song is read again as you choose, and Undo gives back the reading before.</source>
+        <translation>Indica lo que el texto deja por adivinar. El tema se vuelve a leer al elegir, y Deshacer devuelve la lectura anterior.</translation>
+    </message>
+    <message>
+        <source>Tuning, %1 strings</source>
+        <translation>Afinación, %1 cuerdas</translation>
+    </message>
+    <message>
+        <source>As written</source>
+        <translation>Como está escrito</translation>
+    </message>
+    <message>
+        <source>Time signature</source>
+        <translation>Compás</translation>
+    </message>
+    <message>
+        <source>A beat</source>
+        <translation>Un tiempo</translation>
+    </message>
+    <message>
+        <source>Guessed from the spacing</source>
+        <translation>Adivinado por el espaciado</translation>
+    </message>
+    <message>
+        <source>1 column</source>
+        <translation>1 columna</translation>
+    </message>
+    <message>
+        <source>%1 columns</source>
+        <translation>%1 columnas</translation>
+    </message>
+    <message>
+        <source>Still guessed or left out</source>
+        <translation>Aún adivinado o descartado</translation>
+    </message>
+    <message>
+        <source>Nothing left to guess.</source>
+        <translation>No queda nada por adivinar.</translation>
+    </message>
+</context>
+<context>
     <name>RecoveryDialog</name>
     <message>
         <source>Recover unsaved changes?</source>
@@ -2383,6 +2458,18 @@
             <numerusform>%n problema de maquetación</numerusform>
             <numerusform>%n problemas de maquetación</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Exporting %1 · %2 %</source>
+        <translation>Exportando %1 · %2 %</translation>
+    </message>
+    <message>
+        <source>Audio export</source>
+        <translation>Exportación de audio</translation>
+    </message>
+    <message>
+        <source>Stop exporting</source>
+        <translation>Detener la exportación</translation>
     </message>
     <message>
         <source>Page view</source>
@@ -3131,8 +3218,20 @@
 <context>
     <name>ghostnote::app::DocumentSet</name>
     <message>
+        <source>Pasted tablature</source>
+        <translation>Tablatura pegada</translation>
+    </message>
+    <message>
         <source>Untitled</source>
         <translation>Sin título</translation>
+    </message>
+    <message>
+        <source>The clipboard holds no text.</source>
+        <translation>El portapapeles no tiene texto.</translation>
+    </message>
+    <message>
+        <source>Pasted text: %1</source>
+        <translation>Texto pegado: %1</translation>
     </message>
     <message>
         <source>%1: %2</source>
@@ -4119,6 +4218,10 @@
         <translation>Pegar</translation>
     </message>
     <message>
+        <source>Reading options</source>
+        <translation>Opciones de lectura</translation>
+    </message>
+    <message>
         <source>Change the mix during the song</source>
         <translation>Cambiar la mezcla durante la canción</translation>
     </message>
@@ -4277,6 +4380,10 @@
         <translation>Ghostnote (*.ghost)</translation>
     </message>
     <message>
+        <source>Text tablature (*.txt)</source>
+        <translation>Tablatura de texto (*.txt)</translation>
+    </message>
+    <message>
         <source>All files (*)</source>
         <translation>Todos los archivos (*)</translation>
     </message>
@@ -4327,6 +4434,14 @@
     <message>
         <source>Measure %1, %2: %3 long</source>
         <translation>Compás %1, %2: sobran %3</translation>
+    </message>
+    <message>
+        <source>Not a tuning: %1</source>
+        <translation>No es una afinación: %1</translation>
+    </message>
+    <message>
+        <source>Not a time signature: %1/%2</source>
+        <translation>No es un compás: %1/%2</translation>
     </message>
     <message>
         <source>Unknown instrument: %1</source>
@@ -4451,6 +4566,14 @@
     <message>
         <source>A drum track plays the kit: its sound is the kit&apos;s.</source>
         <translation>Una pista de batería toca su kit: su sonido es el del kit.</translation>
+    </message>
+    <message>
+        <source>%1 is being exported. Stop it first, or wait until it is written.</source>
+        <translation>Se está exportando %1. Deténla antes, o espera a que se escriba.</translation>
+    </message>
+    <message>
+        <source>Stopped exporting %1: nothing was written.</source>
+        <translation>Exportación de %1 detenida: no se escribió nada.</translation>
     </message>
     <message>
         <source>That goes on a note: put the caret on one.</source>
@@ -4611,6 +4734,10 @@
         <translation>Minimiza la ventana cuando está lista (para medir).</translation>
     </message>
     <message>
+        <source>Keep the settings in this folder instead of the system&apos;s, also while checking, so that the app starts as a person&apos;s does and restores the sound (for measuring).</source>
+        <translation>Guardar los ajustes en esta carpeta en lugar de en los del sistema, también al comprobar, para que la aplicación arranque como la de una persona y restaure el sonido (para medir).</translation>
+    </message>
+    <message>
         <source>Open the tuner at start.</source>
         <translation>Abrir el afinador al iniciar.</translation>
     </message>
@@ -4661,6 +4788,10 @@
     <message>
         <source>Show the score as one continuous scroll.</source>
         <translation>Mostrar la partitura como un desplazamiento continuo.</translation>
+    </message>
+    <message>
+        <source>Show the tracks shown as notation, tablature and both, on pages and as one continuous scroll, one after the other (for measuring).</source>
+        <translation>Mostrar las pistas mostradas como notación, tablatura y ambas, en páginas y como un desplazamiento continuo, una tras otra (para medir).</translation>
     </message>
     <message>
         <source>Open a menu at start: file, edit, view, layout, sound or help.</source>

@@ -622,20 +622,20 @@ core::LayoutSettings layoutSettings(const RenderOptions& options, const core::So
     return settings;
 }
 
-notation::PageLayoutOptions pageLayoutOptions(const RenderOptions& options,
-                                              const core::LayoutSettings& settings) {
-    notation::PageLayoutOptions page = notation::pageOptions(settings);
-    page.firstMeasure = options.first;
-    page.measureCount = options.count;
-    page.measuresPerSystem = options.measuresPerSystem;
-    page.credits = !options.noCredits;
+// The view the options ask for (ADR-0243): pages, strips or one scroll, the
+// staff space fitted with --fit-staves.
+notation::ViewOptions viewOptions(const RenderOptions& options) {
+    notation::ViewOptions view{.fit = options.fitStaves,
+                               .firstMeasure = options.first,
+                               .measureCount = options.count,
+                               .measuresPerSystem = options.measuresPerSystem,
+                               .credits = !options.noCredits};
     if (options.layout == "scroll" || options.layout == "strips") {
-        page.height = 0.0; // strips are cut from that one page
-        if (options.width > 0.0) {
-            page.width = options.width;
-        }
+        view.flow = options.layout == "strips" ? notation::Flow::Strips : notation::Flow::Scroll;
+        view.width = options.width;
+        view.stripHeight = options.stripHeight;
     }
-    return page;
+    return view;
 }
 
 int runRender(bool json, RenderOptions options) {
@@ -675,29 +675,19 @@ int runRender(bool json, RenderOptions options) {
     std::vector<notation::DisplayList> pages;
     std::optional<notation::PageLayoutOptions> laidOut;
     if (paged) {
-        const notation::PageLayoutOptions page = pageLayoutOptions(options, settings);
-        if (page.width <= 2 * page.margin) {
+        const notation::ViewOptions view = viewOptions(options);
+        const notation::PageLayoutOptions page = notation::pageOptions(settings);
+        if ((view.width > 0.0 ? view.width : page.width) <= 2 * page.margin) {
             return usageError("the margins leave no room on the page");
         }
-        // The staff space that fits the staves and the widest measure, as the
-        // app lays it out (ADR-0171, ADR-0176). A scroll as wide as asked is
-        // paper that wide.
-        notation::PaperFit fit = notation::paperFit(settings);
-        fit.fit = options.fitStaves;
-        if (page.height == 0.0 && options.width > 0.0) {
-            fit.paper.width = options.width * staffSpace;
-        }
-        notation::FittedPages fitted = notation::layoutFitted(*song, *selection, *font, fit, page);
+        // Laid out as the app lays out its view, at the staff space that fits
+        // the staves and the widest measure with --fit-staves (ADR-0171,
+        // ADR-0176).
+        notation::FittedPages fitted =
+            notation::layoutView(*song, *selection, *font, settings, view);
         staffSpace = fitted.staffSpace;
         laidOut = fitted.options;
-        if (options.layout == "strips") {
-            const double height = options.stripHeight > 0.0
-                                      ? options.stripHeight
-                                      : notation::pageOptions(paper, staffSpace, margin).height;
-            pages = notation::cutIntoStrips(fitted.pages.front(), height);
-        } else {
-            pages = std::move(fitted.pages);
-        }
+        pages = std::move(fitted.pages);
     } else {
         pages.push_back(
             notation::layoutSystem(*song, *selection, *font,
@@ -936,9 +926,8 @@ void addRenderCommands(CLI::App& app, Context& context) {
                      "Staff space in mm (default: the song's, 1.75 unless set)")
         ->check(CLI::Range(0.5, 10.0));
     render->add_flag("--fit-staves", options->fitStaves,
-                     "Make the staff space smaller when the staves shown would not leave two "
-                     "systems a page, or a measure would not fit the page's width, as the app "
-                     "does");
+                     "Shrink the staff space, as the app does, to fit two systems a page and "
+                     "each measure in the page's width");
     render
         ->add_option("--margin", options->margin,
                      "Page margins in mm (default: the song's, 15 unless set)")
@@ -965,35 +954,31 @@ void addRenderCommands(CLI::App& app, Context& context) {
         ->expected(3);
     render
         ->add_option("--symbol-at", options->symbolAt,
-                     "Report the symbol drawn at PAGE X Y that is edited where it is drawn: a "
-                     "clef, a key or time signature, a tempo mark, a section, a chord symbol or "
-                     "a beat's text")
+                     "Report the symbol at PAGE X Y that is edited where it is drawn (a clef, "
+                     "key, time, tempo, section, chord or beat's text)")
         ->expected(3);
     render
         ->add_option("--note-at", options->noteAt,
-                     "Report the note a click at PAGE X Y puts on a standard staff: where it is "
-                     "written, its measure and beat, and the centre of its notehead")
+                     "Report the note a click at PAGE X Y puts on a standard staff: its place, "
+                     "measure, beat and notehead")
         ->expected(3);
     render->add_flag("--no-credits", options->noCredits,
                      "Leave out the title, credits and page numbers");
     render->add_flag("--issues", options->issues,
-                     "Report what the layout could not keep: noteheads, accidentals, fret "
-                     "numbers, syllables or chord names whose ink overlaps, and measures wider "
+                     "Report what the layout could not keep: ink that overlaps, measures wider "
                      "than the page");
     render->add_flag("--marks", options->marks,
-                     "Report where the layout is adjusted, as an editor marks it over the pages: "
-                     "room before a beat, a measure's spacing, a system or page break, a measure "
-                     "kept with the one before");
+                     "Report where the layout is adjusted (room, spacing, breaks, measures "
+                     "kept together), as an editor marks it");
     render->add_flag("--gaps", options->gaps,
-                     "Report where the short voices of the tracks shown leave a gap, as an "
-                     "editor marks it over the pages: from after the last beat to the end of "
-                     "the measure");
+                     "Report the gaps short voices leave after their last beat, as an editor "
+                     "marks them");
     render->add_option("--svg", options->svg,
                        "Also write SVG; with --layout page or strips and several pages or "
                        "strips, one file each (name-1.svg, ...)");
     render->add_option("--pdf", options->pdf,
-                       "Also write a PDF document of every page (or of the line), the glyphs "
-                       "drawn from the music font next to the metadata (Bravura.otf)");
+                       "Also write a PDF of every page (or of the line), in the music font next "
+                       "to the metadata (Bravura.otf)");
     render->add_option("--metadata", options->metadata,
                        "SMuFL metadata file (default: fonts/Bravura.json next to ghostnote-cli)");
     render->callback([&context, options] { context.exitCode = runRender(context.json, *options); });

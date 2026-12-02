@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <span>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
@@ -147,5 +148,5 @@ TEST_CASE("measurePositionAt: nothing away from the measures", "[notation][curso
 
 TEST_CASE("cursorAt: nothing for a measure no page shows", "[notation][cursor]") {
     CHECK_FALSE(cursorAt(pages(), 3, 0.0).has_value());
-    CHECK_FALSE(cursorAt({}, 0, 0.0).has_value());
+    CHECK_FALSE(cursorAt(std::span<const DisplayList>{}, 0, 0.0).has_value());
 }

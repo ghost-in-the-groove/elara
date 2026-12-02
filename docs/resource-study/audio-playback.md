@@ -71,6 +71,38 @@ Proposal: measure before changing anything. Record the peak and the mean of `flu
 
 How to measure it: CLI render of the large song through MuseScore General: processor seconds per 1000 s of audio and peak working set, before and after each knob on its own; then the app's playing figure (recorded 16.7 % of a core, 379 MiB).
 
+Measured on 2026-12-02 (ADR-0240; the voice counts are in
+`docs/performance.md`): a guitar track holds 12.8 voices on average and 16
+at most, a piano track 34 and 42, for 1.9 notes held, so the cost is the
+release tails, and the 464 s recorded are for twenty grand pianos. Each
+setting was then tried on its own with `ghostnote-cli render-audio` of the
+large song of `scripts/usage.py` (20 tracks of grand piano, 1000 s) through
+MuseScore General, release build, set for the measurement only: the four run
+alternately three times, medians, then each rendered once to a WAV file and
+compared sample by sample with the first. The machine was busy with other
+builds, and the processor time of a render on every core varied by up to a
+third from run to run. Times: wall s, CPU s. Memory: peak working set / peak
+private MiB.
+
+| Setting | Time | Memory | The WAV file against 128 voices, fourth order |
+|---|---|---|---|
+| 128 voices, fourth-order interpolation (as it is) | 45.8, 405 | 200 / 203 | |
+| 32 voices | 32.8, 448 | 179 / 181 | 1.4 million samples of 96.2 million differ, by at most 2 of 32767 (82.7 dB below the signal) |
+| 16 voices | 35.1, 494 | 175 / 177 | 89.2 million differ, by up to 2204 (26.1 dB below) |
+| linear interpolation | 36.6, 404 | 200 / 203 | 78.4 million differ, by up to 36 (55.6 dB below) |
+
+On one thread (`bench -- "[soundfont]"`, the large song of the benchmarks as
+guitars, which never needs more than 16 voices, lowest mean of three
+alternate runs), one second of all 20 tracks took 74.9 ms as it is, 77.3 ms
+with 32 voices and 68.0 ms with linear interpolation. Held to one core, the
+whole render of the piano song took 176 s of processor time (219 s of
+wall time, a build sharing the core), against 392 to 451 s on every core.
+
+Neither was kept: fewer voices save about 11 KiB a voice and no processor
+time, and cut tails wherever a track sounds more voices than the bound,
+which the piano tracks here already do at 32; linear interpolation saves 9 %
+of the processor time and changes nearly every sample.
+
 Second reading: the settings are as quoted and no call sets the interpolation; `kPolyphony` is 128. This is a question to measure, not a defect: no cost is shown beyond the recorded total. Both knobs change the sound (a stolen voice is a cut tail; linear interpolation dulls high notes), so every golden render changes and the gain must be weighed by ear. The memory share put on the 128 voices is a guess. Verdict partial; impact kept at medium only because the total it aims at is the largest recorded in the area.
 
 ### AUDIO-2 · A track with no voice sounding still runs its whole sound chain while the song plays

@@ -5,6 +5,7 @@
 #include <ghostnote/notation/smufl.hpp>
 #include <ghostnote/notation/staff_layout.hpp>
 
+#include "restacked.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -51,6 +52,8 @@ using ghostnote::notation::StaffSelection;
 using ghostnote::notation::StaffView;
 using ghostnote::notation::SystemBox;
 using ghostnote::notation::TextItem;
+using ghostnote::notation::test::restacked;
+using ghostnote::notation::test::snappedTo;
 
 namespace {
 
@@ -546,6 +549,43 @@ TEST_CASE("Page layout: rejected options", "[notation]") {
     CHECK_THROWS_AS(layoutPages(song, {}, bravura(), narrow()), std::invalid_argument);
 }
 
+TEST_CASE("Page layout: the bytes a display list holds, its vectors by capacity", "[notation]") {
+    using ghostnote::notation::heldBytes;
+    using ghostnote::notation::MeasureBox;
+    using ghostnote::notation::PolygonItem;
+    DisplayList list;
+    CHECK(heldBytes(list) == sizeof(DisplayList));
+    list.glyphs.reserve(10);
+    std::size_t expected = sizeof(DisplayList) + list.glyphs.capacity() * sizeof(GlyphItem);
+    CHECK(heldBytes(list) == expected);
+
+    // A text too long for the string's own room holds it besides; a short
+    // one holds nothing more. So do a measure's onsets and a polygon's points.
+    list.texts.emplace_back().text = "5";
+    list.texts.emplace_back().text = std::string(100, 'x');
+    expected += list.texts.capacity() * sizeof(TextItem) + list.texts.back().text.capacity() + 1;
+    CHECK(heldBytes(list) == expected);
+    list.measures.push_back(MeasureBox{.onsets = {{.at = 0.0, .x = 1.0}, {.at = 0.5, .x = 2.0}}});
+    list.polygons.push_back(PolygonItem{.points = {{0.0, 0.0}, {1.0, 0.0}, {0.5, 1.0}}});
+    expected += list.measures.capacity() * sizeof(MeasureBox) +
+                list.measures.front().onsets.capacity() * sizeof(list.measures.front().onsets[0]) +
+                list.polygons.capacity() * sizeof(PolygonItem) +
+                list.polygons.front().points.capacity() * sizeof(list.polygons.front().points[0]);
+    CHECK(heldBytes(list) == expected);
+
+    // Pages hold what each of them holds.
+    PageLayoutOptions options = narrow();
+    options.height = 80.0;
+    const auto all = pages(quarters(64), options);
+    REQUIRE(all.size() > 1);
+    std::size_t sum = 0;
+    for (const DisplayList& page : all) {
+        sum += heldBytes(page);
+    }
+    CHECK(heldBytes(std::span<const DisplayList>(all)) == sum);
+    CHECK(sum > all.size() * sizeof(DisplayList));
+}
+
 TEST_CASE("Page layout: paper sizes in staff spaces", "[notation]") {
     const PageLayoutOptions a4 =
         ghostnote::notation::pageOptions(ghostnote::notation::kA4, 2.0, 10.0);
@@ -554,8 +594,7 @@ TEST_CASE("Page layout: paper sizes in staff spaces", "[notation]") {
     CHECK_THAT(a4.margin, WithinAbs(5.0, kEpsilon));
 }
 
-TEST_CASE("Page layout: a page cut into strips between its systems", "[notation]") {
-    using ghostnote::notation::cutIntoStrips;
+TEST_CASE("Page layout: strips stacked straight, cut between their systems", "[notation]") {
     Song song = quarters(64);
     song.info().title = "Strips";
     song.info().copyright = "Nobody";
@@ -565,16 +604,13 @@ TEST_CASE("Page layout: a page cut into strips between its systems", "[notation]
     REQUIRE(tall.size() == 1);
     const DisplayList& page = tall.front();
     constexpr double kHeight = 40.0;
-    const auto strips = cutIntoStrips(page, kHeight);
+    PageLayoutOptions cut = options;
+    cut.stripHeight = kHeight;
+    const auto strips = pages(song, cut);
     REQUIRE(strips.size() >= 3);
 
     double top = 0.0; // of each strip on the page
     std::size_t next = 0;
-    std::size_t glyphs = 0;
-    std::size_t lines = 0;
-    std::size_t texts = 0;
-    std::size_t measures = 0;
-    std::size_t columns = 0;
     for (std::size_t s = 0; s < strips.size(); ++s) {
         INFO("strip " << s);
         const DisplayList& strip = strips[s];
@@ -597,21 +633,14 @@ TEST_CASE("Page layout: a page cut into strips between its systems", "[notation]
             CHECK(glyph.origin.y > 0.0);
             CHECK(glyph.origin.y < strip.bottom);
         }
-        glyphs += strip.glyphs.size();
-        lines += strip.lines.size();
-        texts += strip.texts.size();
-        measures += strip.measures.size();
-        columns += strip.columns.size();
         top += strip.bottom;
     }
-    // Stacked without gaps, the strips are the page: nothing lost or doubled.
     CHECK(next == 64);
-    CHECK_THAT(top, WithinAbs(page.bottom, kEpsilon));
-    CHECK(glyphs == page.glyphs.size());
-    CHECK(lines == page.lines.size());
-    CHECK(texts == page.texts.size());
-    CHECK(measures == page.measures.size());
-    CHECK(columns == page.columns.size());
+    // Stacked without gaps, the strips are the page, to the rounding of the
+    // sums: nothing lost, doubled or moved.
+    const DisplayList again = restacked(strips);
+    CHECK_THAT(again.bottom, WithinAbs(page.bottom, kEpsilon));
+    CHECK(snappedTo(again, page) == page);
     // The title stays at the top of the first strip, the copyright at the
     // bottom of the last.
     const auto first = textsWithRole(strips.front(), Role::Credit);
@@ -622,8 +651,16 @@ TEST_CASE("Page layout: a page cut into strips between its systems", "[notation]
     CHECK(last.front().text == "Nobody");
 
     // A strip lower than a system holds that system alone; one as high as the
-    // page is the page.
-    CHECK(cutIntoStrips(page, 1.0).size() == page.systems.size());
-    CHECK(cutIntoStrips(page, page.bottom) == tall);
-    CHECK_THROWS_AS(cutIntoStrips(page, 0.0), std::invalid_argument);
+    // page is the page; strips need a height, and only an endless page has
+    // them.
+    cut.stripHeight = 1.0;
+    CHECK(pages(song, cut).size() == page.systems.size());
+    cut.stripHeight = page.bottom;
+    CHECK(pages(song, cut) == tall);
+    cut.stripHeight = -1.0;
+    CHECK_THROWS_AS(pages(song, cut), std::invalid_argument);
+    PageLayoutOptions paged = cut;
+    paged.height = 169.7;
+    paged.stripHeight = kHeight;
+    CHECK_THROWS_AS(pages(song, paged), std::invalid_argument);
 }

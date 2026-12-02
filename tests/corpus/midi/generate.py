@@ -71,6 +71,12 @@ def controller(channel: int, number: int, value: int) -> bytes:
     return bytes([0xB0 | channel, number, value])
 
 
+def pitch_bend(channel: int, value: int) -> bytes:
+    """A pitch bend from -8192 to 8191, 0 the centre."""
+    value += 8192
+    return bytes([0xE0 | channel, value & 0x7F, value >> 7])
+
+
 def track(events: list[tuple[int, bytes]]) -> bytes:
     """An MTrk chunk from (tick, event) pairs; stable-sorted by tick, note-offs
     first at equal ticks so a key struck again is not cut short."""
@@ -222,11 +228,95 @@ def karaoke() -> bytes:
     return smf(1, q, [track(marker), track(words), track(voice), track(piano)])
 
 
+def guitar_strings() -> bytes:
+    """A MIDI guitar in mono mode, as a hexaphonic pickup sends it and Guitar
+    Pro's MIDI capture takes it: string 1 (high E) on channel 1 to string 6 on
+    channel 6, no program. An E minor chord; a melody whose notes could lie on
+    other strings; a bend on the G string sent as pitch bend; a string's note
+    released a little after its next one starts."""
+    q = 480
+    conductor = [(0, text(0x03, "Corpus MIDI Guitar")), (0, time_signature(4, 4, 24)),
+                 (0, key_signature(1, True)), (0, tempo(100))]
+    guitar = [(0, text(0x03, "MIDI Guitar"))]
+    # (channel, start in eighths, length in eighths, key): channel s - 1 is string s.
+    notes = [(5, 0, 4, 40), (4, 0, 4, 47), (3, 0, 4, 52), (2, 0, 4, 55), (1, 0, 4, 59),
+             (0, 0, 4, 64),
+             (1, 4, 1, 62), (1, 5, 1, 64), (2, 6, 2, 57), (0, 8, 2, 64), (1, 10, 1, 67),
+             (0, 11, 1, 67), (3, 12, 2, 57), (4, 14, 2, 52), (5, 16, 4, 45)]
+    for channel, start, length, key in notes:
+        note(guitar, channel, start * q // 2, length * q // 2, key, 84)
+    # The G string's A3 bent up a whole step and back, as the pickup sends it.
+    for i, value in enumerate([0, 2048, 4096, 4096, 2048, 0]):
+        guitar.append((3 * q + i * q // 6, pitch_bend(2, value)))
+    # String 1's last E4 is still held 20 ticks into the next note.
+    note(guitar, 0, 10 * q, q // 2 + 20, 76, 84)
+    note(guitar, 0, 10 * q + q // 2, 3 * q // 2, 74, 84)
+    return smf(1, q, [track(conductor), track(guitar)])
+
+
+def bass_strings_format0() -> bytes:
+    """A format 0 file: piano chords on channel 1, drums on channel 10 and a
+    four-string bass on channels 8, 9, 11 and 12, one a string around the
+    drums', each with the fingered bass's program."""
+    q = 480
+    events = [(0, text(0x03, "Corpus Bass Strings")), (0, time_signature(4, 4, 24)),
+              (0, tempo(110)), (0, program(0, 0))]
+    channels = [7, 8, 10, 11]  # strings 1 (G) to 4 (E)
+    for channel in channels:
+        events.append((0, program(channel, 33)))
+    for measure, chord in enumerate([(52, 55, 60), (50, 53, 57)]):
+        for key in chord:
+            note(events, 0, measure * 4 * q, 4 * q, key, 60)
+    for beat in range(8):
+        note(events, 9, beat * q, q // 8, 36 if beat % 2 == 0 else 38, 100)
+    # (string, beat, key): C on the A string, G on the E string and the open G.
+    bass = [(3, 0, 36), (3, 1, 36), (4, 2, 31), (2, 3, 40), (2, 4, 38), (3, 5, 33),
+            (4, 6, 35), (1, 7, 43)]
+    for string, beat, key in bass:
+        note(events, channels[string - 1], beat * q, q, key, 96)
+    return smf(0, q, [track(events)])
+
+
+def guitar_strings_named() -> bytes:
+    """A guitar a channel a string as Ghostnote's export writes it (ADR-0258):
+    its tuning and capo named in a text event, drop D with a capo at the
+    second fret; each string's channel with the overdriven guitar's program
+    and a pitch bend range of 24 semitones (RPN 0); a bend on the B string as
+    pitch bend; standard tuning named again from the third measure."""
+    q = 480
+    conductor = [(0, text(0x03, "Corpus Named Strings")), (0, time_signature(4, 4, 24)),
+                 (0, tempo(90))]
+    guitar = [(0, text(0x03, "Overdrive")),
+              (0, text(0x01, "tuning: D2 A2 D3 G3 B3 E4, capo 2"))]
+    for channel in range(6):
+        guitar.append((0, program(channel, 29)))
+        for number, value in [(101, 0), (100, 0), (6, 24), (38, 0), (101, 127), (100, 127)]:
+            guitar.append((0, controller(channel, number, value)))
+    # (string, start in quarters, length in quarters, key), drop D above the
+    # capo: the strings sound E2 B2 E3 A3 C#4 F#4 open.
+    notes = [(6, 0, 2, 40), (5, 0, 2, 49), (4, 0, 2, 54),  # a power chord, frets 0 2 2
+             (6, 2, 2, 40), (5, 2, 2, 49), (4, 2, 2, 54),
+             (3, 4, 1, 59), (2, 5, 2, 64), (1, 7, 1, 66)]  # frets 2, 3 (bent), 0
+    # From the third measure, standard tuning above the capo: F#2 B2 E3 A3 C#4 F#4.
+    guitar.append((8 * q, text(0x01, "tuning: E2 A2 D3 G3 B3 E4, capo 2")))
+    notes += [(6, 8, 2, 42), (5, 8, 2, 50), (4, 10, 2, 59)]  # frets 0, 3, 7
+    for string, start, length, key in notes:
+        note(guitar, string - 1, start * q, length * q, key, 96)
+    # The B string's note bent a whole step by half its length: 683 of 8192
+    # for 24 semitones, a step each 16th note.
+    for i, value in enumerate([0, 171, 341, 512, 683]):
+        guitar.append((5 * q + i * q // 4, pitch_bend(1, value)))
+    return smf(1, q, [track(conductor), track(guitar)])
+
+
 FILES = {
     "played-piano.mid": played_piano,
     "drums.mid": drums,
     "band-format0.mid": band_format0,
     "karaoke.kar": karaoke,
+    "guitar-strings.mid": guitar_strings,
+    "bass-strings-format0.mid": bass_strings_format0,
+    "guitar-strings-named.mid": guitar_strings_named,
 }
 
 
