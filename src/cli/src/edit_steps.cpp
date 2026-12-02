@@ -24,6 +24,7 @@
 
 #include "compact_notation.hpp"
 #include "names.hpp"
+#include "values.hpp"
 
 #include <algorithm>
 #include <array>
@@ -53,15 +54,6 @@ namespace ghostnote::cli {
 namespace {
 
 using namespace core;
-
-// What a step that takes a duration or a tuning says besides its form, when
-// the word is none (ADR-0230).
-constexpr std::string_view kDurationHint =
-    "a duration is 1, 2, 4, 8, 16, 32, 64 or breve, a dot after for dotted (8.), "
-    "*3:2 after for a triplet (8*3:2)";
-constexpr std::string_view kTuningHint =
-    "a preset (ghostnote-cli tunings lists them), or the open strings from the lowest, such as "
-    "D2 A2 D3 G3 B3 E4";
 
 std::vector<std::string_view> splitWords(std::string_view text) {
     std::vector<std::string_view> words;
@@ -191,10 +183,10 @@ public:
     }
 
     [[nodiscard]] Duration duration(std::size_t i) const {
-        const auto parsed = Duration::parse(word(i));
+        auto parsed = readDuration(word(i));
         if (!parsed) {
-            throw StepSyntaxError(std::format("{}: not a duration: {}", verb(), word(i)), {},
-                                  std::string(kDurationHint));
+            parsed.error().message = std::format("{}: {}", verb(), parsed.error().message);
+            throw StepSyntaxError(parsed.error());
         }
         return *parsed;
     }
@@ -445,9 +437,9 @@ std::unique_ptr<Command> removeMeasuresStep(const Song& /*song*/, const Step& st
 // time <m> <N/D>: from the measure until the next change of the time signature.
 std::unique_ptr<Command> timeStep(const Song& song, const Step& step) {
     const std::size_t measure = step.index(1);
-    const auto time = TimeSignature::parse(step.word(2));
+    const auto time = readTimeSignature(step.word(2));
     if (!time) {
-        throw StepSyntaxError(std::format("not a time signature: {}", step.word(2)));
+        throw StepSyntaxError(time.error());
     }
     return changeTimeSignature(song, measure, *time);
 }
@@ -455,10 +447,9 @@ std::unique_ptr<Command> timeStep(const Song& song, const Step& step) {
 // key <m> <key>: from the measure until the next change of the key signature.
 std::unique_ptr<Command> keyStep(const Song& song, const Step& step) {
     const std::size_t measure = step.index(1);
-    const auto key = KeySignature::parse(step.rest(2));
+    const auto key = readKey(step.rest(2));
     if (!key) {
-        throw StepSyntaxError(std::format("not a key: {}", step.rest(2)), keyNames(),
-                              "ghostnote-cli keys lists them");
+        throw StepSyntaxError(key.error());
     }
     return changeKeySignature(song, measure, *key);
 }
@@ -948,26 +939,19 @@ std::unique_ptr<Command> tuningStep(const Song& song, const Step& step) {
         TuningChange change{
             .track = what.track, .staff = what.staff, .measure = *from, .keep = what.keep};
         if (notes != "none") {
-            change.tuning = Tuning::preset(notes);
-            if (!change.tuning) {
-                change.tuning = Tuning::parse(notes);
+            const auto tuning = readTuning(notes);
+            if (!tuning) {
+                throw StepSyntaxError(tuning.error());
             }
-            if (!change.tuning) {
-                throw StepSyntaxError(std::format("not a tuning: {}", notes), tuningPresetIds(),
-                                      std::string(kTuningHint));
-            }
+            change.tuning = *tuning;
         }
         return makeTuningChange(song, change);
     }
     const Staff& staff = song.track(what.track).staff(what.staff);
     if (!notes.empty()) {
-        auto tuning = Tuning::preset(notes);
+        const auto tuning = readTuning(notes);
         if (!tuning) {
-            tuning = Tuning::parse(notes);
-        }
-        if (!tuning) {
-            throw StepSyntaxError(std::format("not a tuning: {}", notes), tuningPresetIds(),
-                                  std::string(kTuningHint));
+            throw StepSyntaxError(tuning.error());
         }
         what.tuning = *tuning;
     } else if (staff.tuning()) {

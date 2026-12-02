@@ -45,21 +45,13 @@ struct FindOptions {
 
 // The measures and tracks asked for, or why they are not in the song.
 std::expected<ReadRange, Failure> rangeOf(const core::Song& song, const RangeOptions& options) {
-    ReadRange range;
-    const std::size_t count = song.measureCount();
-    if (!options.measures.empty()) {
-        range.first = options.measures[0];
-        range.last = options.measures[1];
-        if (range.first > range.last || range.last >= count) {
-            return std::unexpected(
-                Failure{.message = std::format("measures {} to {}: the song has {} measures",
-                                               range.first, range.last, count),
-                        .hint = std::format("--measures FIRST LAST, counted from 0 to {}",
-                                            count == 0 ? 0 : count - 1)});
-        }
-    } else {
-        range.last = count == 0 ? 0 : count - 1;
+    const auto measures = readMeasures(options.measures, song.measureCount());
+    if (!measures) {
+        return std::unexpected(measures.error());
     }
+    ReadRange range;
+    range.first = measures->first;
+    range.last = measures->last;
     for (const std::size_t track : options.tracks) {
         if (track >= song.trackCount()) {
             std::vector<std::string> tracks;
