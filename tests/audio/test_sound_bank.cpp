@@ -284,6 +284,67 @@ TEST_CASE("Offline rendering: tracks play through the render's sound bank", "[au
         CHECK(bank->made == 0);
         CHECK(renderer.sounds() == std::vector<std::string>{"guitar", "bass"});
     }
+    SECTION("a track with nothing to play gets no sound and keeps its place") {
+        Song sparse = two;
+        sparse.track(0).staff(0).measure(0).voices[0].beats.front().notes.clear();
+        const Sequence sparseSequence(sparse);
+        OfflineRenderer renderer(sparse, sparseSequence,
+                                 {.sampleRate = kRate, .logEvents = true, .bank = bank});
+        CHECK(bank->programs == std::vector<int>{33});
+        CHECK(renderer.sounds() == std::vector<std::string>{"steady 25", "steady 33"});
+        const std::vector<float> out = renderer.renderRest();
+        REQUIRE(renderer.log().size() == 2);
+        CHECK(renderer.log().front().track == 1);
+        CHECK(renderer.log().back().track == 1);
+
+        // The bass sounds as it does alone, and its stem is still track 1.
+        const Song bass = song({33});
+        CHECK(OfflineRenderer(bass, Sequence(bass), {.sampleRate = kRate, .bank = bank})
+                  .renderRest() == out);
+        CHECK(
+            OfflineRenderer(sparse, sparseSequence, {.sampleRate = kRate, .bank = bank, .track = 1})
+                .renderRest() == out);
+        const std::vector<float> empty =
+            OfflineRenderer(sparse, sparseSequence, {.sampleRate = kRate, .bank = bank, .track = 0})
+                .renderRest();
+        CHECK(std::ranges::all_of(empty, [](float sample) { return sample == 0.0f; }));
+    }
+}
+
+TEST_CASE("Playback: a track with nothing to play gets its sound with its first note",
+          "[audio][soundbank]") {
+    const auto bank = std::make_shared<SteadyBank>();
+    Song sparse = song({25, 33});
+    Beat& first = sparse.track(0).staff(0).measure(0).voices[0].beats.front();
+    first.notes.clear();
+    Player player(kRate);
+    player.setSoundBank(bank);
+    player.load(sparse, Sequence(sparse));
+    CHECK(bank->programs == std::vector<int>{33});
+    CHECK(playLeft(player, 0.1).back() > 0.0f);
+
+    // The mixer reaches each track by its place in the song, also after a
+    // track with nothing to play.
+    sparse.track(1).setMix({.mute = true});
+    player.updateMix(sparse);
+    CHECK(playLeft(player, 0.1).back() == 0.0f);
+
+    // Its first note, prepared and handed over as an edit is: its sound is
+    // made then, the bass keeping its own.
+    first.notes.push_back(Note{.pitch = Pitch::fromMidi(60)});
+    REQUIRE(player.publish(player.preparer()(sparse, Sequence(sparse))));
+    CHECK(bank->programs == std::vector<int>{33, 25});
+    player.seek(0.0);
+    CHECK(playLeft(player, 0.1).back() > 0.0f);
+
+    // Emptied again, it lets its sound go, and makes it anew for a new note.
+    first.notes.clear();
+    REQUIRE(player.publish(player.preparer()(sparse, Sequence(sparse))));
+    player.seek(0.0);
+    CHECK(playLeft(player, 0.1).back() == 0.0f);
+    first.notes.push_back(Note{.pitch = Pitch::fromMidi(60)});
+    REQUIRE(player.publish(player.preparer()(sparse, Sequence(sparse))));
+    CHECK(bank->programs == std::vector<int>{33, 25, 25});
 }
 
 TEST_CASE("Playback: tracks play through the player's sound bank", "[audio][soundbank]") {
