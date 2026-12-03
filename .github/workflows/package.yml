@@ -24,6 +24,10 @@ concurrency:
   group: package-${{ github.ref }}
   cancel-in-progress: true
 
+# The token reads the repository and nothing else (ADR-0280).
+permissions:
+  contents: read
+
 env:
   QT_VERSION: 6.12.1
   # Compiled through ccache from the cache of ci.yml's last run on main, which
@@ -47,17 +51,19 @@ jobs:
           - { name: macos, os: macos-15-intel }
           - { name: linux, os: ubuntu-24.04 }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The same vcpkg and cache as ci.yml's: the packages are built with the
       # vcpkg that CI tests.
-      - uses: ./.github/actions/toolchain
+      - uses: $/.github/actions/toolchain
         with:
           qt: ${{ env.QT_VERSION }}
           ccache: "true"
 
       - name: Restore ccache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ccache-${{ runner.os }}-release-${{ github.sha }}
@@ -84,7 +90,7 @@ jobs:
       # packages (ADR-0069, ADR-0072), downloaded and checked by ghostnote.py
       # package: kept between runs.
       - name: Cache the included sounds
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/downloads/soundfont
@@ -95,7 +101,7 @@ jobs:
       - name: Build, install, smoke-test and pack
         run: python scripts/ghostnote.py package --installers
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ghostnote-${{ matrix.name }}
           path: |

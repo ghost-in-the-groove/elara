@@ -223,6 +223,7 @@ one that replaces them.
 | [0277](0277-what-guitar-pro-import-still-drops.md) | What Guitar Pro import still drops, and why | Accepted |
 | [0278](0278-musicxml-transposition-changes.md) | MusicXML transposition changes | Accepted |
 | [0279](0279-what-musicxml-import-still-drops.md) | What MusicXML import still drops, and why | Accepted |
+| [0280](0280-workflows-pinned-scoped-and-audited.md) | Workflows pinned, scoped and audited | Accepted |
 
 ## Template
 

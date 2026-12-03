@@ -10,12 +10,31 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    cooldown:
+      default-days: 7
+    labels: [dependencies]
+
+  # The Python tools CI installs, from the toolchain action's requirements
+  # files with their digests (ADR-0280).
+  - package-ecosystem: pip
+    directory: /.github/actions/toolchain
+    schedule:
+      interval: monthly
+    groups:
+      python-tools:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
     labels: [dependencies]
 
   # vcpkg's builtin-baseline in vcpkg.json. Moving it is a deliberate change
   # with a CI run (ADR-0001): Dependabot proposes it, a maintainer decides.
+  # It proposes vcpkg's release tags only: while the baseline is a commit
+  # newer than the last tag, its pull request goes back and is closed.
   - package-ecosystem: vcpkg
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     labels: [dependencies]

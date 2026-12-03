@@ -1232,8 +1232,8 @@ held by a test that fails before it.
         with `--runtime-file` (SEC-16)
   - [ ] Qt's archives checked against SHA-256 digests kept in
         `install_qt.py`, failing when one is missing or differs (SEC-17)
-  - [ ] Actions pinned by SHA, with SHA pinning required; CI's Python tools
-        from a requirements file with hashes (SEC-19)
+  - [x] Actions pinned by SHA, with SHA pinning required; CI's Python tools
+        from a requirements file with hashes (SEC-19, ADR-0280)
   - [ ] Each package's provenance attested by the workflow that builds it,
         verified by the release rehearsal, and how to verify it in
         `SECURITY.md` (SEC-15)
