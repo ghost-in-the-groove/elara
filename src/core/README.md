@@ -27,6 +27,7 @@ song or of a measure) and are plain `Fraction`s.
 | Header | What it gives you |
 |---|---|
 | `pitch.hpp` | `Step`, `Pitch` (step + alter + octave, scientific notation: C4 = MIDI 60), `midiNumber()`, `fromMidi()` with a `SpellingPreference`, text round trip (`toString()`/`parse()`, e.g. "F#3", "Bb2") and equal-tempered `frequency()`. |
+| `midi.hpp` | The ranges MIDI numbers everything: `kMidiMax` (127, the largest data byte: a note, a velocity, a program, a controller), `kMidiValues` (128, the size of a table indexed by one), `kSemitonesPerOctave`; `isMidi()`, `clampMidi()` and `clampVelocity()` (1 to 127: velocity 0 is a note off) (ADR-0283). |
 
 A `Pitch` keeps its spelling: B#3, C4 and Dbb4 are different pitches that sound
 the same (`isEnharmonicWith`). Spelling from context (key signature) comes with

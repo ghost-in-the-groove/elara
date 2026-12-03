@@ -2,6 +2,7 @@
 // Offline rendering (ADR-0018), through a sound bank (ADR-0043).
 #pragma once
 
+#include <ghostnote/audio/sample_rate.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/sound_bank.hpp>
 #include <ghostnote/audio/synth.hpp>
@@ -22,7 +23,7 @@ class Song;
 namespace ghostnote::audio {
 
 struct RenderOptions {
-    double sampleRate = 48000.0;
+    double sampleRate = kDefaultSampleRate;
     double tail = 2.0;      ///< seconds after the last measure, for releases to ring out
     unsigned threads = 0;   ///< 0: every core when there is enough work
     bool logEvents = false; ///< record every dispatched event in log()

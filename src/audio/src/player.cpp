@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Real-time playback (ADR-0019), through a sound bank (ADR-0043).
 #include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sample_rate.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/sound_bank.hpp>
 #include <ghostnote/audio/synth.hpp>
@@ -113,7 +114,7 @@ struct Player::Loaded {
           countInBuffer(maxFrames, 0.0f), faders(trackCount) {}
 
     std::size_t songTracks = 0;
-    double sampleRate = 48000.0;
+    double sampleRate = kDefaultSampleRate;
     // The song's tracks with something to play, then the metronome's if any.
     std::vector<Track> tracks{};
     Synth countIn; // the clicks before playback starts

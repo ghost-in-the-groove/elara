@@ -4,6 +4,7 @@
 // the difference function, its cumulative mean normalisation, an absolute
 // threshold and parabolic interpolation of the chosen lag.
 #include <ghostnote/audio/pitch_detector.hpp>
+#include <ghostnote/core/midi.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -116,7 +117,7 @@ std::optional<TunerReading> tunerReading(double frequency, double a4,
     }
     const double semitones = 69.0 + (12.0 * std::log2(frequency / a4)); // as a MIDI number
     const long key = std::lround(semitones);
-    if (key < 0 || key > 127) {
+    if (key < 0 || key > core::kMidiMax) {
         return std::nullopt;
     }
     TunerReading reading{.frequency = frequency,

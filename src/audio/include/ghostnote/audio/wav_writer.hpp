@@ -2,6 +2,7 @@
 #pragma once
 
 #include <ghostnote/audio/audio_sink.hpp>
+#include <ghostnote/audio/sample_rate.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +26,7 @@ enum class WavEncoding : std::uint8_t {
 [[nodiscard]] std::uint16_t bitsPerSample(WavEncoding encoding) noexcept;
 
 struct WavFormat {
-    std::uint32_t sampleRate = 48000;
+    std::uint32_t sampleRate = kDefaultSampleRate;
     std::uint16_t channels = 1;
     WavEncoding encoding = WavEncoding::Pcm16;
 };

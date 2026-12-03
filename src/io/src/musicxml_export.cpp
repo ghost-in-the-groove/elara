@@ -3,6 +3,7 @@
 // the reverse of the import mapping: what MusicXML can hold imports back
 // unchanged, the rest is listed in the warnings.
 #include <ghostnote/core/chord_name.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/names.hpp>
 #include <ghostnote/core/version.hpp>
 #include <ghostnote/io/musicxml.hpp>
@@ -437,7 +438,9 @@ struct Transposition {
     int chromatic = 0;
     int diatonic = 0;
     int octaveChange = 0;
-    [[nodiscard]] int semitones() const noexcept { return chromatic + 12 * octaveChange; }
+    [[nodiscard]] int semitones() const noexcept {
+        return chromatic + core::kSemitonesPerOctave * octaveChange;
+    }
     [[nodiscard]] int steps() const noexcept { return diatonic + 7 * octaveChange; }
 };
 
@@ -567,7 +570,7 @@ public:
             }
             xml.close("midi-instrument");
         };
-        const int program = std::clamp(track_.instrument().midiProgram, 0, 127);
+        const int program = core::clampMidi(track_.instrument().midiProgram);
         if (percussion_ && !drumKeys_.empty()) {
             for (const int key : drumKeys_) {
                 instrument(key + 1, drumName(key));
@@ -613,7 +616,7 @@ private:
         int offset = instrument.writtenOffset;
         const Clef clef = track_.staff(0).clef();
         if (clef == Clef::Treble8vb || clef == Clef::Bass8vb) {
-            offset -= 12; // the octave clef holds that octave (ADR-0008)
+            offset -= core::kSemitonesPerOctave; // the octave clef holds that octave (ADR-0008)
         }
         constexpr int kMaxSemitones = 59; // what <octave-change> -4..4 can carry
         int semitones = -offset;
@@ -622,14 +625,14 @@ private:
             semitones = std::clamp(semitones, -kMaxSemitones, kMaxSemitones);
         }
         Transposition result;
-        result.octaveChange = semitones / 12;
-        result.chromatic = semitones % 12;
+        result.octaveChange = semitones / core::kSemitonesPerOctave;
+        result.chromatic = semitones % core::kSemitonesPerOctave;
         result.diatonic = static_cast<int>(std::lround(result.chromatic * 7.0 / 12.0));
         return result;
     }
 
     void collectDrumKeys() {
-        std::array<bool, 128> used{};
+        std::array<bool, core::kMidiValues> used{};
         for (std::size_t s = 0; s < track_.staffCount(); ++s) {
             const Staff& staff = track_.staff(s);
             for (std::size_t m = 0; m < staff.measureCount(); ++m) {
@@ -642,7 +645,7 @@ private:
                 }
             }
         }
-        for (int key = 0; key < 128; ++key) {
+        for (int key = 0; key <= core::kMidiMax; ++key) {
             if (used[static_cast<std::size_t>(key)]) {
                 drumKeys_.push_back(key);
             }
@@ -706,9 +709,10 @@ private:
                                                                {5, 0},
                                                                {5, 1},
                                                                {6, 0}}};
-        const int pitchClass = midi - floorDiv(midi, 12) * 12;
+        const int pitchClass =
+            midi - floorDiv(midi, core::kSemitonesPerOctave) * core::kSemitonesPerOctave;
         const auto [sharpStep, sharpAlter] = kSharps[static_cast<std::size_t>(pitchClass)];
-        return {sharpStep, sharpAlter, floorDiv(midi, 12) - 1};
+        return {sharpStep, sharpAlter, floorDiv(midi, core::kSemitonesPerOctave) - 1};
     }
 
     // ---- Measures -----------------------------------------------------------------

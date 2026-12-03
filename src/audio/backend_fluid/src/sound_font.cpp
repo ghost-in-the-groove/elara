@@ -2,6 +2,7 @@
 // SoundFonts as sound banks, played through FluidSynth (ADR-0043).
 #include <ghostnote/audio/sound_font.hpp>
 #include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/midi.hpp>
 
 #include <fluidsynth.h>
 
@@ -205,7 +206,7 @@ public:
         channel.length = 0;
         // A dead note is the muted preset struck lightly.
         const int struck = touch == Touch::Dead ? std::max(1, velocity * 2 / 3) : velocity;
-        fluid_synth_noteon(synth_.get(), c, std::clamp(key, 0, 127), std::clamp(struck, 1, 127));
+        fluid_synth_noteon(synth_.get(), c, core::clampMidi(key), core::clampVelocity(struck));
         channel.key = key;
         channel.struck = ++struck_;
     }
@@ -217,7 +218,7 @@ public:
         for (int c = 0; c < kChannels; ++c) {
             Channel& channel = channels_[static_cast<std::size_t>(c)];
             if (channel.key == key) {
-                fluid_synth_noteoff(synth_.get(), c, std::clamp(key, 0, 127));
+                fluid_synth_noteoff(synth_.get(), c, core::clampMidi(key));
                 channel.key = -1;
                 channel.length = 0;
             }
@@ -437,7 +438,7 @@ const SoundFontPreset* SoundFont::find(int bank, int program) const noexcept {
 }
 
 const SoundFontPreset& SoundFont::presetFor(const core::Instrument& instrument) const {
-    const int program = std::clamp(instrument.midiProgram, 0, 127);
+    const int program = core::clampMidi(instrument.midiProgram);
     if (instrument.kind == core::InstrumentKind::Percussion) {
         for (const int kit : {program, 0}) {
             if (const SoundFontPreset* preset = find(kDrumBank, kit)) {

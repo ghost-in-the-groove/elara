@@ -6,6 +6,7 @@
 #include <ghostnote/core/duration.hpp>
 #include <ghostnote/core/effects.hpp>
 #include <ghostnote/core/fraction.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/parallel.hpp>
 #include <ghostnote/core/performance.hpp>
 #include <ghostnote/core/pitch_line.hpp>
@@ -34,7 +35,7 @@ namespace {
 
 using core::Fraction;
 
-constexpr int kKeys = 128;
+constexpr int kKeys = core::kMidiMax + 1;
 constexpr std::size_t kParallelNotes = 20'000; // notes from which work goes on several threads
 constexpr std::size_t kNotesPerBlock = 8192;   // written notes timed together on one thread
 constexpr int kDynamicStep = 16;               // velocity between two dynamics (mf 80, f 96)
@@ -512,7 +513,7 @@ Articulation articulationOf(const core::Song& song, const core::SoundingNote& so
     if (effects.ghost) {
         result.velocity -= 2 * kDynamicStep;
     }
-    result.velocity = std::clamp(result.velocity, 1, 127);
+    result.velocity = core::clampVelocity(result.velocity);
     if (beatEffects.tremoloPicking) {
         result.tremolo = core::Duration(*beatEffects.tremoloPicking).length();
     }

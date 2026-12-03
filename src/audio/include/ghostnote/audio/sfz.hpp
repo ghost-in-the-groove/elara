@@ -3,6 +3,8 @@
 // read into regions that say which sample a key and velocity play and how.
 #pragma once
 
+#include <ghostnote/core/midi.hpp>
+
 #include <array>
 #include <cstdint>
 #include <expected>
@@ -36,7 +38,7 @@ enum class SfzLoopMode : std::uint8_t {
 struct SfzCcRange {
     int cc = 0;
     int lo = 0;
-    int hi = 127;
+    int hi = core::kMidiMax;
 
     friend bool operator==(const SfzCcRange&, const SfzCcRange&) = default;
 };
@@ -72,9 +74,9 @@ struct SfzRegion {
     /// and `/` between folders, or a generator ("*sine", "*silence").
     std::string sample;
     int loKey = 0;
-    int hiKey = 127;
+    int hiKey = core::kMidiMax;
     int loVel = 1;
-    int hiVel = 127;
+    int hiVel = core::kMidiMax;
     int keyCenter = 60;           ///< the key the sample sounds at unchanged
     double tune = 0.0;            ///< cents
     int transpose = 0;            ///< semitones
@@ -122,9 +124,9 @@ struct SfzRegion {
 struct SfzProgram {
     std::vector<SfzRegion> regions;
     /// Controller values before any is sent (`set_ccN`), 0 when unset.
-    std::array<int, 128> ccDefaults{};
+    std::array<int, core::kMidiValues> ccDefaults{};
     /// Controller names (`label_ccN`), empty when unnamed.
-    std::array<std::string, 128> ccLabels{};
+    std::array<std::string, core::kMidiValues> ccLabels{};
     /// Opcodes Ghostnote does not play, each once and sorted, with the numbers in
     /// their names as "N" ("lfoN_pitch_onccN").
     std::vector<std::string> unknownOpcodes;

@@ -2,6 +2,7 @@
 // The built-in synthesizer (ADR-0018).
 #include <ghostnote/audio/synth.hpp>
 #include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/midi.hpp>
 
 #include <algorithm>
 #include <array>
@@ -455,7 +456,7 @@ Timbre timbreFor(const core::Instrument& instrument) noexcept {
     if (instrument.kind == core::InstrumentKind::Percussion) {
         return Timbre::Drums;
     }
-    const int program = std::clamp(instrument.midiProgram, 0, 127);
+    const int program = core::clampMidi(instrument.midiProgram);
     switch (program) {
     case 29: // overdriven guitar
     case 30: // distortion guitar
@@ -558,8 +559,8 @@ Synth::Synth(Synth&&) noexcept = default;
 Synth& Synth::operator=(Synth&&) noexcept = default;
 
 void Synth::noteOn(int key, int velocity, Touch touch) noexcept {
-    key = std::clamp(key, 0, 127);
-    velocity = std::clamp(velocity, 1, 127);
+    key = core::clampMidi(key);
+    velocity = core::clampVelocity(velocity);
     const double rate = sampleRate_;
     if (timbre_ == Timbre::Drums && (key == kClosedHiHat || key == kPedalHiHat)) {
         for (Voice& voice : voices_) {

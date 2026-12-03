@@ -2,6 +2,7 @@
 // read and find: a song's measures in the compact notation of ADR-0231, each
 // line an edit step that writes it back, and the beats, sections and issues
 // that match what is asked for, in the same notation.
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/core/validation.hpp>
 
@@ -156,7 +157,7 @@ struct NoteFilter {
         if (midi) {
             return note.pitch.midiNumber() == *midi;
         }
-        return note.pitch.midiNumber() % 12 == *pitchClass;
+        return note.pitch.midiNumber() % core::kSemitonesPerOctave == *pitchClass;
     }
 };
 
@@ -183,7 +184,7 @@ std::optional<NoteFilter> noteFilterOf(std::string_view text) {
         const std::string_view digits = text.substr(1);
         if (std::from_chars(digits.data(), digits.data() + digits.size(), key).ptr ==
                 digits.data() + digits.size() &&
-            key >= 0 && key <= 127) {
+            core::isMidi(key)) {
             filter.midi = key;
             filter.drum = true;
             return filter;
@@ -195,7 +196,7 @@ std::optional<NoteFilter> noteFilterOf(std::string_view text) {
         return filter;
     }
     if (const auto pitch = core::Pitch::parse(std::string(text) + "4")) {
-        filter.pitchClass = pitch->midiNumber() % 12;
+        filter.pitchClass = pitch->midiNumber() % core::kSemitonesPerOctave;
         return filter;
     }
     return std::nullopt;

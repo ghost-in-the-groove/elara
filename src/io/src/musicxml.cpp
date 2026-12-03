@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MusicXML import (ADR-0007), written from the MusicXML 4.0 specification.
 #include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/validation.hpp>
 #include <ghostnote/io/musicxml.hpp>
 
@@ -224,9 +225,10 @@ std::optional<double> leadingNumber(std::string_view text) {
 /// octave differs.
 Pitch respell(const Pitch& source, int midi, const KeySignature& key) {
     const int difference = midi - source.midiNumber();
-    if (difference % 12 == 0) {
+    if (difference % core::kSemitonesPerOctave == 0) {
         try {
-            return Pitch(source.step(), source.alter(), source.octave() + difference / 12);
+            return Pitch(source.step(), source.alter(),
+                         source.octave() + difference / core::kSemitonesPerOctave);
         } catch (const std::invalid_argument&) {
         }
     }
@@ -353,7 +355,9 @@ struct Transposition {
     int chromatic = 0;
     int diatonic = 0;
     int octaveChange = 0;
-    [[nodiscard]] int semitones() const noexcept { return chromatic + 12 * octaveChange; }
+    [[nodiscard]] int semitones() const noexcept {
+        return chromatic + core::kSemitonesPerOctave * octaveChange;
+    }
     [[nodiscard]] int steps() const noexcept { return diatonic + 7 * octaveChange; }
     friend bool operator==(const Transposition&, const Transposition&) = default;
 };
@@ -438,7 +442,7 @@ Clef clefFor(const ClefInfo& clef, const std::optional<Tuning>& tuning) {
         return Clef::Percussion;
     }
     if (clef.sign == "TAB" && tuning) {
-        int lowest = 127;
+        int lowest = core::kMidiMax;
         for (int string = 1; string <= tuning->stringCount(); ++string) {
             lowest = std::min(lowest, tuning->openString(string).midiNumber());
         }
@@ -581,10 +585,10 @@ PartLayout layoutPart(pugi::xml_node part, const PartInfo& info, Warnings& warni
     // presets: an octave clef (treble 8vb for guitar) means written +12.
     int writtenOffset = -layout.transposition.semitones();
     if (tabOnly) {
-        writtenOffset = transposition ? writtenOffset : 12;
+        writtenOffset = transposition ? writtenOffset : core::kSemitonesPerOctave;
     } else if (const auto& clef = clefs[static_cast<std::size_t>(standard.front() - 1)];
                clef && (clef->sign == "G" || clef->sign == "F")) {
-        writtenOffset -= 12 * clef->octaveChange;
+        writtenOffset -= core::kSemitonesPerOctave * clef->octaveChange;
     }
     InstrumentKind kind = InstrumentKind::Pitched;
     if (percussion) {
@@ -2314,7 +2318,7 @@ private:
         const int octave = intIn(pitch.child("octave"), 4, -2, 10);
         const Transposition& transposition = layout_.transposition;
         const int midi = midiOf(*step, alter, octave) + transposition.semitones();
-        if (midi < 0 || midi > 127) {
+        if (!core::isMidi(midi)) {
             return std::nullopt;
         }
         const int diatonic = octave * 7 + static_cast<int>(*step) + transposition.steps();
@@ -2349,7 +2353,7 @@ private:
         const auto step = stepOf(textOf(unpitched.child("display-step")));
         const int midi =
             midiOf(step.value_or(Step::C), 0, intIn(unpitched.child("display-octave"), 4, -1, 9));
-        if (midi < 0 || midi > 127) {
+        if (!core::isMidi(midi)) {
             return std::nullopt;
         }
         return midi;

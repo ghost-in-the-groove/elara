@@ -4,6 +4,7 @@
 
 #include <ghostnote/core/duration.hpp>
 #include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/signature.hpp>
 
 #include <algorithm>
@@ -23,7 +24,8 @@ inline constexpr std::array<int, 7> kStepSemitones{0, 2, 4, 5, 7, 9, 11};
 
 /// MIDI number of a spelled note; may fall outside 0..127 (written pitches).
 [[nodiscard]] constexpr int midiOf(int step, int alter, int octave) noexcept {
-    return (octave + 1) * 12 + kStepSemitones[static_cast<std::size_t>(step)] + alter;
+    return (octave + 1) * core::kSemitonesPerOctave +
+           kStepSemitones[static_cast<std::size_t>(step)] + alter;
 }
 
 /// The key a transposition by `diatonic` steps and `chromatic` semitones turns
@@ -31,12 +33,12 @@ inline constexpr std::array<int, 7> kStepSemitones{0, 2, 4, 5, 7, 9, 11};
 /// sharps, a diminished fifth up six flats). A key beyond seven accidentals is
 /// spelled enharmonically.
 [[nodiscard]] constexpr int transposedFifths(int fifths, int chromatic, int diatonic) noexcept {
-    int result = fifths + chromatic * 7 - diatonic * 12;
+    int result = fifths + chromatic * 7 - diatonic * core::kSemitonesPerOctave;
     while (result > core::KeySignature::kMaxFifths) {
-        result -= 12;
+        result -= core::kSemitonesPerOctave;
     }
     while (result < -core::KeySignature::kMaxFifths) {
-        result += 12;
+        result += core::kSemitonesPerOctave;
     }
     return result;
 }

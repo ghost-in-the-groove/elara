@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/song.hpp>
 
 #include "held_bytes.hpp"
@@ -309,7 +310,7 @@ Track Song::takeTrack(std::size_t index) {
 }
 
 void Track::setMidiProgram(int program) {
-    if (program < 0 || program > 127) {
+    if (!isMidi(program)) {
         throw std::invalid_argument("Track: a General MIDI program is from 0 to 127");
     }
     if (instrument_.kind == InstrumentKind::Percussion) {

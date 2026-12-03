@@ -6,6 +6,7 @@
 
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/synth.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/song.hpp>
 
 #include <algorithm>
@@ -278,7 +279,9 @@ public:
     void clear() noexcept { held_.reset(); }
 
     /// The program in force from here on (ADR-0208).
-    void setProgram(int program) noexcept { program_ = static_cast<std::uint8_t>(program & 127); }
+    void setProgram(int program) noexcept {
+        program_ = static_cast<std::uint8_t>(program & core::kMidiMax);
+    }
 
     /// Follows `event`, dispatched to the track's sound or skipped.
     void follow(const FrameEvent& event) noexcept {
@@ -294,7 +297,7 @@ public:
         switch (event.kind) {
         case EventKind::NoteOn:
             held_.set(key);
-            note = {.velocity = static_cast<std::uint8_t>(std::clamp(event.velocity, 1, 127)),
+            note = {.velocity = static_cast<std::uint8_t>(core::clampVelocity(event.velocity)),
                     .program = program_,
                     .touch = event.touch,
                     .cents = 0};
@@ -303,7 +306,7 @@ public:
             held_.reset(key);
             break;
         case EventKind::Legato:
-            note.velocity = static_cast<std::uint8_t>(std::clamp(event.velocity, 1, 127));
+            note.velocity = static_cast<std::uint8_t>(core::clampVelocity(event.velocity));
             note.cents = event.cents;
             break;
         case EventKind::Pitch:
@@ -338,7 +341,7 @@ public:
     }
 
 private:
-    static constexpr std::size_t kKeys = 128;
+    static constexpr std::size_t kKeys = core::kMidiValues;
 
     struct Note {
         std::uint8_t velocity = 80;

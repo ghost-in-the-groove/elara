@@ -2,6 +2,7 @@
 #include "audio_controller.hpp"
 
 #include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sample_rate.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/sfz_bank.hpp>
 #include <ghostnote/audio/sound_font.hpp>
@@ -996,7 +997,7 @@ void AudioController::exportAudioAs(const QUrl& file, const QVariantMap& choices
         quality.isValid() && !quality.isNull()) {
         choice.quality = std::clamp(quality.toDouble(), 0.0, 1.0);
     }
-    const auto rate = static_cast<std::uint32_t>(number("sampleRate", 48000.0));
+    const auto rate = static_cast<std::uint32_t>(number("sampleRate", audio::kDefaultSampleRate));
     if (std::ranges::contains(std::array{44100U, 48000U, 88200U, 96000U}, rate)) {
         choice.sampleRate = rate;
     }

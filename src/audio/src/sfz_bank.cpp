@@ -3,6 +3,7 @@
 #include <ghostnote/audio/flac_reader.hpp>
 #include <ghostnote/audio/sfz_bank.hpp>
 #include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/parallel.hpp>
 
 #include <algorithm>
@@ -32,10 +33,12 @@ struct SfzData {
     std::string name;
     SfzProgram program;
     std::vector<SfzSample> samples;
-    std::vector<std::uint32_t> regionSample;            ///< per region
-    std::array<std::vector<std::uint32_t>, 128> onKey;  ///< regions struck by a key going down
-    std::array<std::vector<std::uint32_t>, 128> offKey; ///< regions struck by a key coming up
-    std::array<bool, 128> switches{};                   ///< keys in a keyswitch range
+    std::vector<std::uint32_t> regionSample; ///< per region
+    /// Regions struck by a key going down.
+    std::array<std::vector<std::uint32_t>, core::kMidiValues> onKey;
+    /// Regions struck by a key coming up.
+    std::array<std::vector<std::uint32_t>, core::kMidiValues> offKey;
+    std::array<bool, core::kMidiValues> switches{}; ///< keys in a keyswitch range
     int defaultSwitch = -1;
     SfzTechniques techniques;
     std::vector<std::string> missing;
@@ -61,7 +64,7 @@ double decibels(double db) noexcept {
 // The gain of a velocity on a region's curve: its amp_velcurve_N points with
 // straight lines between them, or the square of the velocity.
 double velocityCurve(const SfzRegion& region, int velocity) noexcept {
-    const double v = std::clamp(velocity, 0, 127);
+    const double v = core::clampMidi(velocity);
     if (region.ampVelcurve.empty()) {
         return (v * v) / (127.0 * 127.0);
     }
@@ -145,7 +148,7 @@ public:
     }
 
     void noteOn(int key, int velocity, Touch touch) noexcept override {
-        if (key < 0 || key > 127) {
+        if (!core::isMidi(key)) {
             return;
         }
         const auto k = static_cast<std::size_t>(key);
@@ -170,7 +173,7 @@ public:
     }
 
     void noteOff(int key) noexcept override {
-        if (key < 0 || key > 127) {
+        if (!core::isMidi(key)) {
             return;
         }
         const auto k = static_cast<std::size_t>(key);
@@ -222,7 +225,7 @@ public:
 
     void legato(int key, double cents, int velocity) noexcept override {
         const int target = key + static_cast<int>(std::lround(cents / 100.0));
-        if (key < 0 || key > 127 || target < 0 || target > 127) {
+        if (!core::isMidi(key) || !core::isMidi(target)) {
             glide(key, cents, 0.0);
             return;
         }
@@ -294,8 +297,9 @@ private:
         double chance = 0.0; ///< the note's random number in [0, 1) (lorand, hirand)
 
         // A controller's value for this note.
-        [[nodiscard]] int value(const std::array<int, 128>& values, int controller) const noexcept {
-            return controller == cc ? 127 : values[static_cast<std::size_t>(controller)];
+        [[nodiscard]] int value(const std::array<int, core::kMidiValues>& values,
+                                int controller) const noexcept {
+            return controller == cc ? core::kMidiMax : values[static_cast<std::size_t>(controller)];
         }
     };
 
@@ -387,7 +391,7 @@ private:
             return false;
         }
         for (const SfzCcRange& range : region.ccRanges) {
-            if (range.cc >= 0 && range.cc < 128) {
+            if (core::isMidi(range.cc)) {
                 const int value = played.value(cc_, range.cc);
                 if (value < range.lo || value > range.hi) {
                     return false;
@@ -742,12 +746,12 @@ private:
     bool fretted_; ///< every note is picked: legato only when joined
     std::array<Voice, kVoices> voices_{};
     std::vector<std::uint32_t> sequence_; ///< per region: notes it has matched
-    std::array<int, 128> cc_{};
+    std::array<int, core::kMidiValues> cc_{};
     int switch_ = -1;
-    std::array<bool, 128> keyDown_{};
-    std::array<int, 128> keyVelocity_{};
-    std::array<Played, 128> keyPlayed_{};
-    std::array<std::int64_t, 128> keyStruck_{};
+    std::array<bool, core::kMidiValues> keyDown_{};
+    std::array<int, core::kMidiValues> keyVelocity_{};
+    std::array<Played, core::kMidiValues> keyPlayed_{};
+    std::array<std::int64_t, core::kMidiValues> keyStruck_{};
     int heldCount_ = 0;
     std::int64_t frame_ = 0;
     std::uint64_t order_ = 0;
@@ -822,7 +826,7 @@ SfzTechniques findTechniques(const SfzProgram& program) {
             *technique = {.keyswitch = region.swLast, .cc = -1, .label = region.swLabel};
         }
     }
-    for (int cc = 0; cc < 128 && !found.palmMute.found(); ++cc) {
+    for (int cc = 0; cc <= core::kMidiMax && !found.palmMute.found(); ++cc) {
         const std::string& label = program.ccLabels[static_cast<std::size_t>(cc)];
         if (names(label, {"palm", "mut"}) && listensTo(program, cc)) {
             found.palmMute = {.keyswitch = -1, .cc = cc, .label = label};
@@ -917,8 +921,8 @@ SfzBank::load(SfzProgram program, const std::filesystem::path& folder, std::stri
         const auto r = static_cast<std::uint32_t>(kept.regions.size());
         kept.regions.push_back(region);
         data->regionSample.push_back(sample);
-        const int lo = std::clamp(region.loKey, 0, 127);
-        const int hi = std::clamp(region.hiKey, 0, 127);
+        const int lo = core::clampMidi(region.loKey);
+        const int hi = core::clampMidi(region.hiKey);
         for (int key = lo; key <= hi; ++key) {
             auto& list = region.trigger == SfzTrigger::Release
                              ? data->offKey[static_cast<std::size_t>(key)]
@@ -926,11 +930,11 @@ SfzBank::load(SfzProgram program, const std::filesystem::path& folder, std::stri
             list.push_back(r);
         }
         if (region.swLoKey >= 0 && region.swHiKey >= region.swLoKey) {
-            for (int key = region.swLoKey; key <= std::min(region.swHiKey, 127); ++key) {
+            for (int key = region.swLoKey; key <= std::min(region.swHiKey, core::kMidiMax); ++key) {
                 data->switches[static_cast<std::size_t>(key)] = true;
             }
         }
-        if (region.swLast >= 0 && region.swLast < 128) {
+        if (core::isMidi(region.swLast)) {
             data->switches[static_cast<std::size_t>(region.swLast)] = true;
         }
         if (data->defaultSwitch < 0 && region.swDefault >= 0) {

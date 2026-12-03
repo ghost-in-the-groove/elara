@@ -46,7 +46,8 @@ Four targets with different rules:
   as playback plays it from its start, paused at its end, or one track alone
   as a stem (`RenderOptions::range`, `track`, ADR-0210), making only that
   track's sound (ADR-0253); `renderedLength()` says how many frames it
-  renders before one is made;
+  renders before one is made. It, playback and export run at
+  `kDefaultSampleRate` (`sample_rate.hpp`, 48 kHz, ADR-0283) unless told otherwise;
 - export as audio (ADR-0210): `renderInto()` writes what a renderer has left
   into an `AudioSink`, a `WavFileWriter` or a file `ghostnote_audio_sndfile`
   encodes (ADR-0251), a block at a time, each block written on a thread of

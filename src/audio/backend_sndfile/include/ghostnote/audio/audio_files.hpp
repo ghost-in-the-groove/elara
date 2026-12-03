@@ -5,6 +5,7 @@
 #pragma once
 
 #include <ghostnote/audio/audio_sink.hpp>
+#include <ghostnote/audio/sample_rate.hpp>
 #include <ghostnote/audio/wav_reader.hpp>
 #include <ghostnote/audio/wav_writer.hpp>
 
@@ -42,7 +43,7 @@ inline constexpr double kVorbisQuality = 0.6;
 /// How a render is written.
 struct AudioFileSettings {
     AudioFileFormat format = AudioFileFormat::Wav;
-    std::uint32_t sampleRate = 48000;
+    std::uint32_t sampleRate = kDefaultSampleRate;
     std::uint16_t channels = 2;
     /// WAV: 16 or 24 bits or floats; FLAC: 16 or 24 bits (floats are refused).
     WavEncoding encoding = WavEncoding::Pcm16;

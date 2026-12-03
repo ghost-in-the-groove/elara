@@ -226,6 +226,7 @@ one that replaces them.
 | [0280](0280-workflows-pinned-scoped-and-audited.md) | Workflows pinned, scoped and audited | Accepted |
 | [0281](0281-packages-attested-by-the-release-workflow.md) | Packages attested by the release workflow | Accepted |
 | [0282](0282-documentation-only-pull-requests-build-nothing.md) | Documentation-only pull requests build nothing | Accepted |
+| [0283](0283-midi-ranges-and-the-sample-rate-named-once.md) | MIDI ranges and the default sample rate named once | Accepted |
 
 ## Template
 

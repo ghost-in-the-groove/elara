@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <ghostnote/audio/sfz.hpp>
+#include <ghostnote/core/midi.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -352,12 +353,12 @@ private:
             defaultPath_ = value;
             std::ranges::replace(defaultPath_, '\\', '/');
         } else if (const auto cc = suffixNumber(name, "set_cc"); cc) {
-            if (*cc >= 0 && *cc < 128) {
+            if (core::isMidi(*cc)) {
                 program_.ccDefaults[static_cast<std::size_t>(*cc)] =
-                    std::clamp(number<int>(value).value_or(0), 0, 127);
+                    core::clampMidi(number<int>(value).value_or(0));
             }
         } else if (const auto label = suffixNumber(name, "label_cc"); label) {
-            if (*label >= 0 && *label < 128) {
+            if (core::isMidi(*label)) {
                 program_.ccLabels[static_cast<std::size_t>(*label)] = value;
             }
         } else {
@@ -419,8 +420,7 @@ private:
         };
 
         if (const auto modulation = ccModulation(name); modulation) {
-            if (const auto depth = real();
-                depth && modulation->second >= 0 && modulation->second < 128) {
+            if (const auto depth = real(); depth && core::isMidi(modulation->second)) {
                 auto& list = region.ccModulations;
                 std::erase_if(list, [&](const SfzCcModulation& m) {
                     return m.target == modulation->first && m.cc == modulation->second;
@@ -463,7 +463,7 @@ private:
             setKey(region.ampKeycenter);
         } else if (const auto velocity = suffixNumber(name, "amp_velcurve_"); velocity) {
             const auto gain = real();
-            if (!gain || *velocity < 0 || *velocity > 127) {
+            if (!gain || !core::isMidi(*velocity)) {
                 return true;
             }
             std::erase_if(region.ampVelcurve,
@@ -497,9 +497,9 @@ private:
                              : kind == "legato"                         ? SfzTrigger::Legato
                                                                         : SfzTrigger::Attack;
         } else if (const auto lo = suffixNumber(name, "locc"); lo) {
-            ccRange(region, *lo).lo = std::clamp(number<int>(value).value_or(0), 0, 127);
+            ccRange(region, *lo).lo = core::clampMidi(number<int>(value).value_or(0));
         } else if (const auto hi = suffixNumber(name, "hicc"); hi) {
-            ccRange(region, *hi).hi = std::clamp(number<int>(value).value_or(127), 0, 127);
+            ccRange(region, *hi).hi = core::clampMidi(number<int>(value).value_or(core::kMidiMax));
         } else if (name == "sw_lokey") {
             setKey(region.swLoKey);
         } else if (name == "sw_hikey") {
@@ -613,7 +613,7 @@ std::optional<int> sfzKey(std::string_view text) {
     }
     if (std::isdigit(static_cast<unsigned char>(text.front())) != 0) {
         const auto key = number<int>(text);
-        if (!key || *key < 0 || *key > 127) {
+        if (!key || !core::isMidi(*key)) {
             return std::nullopt;
         }
         return key;
@@ -636,8 +636,8 @@ std::optional<int> sfzKey(std::string_view text) {
     if (!octave) {
         return std::nullopt;
     }
-    const int key = (*octave + 1) * 12 + semitone;
-    if (key < 0 || key > 127) {
+    const int key = (*octave + 1) * core::kSemitonesPerOctave + semitone;
+    if (!core::isMidi(key)) {
         return std::nullopt;
     }
     return key;

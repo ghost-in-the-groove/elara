@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <ghostnote/audio/audio_source.hpp>
+#include <ghostnote/audio/sample_rate.hpp>
 #include <ghostnote/audio/system_audio.hpp>
 #include <ghostnote/audio/tone_generator.hpp>
 
@@ -129,7 +130,7 @@ private:
     std::atomic<bool> playing_{false};
 
     // Audio-thread state (written in audioDeviceAboutToStart before callbacks start).
-    double sampleRate_ = 48000.0;
+    double sampleRate_ = kDefaultSampleRate;
     std::int64_t fadeFrames_ = 240;
     ToneGenerator generator_;
     std::int64_t totalFrames_ = 0;

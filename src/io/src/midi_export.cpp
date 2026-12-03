@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MIDI export (ADR-0009): the song's sounding notes as a format 1 Standard MIDI File.
 #include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/performance.hpp>
 #include <ghostnote/core/pitch_line.hpp>
 #include <ghostnote/io/midi.hpp>
@@ -654,7 +655,7 @@ void addNotes(MidiTrack& track, int channelNumber, const std::vector<const Sound
     std::ranges::stable_sort(edges, [](const Edge& a, const Edge& b) {
         return std::tie(a.tick, a.on, a.key) < std::tie(b.tick, b.on, b.key);
     });
-    std::array<int, 128> sounding{};
+    std::array<int, core::kMidiValues> sounding{};
     for (const Edge& edge : edges) {
         int& count = sounding[static_cast<std::size_t>(edge.key)];
         if (edge.on) {
@@ -663,7 +664,7 @@ void addNotes(MidiTrack& track, int channelNumber, const std::vector<const Sound
                     channel(edge.tick, detail::kNoteOff, channelNumber, edge.key, 64));
             }
             track.events.push_back(channel(edge.tick, detail::kNoteOn, channelNumber, edge.key,
-                                           std::clamp(edge.velocity, 1, 127)));
+                                           core::clampVelocity(edge.velocity)));
             ++count;
         } else if (--count == 0) {
             track.events.push_back(
@@ -699,8 +700,8 @@ void addPedal(MidiTrack& track, int channelNumber, const Song& song, std::size_t
     }
     constexpr int kSustain = 64;
     for (const Pedalling& span : spans) {
-        track.events.push_back(
-            channel(timing.ticks(span.start), detail::kController, channelNumber, kSustain, 127));
+        track.events.push_back(channel(timing.ticks(span.start), detail::kController, channelNumber,
+                                       kSustain, core::kMidiMax));
         track.events.push_back(
             channel(timing.ticks(span.end), detail::kController, channelNumber, kSustain, 0));
     }
@@ -711,7 +712,7 @@ void addPedal(MidiTrack& track, int channelNumber, const Song& song, std::size_t
 int controllerOf(core::MixParameter parameter, double value) {
     const double raw =
         parameter == core::MixParameter::Volume ? value * 127.0 : 64.0 + (value * 63.0);
-    return std::clamp(static_cast<int>(std::lround(raw)), 0, 127);
+    return core::clampMidi(static_cast<int>(std::lround(raw)));
 }
 
 // The mix changes of track t as channel volume (7) and pan (10), every time
@@ -894,7 +895,7 @@ std::vector<MidiEvent> tuningEvents(const core::Staff& staff, const PlayedMeasur
 // The channel messages that set each string's channel up: the track's
 // program, volume and pan, and the pitch bend range (RPN 0, then closed).
 void addStringSetup(MidiTrack& out, std::span<const int> channels, const Track& track) {
-    const int program = std::clamp(track.instrument().midiProgram, 0, 127);
+    const int program = core::clampMidi(track.instrument().midiProgram);
     const core::TrackMix& mix = track.mix();
     for (const int c : channels) {
         out.events.push_back(channel(0, detail::kProgramChange, c, program));
@@ -1042,7 +1043,7 @@ void addStringNotes(MidiTrack& out, std::span<const int> channels, const Song& s
         return a.tick < b.tick || (a.tick == b.tick && a.order < b.order);
     });
     out.events.reserve(out.events.size() + edges.size());
-    std::vector<std::array<int, 128>> sounding(channels.size()); // per string and key
+    std::vector<std::array<int, core::kMidiValues>> sounding(channels.size()); // per string and key
     for (const Edge& edge : edges) {
         const int c = channels[edge.string];
         if (edge.order == kBend) {
@@ -1056,7 +1057,7 @@ void addStringNotes(MidiTrack& out, std::span<const int> channels, const Song& s
                 out.events.push_back(channel(edge.tick, detail::kNoteOff, c, edge.key, 64));
             }
             out.events.push_back(
-                channel(edge.tick, detail::kNoteOn, c, edge.key, std::clamp(edge.value, 1, 127)));
+                channel(edge.tick, detail::kNoteOn, c, edge.key, core::clampVelocity(edge.value)));
             ++count;
         } else if (--count == 0) {
             out.events.push_back(channel(edge.tick, detail::kNoteOff, c, edge.key, 64));
@@ -1159,7 +1160,7 @@ ExportResult exportMidi(const Song& song, const MidiOptions& options) {
         if (!instrument.name.empty()) {
             out.events.push_back(meta(0, detail::kMetaInstrumentName, instrument.name));
         }
-        const int program = std::clamp(instrument.midiProgram, 0, 127);
+        const int program = core::clampMidi(instrument.midiProgram);
         const core::TrackMix& mix = track.mix();
         if (strung[t]) {
             addStringSetup(out, mine, track);

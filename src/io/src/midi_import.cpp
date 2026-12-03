@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MIDI import (ADR-0009): Standard MIDI Files into the notation model.
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/io/midi.hpp>
 
 #include "archive.hpp"
-#include "general_midi.hpp"
 #include "midi_shared.hpp"
 #include "parallel.hpp"
 #include "smf.hpp"
@@ -1765,8 +1766,8 @@ core::Track trackFor(const Source& source) {
 
     std::string instrumentName = source.instrumentName;
     if (instrumentName.empty()) {
-        instrumentName =
-            percussion ? std::string(preset.name) : std::string(detail::programName(program));
+        instrumentName = percussion ? std::string(preset.name)
+                                    : std::string(core::generalMidiName(core::clampMidi(program)));
     }
     const std::string name = source.trackName.empty() ? instrumentName : source.trackName;
 

@@ -8,6 +8,7 @@
 #include <ghostnote/core/fretting.hpp>
 #include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/names.hpp>
 #include <ghostnote/core/retune.hpp>
 #include <ghostnote/core/transpose.hpp>
@@ -3067,8 +3068,8 @@ void ScoreDocument::setTrackName(int track, const QString& name) {
 
 void ScoreDocument::setTrackProgram(int track, int program) {
     if (!document_ || track < 0 ||
-        static_cast<std::size_t>(track) >= document_->song().trackCount() || program < 0 ||
-        program > 127) {
+        static_cast<std::size_t>(track) >= document_->song().trackCount() ||
+        !core::isMidi(program)) {
         return;
     }
     const auto index = static_cast<std::size_t>(track);
@@ -3282,7 +3283,7 @@ void ScoreDocument::removeCaretMix(const QString& parameter) {
 }
 
 void ScoreDocument::setCaretSound(int program) {
-    if (!document_ || !hasCaret(document_->song()) || program < 0 || program > 127) {
+    if (!document_ || !hasCaret(document_->song()) || !core::isMidi(program)) {
         return;
     }
     const core::Song& song = document_->song();

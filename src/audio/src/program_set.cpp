@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "program_set.hpp"
 
+#include <ghostnote/core/midi.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -9,7 +11,7 @@
 namespace ghostnote::audio::detail {
 namespace {
 
-constexpr int kKeys = 128;
+constexpr int kKeys = core::kMidiMax + 1;
 
 // A track's sound over several programs (ADR-0208): one sound of the bank
 // for each. Notes are struck on the program chosen last; a key's release,
