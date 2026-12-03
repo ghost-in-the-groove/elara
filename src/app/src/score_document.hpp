@@ -39,6 +39,7 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -376,8 +377,13 @@ public:
     [[nodiscard]] const RecoveryStore* recovery() const { return recovery_.get(); }
     /// Writes the recovery copy of the song on a worker now, when it has
     /// unsaved changes the copy does not hold yet; recoveryWritten() follows.
-    /// The copy is otherwise written kRecoveryMilliseconds after a change.
+    /// The copy is otherwise written recoveryDelay() after a change.
     void writeRecovery();
+    /// How long after the first change since the copy was written it is
+    /// written again: kRecoveryMilliseconds unless set otherwise, as the tests
+    /// set it to see the copy written.
+    [[nodiscard]] std::chrono::milliseconds recoveryDelay() const;
+    void setRecoveryDelay(std::chrono::milliseconds delay);
     /// The copies an earlier run of the app left behind, the newest first:
     /// maps of `file`, `title`, `source` (the song's own file, an empty URL
     /// for a song never saved) and `written` (a date).

@@ -832,6 +832,14 @@ QString ScoreDocument::recoveryFolder() const {
     return recovery_ ? recovery_->folder() : QString();
 }
 
+std::chrono::milliseconds ScoreDocument::recoveryDelay() const {
+    return recoveryTimer_.intervalAsDuration();
+}
+
+void ScoreDocument::setRecoveryDelay(std::chrono::milliseconds delay) {
+    recoveryTimer_.setInterval(delay);
+}
+
 void ScoreDocument::setRecoveryFolder(const QString& folder) {
     if (folder == recoveryFolder()) {
         return;
