@@ -20,8 +20,9 @@ maintainer publishes a draft by hand, and nothing is tagged by a script.
 ## Making a release
 
 1. Rehearse: run the `release` workflow by hand on `main` (Actions, release,
-   Run workflow). It checks the version, builds and smoke-tests every package
-   and shows the notes Unreleased would give, without a draft.
+   Run workflow). It checks the version, builds and smoke-tests every package,
+   attests each one and verifies it against its attestation, and shows the
+   notes Unreleased would give, without a draft.
 2. Prepare it in a branch:
 
    ```sh
@@ -44,9 +45,11 @@ maintainer publishes a draft by hand, and nothing is tagged by a script.
 
 4. The `release` workflow checks that the tag, the sources and the changelog
    name the same version, builds the packages on Windows, macOS and Linux
-   (`package.yml`), and creates a draft release with the packages, a
-   `SHA256SUMS` file and the changelog's section as its notes.
-5. Read the draft, try a package, and publish it from the Releases page.
+   (`package.yml`), attests each package's provenance and verifies it
+   (ADR-0281), and creates a draft release with the packages, a `SHA256SUMS`
+   file and the changelog's section as its notes.
+5. Read the draft, try a package, check it as `SECURITY.md` says, and publish
+   it from the Releases page.
 
 A tag pushed by mistake drafts a release that nobody needs to publish: delete
 the draft and the tag.

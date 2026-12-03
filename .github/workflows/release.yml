@@ -7,8 +7,13 @@ name: release
 # pre-release while the major version is 0. A maintainer reads the draft and
 # publishes it by hand: nothing here publishes.
 #
-# Run by hand from any branch it is a rehearsal: the same checks and
-# packages, the notes taken from Unreleased, and no draft.
+# Each package's provenance is attested: signed through Sigstore as built by
+# this workflow at this commit, and kept by GitHub, where `gh attestation
+# verify` checks a download against it (ADR-0281, SECURITY.md).
+#
+# Run by hand from any branch it is a rehearsal: the same checks, packages
+# and attestations, each verified, the notes taken from Unreleased, and no
+# draft.
 on:
   push:
     tags: ["v[0-9]*"]
@@ -64,8 +69,46 @@ jobs:
     needs: version
     uses: $/.github/workflows/package.yml
 
+  # The packages' digests attested, then each package verified against its
+  # attestation as a user would, so a rehearsal proves the step a release
+  # depends on.
+  attest:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ghostnote-*
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: assets
+        run: |
+          rm -f Ghostnote-*.sha256
+          sha256sum Ghostnote-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: assets/SHA256SUMS
+
+      - name: Verify each package
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for package in Ghostnote-*; do
+            gh attestation verify "$package" --repo "$GITHUB_REPOSITORY"               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"               --source-ref "$GITHUB_REF"
+            echo "$package: verified"
+          done
+
   draft:
-    needs: [version, package]
+    needs: [version, attest]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
