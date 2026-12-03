@@ -38,17 +38,45 @@ jobs:
           - { name: macos, os: macos-15-intel, preset: release }
           - { name: linux, os: ubuntu-24.04, preset: dev }
     steps:
+      # A pull request's checkout is the commit merging it into its base, and
+      # its first parent is the base: the two hold what the pull request changes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
-      - uses: $/.github/actions/toolchain
+      # A pull request that changes only documentation builds nothing: the
+      # job passes in seconds instead of keeping the merge waiting for a build
+      # it cannot break (ADR-0282). Documentation is docs/, the README,
+      # CONTRIBUTING.md, SECURITY.md and the issue and pull request templates;
+      # not CHANGELOG.md or the READMEs under src/, which tests read, nor
+      # LICENSE or THIRD_PARTY_NOTICES.md, which the packages carry. A push
+      # to main always builds: it saves the cache pull requests start from.
+      - name: What the pull request changes
+        id: changes
+        shell: bash
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            echo "$changed"
+            docs='^(docs/|README\.md$|CONTRIBUTING\.md$|SECURITY\.md$|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$)'
+            if [ -n "$changed" ] && ! grep -qvE "$docs" <<< "$changed"; then
+              build=false
+              echo "Only documentation changes: nothing to build." | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      - if: steps.changes.outputs.build == 'true'
+        uses: $/.github/actions/toolchain
         with:
           tools: build format
           qt: ${{ env.QT_VERSION }}
           ccache: "true"
 
       - name: Restore ccache
+        if: steps.changes.outputs.build == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CCACHE_DIR }}
@@ -56,10 +84,12 @@ jobs:
           restore-keys: ccache-${{ runner.os }}-${{ matrix.preset }}-
 
       - name: Reset ccache statistics
+        if: steps.changes.outputs.build == 'true'
         run: ccache --zero-stats
 
       - name: Check, build and test
         id: ci
+        if: steps.changes.outputs.build == 'true'
         run: python scripts/ghostnote.py ci --preset ${{ matrix.preset }}
 
       - name: ccache statistics

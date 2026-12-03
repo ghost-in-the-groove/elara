@@ -225,6 +225,7 @@ one that replaces them.
 | [0279](0279-what-musicxml-import-still-drops.md) | What MusicXML import still drops, and why | Accepted |
 | [0280](0280-workflows-pinned-scoped-and-audited.md) | Workflows pinned, scoped and audited | Accepted |
 | [0281](0281-packages-attested-by-the-release-workflow.md) | Packages attested by the release workflow | Accepted |
+| [0282](0282-documentation-only-pull-requests-build-nothing.md) | Documentation-only pull requests build nothing | Accepted |
 
 ## Template
 
