@@ -37,3 +37,5 @@ and pass.
   file out of it, in the same pull request.
 - `sanitize.yml` and `package.yml` keep their own lists of the paths that run
   them on a pull request.
+
+A throwaway line to check that this change builds nothing.
