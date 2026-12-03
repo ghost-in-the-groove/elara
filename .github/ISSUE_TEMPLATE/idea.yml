@@ -1,0 +1,23 @@
+name: An idea
+description: Something Ghostnote could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        What is planned, and in which order, is in the
+        [roadmap](https://github.com/ghost-in-the-groove/ghostnote/blob/main/docs/roadmap.md);
+        what Ghostnote will and will not be, in
+        [SCOPE.md](https://github.com/ghost-in-the-groove/ghostnote/blob/main/docs/SCOPE.md).
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: What you are playing, writing or practising, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How Ghostnote could help
+      description: How you picture it. If another program does it well, say which and how.
