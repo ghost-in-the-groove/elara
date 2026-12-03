@@ -368,6 +368,15 @@ sent only over HTTPS or to the loopback.
    every start tells GitHub the player's address and version. It is also how
    a player hears of a fix. Kept on, the README's words "sends nothing about
    you" are worth making exact.
+3. **The readers in a process of their own.** Decided on 2026-12-03: no.
+   The readers are Ghostnote's own code and check every read (section 5);
+   the budget, the sanitizers and fuzzing (SEC-5, SEC-14) remove what a
+   process of their own would contain, while that process would carry each
+   song back to the app and add a program to every package. Taken up if
+   fuzzing finds a crash in a library underneath (FluidSynth, libsndfile and
+   its codecs, miniz, pugixml) that cannot be fixed or bounded in Ghostnote.
+   Plugins are another matter: code the player chooses to run, scanned in a
+   process of their own (SEC-20).
 
 ## 7. Order
 

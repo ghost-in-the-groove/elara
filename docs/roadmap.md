@@ -59,7 +59,8 @@ Within a step, take the tasks in the order they have below.
    interface), each panel built to it; the fretboard and the keyboard
    (Milestone 6), drawn from the same played notes.
 4. **The audio thread checked** (The lab) before the first effect: the player
-   under RealtimeSanitizer and each block timed against its budget; then
+   under RealtimeSanitizer and each block timed against its budget, and the
+   tests without a window under ThreadSanitizer in the same job; then
    **mixing effects** (Milestone 8), their chain in the lower panel beside the
    piano roll and their parameters in its lanes; then **the guitar rig**
    (Milestone 9), built on that chain and the saturation core.
@@ -1147,7 +1148,8 @@ packages never need the lab, and the lab never needs an agent.
         rose, the file is raised with `--record`, and the commit that raises
         it says why
 - [ ] The audio thread checked, not only promised (`CONTRIBUTING.md`, rule
-      3), before the first effect of Milestone 8 (LAB-12)
+      3), and the threads checked for data races, before the first effect of
+      Milestone 8 (LAB-12, LAB-15)
   - [ ] `Player::render`, which the device's callback calls, run by a test
         with no device under RealtimeSanitizer (Clang 20 or later), with all
         it calls, FluidSynth and the sampler included: an allocation, a lock
@@ -1157,6 +1159,14 @@ packages never need the lab, and the lab never needs an agent.
         rate and block size the device gave; counted in slots kept
         beforehand and read off the audio thread, printed by `ghostnote-cli
         play` and the app, read by `usage.py`
+  - [ ] The tests without a window under ThreadSanitizer, in the same job,
+        which needs Clang as RealtimeSanitizer does: the worker pool, the
+        layouts and renders it runs, the sample ring and a new player handed
+        to the audio thread. The app's tests stay out while Qt is not
+        built with it, which would report races that are not there. Brought
+        forward on 2026-12-03 from after 1.0 (LAB-15): the effects add
+        threads and hand-overs, and the job costs little beside
+        RealtimeSanitizer's
 - [ ] The packages checked as a person gets them, on the systems the ADR
       names (`docs/lab-study.md`, section 5)
   - [ ] The MSI installed on the Windows runner, the app started from where
@@ -1174,8 +1184,6 @@ packages never need the lab, and the lab never needs an agent.
         processor, SHA-256
 - [ ] After 1.0: what the lab adds only when a need shows, the problem it
       solves named first (`docs/lab-study.md`, section 9)
-  - [ ] ThreadSanitizer over the tests without a window, in a job of its own
-        (LAB-15)
   - [ ] `usage` under limits of memory and processor (control groups on
         Linux, job objects on Windows): the large song opened in 4 GiB
   - [ ] Physical machines, each recording its GPU, driver and audio device;
@@ -1191,7 +1199,10 @@ Ghostnote, and the fixes, from the security study of 2026-12-03
 by reading; a small file can still hold the app or the machine, and a file
 can reach another host. The fuzzing The lab left for after 1.0 (LAB-14) is
 here, before 1.0, once the budget refuses what is already known. Each task is
-held by a test that fails before it.
+held by a test that fails before it. The readers stay in Ghostnote's process
+(decided on 2026-12-03): one of their own only if fuzzing finds a crash in a
+library underneath that cannot be fixed or bounded (`docs/security-study.md`,
+section 6).
 
 - [ ] A file reaches no other host (SEC-1, SEC-2)
   - [ ] Text from a file or the network shown as plain text, through one
