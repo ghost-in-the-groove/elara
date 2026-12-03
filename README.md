@@ -4,8 +4,8 @@
 [![package](https://github.com/ghost-in-the-groove/ghostnote/actions/workflows/package.yml/badge.svg?branch=main)](https://github.com/ghost-in-the-groove/ghostnote/actions/workflows/package.yml?query=branch%3Amain)
 [![Licence: AGPL v3 or later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE)
 
-A free and open-source guitar tablature editor, score editor and (later) music
-studio for Windows, macOS and Linux.
+A free and open-source guitar tablature editor, score editor and (later) some
+music studio capabilities for Windows, macOS and Linux.
 
 > [!WARNING]
 > **In development: not ready to be used yet.** Nothing has been released, and
