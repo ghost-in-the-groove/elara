@@ -95,8 +95,8 @@ Sheet {
                 color: Theme.ink
             }
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 visible: root.verse < root.verseCount
                 iconPath: Icons.trash
@@ -108,8 +108,8 @@ Sheet {
                 }
             }
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 iconPath: Icons.close
                 tip: qsTr("Close")

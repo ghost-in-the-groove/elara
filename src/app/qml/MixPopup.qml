@@ -84,8 +84,8 @@ Sheet {
         // Kept in its place while there is nothing to take away, so that the
         // chip beside it never moves.
         IconButton {
-            implicitWidth: 28
-            implicitHeight: 28
+            implicitWidth: Theme.toolSmall
+            implicitHeight: Theme.toolSmall
             padding: 6
             enabled: line.here
             opacity: line.here ? 1.0 : 0.0
@@ -126,8 +126,8 @@ Sheet {
                 }
             }
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 iconPath: Icons.close
                 tip: qsTr("Close")

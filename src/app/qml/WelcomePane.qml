@@ -226,8 +226,8 @@ Item {
                             }
 
                             IconButton {
-                                implicitWidth: 28
-                                implicitHeight: 28
+                                implicitWidth: Theme.toolSmall
+                                implicitHeight: Theme.toolSmall
                                 padding: 6
                                 iconPath: Icons.close
                                 tip: qsTr("Remove from the list")

@@ -57,8 +57,8 @@ Sheet {
                 color: Theme.ink
             }
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 visible: root.current.length > 0
                 iconPath: Icons.trash
@@ -66,8 +66,8 @@ Sheet {
                 onClicked: root.apply("")
             }
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 iconPath: Icons.close
                 tip: qsTr("Close")
