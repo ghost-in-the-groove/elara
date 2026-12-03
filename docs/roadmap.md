@@ -1071,6 +1071,17 @@ limits.
             the same in every subcommand (candidate 13)
       - [x] The READMEs checked against the steps and options the code
             declares (candidate 14, ADR-0264)
+    - [x] The third pass of the architecture review, on `ScoreDocument` alone
+          (2026-12-02, candidates 20 to 24 of `docs/architecture-review.md`):
+          20 done, 23 done in its lighter form, 21 and 22 left to what their
+          sections name, 24 rejected for now
+      - [x] Which state of the song the pages, the sequence, the recovery
+            copy and a save hold, decided in one module: a layout that ended
+            after a change of the mix no longer took it away (candidate 20,
+            ADR-0284)
+      - [x] The recovery copy's clock tested through the document: written a
+            while after a change though the edits go on, known by its
+            revision, moved with its folder (candidate 23)
     - [x] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Ghostnote holds after
           import (`ghostnote-cli import --json`), over the self-made corpus and a

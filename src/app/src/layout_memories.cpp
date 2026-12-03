@@ -4,7 +4,6 @@
 #include <ghostnote/core/parallel.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <exception>
 #include <span>
 #include <utility>
@@ -102,15 +101,10 @@ LayoutMemories::layOut(std::shared_ptr<const core::Song> song, const View& view,
         const auto tracks = shownTracks(*song, view.track);
         result->hasTablature = notation::hasTablature(*song, tracks);
         const auto staves = notation::selectTracks(*song, tracks, view.view);
-        const auto start = std::chrono::steady_clock::now();
         notation::ViewPages laidOut = memory.layout.layout(
             song, staves, font, song->layoutSettings(),
             {.flow = view.continuous ? notation::Flow::Strips : notation::Flow::Pages});
         result->staffSpace = laidOut.staffSpace;
-        result->milliseconds =
-            static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                 std::chrono::steady_clock::now() - start)
-                                 .count());
         result->pages = std::make_shared<const notation::SharedPages>(std::move(laidOut.pages));
         findIssues(*result, font, laidOut.options, memory);
         findMeasureIssues(*result, song, tracks, memory);

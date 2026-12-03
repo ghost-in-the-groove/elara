@@ -61,8 +61,7 @@ struct ViewLaidOut {
     std::shared_ptr<const std::vector<core::Issue>> measureIssues{};
     double staffSpace = 0.0; ///< mm the staves were laid out with (ADR-0171)
     bool hasTablature = false;
-    bool kept = false;    ///< the pages are those this view laid out before
-    int milliseconds = 0; ///< what laying the pages out took, their issues apart
+    bool kept = false; ///< the pages are those this view laid out before
 };
 
 /// The memories of the views of a song shown last (ADR-0175): a track or every
