@@ -161,10 +161,9 @@ together.
   (#426 to #440). Candidates 1 to 24 are not proposed again. The figures were
   read or counted at dd1455e; a fault called deduced was read from the code,
   not run.
-- **Decided (2026-12-03):** 25 done and 26 taken up now, each in a change of
-  its own; 28 is already the first step of "Volume and pan in the lower
-  panel"; 27 and 29 wait for what their sections name; 30 waits until after
-  1.0.
+- **Decided (2026-12-03):** 25 and 26 done, each in a change of its own; 28
+  is already the first step of "Volume and pan in the lower panel"; 27 and
+  29 wait for what their sections name; 30 waits until after 1.0.
 - **Small, not deepened:**
   - The rest of candidate 8: the sources of the audio tests (23) and of the
     app's are still listed by hand in `tests/CMakeLists.txt`. The condition it
@@ -1473,8 +1472,8 @@ then the cursor stood off the ruler's marks.
 
 ## 26. One track engine behind the player and the offline renderer
 
-**Strength:** Strong · **Dependencies:** in-process · **Status:** taken up
-(2026-12-03)
+**Strength:** Strong · **Dependencies:** in-process · **Status:** done
+(2026-12-03, ADR-0287)
 
 **Files:** `src/audio/src/player.cpp`, `src/audio/src/offline_renderer.cpp`,
 `src/audio/src/playback.hpp` (`detail::`), `src/audio/src/program_set.hpp`,
@@ -1494,15 +1493,36 @@ The 7 tests of equality all play the built-in synthesizer: none a sound bank,
 a program change, a stereo sound or a mute, and none renders a range that
 starts after a program change.
 
-**Proposed.** One module prepares the tracks (their events in frames, a sound
-each, the level along the mix changes, the program in force, the headroom,
-the metronome) and renders and mixes a block. The player and the offline
-renderer become two thin adapters of it. The player keeps what is real-time
-only: the atomic faders, the chase (ADR-0222), the count-in, the loop's
-handover and the sounds kept. ADR-0019 asks for "the same dispatch and mix as
-the offline renderer": this gives it by structure, not by test. Each track's
-chain of effects (Milestone 8) would come in there, once. It is not candidate
-22, which is about where sequences are built.
+**Done.**
+
+- **`detail::makeTracks()`** (`src/audio/src/track_engine.hpp`) makes a
+  song's tracks once for both: each track with something to play, then the
+  metronome's, with its events in frames, its program changes, its curve of
+  volume and pan, buffers for a block and a right channel for a stereo
+  sound; the headroom; a stem's track alone, at the mix's headroom.
+- **`detail::EngineTrack`** seats itself on the program in force at a frame
+  (`ProgramChanges`, one implementation), plays a block letting every note go
+  where a range ends, runs what still rings, follows what it skips and gives
+  its level at a frame. **`detail::master()`** is the master's chain both mix
+  through.
+- **The seam for sounds** (`SoundOf`) has three adapters: the player keeps a
+  track's sound while it stays the same, the render makes each anew, and the
+  tests give sounds of their own.
+- **Left in each.** The player keeps what is real-time only: the atomic
+  faders, the chase (ADR-0222), the count-in, the loop's handover and the
+  sounds kept. The render keeps the range, its threads and its log.
+  `TrackPlayer::included`, always true since #423 and #444, went.
+- **Tests.** Six through the engine: which tracks get a sound and the
+  metronome's place, a stem and its headroom, the program where a seek
+  lands, the level along the mix changes, a stereo sound and the release at
+  a range's end, and the master. One through the render: a range that
+  starts after a program change, on the program in force there.
+
+What it does not share is how each mixes a block: the player's pieces
+(count-in, loop, held at a pause, a fader that moves) and the render's
+threads differ, and both mix through `mixInto()` and `mixAlong()` already.
+Each track's chain of effects (Milestone 8) comes in through the engine,
+once. It is not candidate 22, which is about where sequences are built.
 
 ## 27. One export request, one report
 

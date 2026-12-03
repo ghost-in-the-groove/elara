@@ -1083,16 +1083,17 @@ limits.
       - [x] The recovery copy's clock tested through the document: written a
             while after a change though the edits go on, known by its
             revision, moved with its folder (candidate 23)
-    - [ ] The fourth pass of the architecture review, on audio export, the
+    - [x] The fourth pass of the architecture review, on audio export, the
           lower panel and mix changes (2026-12-03, candidates 25 to 30 of
-          `docs/architecture-review.md`): 25 and 26 taken up now, 28 the first
-          step of volume and pan, 27 and 29 left to what their sections name,
-          30 after 1.0
+          `docs/architecture-review.md`): 25 and 26 done, 28 the first step of
+          volume and pan, 27 and 29 left to what their sections name, 30 after
+          1.0
       - [x] The lower panel's time held in one module that its ruler, its grid
             and its lanes read, the cursor on their marks whatever speed plays
             (candidate 25, ADR-0286)
-      - [ ] One track engine behind the player and the offline renderer, so
-            that what is exported is what plays by construction (candidate 26)
+      - [x] One track engine behind the player and the offline renderer, so
+            that what is exported is what plays by construction (candidate 26,
+            ADR-0287)
     - [x] Guitar Pro files opened with nothing lost: every symbol and datum a
           `.gp3` to `.gp` file holds compared with what Ghostnote holds after
           import (`ghostnote-cli import --json`), over the self-made corpus and a
