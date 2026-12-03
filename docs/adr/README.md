@@ -229,6 +229,7 @@ one that replaces them.
 | [0283](0283-midi-ranges-and-the-sample-rate-named-once.md) | MIDI ranges and the default sample rate named once | Accepted |
 | [0284](0284-which-state-of-the-song-each-follower-holds.md) | Which state of the song each follower holds | Accepted |
 | [0286](0286-the-lower-panels-time-axis-in-one-module.md) | The lower panel's time axis in one module | Accepted |
+| [0287](0287-one-track-engine-behind-playback-and-the-offline-render.md) | One track engine behind playback and the offline render | Accepted |
 
 ## Template
 
