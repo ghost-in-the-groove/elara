@@ -1435,7 +1435,7 @@ ADR-0128.
 ## 25. The lower panel's time axis, one module
 
 **Strength:** Strong · **Dependencies:** in-process · **Status:** done
-(2026-12-03, ADR-0286)
+(2026-12-03, #465, ADR-0286)
 
 **Files:** `src/app/qml/LowerPanel.qml`, `src/app/src/time_ruler.cpp`,
 `src/app/src/lower_panel.cpp`, `src/app/src/audio_controller.cpp`,
