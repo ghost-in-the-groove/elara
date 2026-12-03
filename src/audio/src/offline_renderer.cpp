@@ -7,11 +7,14 @@
 
 #include "playback.hpp"
 #include "program_set.hpp"
+#include "track_engine.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
 #include <span>
+#include <utility>
+#include <vector>
 
 namespace ghostnote::audio {
 
@@ -47,40 +50,18 @@ std::int64_t renderedLength(const Sequence& sequence, const RenderOptions& optio
 }
 
 struct OfflineRenderer::TrackPlayer {
-    // Its place in the song, which the log and a stem name it by, also after
-    // tracks with nothing to play; the song's track count for the metronome.
-    std::size_t index = 0;
-    detail::TrackLevel level{}; // its level while its mix does not change (ADR-0020)
-    std::unique_ptr<TrackSound> sound;
-    std::vector<detail::FrameEvent> events{};
-    std::size_t next = 0;
-    std::size_t stop = 0;        // the first event not played: at or after the range's end
+    // Its events, its sound, its program in force and its mix changes, as
+    // playback has them (ADR-0287); its index names it in the log and a stem.
+    detail::EngineTrack engine;
+    core::TrackMix mix{}; // its fader, as the song left it
+    bool audible = true;  // not kept quiet by mute or solo
+    float headroom = 1.0f;
     std::int64_t releaseAt = -1; // where every note is let go: the range's end, if any
-    bool included = true;        // rendered and mixed: false outside a stem's track
-    std::vector<float> buffer{};
-    std::vector<float> right{}; // a stereo sound's right channel (ADR-0207), empty for mono
     std::vector<LoggedEvent> dispatched{};
     std::size_t played = 0; // events dispatched
-    // How the track's volume and pan change (ADR-0191), from its mix.
-    detail::MixCurve curve{};
-    core::TrackMix mix{};
-    bool audible = true;
-    float headroom = 1.0f;
 
     [[nodiscard]] detail::TrackLevel levelAt(std::int64_t frame, double rate) const noexcept {
-        return curve.levelAt(static_cast<double>(frame) / rate, mix, audible, headroom);
-    }
-
-    // Starts at `frame` as a player seeking there does: on the program in
-    // force, with the events from there on (ADR-0210).
-    void seat(std::int64_t frame) {
-        next = detail::firstAt(events, frame);
-        const auto before = std::span(events).first(next);
-        const auto program =
-            std::ranges::find_last(before, EventKind::Program, &detail::FrameEvent::kind);
-        if (!program.empty()) {
-            sound->changeProgram(program.front().key);
-        }
+        return engine.levelAt(frame, rate, mix, audible, headroom);
     }
 
     // Counts `event` as dispatched, and logs it when asked.
@@ -92,46 +73,27 @@ struct OfflineRenderer::TrackPlayer {
                                   .touch = event.touch,
                                   .cents = event.cents,
                                   .glide = event.glide,
-                                  .track = index,
+                                  .track = engine.index,
                                   .key = event.key,
                                   .velocity = event.velocity});
         }
     }
 
     void render(std::int64_t from, std::size_t count, bool log) {
-        const auto playable = std::span<const detail::FrameEvent>(events).first(stop);
-        const std::int64_t end = from + static_cast<std::int64_t>(count);
+        const auto recorded = [&](const detail::FrameEvent& event) {
+            record(event, log);
+        };
         if (!audible) {
             // Kept quiet by mute or solo for the whole render, so mixed at
             // silence: its sound need not run (ADR-0222). Its events are
             // still counted and logged, as dispatched.
-            for (; next < playable.size() && playable[next].frame < end; ++next) {
-                record(playable[next], log);
-            }
+            engine.skip(from + static_cast<std::int64_t>(count), recorded);
             return;
         }
-        buffer.assign(count, 0.0f);
-        if (sound->stereo()) {
-            right.assign(count, 0.0f);
-        }
-        const auto play = [&](std::int64_t at, std::size_t offset, std::size_t frames) {
-            const std::span<float> rightPart =
-                right.empty() ? std::span<float>() : std::span(right).subspan(offset, frames);
-            detail::playTrack(*sound, playable, next, at, std::span(buffer).subspan(offset, frames),
-                              rightPart,
-                              [&](const detail::FrameEvent& event) { record(event, log); });
-        };
-        if (releaseAt < from || releaseAt >= end) {
-            play(from, 0, count);
-            return;
-        }
+        engine.fit(count);
+        engine.clear(count);
         // Paused at the range's end: what still sounds rings out from there.
-        const auto before = static_cast<std::size_t>(releaseAt - from);
-        if (before > 0) {
-            play(from, 0, before);
-        }
-        sound->releaseAll();
-        play(releaseAt, before, count - before);
+        engine.play(from, 0, count, recorded, releaseAt);
     }
 };
 
@@ -146,48 +108,39 @@ OfflineRenderer::OfflineRenderer(const core::Song& song, const Sequence& sequenc
     held_ = stopAt >= 0 ? stopAt : std::llround(sequence.duration() * rate);
     position_ = start_;
     const std::size_t tracks = song.trackCount();
-    // A stem's events alone (ADR-0253): the other tracks have nothing to
-    // play, so no sound is made for them (a SoundFont's synthesizer each),
-    // which matters with stems rendered side by side. The metronome's last.
-    auto events = detail::eventsByTrack(sequence, tracks + 1, rate, options_.track);
-    const float headroom = detail::headroom(sequence, tracks);
     const std::shared_ptr<const SoundBank> bank = options_.bank ? options_.bank : builtinBank();
     timbres_.reserve(tracks);
     sounds_.reserve(tracks);
-    players_.reserve(tracks + 1);
     for (std::size_t t = 0; t < tracks; ++t) {
         const core::Instrument& instrument = song.track(t).instrument();
         timbres_.push_back(timbreFor(instrument));
         sounds_.push_back(bank->soundName(instrument));
-        if (events[t].empty()) {
-            continue; // nothing to play: no sound made for it, silent in the mix
+    }
+    // A stem's events alone (ADR-0253): the other tracks have nothing to
+    // play, so no sound is made for them (a SoundFont's synthesizer each),
+    // which matters with stems rendered side by side.
+    detail::EngineTracks made =
+        detail::makeTracks(song, sequence, {.sampleRate = rate, .only = options_.track},
+                           [&](std::size_t /*t*/, const core::Instrument& instrument,
+                               const std::vector<int>& programs) -> std::shared_ptr<TrackSound> {
+                               return detail::soundFor(*bank, instrument, programs, rate);
+                           });
+    players_.reserve(made.tracks.size());
+    for (detail::EngineTrack& engine : made.tracks) {
+        TrackPlayer& player = players_.emplace_back();
+        if (!engine.metronome) {
+            player.mix = song.track(engine.index).mix();
+            player.audible = song.audible(engine.index);
         }
-        const std::vector<int> programs =
-            detail::programsOf(instrument, sequence.mixPoints(t, core::MixParameter::Program));
-        players_.push_back(TrackPlayer{.index = t,
-                                       .level = detail::levelOf(song, t, headroom),
-                                       .sound = detail::soundFor(*bank, instrument, programs, rate),
-                                       .events = std::move(events[t]),
-                                       .curve = detail::MixCurve::of(sequence, t),
-                                       .mix = song.track(t).mix(),
-                                       .audible = song.audible(t),
-                                       .headroom = headroom});
-    }
-    // The metronome plays after the tracks, so its index is its track's.
-    if (!events[tracks].empty()) {
-        players_.push_back(TrackPlayer{
-            .index = tracks,
-            .level = detail::kMetronomeLevel,
-            .sound = builtinBank()->sound({.kind = core::InstrumentKind::Percussion}, rate),
-            .events = std::move(events[tracks])});
-    }
-    for (TrackPlayer& player : players_) {
-        player.included = !options_.track || *options_.track == player.index;
-        player.stop = stopAt < 0 ? player.events.size() : detail::firstAt(player.events, stopAt);
+        player.headroom = made.headroom;
         player.releaseAt = stopAt;
+        engine.stop = stopAt < 0 ? engine.events.size() : detail::firstAt(engine.events, stopAt);
+        // Started at the range's start as a player seeking there is: on the
+        // program in force, with the events from there on (ADR-0210).
         if (start_ > 0) {
-            player.seat(start_);
+            engine.seat(start_);
         }
+        player.engine = std::move(engine);
     }
 }
 
@@ -203,14 +156,12 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
         return 0;
     }
     // The work is the tracks whose sound runs; the others only walk events.
-    const auto sounding = static_cast<std::size_t>(std::ranges::count_if(
-        players_, [](const TrackPlayer& player) { return player.included && player.audible; }));
+    const auto sounding = static_cast<std::size_t>(
+        std::ranges::count_if(players_, [](const TrackPlayer& player) { return player.audible; }));
     const unsigned threads =
         core::threadsFor(options_.threads, count * sounding, kParallelFrames, sounding);
     core::forEachIndex(0, players_.size(), threads, [&](std::size_t t) {
-        if (players_[t].included) {
-            players_[t].render(position_, count, options_.logEvents);
-        }
+        players_[t].render(position_, count, options_.logEvents);
     });
 
     // Mix in track order, so the sums do not depend on the threads.
@@ -218,31 +169,27 @@ std::size_t OfflineRenderer::render(std::span<float> out) {
     const std::span<float> left(mix_.data(), count);
     const std::span<float> right(mix_.data() + count, count);
     for (const TrackPlayer& player : players_) {
-        if (!player.included || !player.audible) {
+        if (!player.audible) {
             continue; // a quiet track mixes at silence, adding nothing
         }
-        if (player.curve.empty()) {
-            detail::mixInto(player.buffer, player.right, player.level, player.level, left, right);
+        const std::span<const float> frames = player.engine.frames(0, count);
+        const std::span<const float> rightFrames = player.engine.rightFrames(0, count);
+        if (player.engine.curve.empty()) {
+            const detail::TrackLevel level = player.levelAt(position_, rate);
+            detail::mixInto(frames, rightFrames, level, level, left, right);
             continue;
         }
         // Along its mix changes as playback mixes them, held where playback
         // pauses (the range's end) or stops (the song's).
-        detail::mixAlong(
-            [&](std::int64_t frame) { return player.levelAt(frame, rate); },
-            std::span<const float>(player.buffer).first(count),
-            std::span<const float>(player.right).first(player.right.empty() ? 0 : count), position_,
-            held_, left, right);
+        detail::mixAlong([&](std::int64_t frame) { return player.levelAt(frame, rate); }, frames,
+                         rightFrames, position_, held_, left, right);
     }
     if (options_.master) {
-        for (std::size_t i = 0; i < count; ++i) {
-            out[2 * i] = detail::limit(left[i]);
-            out[(2 * i) + 1] = detail::limit(right[i]);
-        }
-    } else {
-        for (std::size_t i = 0; i < count; ++i) {
-            out[2 * i] = left[i];
-            out[(2 * i) + 1] = right[i];
-        }
+        detail::master(left, right);
+    }
+    for (std::size_t i = 0; i < count; ++i) {
+        out[2 * i] = left[i];
+        out[(2 * i) + 1] = right[i];
     }
 
     if (options_.logEvents) {

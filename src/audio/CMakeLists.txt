@@ -15,6 +15,7 @@ add_library(ghostnote_audio STATIC
   src/sfz_bank.cpp
   src/sound_bank.cpp
   src/speed_trainer.cpp
+  src/track_engine.cpp
   src/synth.cpp
   src/tone_generator.cpp
   src/tuner.cpp

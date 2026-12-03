@@ -18,6 +18,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
@@ -164,6 +165,19 @@ TEST_CASE("Program changes: notes after a change sound on its program, those bef
     // release before the change, the change before the attack.
     CHECK(bank->log == std::vector<std::string>{"on 0 60", "off 0 60", "on 30 62", "off 30 62",
                                                 "on 50 64", "off 50 64", "on 50 65", "off 50 65"});
+}
+
+TEST_CASE("Program changes: a range starts on the program in force at its start, as a seek does",
+          "[audio][program][range]") {
+    // From D4, struck after the change to 30, to the end: as the player
+    // seeking there plays it (ADR-0210).
+    const auto bank = std::make_shared<ProgramBank>();
+    const Song keys = song();
+    OfflineRenderer renderer(
+        keys, Sequence(keys),
+        {.sampleRate = kRate, .tail = 0.5, .bank = bank, .range = std::pair{0.5, 2.0}});
+    static_cast<void>(renderer.renderRest());
+    CHECK(struck(bank->log) == std::vector<std::string>{"on 30 62", "on 50 64", "on 50 65"});
 }
 
 TEST_CASE("Program changes: a track without them plays the bank's own sound", "[audio][program]") {

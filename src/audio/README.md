@@ -138,6 +138,18 @@ Four targets with different rules:
   it is heard again, a drum kit's hits excepted, so a long note is not lost
   (ADR-0222). It is an `AudioSource`, the interface a
   device plays;
+- the tracks both play (`src/track_engine.hpp`, ADR-0287):
+  `detail::makeTracks()` makes a song's tracks once for `OfflineRenderer` and
+  `Player`: each track with something to play, then the metronome's, with its
+  events in frames, its sound (`SoundOf`: the player keeps the sounds that
+  stay the same, the render makes each anew), its program changes, its curve
+  of volume and pan, the headroom and a stem's track alone. A track
+  (`detail::EngineTrack`) seats itself on the program in force at a frame
+  (`ProgramChanges`), plays a block, letting every note go where a range
+  ends, and gives its level at a frame; `detail::master()` is the master's
+  chain, today the limiter. The player keeps what only real time needs: its
+  faders, the chase of a track heard again, the count-in, the loop's
+  handover and the sounds kept;
 - `OutputDevice`, the interface of the device the transport plays through
   (open a device by `OutputDeviceChoice`, list the outputs, its sample rate,
   the source it plays, the test tone) and the threads it may be used from
