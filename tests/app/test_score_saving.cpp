@@ -2,7 +2,10 @@
 // Saving on a worker (ADR-0107) and the recovery copy (ADR-0106), through the
 // document: a file holds the song as it was when its save started, an edit
 // made meanwhile stays unsaved, and a copy holds the unsaved changes until
-// they are undone.
+// they are undone. The copy is written a while after the first change, edits
+// going on or not, and goes once the song is saved.
+#include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/song.hpp>
 #include <ghostnote/io/native_format.hpp>
 
 #include "recovery_store.hpp"
@@ -10,12 +13,16 @@
 #include "songs_to_edit.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QObject>
 #include <QString>
 #include <QTemporaryDir>
 #include <QUrl>
+#include <QVariantList>
+#include <QVariantMap>
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -35,6 +42,18 @@ bool settle(Done done) {
     return done();
 }
 
+// Lets the events run for `time`.
+void runFor(std::chrono::milliseconds time) {
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < time.count()) {
+        QCoreApplication::processEvents();
+    }
+}
+
+// How long after a change the tests' recovery copies are written.
+constexpr std::chrono::milliseconds kDelay{200};
+
 // The title a song file holds, empty if it does not read.
 std::string titleIn(const QString& file) {
     const auto song = ghostnote::io::loadNative(std::filesystem::path(file.toStdU16String()));
@@ -53,6 +72,28 @@ struct Saves {
         return settle([this] { return saved.has_value(); });
     }
 };
+
+// How many recovery copies the document said it wrote.
+struct Copies {
+    int written = 0;
+
+    explicit Copies(const ScoreDocument& score) {
+        QObject::connect(&score, &ScoreDocument::recoveryWritten, [this] { ++written; });
+    }
+    [[nodiscard]] bool reach(int count) {
+        return settle([this, count] { return written >= count; });
+    }
+};
+
+// A song with music to open, titled `title`.
+ghostnote::core::Song songTitled(const char* title) {
+    ghostnote::core::Song song;
+    song.info().title = title;
+    song.addTrack(ghostnote::core::Track::fromPreset(
+        *ghostnote::core::findInstrumentPreset("electric-guitar")));
+    song.appendMeasures(1);
+    return song;
+}
 
 } // namespace
 
@@ -149,4 +190,118 @@ TEST_CASE("saving: the recovery copy holds the song's unsaved changes, and goes 
     REQUIRE(song.laidOut());
     CHECK_FALSE(score.modified());
     CHECK_FALSE(store->hasCopy());
+}
+
+TEST_CASE("recovery: a change is copied a while after it, though the edits go on without a pause") {
+    const QTemporaryDir folder;
+    const QTemporaryDir files;
+    REQUIRE(folder.isValid());
+    REQUIRE(files.isValid());
+    SongToEdit song("new");
+    ScoreDocument& score = song.score;
+    score.setRecoveryDelay(kDelay);
+    CHECK(score.recoveryDelay() == kDelay);
+    score.setRecoveryFolder(folder.path());
+    const ghostnote::app::RecoveryStore* store = score.recovery();
+    REQUIRE(store != nullptr);
+    Copies copies(score);
+
+    // An edit every ten milliseconds for up to ten times the delay: a clock
+    // started again by each edit would write nothing while they go on.
+    QElapsedTimer clock;
+    clock.start();
+    int edits = 0;
+    while (copies.written == 0 && clock.elapsed() < (10 * kDelay).count()) {
+        score.setSongTitle(QStringLiteral("Edit %1").arg(++edits));
+        runFor(std::chrono::milliseconds{10});
+    }
+    CHECK(copies.written == 1);
+    CHECK(edits > 1);
+    REQUIRE(store->hasCopy());
+    CHECK(titleIn(store->copyFile()).starts_with("Edit "));
+
+    // Saved, the song needs no copy.
+    Saves saves(score);
+    score.save(QUrl::fromLocalFile(files.filePath(QStringLiteral("edited"))));
+    REQUIRE(saves.finished());
+    CHECK_FALSE(score.modified());
+    CHECK_FALSE(store->hasCopy());
+}
+
+TEST_CASE("recovery: an undo back to the state copied, before the delay ends, writes nothing") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("new");
+    ScoreDocument& score = song.score;
+    score.setRecoveryDelay(kDelay);
+    score.setRecoveryFolder(folder.path());
+    const ghostnote::app::RecoveryStore* store = score.recovery();
+    REQUIRE(store != nullptr);
+    Copies copies(score);
+
+    score.setSongTitle(QStringLiteral("Copied"));
+    REQUIRE(copies.reach(1));
+    score.setSongTitle(QStringLiteral("Undone"));
+    // The copy holds the song as it is again: it is known by its revision
+    // (ADR-0284).
+    score.undo();
+    runFor(4 * kDelay);
+    CHECK(copies.written == 1);
+    CHECK(score.modified());
+    REQUIRE(store->hasCopy());
+    CHECK(titleIn(store->copyFile()) == "Copied");
+}
+
+TEST_CASE("recovery: another folder takes the copy out of the one before and holds it instead") {
+    const QTemporaryDir first;
+    const QTemporaryDir second;
+    REQUIRE(first.isValid());
+    REQUIRE(second.isValid());
+    SongToEdit song("new");
+    ScoreDocument& score = song.score;
+    score.setRecoveryDelay(kDelay);
+    score.setRecoveryFolder(first.path());
+    Copies copies(score);
+
+    score.setSongTitle(QStringLiteral("Moved"));
+    REQUIRE(copies.reach(1));
+    REQUIRE(score.recovery() != nullptr);
+    const QString before = score.recovery()->copyFile();
+    CHECK(QFileInfo::exists(before));
+
+    score.setRecoveryFolder(second.path());
+    CHECK_FALSE(QFileInfo::exists(before));
+    REQUIRE(copies.reach(2));
+    REQUIRE(score.recovery() != nullptr);
+    REQUIRE(score.recovery()->hasCopy());
+    CHECK(score.recovery()->copyFile() != before);
+    CHECK(titleIn(score.recovery()->copyFile()) == "Moved");
+}
+
+TEST_CASE("recovery: a copy recovered goes once this run's copy holds its song") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    {
+        // What a run that ended with the song unsaved left behind.
+        ghostnote::app::RecoveryStore earlier(folder.path());
+        REQUIRE(earlier.write(songTitled("Recovered"), {}, QStringLiteral("Recovered"),
+                              earlier.removals()));
+    }
+    ScoreDocument score;
+    score.setRecoveryDelay(kDelay);
+    score.setRecoveryFolder(folder.path());
+    Copies copies(score);
+    const QVariantList left = score.recoverable();
+    REQUIRE(left.size() == 1);
+    const QString recovered = left[0].toMap().value(QStringLiteral("file")).toString();
+    REQUIRE(QFileInfo::exists(recovered));
+
+    score.recover(recovered);
+    REQUIRE(copies.reach(1));
+    CHECK(score.songTitle() == QStringLiteral("Recovered"));
+    CHECK(score.modified());
+    CHECK_FALSE(QFileInfo::exists(recovered));
+    REQUIRE(score.recovery() != nullptr);
+    REQUIRE(score.recovery()->hasCopy());
+    CHECK(titleIn(score.recovery()->copyFile()) == "Recovered");
 }
