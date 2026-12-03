@@ -6,14 +6,19 @@
 #include <ghostnote/core/signature.hpp>
 #include <ghostnote/core/song.hpp>
 
+#include <QEasingCurve>
 #include <QStringView>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string_view>
+#include <utility>
 
 namespace ghostnote::app {
 
@@ -87,6 +92,222 @@ std::vector<TimeMark> timeMarks(const audio::Sequence& sequence, const core::Son
         }
     }
     return marks;
+}
+
+// ---- TimeAxis ---------------------------------------------------------------
+
+TimeAxis::TimeAxis(QObject* parent)
+    : QObject(parent), now_([] {
+          return std::chrono::duration_cast<std::chrono::milliseconds>(
+                     std::chrono::steady_clock::now().time_since_epoch())
+              .count();
+      }),
+      scrolledByHandAt_(std::numeric_limits<std::int64_t>::min() / 2) {
+    turn_.setDuration(kTurnMs);
+    turn_.setEasingCurve(QEasingCurve::InOutCubic);
+    connect(&turn_, &QVariantAnimation::valueChanged, this,
+            [this](const QVariant& value) { place(value.toDouble(), window_.pixelsPerSecond); });
+}
+
+void TimeAxis::setSequence(std::shared_ptr<const audio::Sequence> sequence,
+                           std::shared_ptr<const core::Song> song) {
+    if (sequence == sequence_ && song == song_) {
+        return;
+    }
+    sequence_ = std::move(sequence);
+    song_ = std::move(song);
+    mark();
+    emit timeChanged();
+}
+
+void TimeAxis::setNumberRoom(double pixels) {
+    if (pixels != numberRoom_) {
+        numberRoom_ = pixels;
+        mark();
+    }
+}
+
+void TimeAxis::setClock(std::function<std::int64_t()> now) {
+    now_ = std::move(now);
+}
+
+std::optional<double> TimeAxis::turningTo() const {
+    if (turn_.state() != QAbstractAnimation::Running) {
+        return std::nullopt;
+    }
+    return turn_.endValue().toDouble();
+}
+
+void TimeAxis::setWidth(double width) {
+    if (width == window_.width) {
+        return;
+    }
+    window_.width = width;
+    mark();
+    emit viewChanged();
+    emit cursorChanged();
+}
+
+double TimeAxis::span() const noexcept {
+    return window_.width / window_.pixelsPerSecond;
+}
+
+bool TimeAxis::canZoomIn() const noexcept {
+    return window_.pixelsPerSecond < kMaxPixelsPerSecond;
+}
+
+bool TimeAxis::canZoomOut() const noexcept {
+    return window_.pixelsPerSecond > kMinPixelsPerSecond;
+}
+
+double TimeAxis::duration() const noexcept {
+    return sequence_ ? sequence_->duration() * sequence_->speed() : 0.0;
+}
+
+void TimeAxis::setPosition(double seconds) {
+    if (seconds == position_) {
+        return;
+    }
+    position_ = seconds;
+    emit cursorChanged();
+    follow();
+}
+
+void TimeAxis::setPositionSpeed(double speed) {
+    if (speed == positionSpeed_ || !(speed > 0.0)) {
+        return;
+    }
+    positionSpeed_ = speed;
+    emit cursorChanged();
+    follow();
+}
+
+void TimeAxis::setFollowing(bool following) {
+    if (following != following_) {
+        following_ = following;
+        emit cursorChanged();
+    }
+}
+
+double TimeAxis::cursor() const noexcept {
+    return position_ >= 0.0 ? position_ * positionSpeed_ : -1.0;
+}
+
+double TimeAxis::cursorX() const noexcept {
+    const double at = cursor();
+    return at >= 0.0 ? window_.x(at) : -1.0;
+}
+
+bool TimeAxis::cursorShown() const noexcept {
+    const double x = cursorX();
+    return cursor() >= 0.0 && x >= 0.0 && x <= window_.width;
+}
+
+double TimeAxis::startAt(double seconds) const noexcept {
+    return std::clamp(seconds, 0.0, std::max(0.0, duration() - span() / 2.0));
+}
+
+void TimeAxis::place(double start, double pixelsPerSecond) {
+    if (start == window_.start && pixelsPerSecond == window_.pixelsPerSecond) {
+        return;
+    }
+    window_.start = start;
+    window_.pixelsPerSecond = pixelsPerSecond;
+    mark();
+    emit viewChanged();
+    emit cursorChanged();
+}
+
+void TimeAxis::stopTurning() {
+    turn_.stop();
+}
+
+void TimeAxis::mark() {
+    std::vector<TimeMark> marks;
+    if (sequence_ && song_) {
+        marks = timeMarks(*sequence_, *song_, window_, kBeatRoom, numberRoom_);
+    }
+    if (marks != marks_) {
+        marks_ = std::move(marks);
+        emit marksChanged();
+    }
+}
+
+void TimeAxis::zoomAround(double factor, double x) {
+    stopTurning();
+    const double at = window_.seconds(x);
+    const double pixels =
+        std::clamp(window_.pixelsPerSecond * factor, kMinPixelsPerSecond, kMaxPixelsPerSecond);
+    // The start for the new scale, kept within the song at that scale.
+    const double span = window_.width / pixels;
+    const double start = std::clamp(at - x / pixels, 0.0, std::max(0.0, duration() - span / 2.0));
+    place(start, pixels);
+}
+
+void TimeAxis::zoomIn() {
+    zoomAround(kZoomStep, cursorShown() ? cursorX() : window_.width / 2.0);
+}
+
+void TimeAxis::zoomOut() {
+    zoomAround(1.0 / kZoomStep, cursorShown() ? cursorX() : window_.width / 2.0);
+}
+
+void TimeAxis::showWholeSong() {
+    stopTurning();
+    place(0.0, std::clamp(window_.width / std::max(1.0, duration()), kMinPixelsPerSecond,
+                          kMaxPixelsPerSecond));
+}
+
+void TimeAxis::showAt(double seconds) {
+    stopTurning();
+    place(startAt(seconds - span() / 3.0), window_.pixelsPerSecond);
+}
+
+void TimeAxis::showMeasure(int measure) {
+    if (!sequence_ || measure < 0) {
+        return;
+    }
+    if (const std::optional<double> at =
+            sequence_->secondsAt(static_cast<std::size_t>(measure), 0.0)) {
+        showAt(*at * sequence_->speed());
+    }
+}
+
+void TimeAxis::scrollBy(double seconds) {
+    scrollTo(window_.start + seconds);
+}
+
+void TimeAxis::scrollTo(double start) {
+    stopTurning();
+    scrolledByHandAt_ = now_();
+    place(startAt(start), window_.pixelsPerSecond);
+}
+
+double TimeAxis::seekAt(double x) const {
+    return std::clamp(window_.seconds(x), 0.0, duration()) / positionSpeed_;
+}
+
+void TimeAxis::follow() {
+    const double at = cursor();
+    if (!following_ || at < 0.0) {
+        return;
+    }
+    const double x = window_.x(at);
+    if (x >= 0.0 && x <= window_.width - kFollowEdge) {
+        return;
+    }
+    if (now_() - scrolledByHandAt_ < kHandHoldMs) {
+        return;
+    }
+    const double to = startAt(at - span() / 3.0);
+    if (const std::optional<double> turning = turningTo();
+        turning && std::abs(*turning - to) * window_.pixelsPerSecond < 1.0) {
+        return;
+    }
+    turn_.stop();
+    turn_.setStartValue(window_.start);
+    turn_.setEndValue(to);
+    turn_.start();
 }
 
 // ---- LowerLanes -------------------------------------------------------------

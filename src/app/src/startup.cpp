@@ -1985,12 +1985,15 @@ void Startup::queueLowerPanel() {
         auto* grid = window_->findChild<QQuickItem*>(QStringLiteral("lowerGrid"));
         check(grid != nullptr && grid->property("lineCount").toInt() > 0,
               "its grid marks no measure");
-        const double pixels = panel->property("pixelsPerSecond").toDouble();
-        QMetaObject::invokeMethod(panel, "zoomIn");
-        check(panel->property("pixelsPerSecond").toDouble() > pixels, "Zoom in did not zoom in");
-        QMetaObject::invokeMethod(panel, "showWholeSong");
-        check(panel->property("start").toDouble() == 0.0,
-              "the whole song does not show from its start");
+        auto* axis = panel->findChild<TimeAxis*>(QStringLiteral("lowerAxis"));
+        check(axis != nullptr && axis->duration() > 0.0, "its time axis has no song");
+        if (axis != nullptr) {
+            const double pixels = axis->pixelsPerSecond();
+            axis->zoomIn();
+            check(axis->pixelsPerSecond() > pixels, "Zoom in did not zoom in");
+            axis->showWholeSong();
+            check(axis->start() == 0.0, "the whole song does not show from its start");
+        }
         auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"));
         check(lanes != nullptr, "it has no lanes");
         if (lanes != nullptr) {

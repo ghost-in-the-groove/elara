@@ -1,6 +1,6 @@
 # 0265. The lower panel
 
-- Status: Accepted
+- Status: Accepted; its time, its marks and the moves of its view held in one module by 0286
 - Date: 2026-12-02
 
 ## Context

@@ -1769,20 +1769,20 @@ ApplicationWindow {
                         AppMenuItem {
                             command: "panel.zoomIn"
                             text: qsTr("Zoom in")
-                            enabled: lowerPanelState.shown && window.lowerPanel().canZoomIn
-                            onTriggered: window.lowerPanel().zoomIn()
+                            enabled: lowerPanelState.shown && window.lowerPanel().axis.canZoomIn
+                            onTriggered: window.lowerPanel().axis.zoomIn()
                         }
                         AppMenuItem {
                             command: "panel.zoomOut"
                             text: qsTr("Zoom out")
-                            enabled: lowerPanelState.shown && window.lowerPanel().canZoomOut
-                            onTriggered: window.lowerPanel().zoomOut()
+                            enabled: lowerPanelState.shown && window.lowerPanel().axis.canZoomOut
+                            onTriggered: window.lowerPanel().axis.zoomOut()
                         }
                         AppMenuItem {
                             command: "panel.wholeSong"
                             text: qsTr("The whole song")
                             enabled: lowerPanelState.shown
-                            onTriggered: window.lowerPanel().showWholeSong()
+                            onTriggered: window.lowerPanel().axis.showWholeSong()
                         }
                         AppMenuSeparator {}
                         AppMenuItem {
@@ -2513,6 +2513,7 @@ ApplicationWindow {
                 document: score
                 lanes: lowerLanes
                 cursorSeconds: audio.playingSong || audio.position > 0 ? audio.position : -1
+                cursorSpeed: audio.positionSpeed
                 playing: audio.playingSong
                 onSeekRequested: seconds => audio.seek(seconds)
                 onCloseRequested: lowerPanelState.open = false

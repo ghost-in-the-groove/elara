@@ -8,8 +8,10 @@
   exploration found are done. The tasks are in
   `docs/roadmap.md`, Milestone 7, under "Checks before 1.0".
 - **Date of the review:** 2026-12-01; a second pass on 2026-12-02 added
-  candidates 8 to 19 (see "Second pass"), and a third, on `ScoreDocument`
-  alone, candidates 20 to 24 (see "Third pass").
+  candidates 8 to 19 (see "Second pass"), a third, on `ScoreDocument`
+  alone, candidates 20 to 24 (see "Third pass"), and a fourth on 2026-12-03,
+  on audio export, the lower panel and mix changes, candidates 25 to 30 (see
+  "Fourth pass").
 - **Scope:** the hot spots of the last 150 commits (the files changed most
   often), read at `main`, commit c4a5b88.
 - **How far to trust it:** the figures were counted once, area by area. The
@@ -53,6 +55,12 @@
 | 22 | What playback plays, in one module | Worth exploring | in-process |
 | 23 | The recovery copy's schedule, with tests of its own | Worth exploring | local-substitutable |
 | 24 | The layout adjustments and the dragging of grips | Speculative | in-process |
+| 25 | The lower panel's time axis, one module | Strong | in-process |
+| 26 | One track engine behind the player and the offline renderer | Strong | in-process |
+| 27 | One export request, one report | Worth exploring | local-substitutable |
+| 28 | A track's mix changes in core: candidates 3 and 4, counted again | Strong | in-process |
+| 29 | The kinds of lane declared once | Worth exploring | in-process |
+| 30 | The warnings and curves both Guitar Pro readers share | Speculative | in-process |
 
 ## Main recommendation
 
@@ -144,6 +152,41 @@ together.
   read; `setTempo()` beside `setTempoFrom(0, ...)`, which refuse different
   things; each failure of a save or an export told through its own
   `failLater()` call, and the `.ghost` and `.pdf` extensions added by hand.
+
+## Fourth pass (2026-12-03)
+
+- **Scope:** the 41 commits from 1903ff5 to `main` at dd1455e, after what the
+  second pass left to other tasks had come: audio export (#417, #421, #423,
+  #425, #444), the lower panel (#438), mix changes and the Guitar Pro import
+  (#426 to #440). Candidates 1 to 24 are not proposed again. The figures were
+  read or counted at dd1455e; a fault called deduced was read from the code,
+  not run.
+- **Decided (2026-12-03):** 25 done and 26 taken up now, each in a change of
+  its own; 28 is already the first step of "Volume and pan in the lower
+  panel"; 27 and 29 wait for what their sections name; 30 waits until after
+  1.0.
+- **Small, not deepened:**
+  - The rest of candidate 8: the sources of the audio tests (23) and of the
+    app's are still listed by hand in `tests/CMakeLists.txt`. The condition it
+    set, #417, #421 and #425 merged, is met.
+  - Audio interface with no caller: `normalisationGain`,
+    `kExportBlockFrames` and `OfflineRenderer::options()` are not used outside
+    their file, and `renderInto` and `stemPath` only by tests.
+    `TrackPlayer::included` looks always true since #423 and #444 (deduced).
+  - The lower panel's first height, 300, is written twice (`Main.qml` and
+    `kLowerPanelHeight`), and its least height is 120 in C++ and 130 in QML.
+  - Candidate 22: `writeSongAudio` builds a third `Sequence`
+    (`audio_file_export.cpp`), of the song as written, not of what plays.
+    Whether it is the "third place" that candidate's condition names is for
+    the owner to say.
+- **Looked at and not taken:** `AudioSink`, a real seam with four adapters or
+  more; `loudness.hpp`, deep and tested with the signals of EBU Tech 3341;
+  stems rendered in parallel, already behind `exportAudio` and a matter of
+  speed (ADR-0253); `timeMarks()`, `LowerLanes` and their keeping in
+  `WindowState`, each written once and tested; the song string as a second
+  caller of `timeMarks()`, whose rules differ on purpose; the shape of the
+  GPIF reader and `generate.py`; the app's sources compiled again in its
+  tests, the pattern for QML types that a test cannot link.
 
 ## 1. A deep module for the `ghostnote-cli` cases, out of CMake
 
@@ -1388,3 +1431,157 @@ ADR-0128.
   from the very song edited, went with candidate 20.
 
 **Decision:** with the piano roll, its second caller.
+
+## 25. The lower panel's time axis, one module
+
+**Strength:** Strong · **Dependencies:** in-process · **Status:** done
+(2026-12-03, #465, ADR-0286)
+
+**Files:** `src/app/qml/LowerPanel.qml`, `src/app/src/time_ruler.cpp`,
+`src/app/src/lower_panel.cpp`, `src/app/src/audio_controller.cpp`,
+`tests/app/test_lower_panel.cpp`
+
+**Problem.** The window of time the panel shows lived in QML, which wrote its
+sums in 8 places. The ruler and the grid each took the document, the start
+and the scale, and each worked out the marks of the same window. Following
+playback, the pause after a scroll by hand, the zoom's anchor, the view kept
+within the song, the seek from a click and ADR-0265's fourth point ("an edit,
+a new sequence or another speed leave it where it was") had no test; only the
+smoke test crossed the panel, by 6 object names.
+
+A fault, deduced: QML scaled the playback position by the document's speed,
+which `setSpeed()` changes at once. The ruler scaled the sequence by its own
+speed, and the sequence at the new speed is made on a worker. The position
+counts in the sequence the transport plays, which changes later still. Until
+then the cursor stood off the ruler's marks.
+
+**Done.**
+
+- **`TimeAxis`** holds the window, the marks, the cursor and the moves of the
+  view; the ruler, the grid and the cursor read it, and the lanes to come will
+  too. QML keeps the panel's layout and its input. `ScoreTimeAxis` gives the
+  axis the score's sequence.
+- **The fault.** The transport tells the speed of the sequence its position
+  counts in (`positionSpeed`), and the axis converts each side with its own
+  speed.
+- **Tests.** Five through the axis: the marks worked out once; the cursor on
+  its measure's mark at any speed and across another sequence; following
+  playback and the hold after a scroll by hand, on a clock the test sets; the
+  view left where it was; the zoom about a point and the seek. One through the
+  transport, the position's speed before and after the new sequence plays.
+  The smoke test zooms through the axis.
+
+## 26. One track engine behind the player and the offline renderer
+
+**Strength:** Strong · **Dependencies:** in-process · **Status:** taken up
+(2026-12-03)
+
+**Files:** `src/audio/src/player.cpp`, `src/audio/src/offline_renderer.cpp`,
+`src/audio/src/playback.hpp` (`detail::`), `src/audio/src/program_set.hpp`,
+`tests/audio/test_export_matches_playback.cpp`, `tests/audio/test_player.cpp`
+
+**Problem.** What plays and what is exported go two parallel ways that share
+12 pieces of `detail::` and are kept in step by tests of equality. Of the 4
+commits that touched the offline renderer, 3 changed the player by the same
+rule (#444, #423, #425). Written twice:
+
+- the program in force at a frame, a `find_last` in the renderer and a
+  `lower_bound` in the player;
+- the release of the notes at the end of a range or of a pause;
+- the master's limiter.
+
+The 7 tests of equality all play the built-in synthesizer: none a sound bank,
+a program change, a stereo sound or a mute, and none renders a range that
+starts after a program change.
+
+**Proposed.** One module prepares the tracks (their events in frames, a sound
+each, the level along the mix changes, the program in force, the headroom,
+the metronome) and renders and mixes a block. The player and the offline
+renderer become two thin adapters of it. The player keeps what is real-time
+only: the atomic faders, the chase (ADR-0222), the count-in, the loop's
+handover and the sounds kept. ADR-0019 asks for "the same dispatch and mix as
+the offline renderer": this gives it by structure, not by test. Each track's
+chain of effects (Milestone 8) would come in there, once. It is not candidate
+22, which is about where sequences are built.
+
+## 27. One export request, one report
+
+**Strength:** Worth exploring · **Dependencies:** local-substitutable ·
+**Status:** waits; its fault first
+
+**Files:** `src/audio/include/ghostnote/audio/audio_export.hpp`,
+`src/audio/src/audio_export.cpp`, `src/cli/src/audio_commands.cpp`,
+`src/app/src/audio_file_export.cpp`, `src/app/src/audio_controller.cpp`
+
+**Problem.** The interface of `audio_export.hpp` asks each caller to follow 9
+steps, in an order nothing checks: about 150 lines in the CLI and 80 in the
+app. The names of the formats (`wav16` to `ogg`) are in 6 places of 5 files,
+and the default targets (-1 dBFS, -14 LUFS) are written twice.
+`RenderOptions::track` is overwritten without a word, and `ExportFile` mixes
+3 fields given with 5 returned. On quality and dither the CLI refuses what the
+app drops in silence; nothing says whether that is meant.
+
+A fault, read and not run: with stems, `exportFiles` returns the stems alone,
+and the mix's measure stays in a variable of `exportAudio`. The app and the
+CLI report `files.front().rendered`, so they show the loudness and the peak
+of the first stem as the export's; the gain is the mix's. No test exports
+stems normalised and checks the report.
+
+**Proposed.** A test that shows the fault, and its fix, first. Then one module
+takes the request and returns the report, the CLI's and the app's
+differences of policy given as parameters. The difference between a format
+and an extension (ADR-0251) stays.
+
+## 28. A track's mix changes in core: candidates 3 and 4, counted again
+
+**Strength:** Strong · **Dependencies:** in-process · **Status:** planned, the
+first step of "Volume and pan in the lower panel" (`docs/roadmap.md`)
+
+**Problem.** The raw vector is now used in 18 files, 45 times, against 16 and
+43: both new uses are in the CLI (`compact_notation.cpp`). The value in force
+is copied once more, for the program, in `withSoundAt` (`mix_changes.cpp`),
+which the first review missed. The three differences between importers that
+look accidental are still there, and the snapshots of MIDI and MusicXML that
+the plan starts with do not exist yet. #425 added no caller: `mixAlong` sits
+inside audio, under `Sequence::mixPoints`.
+
+**Proposed.** What candidates 3 and 4 proposed: the module of reading in core,
+then the settling, the importers its adapters, the three differences decided
+in an ADR. It is no new candidate: the condition the review set, mix changes
+touched again, is met now, and volume and pan in the lower panel would be the
+fourth expansion in play order.
+
+## 29. The kinds of lane declared once
+
+**Strength:** Worth exploring · **Dependencies:** in-process · **Status:**
+with volume and pan, the second kind of lane
+
+**Files:** `src/app/src/lower_panel.cpp`, `src/app/qml/Main.qml`,
+`src/app/qml/LowerPanel.qml`, `src/cli/src/app_commands.cpp`
+
+**Problem.** A new lane is written in 4 places of 3 files: its id and its name
+in `lower_panel.cpp`, the View menu's items written by hand in `Main.qml`, and
+its command in `app_commands.cpp`. The tool row's menu comes from the model.
+`LowerLanes` holds 4 lanes by position, and `first()` and `smallest()` look
+for index 0. One delegate draws every lane, empty today: a hypothetical seam.
+
+**Proposed.** Each kind of lane declared once (its id, name, heights, order
+and what draws it), the model, both menus and the commands made from that.
+ADR-0265's fifth point leaves what a lane shows to later tasks; this decides
+it with the first of them. Not before: today there is one kind.
+
+## 30. The warnings and curves both Guitar Pro readers share
+
+**Strength:** Speculative · **Dependencies:** in-process · **Status:** after
+1.0, if at all
+
+**Problem.** 14 texts of warnings are written twice, in `guitar_pro.cpp` and
+`guitar_pro_binary.cpp`, and ADR-0277 treats them as a contract; they were
+already told apart from MIDI's. Each feature from #426 to #437 touched one
+source file, one test, one function of `generate.py` and one line of
+`SOURCES.md`.
+
+**Why not now.** A module "Guitar Pro's effects into core" fails the deletion
+test: it would hide 15 to 20 lines behind an interface nearly as large. Look
+again when the effects after 1.0 (volume swell, strumming, tempo transitions)
+reach both readers. The percussion warning goes with candidate 28.
