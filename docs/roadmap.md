@@ -1228,7 +1228,7 @@ held by a test that fails before it.
       with its corpus; minutes on each pull request, longer on a schedule;
       each crash kept as a case of the corpus
 - [ ] The build pinned and the packages attested, before the first release
-  - [ ] The AppImage's runtime at a fixed tag, checked by SHA-256 and passed
+  - [x] The AppImage's runtime at a fixed tag, checked by SHA-256 and passed
         with `--runtime-file` (SEC-16)
   - [ ] Qt's archives checked against SHA-256 digests kept in
         `install_qt.py`, failing when one is missing or differs (SEC-17)

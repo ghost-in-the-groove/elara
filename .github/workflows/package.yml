@@ -87,14 +87,15 @@ jobs:
           echo "APPIMAGETOOL=$tool" >> "$GITHUB_ENV"
 
       # The SoundFont and the guitar SFZ instrument that come with the
-      # packages (ADR-0069, ADR-0072), downloaded and checked by ghostnote.py
-      # package: kept between runs.
-      - name: Cache the included sounds
+      # packages (ADR-0069, ADR-0072), and the AppImage's runtime, downloaded
+      # and checked by ghostnote.py package: kept between runs.
+      - name: Cache the downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/downloads/soundfont
             build/downloads/guitar-sfz
+            build/downloads/appimage-runtime
           key: sounds-${{ hashFiles('scripts/ghostnote.py') }}
           restore-keys: sounds-
 
