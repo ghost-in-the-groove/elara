@@ -104,6 +104,7 @@ jobs:
         run: |
           for package in Ghostnote-*; do
             gh attestation verify "$package" --repo "$GITHUB_REPOSITORY"               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"               --source-ref "$GITHUB_REF"
+            echo "$package: verified"
           done
 
   draft:
