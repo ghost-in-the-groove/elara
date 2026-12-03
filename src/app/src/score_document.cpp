@@ -84,7 +84,6 @@ struct ScoreLayout {
     bool continuous = false; ///< the pages are strips of one endless page
     bool hasTablature = false;
     double staffSpace = 1.75; ///< mm the staves were laid out with (ADR-0171)
-    int milliseconds = 0;
     QString error;
     bool kept = false;    ///< the pages are those this view laid out before (ADR-0175)
     bool opened = false;  ///< a song just read from `source`, to edit from now on
@@ -232,7 +231,6 @@ ScoreLayout layOut(std::shared_ptr<const core::Song> song, int track, ScoreDocum
     result.staffSpace = laidOut->staffSpace;
     result.hasTablature = laidOut->hasTablature;
     result.kept = laidOut->kept;
-    result.milliseconds = laidOut->milliseconds;
     return result;
 }
 
@@ -1164,7 +1162,6 @@ void ScoreDocument::apply(const ScoreLayout& layout, bool edit, bool preview) {
     }
     hasTablature_ = layout.hasTablature;
     staffSpace_ = layout.staffSpace;
-    layoutMilliseconds_ = layout.milliseconds;
     if (layout.kept) {
         ++layoutsKept_;
     }

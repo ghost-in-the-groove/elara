@@ -118,7 +118,6 @@ class ScoreDocument : public QObject {
     Q_PROPERTY(bool showsStrips READ showsStrips NOTIFY layoutChanged)
     Q_PROPERTY(QList<qreal> pageTops READ pageTops NOTIFY layoutChanged)
     Q_PROPERTY(double staffSpace READ staffSpace NOTIFY layoutChanged)
-    Q_PROPERTY(int layoutMilliseconds READ layoutMilliseconds NOTIFY layoutChanged)
     Q_PROPERTY(int layoutIssueCount READ layoutIssueCount NOTIFY layoutIssuesChanged)
     /// How many voices of the tracks shown do not fill their measure, short
     /// or long; found on the layout worker, again only in the measures an
@@ -325,7 +324,6 @@ public:
     [[nodiscard]] double staffSpace() const;
     /// Whose measure layouts the staves shown read (notation::layoutScope()).
     [[nodiscard]] core::LayoutScope shownScope() const;
-    [[nodiscard]] int layoutMilliseconds() const { return layoutMilliseconds_; }
     /// How many times a view shown before came back with the pages it had,
     /// nothing laid out again (ADR-0175).
     [[nodiscard]] int layoutsKept() const noexcept { return layoutsKept_; }
@@ -1187,7 +1185,6 @@ private:
     QList<qreal> pageTops_;
     bool hasTablature_ = false;
     double staffSpace_ = 1.75; ///< of the pages shown
-    int layoutMilliseconds_ = 0;
     int layoutsKept_ = 0;
     bool busy_ = false;
     /// Opening and laying out: only the newest is shown (ADR-0110).

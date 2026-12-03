@@ -8,7 +8,8 @@
   exploration found are done. The tasks are in
   `docs/roadmap.md`, Milestone 7, under "Checks before 1.0".
 - **Date of the review:** 2026-12-01; a second pass on 2026-12-02 added
-  candidates 8 to 19 (see "Second pass").
+  candidates 8 to 19 (see "Second pass"), and a third, on `ScoreDocument`
+  alone, candidates 20 to 24 (see "Third pass").
 - **Scope:** the hot spots of the last 150 commits (the files changed most
   often), read at `main`, commit c4a5b88.
 - **How far to trust it:** the figures were counted once, area by area. The
@@ -47,6 +48,11 @@
 | 17 | The start-up scenarios, each with its own state | Later | in-process |
 | 18 | One module for the music font | Later | in-process |
 | 19 | The page bands kept apart from `ScoreDocument` | Rejected | in-process |
+| 20 | Which state of the song each follower holds | Strong | in-process |
+| 21 | The song replaced in one place, its state built whole | Worth exploring | in-process |
+| 22 | What playback plays, in one module | Worth exploring | in-process |
+| 23 | The recovery copy's schedule, with tests of its own | Worth exploring | local-substitutable |
+| 24 | The layout adjustments and the dragging of grips | Speculative | in-process |
 
 ## Main recommendation
 
@@ -111,6 +117,33 @@ together.
   core refuses already: candidate 6, with the piano roll.
 - `startup.cpp`'s audio export, SoundFont, SFZ and track-row scenarios: for
   the audio export and piano roll tasks (candidate 17).
+
+## Third pass: `ScoreDocument` (2026-12-02)
+
+- **Scope:** `ScoreDocument` alone, read at `main` f404c96 after an outside
+  list of risks put its many responsibilities first: 232 members of its
+  interface (87 `Q_PROPERTY`, 109 `Q_INVOKABLE`, 36 signals), 3830 lines of
+  implementation, 207 definitions and 62 fields. What holds the song and what
+  the tests reach were read apart; the fault of candidate 20 was deduced from
+  the code, and a test showed it before it was fixed.
+- **Decided (2026-12-03):** 20 done; 23 done in its lighter form; 21 and 22
+  wait for what their sections name; 24 rejected for now.
+- **Looked at and not taken:** one entry for every edit (`execute()` called
+  in 42 places of 39 functions) fails the deletion test: each body is 5 to 15
+  lines that read a `QVariant` and call `execute()`, so a module of them
+  would be shallow, and what costs is what follows `execute()`, which is
+  candidate 20; candidates 2 and 6 cover the rest. The mix and the tuning at
+  the caret may already move to `CaretEditor` (candidate 2's smaller step).
+  The caret held on screen after a layout (`anchor_`, `placeCaretBox()`) is a
+  small pure function, checked only by the smoke test. Writing files, a save
+  and four exports, is crossed by 14 tests and reads well.
+- **Cleanup, not deepening:** `layoutMilliseconds` was read by nothing; it is
+  gone, with the clock the layout worker kept for it (2026-12-03). Left as
+  they are: `relayout()`, invocable though only C++ and the tests call it;
+  `navigationAt()`, `repeatsAt()` and `tripletFeelAt()`, which only tests
+  read; `setTempo()` beside `setTempoFrom(0, ...)`, which refuse different
+  things; each failure of a save or an export told through its own
+  `failLater()` call, and the `.ghost` and `.pdf` extensions added by hand.
 
 ## 1. A deep module for the `ghostnote-cli` cases, out of CMake
 
@@ -1210,3 +1243,148 @@ The bands of each page (#420) are kept beside the pages and reconciled in two
 places of `score_document.cpp`, but they have one caller and are tested
 (`test_score_editing.cpp`). Moving them into `page_bands.hpp` would gain
 little. **Decision:** rejected.
+
+## 20. Which state of the song each follower holds
+
+**Strength:** Strong · **Dependencies:** in-process · **Status:** done
+(2026-12-03, #460, ADR-0284)
+
+**Files:** `src/app/src/score_document.cpp` (`requestLayout`, `resequence`,
+`apply`, `save`, `edited`, the recovery copy),
+`src/app/src/score_document.hpp`
+
+**Problem.** Seven handles held the song in one state or another: the
+document, `song_`, `pagesSong_`, `sequenceSong_`, `sequencing_`,
+`recoverySong_` and `tracksOf_`. Four mechanisms said which state each held:
+the document's revision, `documentsMade_`, the identity of a `shared_ptr`,
+and the lanes' `drop()`. The rule for what arrives late was written twice,
+and differently. `resequence()` kept the song; `apply()` put back the one it
+had laid out. So a layout that ended after an edit that lays nothing out
+(`SetTrackMix`, `SetLoops`, a volume or pan `SetMixChanges`) took that edit
+away. A save then wrote the state laid out and marked the newer revision
+saved: the file lacked the change, and `modified()` said nothing was left.
+
+**Done.**
+
+- **The fault, shown first.** A test through the document failed first on
+  the three platforms: the mix was back at its default after the layout, the
+  file saved lacked it, and `modified()` was false.
+- **`SongStates`.** It holds the song as its last edit, undo or redo left it,
+  and which state the pages, the sequence and the recovery copy hold. The
+  pages and the sequence follow the song while no step since changed what
+  they are made of (ADR-0111).
+- **`ScoreDocument`.** Five of its fields went. `tracksOf_`, a cache of the
+  track list, stays.
+- **Tests.** Eight run edits and deliveries in any order, without an event
+  loop.
+- **On the way.** `lockBreaks()` stopped refusing after a change of the mix,
+  and the recovery copy is known by the revision it holds.
+
+## 21. The song replaced in one place, its state built whole
+
+**Strength:** Worth exploring · **Dependencies:** in-process · **Status:**
+waits
+
+**Files:** `src/app/src/score_document.cpp` (`open`, `openText`, `load`,
+`recover`, `newSong`, `apply` for a song opened, `fail`),
+`src/app/src/document_set.cpp`
+
+**Problem.** Four entries replace the song: a file, text pasted, a copy
+recovered and a new song. They go through two paths, `newSong()` and
+`apply()` for a song just opened, and each path resets its own part of what
+belongs to a song. Read at 83bfca4:
+
+- Text pasted keeps the file of the song before, which `newSong()` clears.
+- Neither path clears the copy a song was recovered from, nor the mix a fader
+  previews.
+- "Unsaved, `historyChanged()`, write the copy" is written twice.
+
+`newSong()` changed in 7 of 60 commits, one for each new piece of a song's
+state, and candidate 11 found a fault of the same kind.
+
+**Explored (2026-12-03): wait.** `DocumentSet` replaces a song only in a
+document that holds none (`emptyOrNew()`). None of these differences is
+reached from the window; only the smoke test's scenarios call `newSong()` on
+a document in use. Take it up, a test first, when a song can replace another
+in a document that holds one: going back to the file saved, opening again a
+file changed on disk, or the chat replacing the song.
+
+## 22. What playback plays, in one module
+
+**Strength:** Worth exploring · **Dependencies:** in-process · **Status:**
+waits
+
+**Files:** `src/app/src/score_document.cpp` (`sequenceFor`,
+`takeSequence`, the readings of time), `src/app/src/audio_controller.cpp`
+(`prepareNextPass`), `src/app/qml/Main.qml`
+
+**Problem.** Sequences are built in two modules:
+
+- the document builds one for each edit and change of speed;
+- `AudioController` builds the speed trainer's next pass, which the document
+  then takes through `takeSequence()`.
+
+The speed lives in `practice_` and in each `Sequence`. Nine readings of time
+(`cursorAt()`, `measureAt()`, `jumpAt()`, `measureStart()`, `secondsAt()`,
+`sectionMarks()` and others) are reached only through the document, five of
+them only by the smoke test.
+
+**Explored (2026-12-03): wait.**
+
+- **The readings of time** are adapters of a few lines over `audio::Sequence`
+  and `notation`, whose own tests cover what they compute. Made into pure
+  functions, they would be tested twice.
+- **The handoff of the trainer's pass** is held by the four transport tests
+  of speed and the trainer. Moving it touches what plays in real time, with
+  no failure seen.
+
+Take it up when a third place builds a sequence (the piano roll's or the
+lower panel's playback, a count-in), or when the handoff fails.
+
+## 23. The recovery copy's schedule, with tests of its own
+
+**Strength:** Worth exploring · **Dependencies:** local-substitutable ·
+**Status:** done in its lighter form (2026-12-03, #461)
+
+**Files:** `src/app/src/score_document.cpp` (`keepRecovery`,
+`writeRecovery`, `setRecoveryFolder`), `tests/app/test_score_saving.cpp`
+
+**Problem.** The rules of ADR-0106 ran only behind a five-second clock that
+no test waited for; the one test called `writeRecovery()` itself. The rules:
+
+- write five seconds after the first change, not started again by the next
+  ones;
+- try a write that failed again;
+- discard a copy recovered once this run's copy holds its song;
+- remove the copy when the song is saved or the folder changes.
+
+**Done.** The rules stay where they were, two functions side by side: what
+they lacked was tests. `recoveryDelay()` can be set, and four tests go
+through the document as the window does:
+
+- a change is copied while the edits go on, and a save removes the copy;
+- an undo back to the state copied writes nothing;
+- another folder moves the copy;
+- a copy recovered goes once this run's copy holds its song.
+
+Not covered: a write that fails and is tried again, and a change made while
+a write runs. A module with a clock and a store that tests replace, if those
+two need tests or the rules grow.
+
+## 24. The layout adjustments and the dragging of grips
+
+**Strength:** Speculative · **Dependencies:** in-process · **Status:**
+rejected for now
+
+**Problem.** 20 members (4 properties, 16 invokables) and eleven commands of
+5 to 15 lines with a preview of their own: the group that grew most since
+ADR-0128.
+
+**Why not now:**
+
+- 71 tests already cross its interface;
+- the caret is its only caller;
+- the dependency this pass found, `lockBreaks()` needing the pages laid out
+  from the very song edited, went with candidate 20.
+
+**Decision:** with the piano roll, its second caller.
