@@ -132,7 +132,7 @@ one that replaces them.
 | [0131](0131-the-scores-texts-follow-one-scale.md) | The score's texts follow one scale | Accepted |
 | [0132](0132-the-caret-says-the-beat-and-the-string.md) | The caret says the beat and the string | Accepted |
 | [0133](0133-bold-marks-and-the-page-across-the-view.md) | Bold marks, and the page across the view | Accepted |
-| [0134](0134-ci-time.md) | Where CI's time goes | Accepted |
+| [0134](0134-ci-time.md) | Where CI's time goes | Accepted; Apple Silicon decided again in 0285 |
 | [0135](0135-the-command-palette.md) | The command palette | Accepted |
 | [0137](0137-the-window-remembers-its-state.md) | The window remembers its state | Accepted |
 | [0138](0138-releases-are-drafted-from-a-tag.md) | Releases are drafted from a tag | Accepted |
@@ -228,6 +228,7 @@ one that replaces them.
 | [0282](0282-documentation-only-pull-requests-build-nothing.md) | Documentation-only pull requests build nothing | Accepted |
 | [0283](0283-midi-ranges-and-the-sample-rate-named-once.md) | MIDI ranges and the default sample rate named once | Accepted |
 | [0284](0284-which-state-of-the-song-each-follower-holds.md) | Which state of the song each follower holds | Accepted |
+| [0285](0285-macos-for-apple-silicon-tried-every-week.md) | macOS for Apple Silicon, tried every week until its runners take jobs | Accepted |
 | [0286](0286-the-lower-panels-time-axis-in-one-module.md) | The lower panel's time axis in one module | Accepted |
 | [0287](0287-one-track-engine-behind-playback-and-the-offline-render.md) | One track engine behind playback and the offline render | Accepted |
 

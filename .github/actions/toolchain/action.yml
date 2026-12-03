@@ -110,12 +110,15 @@ runs:
         git -C "$root" fetch -q --depth 1 origin "$baseline"
         git -C "$root" checkout -q FETCH_HEAD
         if [ "$RUNNER_OS" = "Windows" ]; then "$root/bootstrap-vcpkg.bat" -disableMetrics; else "$root/bootstrap-vcpkg.sh" -disableMetrics; fi
-        case "$RUNNER_OS" in
-          Windows) triplet=x64-windows ;;
-          macOS)   triplet=x64-osx ;;
-          Linux)   triplet=x64-linux ;;
+        # macOS builds for the runner's processor, Apple Silicon or Intel
+        # (ADR-0285).
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Windows-*)   triplet=x64-windows ;;
+          macOS-ARM64) triplet=arm64-osx ;;
+          macOS-*)     triplet=x64-osx ;;
+          Linux-*)     triplet=x64-linux ;;
         esac
-        # x64-osx is one of vcpkg's community triplets.
+        # x64-osx is one of vcpkg's community triplets; arm64-osx is one of its own.
         source="$root/triplets/$triplet.cmake"
         [ -f "$source" ] || source="$root/triplets/community/$triplet.cmake"
         mkdir -p "$RUNNER_TEMP/vcpkg-triplets" "$RUNNER_TEMP/vcpkg-binary" "$RUNNER_TEMP/vcpkg-downloads"

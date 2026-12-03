@@ -25,8 +25,8 @@ Within a step, take the tasks in the order they have below.
      start-up split), which give every later task its baseline;
    - the measuring tool trusted (The lab, its first task): a run that fails
      or hangs said, the macOS package found, each counter named for what it
-     measures, since every later task is measured with it; then the systems
-     and processors Ghostnote is offered for named (The lab), and the costs
+     measures, since every later task is measured with it; then the oldest
+     systems Ghostnote is offered for named (The lab), and the costs
      of `ghostnote-cli` counted in instructions on each pull request (The
      lab), so that the new panels are held to them from their first pull
      request;
@@ -1143,11 +1143,12 @@ packages never need the lab, and the lab never needs an agent.
   - [ ] The tests' parallelism taken from `CTEST_PARALLEL_LEVEL` when it is
         set (LAB-5)
 - [ ] The systems and processors Ghostnote is offered for, named in an ADR
-      before the packages are checked on them: the oldest Windows, macOS and
-      Linux distributions, and whether macOS gets a native build for Apple
-      Silicon or stays on Intel with the date that stops working said (Apple
-      keeps Rosetta 2 whole through macOS 27, GitHub its last Intel macOS
-      runner until fall 2027; LAB-9, LAB-10)
+      before the packages are checked on them
+  - [x] Apple Silicon: a native build wanted, a disk image for each
+        processor; tried every week by `apple-silicon.yml` while GitHub's
+        arm64 runners take no jobs, the packages on Intel until it passes
+        (LAB-10, ADR-0285)
+  - [ ] The oldest Windows, macOS and Linux distributions offered (LAB-9)
 - [ ] Costs counted on each pull request, since shared runners are too noisy
       to time (`docs/lab-study.md`, section 6; LAB-13)
   - [ ] Callgrind over `ghostnote-cli` workloads of a few seconds each, on a
@@ -1186,8 +1187,9 @@ packages never need the lab, and the lab never needs an agent.
         extraction kept for its files (LAB-8)
   - [ ] The tarball and the AppImage started on the oldest Linux
         distributions named, in containers on the Linux runner (LAB-9)
-  - [ ] If Apple Silicon is named: macOS built, packaged and smoke-tested on
-        an arm64 runner, its vcpkg packages included (LAB-10)
+  - [ ] macOS built, tested, packaged and smoke-tested on an arm64 runner in
+        CI and in the packages, once the weekly run of `apple-silicon.yml`
+        passes several weeks in a row (LAB-10, ADR-0285)
   - [ ] The graphics backend Qt Quick chose written by the smoke test and in
         `usage`'s report, and the smoke test run once on a real backend where
         the runner gives one, besides `offscreen` (LAB-11)
