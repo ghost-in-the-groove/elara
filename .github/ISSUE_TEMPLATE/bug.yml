@@ -1,0 +1,67 @@
+name: Something does not work
+description: Ghostnote crashes, or shows, plays, edits or saves something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        A file that opens, plays or saves wrong has a form of its own. A security
+        problem is reported privately, never here:
+        [how](https://github.com/ghost-in-the-groove/ghostnote/security/policy).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what Ghostnote did, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps from opening Ghostnote. A screenshot helps.
+      placeholder: |
+        1. Open ...
+        2. Select ...
+        3. Press ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Help ▸ About Ghostnote, or `ghostnote-cli --json version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version
+      placeholder: Windows 11 24H2, macOS 15.5, Ubuntu 24.04 ...
+  - type: dropdown
+    id: package
+    attributes:
+      label: How you got Ghostnote
+      options:
+        - MSI installer (Windows)
+        - ZIP archive (Windows)
+        - Disk image (macOS)
+        - AppImage (Linux)
+        - Tarball (Linux)
+        - Built from source
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: What Ghostnote or ghostnote-cli printed, if anything.
+      render: text

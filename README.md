@@ -1,5 +1,9 @@
 # Ghostnote
 
+[![ci](https://github.com/ghost-in-the-groove/ghostnote/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ghost-in-the-groove/ghostnote/actions/workflows/ci.yml?query=branch%3Amain)
+[![package](https://github.com/ghost-in-the-groove/ghostnote/actions/workflows/package.yml/badge.svg?branch=main)](https://github.com/ghost-in-the-groove/ghostnote/actions/workflows/package.yml?query=branch%3Amain)
+[![Licence: AGPL v3 or later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE)
+
 A free and open-source guitar tablature editor, score editor and (later) music
 studio for Windows, macOS and Linux.
 
@@ -46,7 +50,9 @@ python scripts/ghostnote.py app      # launches the app (or: app -- song.gp)
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md): commands, module boundaries, conventions
-and the definition of done.
+and the definition of done. Report a bug or an idea in an
+[issue](https://github.com/ghost-in-the-groove/ghostnote/issues/new/choose); a
+security problem privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Licence
 

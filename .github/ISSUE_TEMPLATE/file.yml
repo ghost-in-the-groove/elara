@@ -1,0 +1,63 @@
+name: A file opens, plays or saves wrong
+description: A song is read, shown, played or written differently from what it holds.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Attach only a file you made or are allowed to share. A few measures that
+        show the problem are best: cut the song down if you can.
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options:
+        - Guitar Pro 3, 4 or 5 (.gp3, .gp4, .gp5)
+        - Guitar Pro 6 (.gpx)
+        - Guitar Pro 7 or 8 (.gp)
+        - MusicXML (.musicxml, .xml, .mxl)
+        - MIDI (.mid, .midi)
+        - Text tablature (.txt or pasted)
+        - Ghostnote (.ghost)
+        - Exported by Ghostnote (MusicXML, MIDI, PDF or audio)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: >
+        Where (track, measure, beat) and how it differs from what the file holds,
+        or from another program that opens it.
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The file
+      description: Drop it here. If GitHub refuses its extension, zip it first.
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What Ghostnote said
+      description: What the import or export said it approximated or left out, if anything.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Help ▸ About Ghostnote, or `ghostnote-cli --json version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
