@@ -86,6 +86,8 @@ QtObject {
     readonly property int tool: 32
     readonly property int icon: 20
     readonly property int control: 30
+    /// A tool button in a sheet, a popup or a row of a list, beside a field.
+    readonly property int toolSmall: 28
 
     /// The lower panel (ADR-0265): its tool row and ruler, the width of its
     /// lanes' names at the left, and the room the score keeps over it.

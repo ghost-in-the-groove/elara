@@ -293,8 +293,8 @@ Rectangle {
             }
 
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 iconPath: Icons.close
                 tip: qsTr("Close")
@@ -685,8 +685,8 @@ Rectangle {
                                 id: soundButton
 
                                 objectName: "trackSoundButton"
-                                implicitWidth: 28
-                                implicitHeight: 28
+                                implicitWidth: Theme.toolSmall
+                                implicitHeight: Theme.toolSmall
                                 padding: 5
                                 visible: row.modelData.program >= 0
                                 opacity: hover.hovered || row.shown || programMenu.opened
@@ -701,8 +701,8 @@ Rectangle {
 
                             // Strings and a capo bar: the tuning under the row.
                             IconButton {
-                                implicitWidth: 28
-                                implicitHeight: 28
+                                implicitWidth: Theme.toolSmall
+                                implicitHeight: Theme.toolSmall
                                 padding: 5
                                 visible: row.modelData.fretted === true
                                 opacity: hover.hovered || row.shown || row.tuningOpen ? 1.0 : 0.0
@@ -713,8 +713,8 @@ Rectangle {
                             }
 
                             IconButton {
-                                implicitWidth: 28
-                                implicitHeight: 28
+                                implicitWidth: Theme.toolSmall
+                                implicitHeight: Theme.toolSmall
                                 padding: 5
                                 visible: trackRows.count > 1
                                 opacity: hover.hovered || row.shown ? 1.0 : 0.0

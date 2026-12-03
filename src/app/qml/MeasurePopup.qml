@@ -98,8 +98,8 @@ Sheet {
                     color: Theme.ink
                 }
                 IconButton {
-                    implicitWidth: 28
-                    implicitHeight: 28
+                    implicitWidth: Theme.toolSmall
+                    implicitHeight: Theme.toolSmall
                     padding: 6
                     iconPath: Icons.close
                     tip: qsTr("Close")
@@ -185,8 +185,8 @@ Sheet {
                     ToolTip.text: qsTr("The tuning of this staff from this measure on")
                 }
                 IconButton {
-                    implicitWidth: 28
-                    implicitHeight: 28
+                    implicitWidth: Theme.toolSmall
+                    implicitHeight: Theme.toolSmall
                     padding: 6
                     visible: root.tuning.own === true
                     iconPath: Icons.close
@@ -279,8 +279,8 @@ Sheet {
                     onClicked: root.document.setTempoGradual(root.document.caretMeasure, !on)
                 }
                 IconButton {
-                    implicitWidth: 28
-                    implicitHeight: 28
+                    implicitWidth: Theme.toolSmall
+                    implicitHeight: Theme.toolSmall
                     padding: 6
                     visible: root.tempo.own === true && root.tempo.first !== true
                     iconPath: Icons.close
