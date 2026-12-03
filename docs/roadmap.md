@@ -7,13 +7,19 @@ one pull request, with a test that proves it. Tick the box in the same PR.
 
 The milestones below group the tasks by subject. Take the open ones in this
 order instead, set on 2026-12-01 when the piano roll, the effects, the rig and
-the chat joined 1.0, the lab's tasks placed in it on 2026-12-02: first what
-measures the app and what the new panels build on, then each task after the
-ones it needs, and the translations and the last checks at the end. Within a
-step, take the tasks in the order they have below.
+the chat joined 1.0, the lab's tasks placed in it on 2026-12-02 and the
+security study's on 2026-12-03: first what a file made to harm can reach,
+what measures the app and what the new panels build on, then each task after
+the ones it needs, and the translations and the last checks at the end.
+Within a step, take the tasks in the order they have below.
 
 1. **Foundations**, before four large panels are added, so that each is
    measured and built against the app as it is:
+   - a file that reaches another host and a sound bank that holds the app
+     (Security: SEC-1 and SEC-2, then SEC-9, SEC-7 and SEC-8), small changes
+     and within reach of any file or bank today; then the build pinned and
+     the packages attested (Security), so that the first release, whenever
+     it comes, has them;
    - the measurements still missing (Milestone 7: what the resource study of
      2026-12-01 could not measure, what the measurement cannot see yet, the
      start-up split), which give every later task its baseline;
@@ -39,9 +45,13 @@ step, take the tasks in the order they have below.
      UI-2; AUDIO-1, before every track has a chain; LAYOUT-2; then LAYOUT-1,
      LAYOUT-4 and LAYOUT-3, IO-4, AUDIO-4, START-1, PAINT-1 and PAINT-2, each
      done or closed as its measurement shows.
-2. **Files**: export as audio (Milestone 4), its encoders chosen together with
-   the decoders the play-along needs, as one licence decision; text tablature
-   and MIDI guitars with one channel per string (Milestone 2).
+2. **Files**: the import budget, the quadratic loops and the arithmetic, then
+   every reader fuzzed (Security), before more is read; FluidSynth's overlay
+   brought up to vcpkg's port (Security); export as audio (Milestone 4), its
+   encoders chosen together with the decoders the play-along needs, as one
+   licence decision, each decoder bounded and fuzzed from its first pull
+   request (Security); text tablature and MIDI guitars with one channel per
+   string (Milestone 2).
 3. **The piano roll**, in its section's order, the lower panel first; then
    export as MIDI as it sounds (Milestone 2), which plays each note's own
    velocity and its played start and length once the model holds them; the
@@ -55,16 +65,17 @@ step, take the tasks in the order they have below.
    (Milestone 9), built on that chain and the saturation core.
 5. **Playing along with the song's recording** (Milestone 6), its sync points
    in a lane of the lower panel, its decoders chosen in step 2.
-6. **The chat**, once the tools it drives cover the rest; its MCP library may
-   be tried earlier.
+6. **The chat**, once the tools it drives cover the rest, a song's text taken
+   as data (Security); its MCP library may be tried earlier.
 7. **Before 1.0**: more languages and keys from other programs (Milestone 5),
    once the new panels' strings and commands are in; the resource study's
    findings of low impact, and the smaller tasks found beside it (Milestone 5:
    saving at its edges, the first page before the sequence); Guitar Pro and
    MusicXML files opened with nothing lost; the screen-reader checks; the
    packages installed, upgraded and removed as a person does, on the systems
-   named (The lab); the whole app measured again (Milestone 7). Tasks marked
-   "After 1.0" do not hold 1.0 back.
+   named (The lab); the update dialog's links built, not taken, and the
+   packages signed or why not said (Security); the whole app measured again
+   (Milestone 7). Tasks marked "After 1.0" do not hold 1.0 back.
 
 ## Milestone 0 - Foundation
 
@@ -1154,14 +1165,93 @@ packages never need the lab, and the lab never needs an agent.
       solves named first (`docs/lab-study.md`, section 9)
   - [ ] ThreadSanitizer over the tests without a window, in a job of its own
         (LAB-15)
-  - [ ] Fuzzing guided by coverage of the binary readers (Guitar Pro 3-5,
-        GPX, MIDI), each crash kept as a case of the corpus (LAB-14)
   - [ ] `usage` under limits of memory and processor (control groups on
         Linux, job objects on Windows): the large song opened in 4 GiB
   - [ ] Physical machines, each recording its GPU, driver and audio device;
         virtual machines from clean images; a server of the lab's own over
         MCP; gem5 for a question about the processor that no measurement on
         a real machine answers
+
+## Security
+
+What a file, a sound bank or a package made by someone else can do to
+Ghostnote, and the fixes, from the security study of 2026-12-03
+(`docs/security-study.md`, SEC-1 to SEC-21). No memory corruption was found
+by reading; a small file can still hold the app or the machine, and a file
+can reach another host. The fuzzing The lab left for after 1.0 (LAB-14) is
+here, before 1.0, once the budget refuses what is already known. Each task is
+held by a test that fails before it.
+
+- [ ] A file reaches no other host (SEC-1, SEC-2)
+  - [ ] Text from a file or the network shown as plain text, through one
+        label component for song, recovery and update texts; QML's network
+        limited to what the app needs; `app.smoke` opens a song whose texts
+        are markup and checks that nothing is fetched (SEC-1)
+  - [ ] SFZ samples and includes resolved in one place: no absolute names or
+        roots, kept under the bank's folder or its parent, regular files
+        only, of a capped size; tests with a path outside, an absolute
+        include and, on Linux and macOS, a FIFO (SEC-2)
+- [ ] A sound bank that cannot hold the app
+  - [ ] A looping voice wrapped with `fmod`; the step, the pitch opcodes and
+        sample rates clamped; numbers that are not finite refused; a test
+        renders one block of each such region in time (SEC-9)
+  - [ ] SFZ preprocessing within a budget of files, bytes and line length,
+        the defines sorted once (SEC-7)
+  - [ ] A limit of samples in each decoder and a byte budget for a bank,
+        sample names compared after `lexically_normal` (SEC-8)
+- [ ] An import budget in `ghostnote_io`, shared by every reader: the file's
+      size and each entry's, tracks, staves a track, measures, their product,
+      beats and notes; a file past it refused with a `FormatError` that names
+      the limit (SEC-5)
+  - [ ] MIDI: the song ends near its last note, end-of-track ignored on
+        tracks without notes (SEC-3)
+  - [ ] Guitar Pro 6 to 8: the binary reader's limits, notes a beat capped,
+        every beat counted against the budget (SEC-4)
+  - [ ] A zip entry inflated into a buffer that grows, not one of its
+        declared size (SEC-5)
+- [ ] No loop quadratic in what a file sets: Guitar Pro's mix tables, chords,
+      automations, fermatas and lyric lines looked up by key; warnings kept by
+      key, their line in their location, their number capped; text
+      tablature's annotations read with a cursor; each held by a test with a
+      time limit (SEC-6)
+- [ ] Arithmetic a file cannot overflow (SEC-10 to SEC-12)
+  - [ ] `Fraction` checked, throwing on overflow; MusicXML's `<divisions>`
+        and `.ghost`'s denominators bounded (SEC-10)
+  - [ ] Values bounded before arithmetic, FLAC residuals past 32 bits
+        refused, numbers that are not finite refused (SEC-11)
+  - [ ] Every import checked against the model's rules at its end, so that
+        what it gives saves and opens again (SEC-12)
+- [ ] Every reader fuzzed, guided by coverage, after the budget (SEC-14,
+      formerly LAB-14): a libFuzzer target each for Guitar Pro 3-5, GPX,
+      Guitar Pro 6 to 8, MusicXML and `.mxl`, MIDI, text tablature, `.ghost`,
+      SFZ, WAV and FLAC, built with the `sanitize` preset's sanitizers, each
+      with its corpus; minutes on each pull request, longer on a schedule;
+      each crash kept as a case of the corpus
+- [ ] The build pinned and the packages attested, before the first release
+  - [ ] The AppImage's runtime at a fixed tag, checked by SHA-256 and passed
+        with `--runtime-file` (SEC-16)
+  - [ ] Qt's archives checked against SHA-256 digests kept in
+        `install_qt.py`, failing when one is missing or differs (SEC-17)
+  - [ ] Actions pinned by SHA, with SHA pinning required; CI's Python tools
+        from a requirements file with hashes (SEC-19)
+  - [ ] Each package's provenance attested by the workflow that builds it,
+        verified by the release rehearsal, and how to verify it in
+        `SECURITY.md` (SEC-15)
+- [ ] FluidSynth's overlay on 2.6.3, refusing SF3 samples that are not Ogg,
+      with a check that says when it falls behind vcpkg's port (SEC-13)
+- [ ] The update dialog's links built, not taken: the release page from the
+      repository and the version, the commit checked, the builds of `main`
+      limited to pushes (SEC-18)
+- [ ] Before 1.0: the packages signed on Windows and macOS, or why not said
+      in `SECURITY.md`, as the owner decides (`docs/security-study.md`,
+      section 6; SEC-15)
+- [ ] With each new surface, from its first pull request (SEC-20, SEC-21)
+  - [ ] Each new reader (the play-along's decoders, Neural Amp Modeler
+        captures, plugins' presets) with its limits in the budget and a fuzz
+        target; a plugin scanned in a process of its own
+  - [ ] The chat: a song's text sent as the file's content, never as
+        instructions; no permission widened by what a tool returns; an API
+        key sent only over HTTPS or to the loopback
 
 ## Milestone 8 - Mixing effects
 
