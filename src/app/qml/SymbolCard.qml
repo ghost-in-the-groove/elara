@@ -102,8 +102,8 @@ Sheet {
                 color: Theme.ink
             }
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 iconPath: Icons.close
                 tip: qsTr("Close")
@@ -168,8 +168,8 @@ Sheet {
                 onClicked: root.document.setTempoGradual(root.measure, !on)
             }
             IconButton {
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: Theme.toolSmall
+                implicitHeight: Theme.toolSmall
                 padding: 6
                 visible: root.tempo.own === true && root.tempo.first !== true
                 iconPath: Icons.close

@@ -186,6 +186,7 @@ controls drop to 38 %, never further, so that they stay readable.
 | Name | Value | For |
 |---|---|---|
 | `tool` | 32 | A square tool button. |
+| `toolSmall` | 28 | A tool button in a sheet, a popup or a row of a list, where it sits beside a field. |
 | `icon` | 20 | The icon in it. |
 | `control` | 30 | The height of a field, a picker or a switch. |
 | `radiusSmall`, `radiusCard`, `radiusSheet` | 6, 8, 10 | Controls; cards and menus; sheets that float. |
