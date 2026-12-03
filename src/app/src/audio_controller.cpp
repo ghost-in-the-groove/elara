@@ -229,8 +229,9 @@ void AudioController::songEdited() {
         if (placed_) {
             carryLoop(*placed_, *sequence);
         }
+        const double speed = positionSpeed();
         placed_ = sequence;
-        if (position != position_) {
+        if (position != position_ || positionSpeed() != speed) {
             position_ = position;
             emit positionChanged();
         }
@@ -295,8 +296,15 @@ void AudioController::publishSequence(
     if (after != player_->position()) {
         player_->seek(after);
     }
+    const double speed = positionSpeed();
     loaded_ = sequence;
     placed_ = sequence;
+    // The position counts in the new sequence from now: told with its speed.
+    if (const double position = player_->position();
+        position != position_ || positionSpeed() != speed) {
+        position_ = position;
+        emit positionChanged();
+    }
     player_->updateMix(*document_->song());
     applyLoop();
     if (document_->sequence() && document_->sequence() != sequence && !preparing_.busy()) {
@@ -313,6 +321,7 @@ void AudioController::loadSong() {
     clearLoop();
     loaded_.reset();
     playWhenLoaded_ = false;
+    const double speed = positionSpeed();
     placed_ = document_ ? document_->sequence() : nullptr;
     if (player_) {
         player_->pause();
@@ -322,7 +331,7 @@ void AudioController::loadSong() {
         }
     }
     pollTransport();
-    if (position_ != 0.0) {
+    if (position_ != 0.0 || positionSpeed() != speed) {
         position_ = 0.0;
         emit positionChanged();
     }
@@ -404,6 +413,13 @@ void AudioController::seek(double seconds) {
     }
 }
 
+double AudioController::positionSpeed() const {
+    if (placed_) {
+        return placed_->speed();
+    }
+    return document_ && document_->sequence() ? document_->sequence()->speed() : 1.0;
+}
+
 void AudioController::pollTransport() {
     if (!player_) {
         return;
@@ -413,9 +429,11 @@ void AudioController::pollTransport() {
     const bool playing = player_->isPlaying();
     // Until the player has the document's song, the position is the one the
     // transport keeps for it.
+    const double speed = positionSpeed();
+    bool moved = false;
     if (const double position = player_->position(); loaded_ && position != position_) {
         position_ = position;
-        emit positionChanged();
+        moved = true;
     }
     if (playing != playingSong_) {
         playingSong_ = playing;
@@ -426,6 +444,11 @@ void AudioController::pollTransport() {
         emit countingInChanged();
     }
     followTrainer();
+    // Told once the trainer's next pass, if it came, is taken: the position
+    // with the speed it counts at.
+    if (moved || positionSpeed() != speed) {
+        emit positionChanged();
+    }
     if (!playing) {
         transportTimer_.stop();
     }
@@ -692,8 +715,12 @@ void AudioController::prepareNextPass(int speed) {
 void AudioController::takeNextPass() {
     NextPass pass = std::move(*nextPass_);
     nextPass_.reset();
+    const double speed = positionSpeed();
     loaded_ = pass.sequence;
     placed_ = pass.sequence;
+    if (positionSpeed() != speed) {
+        emit positionChanged();
+    }
     if (pass.from != loopFrom_ || pass.to != loopTo_) {
         loopFrom_ = pass.from;
         loopTo_ = pass.to;

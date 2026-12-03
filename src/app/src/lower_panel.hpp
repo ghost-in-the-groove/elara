@@ -6,12 +6,17 @@
 #include <QAbstractListModel>
 #include <QByteArray>
 #include <QHash>
+#include <QObject>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+#include <QVariantAnimation>
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace ghostnote::audio {
@@ -62,6 +67,149 @@ struct TimeMark {
 [[nodiscard]] std::vector<TimeMark> timeMarks(const audio::Sequence& sequence,
                                               const core::Song& song, const TimeWindow& window,
                                               double beatRoom, double numberRoom);
+
+/// The lower panel's time axis (ADR-0265): the song as a sequence plays it,
+/// in seconds at the written tempo, shown `pixelsPerSecond` a second from
+/// `start` across `width` pixels. Everything on the panel that stands in time
+/// reads it: the ruler and the grid its marks, worked out once for both, the
+/// cursor where playback stands, the lanes their x. It makes every move of the
+/// view: a zoom about a point, a scroll by hand, a time shown a third of the
+/// way in, and following playback, which a scroll by hand holds for a moment.
+/// Nothing else moves it: an edit, a new sequence or another speed leave the
+/// view where it was.
+///
+/// Seconds at the written tempo are a sequence's own times its speed, so that
+/// the practice speed never stretches the panel. Playback's position counts in
+/// the sequence that plays, which is not always the one marked (another speed
+/// is played once its sequence is made): it comes with that sequence's speed.
+class TimeAxis : public QObject {
+    Q_OBJECT
+    /// The time at the left edge, in seconds at the written tempo.
+    Q_PROPERTY(double start READ start NOTIFY viewChanged)
+    Q_PROPERTY(double pixelsPerSecond READ pixelsPerSecond NOTIFY viewChanged)
+    /// How wide the time shows, in pixels.
+    Q_PROPERTY(double width READ width WRITE setWidth NOTIFY viewChanged)
+    /// The seconds that show.
+    Q_PROPERTY(double span READ span NOTIFY viewChanged)
+    Q_PROPERTY(bool canZoomIn READ canZoomIn NOTIFY viewChanged)
+    Q_PROPERTY(bool canZoomOut READ canZoomOut NOTIFY viewChanged)
+    /// The song as it is played, in seconds at the written tempo.
+    Q_PROPERTY(double duration READ duration NOTIFY timeChanged)
+    /// Where playback stands, in seconds of the sequence that plays; negative
+    /// for nowhere.
+    Q_PROPERTY(double position READ position WRITE setPosition NOTIFY cursorChanged)
+    /// The speed of the sequence `position` counts in.
+    Q_PROPERTY(double positionSpeed READ positionSpeed WRITE setPositionSpeed NOTIFY cursorChanged)
+    /// Whether the view follows playback: while it plays and the panel shows.
+    Q_PROPERTY(bool following READ following WRITE setFollowing NOTIFY cursorChanged)
+    /// Where playback stands, in pixels from the left edge, and whether that
+    /// is in view.
+    Q_PROPERTY(double cursorX READ cursorX NOTIFY cursorChanged)
+    Q_PROPERTY(bool cursorShown READ cursorShown NOTIFY cursorChanged)
+
+public:
+    static constexpr double kMinPixelsPerSecond = 2.0;
+    static constexpr double kMaxPixelsPerSecond = 1600.0;
+    static constexpr double kFirstPixelsPerSecond = 60.0;
+    /// Zoom in and Zoom out, each a step of this.
+    static constexpr double kZoomStep = 1.5;
+    /// Beats are marked while they stand this many pixels apart.
+    static constexpr double kBeatRoom = 6.0;
+    /// The cursor is followed once it comes this near the right edge.
+    static constexpr double kFollowEdge = 16.0;
+    /// A scroll by hand holds the view from following playback this long.
+    static constexpr std::int64_t kHandHoldMs = 1500;
+    /// The view turns to follow playback in this long.
+    static constexpr int kTurnMs = 300;
+
+    explicit TimeAxis(QObject* parent = nullptr);
+
+    /// The sequence the panel marks and `song`, the song it was built from;
+    /// the view stays where it is.
+    void setSequence(std::shared_ptr<const audio::Sequence> sequence,
+                     std::shared_ptr<const core::Song> song);
+    [[nodiscard]] const std::shared_ptr<const audio::Sequence>& sequence() const {
+        return sequence_;
+    }
+    [[nodiscard]] const std::shared_ptr<const core::Song>& song() const { return song_; }
+    /// The pixels a measure's number needs to be written (the ruler's font).
+    void setNumberRoom(double pixels);
+    /// The marks in view, worked out when the sequence, the song or the view
+    /// changes (marksChanged() when they differ).
+    [[nodiscard]] const std::vector<TimeMark>& marks() const { return marks_; }
+    /// The clock a scroll by hand is held by, in milliseconds (tests set
+    /// theirs).
+    void setClock(std::function<std::int64_t()> now);
+    /// Where the view is turning to follow playback, while it is.
+    [[nodiscard]] std::optional<double> turningTo() const;
+
+    [[nodiscard]] double start() const noexcept { return window_.start; }
+    [[nodiscard]] double pixelsPerSecond() const noexcept { return window_.pixelsPerSecond; }
+    [[nodiscard]] double width() const noexcept { return window_.width; }
+    void setWidth(double width);
+    [[nodiscard]] double span() const noexcept;
+    [[nodiscard]] bool canZoomIn() const noexcept;
+    [[nodiscard]] bool canZoomOut() const noexcept;
+    [[nodiscard]] double duration() const noexcept;
+    [[nodiscard]] double position() const noexcept { return position_; }
+    void setPosition(double seconds);
+    [[nodiscard]] double positionSpeed() const noexcept { return positionSpeed_; }
+    void setPositionSpeed(double speed);
+    [[nodiscard]] bool following() const noexcept { return following_; }
+    void setFollowing(bool following);
+    [[nodiscard]] double cursorX() const noexcept;
+    [[nodiscard]] bool cursorShown() const noexcept;
+
+    /// Zooms by `factor`, the time `x` pixels in staying there.
+    Q_INVOKABLE void zoomAround(double factor, double x);
+    /// A step in or out, about the cursor while it shows, else the middle.
+    Q_INVOKABLE void zoomIn();
+    Q_INVOKABLE void zoomOut();
+    /// The whole song across the width, from its start.
+    Q_INVOKABLE void showWholeSong();
+    /// Shows `seconds` (at the written tempo) a third of the way in.
+    Q_INVOKABLE void showAt(double seconds);
+    /// Shows where written `measure` first plays, a third of the way in.
+    Q_INVOKABLE void showMeasure(int measure);
+    /// Scrolls by `seconds` (at the written tempo), or to start at `start`,
+    /// by hand: following playback waits a moment.
+    Q_INVOKABLE void scrollBy(double seconds);
+    Q_INVOKABLE void scrollTo(double start);
+    /// Where playback goes for a click `x` pixels in: seconds of the sequence
+    /// that plays, within the song.
+    Q_INVOKABLE [[nodiscard]] double seekAt(double x) const;
+
+signals:
+    void viewChanged();
+    void timeChanged();
+    void cursorChanged();
+    void marksChanged();
+
+private:
+    // The cursor in seconds at the written tempo; negative for nowhere.
+    [[nodiscard]] double cursor() const noexcept;
+    // `seconds` as a start that keeps the song in view.
+    [[nodiscard]] double startAt(double seconds) const noexcept;
+    // Puts the view at `start` and `pixelsPerSecond`, marking it again.
+    void place(double start, double pixelsPerSecond);
+    // Turns the view so that the cursor stands a third of the way in, when
+    // playback runs out of view and no scroll by hand holds it.
+    void follow();
+    void stopTurning();
+    void mark();
+
+    std::shared_ptr<const audio::Sequence> sequence_;
+    std::shared_ptr<const core::Song> song_;
+    TimeWindow window_{.pixelsPerSecond = kFirstPixelsPerSecond};
+    double numberRoom_ = 0.0;
+    std::vector<TimeMark> marks_;
+    double position_ = -1.0;
+    double positionSpeed_ = 1.0;
+    bool following_ = false;
+    std::function<std::int64_t()> now_;
+    std::int64_t scrolledByHandAt_;
+    QVariantAnimation turn_;
+};
 
 /// The lanes stacked under the lower panel's ruler (ADR-0265), in their order:
 /// each named by an id that stays ("notes", "dynamics", "volume", "pan"),

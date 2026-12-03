@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "time_ruler.hpp"
 
-#include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/core/song.hpp>
 
 #include "score_document.hpp"
@@ -20,13 +19,11 @@
 #include <cmath>
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 namespace ghostnote::app {
 
 namespace {
-
-// Beats are marked while they stand this many pixels apart.
-constexpr double kBeatRoom = 6.0;
 
 std::atomic<int> rulerPaints{0};
 
@@ -50,29 +47,11 @@ QSGGeometryNode* lines() {
 
 } // namespace
 
-bool TimeView::mark(double beatRoom, double numberRoom) {
-    std::vector<TimeMark> marks;
-    if (document_ != nullptr) {
-        const std::shared_ptr<const audio::Sequence> sequence = document_->sequence();
-        const std::shared_ptr<const core::Song> song = document_->sequenceSong();
-        if (sequence && song) {
-            marks = timeMarks(*sequence, *song, window_, beatRoom, numberRoom);
-        }
-    }
-    if (marks == marks_) {
-        return false;
-    }
-    marks_ = std::move(marks);
-    return true;
-}
+// ---- ScoreTimeAxis ----------------------------------------------------------
 
-// ---- TimeRuler ----------------------------------------------------------------
+ScoreTimeAxis::ScoreTimeAxis(QObject* parent) : TimeAxis(parent) {}
 
-TimeRuler::TimeRuler(QQuickItem* parent) : QQuickPaintedItem(parent) {
-    setAntialiasing(true);
-}
-
-void TimeRuler::setDocument(ScoreDocument* document) {
+void ScoreTimeAxis::setDocument(ScoreDocument* document) {
     if (document == document_) {
         return;
     }
@@ -81,35 +60,54 @@ void TimeRuler::setDocument(ScoreDocument* document) {
     }
     document_ = document;
     if (document_ != nullptr) {
-        // A new sequence moves the measures; a song edit may rename a
-        // section, which plays as before.
-        connect(document_, &ScoreDocument::sequenceChanged, this, [this] { refresh(false); });
-        connect(document_, &ScoreDocument::songChanged, this, [this] { refresh(true); });
+        // A new sequence moves the measures; an edit that plays as before may
+        // still give the sequence a newer song, a section renamed.
+        connect(document_, &ScoreDocument::sequenceChanged, this, &ScoreTimeAxis::takeSequence);
+        connect(document_, &ScoreDocument::songChanged, this, &ScoreTimeAxis::takeSequence);
     }
-    refresh(true);
+    takeSequence();
     emit documentChanged();
 }
 
-void TimeRuler::setStart(double start) {
-    if (start != window_.start) {
-        window_.start = start;
-        refresh(false);
-        emit viewChanged();
+void ScoreTimeAxis::takeSequence() {
+    if (document_ == nullptr) {
+        setSequence(nullptr, nullptr);
+        return;
     }
+    setSequence(document_->sequence(), document_->sequenceSong());
 }
 
-void TimeRuler::setPixelsPerSecond(double pixels) {
-    if (pixels != window_.pixelsPerSecond && pixels > 0.0) {
-        window_.pixelsPerSecond = pixels;
-        refresh(false);
-        emit viewChanged();
+// ---- TimeRuler --------------------------------------------------------------
+
+TimeRuler::TimeRuler(QQuickItem* parent) : QQuickPaintedItem(parent) {
+    setAntialiasing(true);
+}
+
+void TimeRuler::setAxis(TimeAxis* axis) {
+    if (axis == axis_) {
+        return;
     }
+    if (axis_ != nullptr) {
+        disconnect(axis_, nullptr, this, nullptr);
+    }
+    axis_ = axis;
+    if (axis_ != nullptr) {
+        connect(axis_, &TimeAxis::marksChanged, this, [this] { update(); });
+        // Another song may number more measures, or name a section anew.
+        connect(axis_, &TimeAxis::timeChanged, this, [this] {
+            measureNumbers();
+            update();
+        });
+        measureNumbers();
+    }
+    update();
+    emit axisChanged();
 }
 
 void TimeRuler::setInk(const QColor& colour) {
     if (colour != ink_) {
         ink_ = colour;
-        refresh(true);
+        update();
         emit coloursChanged();
     }
 }
@@ -117,7 +115,7 @@ void TimeRuler::setInk(const QColor& colour) {
 void TimeRuler::setTick(const QColor& colour) {
     if (colour != tick_) {
         tick_ = colour;
-        refresh(true);
+        update();
         emit coloursChanged();
     }
 }
@@ -125,7 +123,7 @@ void TimeRuler::setTick(const QColor& colour) {
 void TimeRuler::setSection(const QColor& colour) {
     if (colour != section_) {
         section_ = colour;
-        refresh(true);
+        update();
         emit coloursChanged();
     }
 }
@@ -133,7 +131,8 @@ void TimeRuler::setSection(const QColor& colour) {
 void TimeRuler::setFont(const QFont& font) {
     if (font != font_) {
         font_ = font;
-        refresh(true);
+        measureNumbers();
+        update();
         emit coloursChanged();
     }
 }
@@ -142,35 +141,25 @@ int TimeRuler::paints() {
     return rulerPaints.load();
 }
 
-void TimeRuler::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
-    QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
-    if (newGeometry.size() != oldGeometry.size()) {
-        window_.width = newGeometry.width();
-        refresh(true);
+void TimeRuler::measureNumbers() {
+    if (axis_ == nullptr) {
+        return;
     }
-}
-
-void TimeRuler::refresh(bool always) {
     // A number as wide as the song's last, and room around it.
     const QFontMetricsF metrics(font_);
-    const std::shared_ptr<const core::Song> song =
-        document_ != nullptr ? document_->sequenceSong() : nullptr;
-    const double numberRoom =
-        metrics.horizontalAdvance(QString::number(song ? song->measureCount() : 1)) + 10.0;
-    if (mark(kBeatRoom, numberRoom) || always) {
-        update();
-    }
+    const std::shared_ptr<const core::Song>& song = axis_->song();
+    axis_->setNumberRoom(
+        metrics.horizontalAdvance(QString::number(song ? song->measureCount() : 1)) + 10.0);
 }
 
 void TimeRuler::paint(QPainter* painter) {
     rulerPaints.fetch_add(1);
-    const std::shared_ptr<const core::Song> song =
-        document_ != nullptr ? document_->sequenceSong() : nullptr;
-    const std::vector<TimeMark>& shown = marks();
-    if (!song || shown.empty()) {
+    if (axis_ == nullptr || !axis_->song() || axis_->marks().empty()) {
         emit painted();
         return;
     }
+    const core::Song& song = *axis_->song();
+    const std::vector<TimeMark>& shown = axis_->marks();
     const QFontMetricsF metrics(font_);
     painter->setFont(font_);
     const qreal bottom = height();
@@ -200,7 +189,7 @@ void TimeRuler::paint(QPainter* painter) {
             }
             painter->setPen(QPen(section_, 2.0));
             painter->drawLine(QPointF(x + 0.5, 1.0), QPointF(x + 0.5, measureTop));
-            const QString name = QString::fromStdString(song->measureHeader(mark.measure).section);
+            const QString name = QString::fromStdString(song.measureHeader(mark.measure).section);
             painter->drawText(QPointF(x + 5.0, metrics.ascent() + 1.0),
                               metrics.elidedText(name, Qt::ElideRight, std::max(0.0, room)));
         }
@@ -208,47 +197,35 @@ void TimeRuler::paint(QPainter* painter) {
     emit painted();
 }
 
-// ---- TimeGrid -----------------------------------------------------------------
+// ---- TimeGrid ---------------------------------------------------------------
 
 TimeGrid::TimeGrid(QQuickItem* parent) : QQuickItem(parent) {
     setFlag(ItemHasContents, true);
 }
 
-void TimeGrid::setDocument(ScoreDocument* document) {
-    if (document == document_) {
+void TimeGrid::setAxis(TimeAxis* axis) {
+    if (axis == axis_) {
         return;
     }
-    if (document_ != nullptr) {
-        disconnect(document_, nullptr, this, nullptr);
+    if (axis_ != nullptr) {
+        disconnect(axis_, nullptr, this, nullptr);
     }
-    document_ = document;
-    if (document_ != nullptr) {
-        connect(document_, &ScoreDocument::sequenceChanged, this, [this] { refresh(false); });
+    axis_ = axis;
+    if (axis_ != nullptr) {
+        connect(axis_, &TimeAxis::marksChanged, this, [this] {
+            update();
+            emit drawn();
+        });
     }
-    refresh(true);
-    emit documentChanged();
-}
-
-void TimeGrid::setStart(double start) {
-    if (start != window_.start) {
-        window_.start = start;
-        refresh(false);
-        emit viewChanged();
-    }
-}
-
-void TimeGrid::setPixelsPerSecond(double pixels) {
-    if (pixels != window_.pixelsPerSecond && pixels > 0.0) {
-        window_.pixelsPerSecond = pixels;
-        refresh(false);
-        emit viewChanged();
-    }
+    update();
+    emit axisChanged();
+    emit drawn();
 }
 
 void TimeGrid::setMeasureLine(const QColor& colour) {
     if (colour != measureLine_) {
         measureLine_ = colour;
-        refresh(true);
+        update();
         emit coloursChanged();
     }
 }
@@ -256,23 +233,13 @@ void TimeGrid::setMeasureLine(const QColor& colour) {
 void TimeGrid::setBeatLine(const QColor& colour) {
     if (colour != beatLine_) {
         beatLine_ = colour;
-        refresh(true);
+        update();
         emit coloursChanged();
     }
 }
 
-void TimeGrid::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) {
-    QQuickItem::geometryChange(newGeometry, oldGeometry);
-    if (newGeometry.size() != oldGeometry.size()) {
-        window_.width = newGeometry.width();
-        refresh(true);
-    }
-}
-
-void TimeGrid::refresh(bool always) {
-    if (mark(kBeatRoom, 0.0) || always) {
-        update();
-    }
+int TimeGrid::lineCount() const {
+    return axis_ != nullptr ? static_cast<int>(axis_->marks().size()) : 0;
 }
 
 QSGNode* TimeGrid::updatePaintNode(QSGNode* old, UpdatePaintNodeData* /*data*/) {
@@ -284,7 +251,8 @@ QSGNode* TimeGrid::updatePaintNode(QSGNode* old, UpdatePaintNodeData* /*data*/) 
     }
     const qreal ratio = window() != nullptr ? window()->effectiveDevicePixelRatio() : 1.0;
     const auto bottom = static_cast<float>(height());
-    const std::vector<TimeMark>& shown = marks();
+    const std::vector<TimeMark> none;
+    const std::vector<TimeMark>& shown = axis_ != nullptr ? axis_->marks() : none;
     int measures = 0;
     for (const TimeMark& mark : shown) {
         measures += mark.beat == 0 ? 1 : 0;

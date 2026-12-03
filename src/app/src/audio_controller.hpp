@@ -38,6 +38,7 @@ class AudioController : public QObject {
                    documentChanged)
     Q_PROPERTY(bool playingSong READ playingSong NOTIFY playingSongChanged)
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
+    Q_PROPERTY(double positionSpeed READ positionSpeed NOTIFY positionChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
     Q_PROPERTY(QString deviceDescription READ deviceDescription NOTIFY deviceDescriptionChanged)
     // The output device (ADR-0122): chosen among outputDevices, empty for the
@@ -103,8 +104,13 @@ public:
 
     /// True while the score plays.
     [[nodiscard]] bool playingSong() const { return playingSong_; }
-    /// Seconds into the score.
+    /// Seconds into the score, in the sequence that plays.
     [[nodiscard]] double position() const { return position_; }
+    /// The speed of the sequence `position` counts in: the position times it
+    /// is seconds at the written tempo. Another speed asked for is the
+    /// document's at once but plays, and counts, once its sequence is made
+    /// (ADR-0265).
+    [[nodiscard]] double positionSpeed() const;
 
     /// True while the test tone sounds.
     [[nodiscard]] bool playing() const { return playing_; }

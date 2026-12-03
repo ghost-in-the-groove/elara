@@ -1,20 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The lower panel (ADR-0265): the marks of its ruler and grid, worked out from
-// the sequence playback holds, and its lanes, kept as they were.
+// the sequence playback holds; its time axis, which moves the view, follows
+// playback and puts the cursor on those marks; and its lanes, kept as they
+// were.
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/song.hpp>
 
 #include <QObject>
 #include <QString>
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <lower_panel.hpp>
 
 #include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+using Catch::Approx;
 using ghostnote::app::LowerLanes;
+using ghostnote::app::TimeAxis;
 using ghostnote::app::TimeMark;
 using ghostnote::app::timeMarks;
 using ghostnote::app::TimeWindow;
@@ -130,6 +138,169 @@ TEST_CASE("Lower panel: a time window turns seconds into pixels and back", "[app
     CHECK(window.x(3.0) == 50.0);
     CHECK(window.seconds(100.0) == 4.0);
     CHECK(window.end() == 10.0);
+}
+
+namespace {
+
+// An axis on the repeated song as `sequence` plays it, `width` pixels wide.
+struct Axis {
+    std::shared_ptr<const Song> song = std::make_shared<const Song>(repeatedSong());
+    std::shared_ptr<const Sequence> sequence = std::make_shared<const Sequence>(*song);
+    TimeAxis axis;
+    std::int64_t now = 10'000; // the clock, in milliseconds
+
+    explicit Axis(double width) {
+        axis.setSequence(sequence, song);
+        axis.setWidth(width);
+        axis.setClock([this] { return now; });
+    }
+    // Where the measure played after `played` others starts, as the axis
+    // marks it.
+    [[nodiscard]] float measureMark(std::size_t played) const {
+        std::size_t count = 0;
+        for (const TimeMark& mark : axis.marks()) {
+            if (mark.beat == 0 && count++ == played) {
+                return mark.x;
+            }
+        }
+        return -1.0f;
+    }
+};
+
+} // namespace
+
+TEST_CASE("Lower panel: the axis marks once what the ruler and the grid draw", "[app][lower]") {
+    Axis at(1000.0);
+    at.axis.setNumberRoom(30.0);
+    // 60 pixels a second at first: a measure of two seconds is 120 pixels.
+    CHECK(at.axis.pixelsPerSecond() == TimeAxis::kFirstPixelsPerSecond);
+    CHECK(at.axis.duration() == Approx(12.0));
+    const TimeWindow window{.start = 0.0, .pixelsPerSecond = 60.0, .width = 1000.0};
+    CHECK(at.axis.marks() == timeMarks(*at.sequence, *at.song, window, TimeAxis::kBeatRoom, 30.0));
+    CHECK(at.measureMark(2) == 240.0f);
+    CHECK(marks(at.axis.marks(), *at.song).starts_with("M1|Intro b b b M2"));
+}
+
+TEST_CASE("Lower panel: the cursor stands on its measure's mark whatever speed plays",
+          "[app][lower]") {
+    Axis at(1000.0);
+    // The third measure played (measure 1 again) starts 4 seconds in at the
+    // written tempo, 8 seconds into a sequence played at half speed.
+    const float third = at.measureMark(2);
+    at.axis.setPosition(4.0);
+    CHECK(at.axis.cursorX() == Approx(third));
+    at.axis.setPositionSpeed(0.5);
+    at.axis.setPosition(8.0);
+    CHECK(at.axis.cursorX() == Approx(third));
+    CHECK(at.axis.cursorShown());
+
+    // Another speed was asked for: the panel marks the sequence made at it
+    // while playback still plays, and counts, in the one before, or the
+    // reverse. Either way the cursor stands on the same mark, each counting
+    // at its own speed. Counted at the speed asked for (half), the cursor 4
+    // seconds into the full-speed sequence would stand at 2 seconds, a
+    // measure early.
+    at.axis.setPositionSpeed(1.0);
+    at.axis.setPosition(4.0);
+    at.axis.setSequence(std::make_shared<const Sequence>(*at.song, SequenceOptions{.speed = 0.5}),
+                        at.song);
+    CHECK(at.measureMark(2) == third);
+    CHECK(at.axis.cursorX() == Approx(third));
+    CHECK(at.axis.duration() == Approx(12.0));
+
+    at.axis.setPosition(-1.0);
+    CHECK_FALSE(at.axis.cursorShown());
+}
+
+TEST_CASE("Lower panel: the view follows playback out of view, unless a scroll by hand holds it",
+          "[app][lower]") {
+    Axis at(300.0); // five seconds show
+    at.axis.setFollowing(true);
+    at.axis.setPosition(1.0);
+    CHECK_FALSE(at.axis.turningTo()); // in view: nothing moves
+
+    // Near the right edge, the view turns to show the cursor a third in.
+    at.axis.setPosition(4.9);
+    REQUIRE(at.axis.turningTo());
+    CHECK(*at.axis.turningTo() == Approx(4.9 - 5.0 / 3.0));
+
+    // A scroll by hand stops the turn and holds the view a moment.
+    at.axis.scrollTo(0.0);
+    CHECK_FALSE(at.axis.turningTo());
+    CHECK(at.axis.start() == 0.0);
+    at.now += TimeAxis::kHandHoldMs - 100;
+    at.axis.setPosition(6.0);
+    CHECK_FALSE(at.axis.turningTo());
+    at.now += 200;
+    at.axis.setPosition(6.1);
+    REQUIRE(at.axis.turningTo());
+    CHECK(*at.axis.turningTo() == Approx(6.1 - 5.0 / 3.0));
+
+    // Paused, or the panel hidden, it does not follow.
+    at.axis.scrollTo(0.0);
+    at.now += 2 * TimeAxis::kHandHoldMs;
+    at.axis.setFollowing(false);
+    at.axis.setPosition(9.0);
+    CHECK_FALSE(at.axis.turningTo());
+    CHECK(at.axis.start() == 0.0);
+}
+
+TEST_CASE("Lower panel: an edit, a new sequence or another speed leave the view where it was",
+          "[app][lower]") {
+    Axis at(300.0);
+    at.axis.scrollTo(4.0);
+    REQUIRE(at.axis.start() == 4.0);
+    const double pixels = at.axis.pixelsPerSecond();
+
+    Song edited = *at.song;
+    edited.appendMeasures(2);
+    const auto longer = std::make_shared<const Song>(edited);
+    at.axis.setSequence(std::make_shared<const Sequence>(edited), longer);
+    CHECK(at.axis.start() == 4.0);
+    CHECK(at.axis.duration() == Approx(16.0));
+    at.axis.setSequence(std::make_shared<const Sequence>(edited, SequenceOptions{.speed = 0.5}),
+                        longer);
+    CHECK(at.axis.start() == 4.0);
+    CHECK(at.axis.pixelsPerSecond() == pixels);
+    CHECK(at.axis.duration() == Approx(16.0));
+}
+
+TEST_CASE("Lower panel: a zoom keeps the time under the pointer, and a click seeks where it points",
+          "[app][lower]") {
+    Axis at(600.0); // ten seconds show
+    at.axis.scrollTo(1.0);
+    // The time 120 pixels in, 3 seconds, stays there.
+    at.axis.zoomAround(2.0, 120.0);
+    CHECK(at.axis.pixelsPerSecond() == 120.0);
+    CHECK(at.axis.start() + 120.0 / at.axis.pixelsPerSecond() == Approx(3.0));
+
+    // Zoom in keeps the cursor where it stands while it shows.
+    at.axis.setPosition(4.0);
+    REQUIRE(at.axis.cursorShown());
+    const double cursor = at.axis.cursorX();
+    at.axis.zoomIn();
+    CHECK(at.axis.pixelsPerSecond() == Approx(120.0 * TimeAxis::kZoomStep));
+    CHECK(at.axis.cursorX() == Approx(cursor));
+    for (int step = 0; step < 20; ++step) {
+        at.axis.zoomIn();
+    }
+    CHECK(at.axis.pixelsPerSecond() == TimeAxis::kMaxPixelsPerSecond);
+    CHECK_FALSE(at.axis.canZoomIn());
+
+    // The whole song across the width; the caret's measure a third in.
+    at.axis.showWholeSong();
+    CHECK(at.axis.start() == 0.0);
+    CHECK(at.axis.pixelsPerSecond() == Approx(50.0));
+    at.axis.showMeasure(2); // first played at 8 seconds
+    CHECK(at.axis.start() == Approx(8.0 - 12.0 / 3.0));
+    at.axis.showWholeSong();
+
+    // A click 120 pixels in, 2.4 seconds at the written tempo, seeks to 4.8
+    // seconds of a sequence played at half speed; past the song, to its end.
+    at.axis.setPositionSpeed(0.5);
+    CHECK(at.axis.seekAt(120.0) == Approx(4.8));
+    CHECK(at.axis.seekAt(10'000.0) == Approx(24.0));
+    CHECK(at.axis.seekAt(-50.0) == 0.0);
 }
 
 TEST_CASE("Lower panel: the lanes, named, shown or hidden and resized, come back as they were",

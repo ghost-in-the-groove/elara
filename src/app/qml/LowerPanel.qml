@@ -14,114 +14,40 @@ Rectangle {
     property ScoreDocument document: null
     /// The lanes and how they are shown, which the window keeps.
     property LowerLanes lanes: null
-    /// Where playback stands, in the sequence's seconds; negative for
-    /// nowhere.
+    /// Where playback stands, in seconds of the sequence that plays; negative
+    /// for nowhere.
     property real cursorSeconds: -1
+    /// The speed of the sequence `cursorSeconds` counts in.
+    property real cursorSpeed: 1
     property bool playing: false
+    /// The time the panel shows (ADR-0265): its view, its marks, its cursor
+    /// and every move of them.
+    readonly property TimeAxis axis: timeAxis
 
     signal seekRequested(real seconds)
     signal closeRequested
     /// The top edge was dragged: the height the player gives the panel.
     signal heightChosen(int height)
 
-    /// The sequence's seconds times this are seconds at the written tempo,
-    /// so that the practice speed does not stretch the panel.
-    readonly property real speedFactor: document ? document.speed / 100 : 1
-    readonly property real duration: document ? document.duration * speedFactor : 0
-    /// What shows: `start` seconds at the left edge, `pixelsPerSecond` a
-    /// second, both at the written tempo.
-    property real start: 0
-    property real pixelsPerSecond: 60
-    readonly property real minPixelsPerSecond: 2
-    readonly property real maxPixelsPerSecond: 1600
     readonly property real timeWidth: Math.max(1, width - Theme.laneHeader)
-    readonly property real span: timeWidth / pixelsPerSecond
-    readonly property real cursor: cursorSeconds >= 0 ? cursorSeconds * speedFactor : -1
-    readonly property bool canZoomIn: pixelsPerSecond < maxPixelsPerSecond
-    readonly property bool canZoomOut: pixelsPerSecond > minPixelsPerSecond
     /// The least height it shows at: its tool row, its ruler and a small lane.
     readonly property int smallest: Theme.panelRow + Theme.ruler + 56
 
-    // A scroll by hand holds the view from following playback this long.
-    readonly property int followPause: 1500
-    property real scrolledByHandAt: 0
-
-    function startAt(seconds: real): real {
-        return Math.max(0, Math.min(Math.max(0, duration - span / 2), seconds));
-    }
-    /// Scrolls by `seconds` (at the written tempo), as the hand does.
-    function scrollBy(seconds: real) {
-        turn.stop();
-        scrolledByHandAt = Date.now();
-        start = startAt(start + seconds);
-    }
-    /// Zooms by `factor`, the time `x` pixels into the lanes staying there.
-    function zoomAround(factor: real, x: real) {
-        turn.stop();
-        const at = start + x / pixelsPerSecond;
-        pixelsPerSecond = Math.max(minPixelsPerSecond, Math.min(maxPixelsPerSecond,
-                                                                pixelsPerSecond * factor));
-        start = startAt(at - x / pixelsPerSecond);
-    }
-    // The cursor stays where it is while it shows, otherwise the middle.
-    function zoomAnchor(): real {
-        const x = (cursor - start) * pixelsPerSecond;
-        return cursor >= 0 && x >= 0 && x <= timeWidth ? x : timeWidth / 2;
-    }
-    function zoomIn() {
-        zoomAround(1.5, zoomAnchor());
-    }
-    function zoomOut() {
-        zoomAround(1 / 1.5, zoomAnchor());
-    }
-    function showWholeSong() {
-        turn.stop();
-        pixelsPerSecond = Math.max(minPixelsPerSecond, Math.min(maxPixelsPerSecond,
-                                                                timeWidth / Math.max(1, duration)));
-        start = 0;
-    }
-    /// Shows `seconds` (at the written tempo) a third of the way in.
-    function showAt(seconds: real) {
-        turn.stop();
-        start = startAt(seconds - span / 3);
-    }
     /// Shows the caret's measure, as the panel opens.
     function showCaret() {
-        if (!document)
-            return;
-        const at = document.measureStart(document.caretMeasure);
-        if (at >= 0)
-            showAt(at * speedFactor);
-    }
-    /// While playback runs and the cursor leaves the view, turns the view so
-    /// that the cursor stands a third of the way in; not for a moment after a
-    /// scroll by hand.
-    function follow() {
-        if (!playing || cursor < 0 || !visible)
-            return;
-        const x = (cursor - start) * pixelsPerSecond;
-        if (x >= 0 && x <= timeWidth - 16)
-            return;
-        if (Date.now() - scrolledByHandAt < followPause)
-            return;
-        const to = startAt(cursor - span / 3);
-        if (turn.running && Math.abs(turn.to - to) * pixelsPerSecond < 1)
-            return;
-        turn.stop();
-        turn.to = to;
-        turn.start();
+        if (document)
+            timeAxis.showMeasure(document.caretMeasure);
     }
     function wheel(event) {
         if (event.modifiers & Qt.ControlModifier) {
             const steps = (event.angleDelta.y || event.angleDelta.x) / 120;
-            zoomAround(Math.pow(1.25, steps), event.x - Theme.laneHeader);
+            timeAxis.zoomAround(Math.pow(1.25, steps), event.x - Theme.laneHeader);
         } else {
             const delta = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
-            scrollBy(-delta / 120 * span / 8);
+            timeAxis.scrollBy(-delta / 120 * timeAxis.span / 8);
         }
     }
 
-    onCursorChanged: follow()
     onVisibleChanged: {
         if (visible)
             showCaret();
@@ -131,13 +57,15 @@ Rectangle {
     color: Theme.bar
     clip: true
 
-    NumberAnimation {
-        id: turn
+    TimeAxis {
+        id: timeAxis
 
-        target: root
-        property: "start"
-        duration: 300
-        easing.type: Easing.InOutCubic
+        objectName: "lowerAxis"
+        document: root.document
+        width: root.timeWidth
+        position: root.cursorSeconds
+        positionSpeed: root.cursorSpeed
+        following: root.playing && root.visible
     }
 
     // The top edge, dragged to give the panel its height; with the keyboard
@@ -238,22 +166,22 @@ Rectangle {
                 iconPath: Icons.zoomOut
                 tip: qsTr("Zoom out")
                 keys: KeyMap.labels["panel.zoomOut"] ?? ""
-                enabled: root.canZoomOut
-                onClicked: root.zoomOut()
+                enabled: timeAxis.canZoomOut
+                onClicked: timeAxis.zoomOut()
             }
             IconButton {
                 objectName: "lowerZoomIn"
                 iconPath: Icons.zoomIn
                 tip: qsTr("Zoom in")
                 keys: KeyMap.labels["panel.zoomIn"] ?? ""
-                enabled: root.canZoomIn
-                onClicked: root.zoomIn()
+                enabled: timeAxis.canZoomIn
+                onClicked: timeAxis.zoomIn()
             }
             IconButton {
                 iconPath: Icons.wholeSong
                 tip: qsTr("The whole song")
                 keys: KeyMap.labels["panel.wholeSong"] ?? ""
-                onClicked: root.showWholeSong()
+                onClicked: timeAxis.showWholeSong()
             }
             IconButton {
                 id: lanesButton
@@ -305,9 +233,7 @@ Rectangle {
             x: Theme.laneHeader
             width: root.timeWidth
             height: parent.height
-            document: root.document
-            start: root.start
-            pixelsPerSecond: root.pixelsPerSecond
+            axis: timeAxis
             ink: Theme.inkSoft
             tick: Theme.faint
             section: Theme.accentInk
@@ -321,10 +247,7 @@ Rectangle {
             x: Theme.laneHeader
             width: root.timeWidth
             height: parent.height
-            onClicked: mouse => {
-                const seconds = root.start + mouse.x / root.pixelsPerSecond;
-                root.seekRequested(Math.max(0, Math.min(root.duration, seconds)) / root.speedFactor);
-            }
+            onClicked: mouse => root.seekRequested(timeAxis.seekAt(mouse.x))
             onWheel: wheel => root.wheel({
                 modifiers: wheel.modifiers,
                 angleDelta: wheel.angleDelta,
@@ -352,9 +275,7 @@ Rectangle {
             x: Theme.laneHeader
             width: root.timeWidth
             height: Math.min(parent.height, lanesView.contentHeight)
-            document: root.document
-            start: root.start
-            pixelsPerSecond: root.pixelsPerSecond
+            axis: timeAxis
             measureLine: Theme.line
             beatLine: Qt.alpha(Theme.line, 0.45)
         }
@@ -518,33 +439,29 @@ Rectangle {
     Scroll {
         id: timeScroll
 
-        readonly property real total: Math.max(root.duration, root.start + root.span)
+        readonly property real total: Math.max(timeAxis.duration, timeAxis.start + timeAxis.span)
 
         x: Theme.laneHeader
         anchors.bottom: parent.bottom
         width: root.timeWidth
         orientation: Qt.Horizontal
-        size: Math.min(1, root.span / Math.max(0.001, total))
+        size: Math.min(1, timeAxis.span / Math.max(0.001, total))
         // Dragged, the bar sets where the view starts; otherwise it shows it.
         Binding on position {
             when: !timeScroll.pressed
-            value: root.start / Math.max(0.001, timeScroll.total)
+            value: timeAxis.start / Math.max(0.001, timeScroll.total)
         }
         onPositionChanged: {
-            if (pressed) {
-                root.scrolledByHandAt = Date.now();
-                root.start = root.startAt(position * total);
-            }
+            if (pressed)
+                timeAxis.scrollTo(position * total);
         }
     }
 
     // Where playback stands, over the ruler and the lanes.
     Rectangle {
         objectName: "lowerCursor"
-        readonly property real at: (root.cursor - root.start) * root.pixelsPerSecond
-
-        visible: root.cursor >= 0 && at >= 0 && at <= root.timeWidth
-        x: Theme.laneHeader + at - 1
+        visible: timeAxis.cursorShown
+        x: Theme.laneHeader + timeAxis.cursorX - 1
         y: Theme.panelRow
         width: 2
         height: laneArea.y + laneArea.height - y

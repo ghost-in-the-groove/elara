@@ -736,6 +736,37 @@ TEST_CASE("transport: practice at half speed with the metronome keeps the place 
     CHECK_FALSE(audio.countIn());
 }
 
+TEST_CASE("transport: the position comes with the speed of the sequence it counts in") {
+    Paused paused("band.gp");
+    ScoreDocument& score = paused.song.score;
+    AudioController& audio = paused.audio;
+    audio.seek(score.duration() / 2.0);
+    REQUIRE(audio.position() > 0.0);
+    CHECK(audio.positionSpeed() == 1.0);
+    const double written = audio.position() * audio.positionSpeed();
+    int told = 0;
+    QObject::connect(&audio, &AudioController::positionChanged, [&told] { ++told; });
+
+    // Half speed is the document's at once, but the position counts in the
+    // full-speed sequence until the one at half speed is made (ADR-0265). The
+    // lower panel's cursor, at the position times its speed, keeps its place
+    // in the music; at the position times the speed asked for, it would
+    // stand at half of it.
+    auto sequence = score.sequence();
+    score.setSpeed(50);
+    REQUIRE(score.sequence() == sequence);
+    CHECK(audio.positionSpeed() == 1.0);
+    CHECK(samePlace(audio.position() * audio.positionSpeed(), written));
+    CHECK_FALSE(samePlace(audio.position() * score.speed() / 100.0, written));
+
+    // Once it is made the position counts in it, told with its speed.
+    REQUIRE(paused.sequencedAfter(sequence));
+    CHECK(audio.positionSpeed() == 0.5);
+    CHECK(samePlace(audio.position(), 2.0 * written));
+    CHECK(samePlace(audio.position() * audio.positionSpeed(), written));
+    CHECK(told > 0);
+}
+
 TEST_CASE(
     "transport: the A-B loop is marked A then B, follows the speed, and a third mark ends it") {
     const char* source = GENERATE(from_range(kSongsToEdit));

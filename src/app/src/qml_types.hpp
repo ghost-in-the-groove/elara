@@ -41,6 +41,14 @@ struct LowerLanesForeign {
     QML_NAMED_ELEMENT(LowerLanes)
 };
 
+/// TimeAxis, the type of the lower panel's time axis in QML, made there as
+/// `TimeAxis` on the score's sequence (ScoreTimeAxis, ADR-0265).
+struct TimeAxisForeign {
+    Q_GADGET
+    QML_FOREIGN(TimeAxis)
+    QML_ANONYMOUS
+};
+
 /// RecentScores, as `RecentScores` in Ghostnote.App.
 struct RecentScoresForeign {
     Q_GADGET
