@@ -24,6 +24,7 @@
 #include "page_bands.hpp"
 #include "recovery_store.hpp"
 #include "score_painter.hpp"
+#include "song_states.hpp"
 #include "text_readings.hpp"
 #include "track_list.hpp"
 #include <QObject>
@@ -417,13 +418,18 @@ public:
     [[nodiscard]] QVariantList sectionMarks() const;
     [[nodiscard]] QVariantList measureStarts() const { return measureStarts_; }
 
-    /// The song and the sequence it plays as; null before a song is open.
-    /// After an edit the sequence follows when the edit's layout is done: it
-    /// is built on the same worker thread, so typing never waits for it.
-    [[nodiscard]] std::shared_ptr<const core::Song> song() const { return song_; }
+    /// The song as the last edit, undo or redo left it, and the sequence it
+    /// plays as; null before a song is open. After an edit that changes the
+    /// sound the sequence is built on a worker of its own, beside the layout,
+    /// so typing never waits for it (ADR-0111).
+    [[nodiscard]] std::shared_ptr<const core::Song> song() const { return states_.song(); }
     [[nodiscard]] std::shared_ptr<const audio::Sequence> sequence() const { return sequence_; }
-    /// The song sequence() was built from: what playback loads with it.
-    [[nodiscard]] std::shared_ptr<const core::Song> sequenceSong() const { return sequenceSong_; }
+    /// The song sequence() plays: what playback loads with it. The song now
+    /// while no edit since the sequence was built changed the sound
+    /// (ADR-0284).
+    [[nodiscard]] std::shared_ptr<const core::Song> sequenceSong() const {
+        return states_.followed(SongStates::Follower::Sequence);
+    }
 
     /// Playback speed, in percent of the written tempo (25 to 200), and the
     /// metronome. Kept when another song is opened; changing either builds the
@@ -1100,6 +1106,11 @@ private:
     void fail(const QString& message);
     void updateBusy();
     void resequence();
+    /// The song the pages show: the song now while no edit since their layout
+    /// changed the notation, a preview's while one is shown (ADR-0284).
+    [[nodiscard]] const std::shared_ptr<const core::Song>& pagesSong() const noexcept {
+        return states_.followed(SongStates::Follower::Pages);
+    }
     /// The selection changed, or its place on the pages.
     void selectionMoved();
 
@@ -1107,12 +1118,12 @@ private:
     QStringList importWarnings_;
     Status status_ = Status::Empty;
     QString errorMessage_;
-    std::shared_ptr<const core::Song> song_;          ///< what the pages show
-    std::shared_ptr<const audio::Sequence> sequence_; ///< song_ as playback plays it
-    std::shared_ptr<const core::Song> sequenceSong_;  ///< the song sequence_ was built from
+    /// The song being edited, and which of its states the pages, the sequence
+    /// and the recovery copy hold (ADR-0284).
+    SongStates states_;
+    std::shared_ptr<const audio::Sequence> sequence_; ///< sequenceSong() as playback plays it
     std::vector<audio::PlayedMeasure> played_;        ///< the measures of sequence_
     QVariantList measureStarts_;                      ///< when each of played_ starts
-    std::shared_ptr<const core::Song> sequencing_;    ///< the song a sequence is being built for
     audio::SequenceOptions practice_;                 ///< speed() and metronome()
     std::vector<core::TrackMix> previewMixes_;        // previewTrackMix()
     TrackList trackList_{this};                       ///< tracks(), kept up to date
@@ -1122,7 +1133,6 @@ private:
     mutable int trackListBuilds_ = 0;        ///< trackListBuilds()
     std::optional<core::Document> document_; ///< the song being edited
     std::shared_ptr<const notation::SharedPages> pages_;
-    std::shared_ptr<const core::Song> pagesSong_; ///< the song the pages show
     /// The bands of each of pages_ cut so far (bands()).
     mutable std::vector<std::shared_ptr<const PageBands>> bands_;
     mutable bool bandsLetGo_ = false; ///< letBandsGo() is waiting for the events
@@ -1134,7 +1144,7 @@ private:
     std::vector<PageIssues> pageIssues_; ///< of each of pages_
     int layoutIssueCount_ = 0;
     /// The voices of the tracks shown that do not fill their measure, in
-    /// pagesSong_; the same list while a layout finds nothing new.
+    /// pagesSong(); the same list while a layout finds nothing new.
     std::shared_ptr<const std::vector<core::Issue>> measureIssues_;
     /// The caret, the input duration, the digit waiting for a second one, the
     /// selection and the measures copied (ADR-0127).
@@ -1184,10 +1194,9 @@ private:
     /// options asked and read with, and those each state undo and redo
     /// return to (restoreReading()).
     TextReadings readings_;
-    std::shared_ptr<RecoveryStore> recovery_;        ///< shared with the write running
-    QTimer recoveryTimer_;                           ///< writes the copy when it fires
-    std::shared_ptr<const core::Song> recoverySong_; ///< the song the copy holds or will
-    bool recoveryWriting_ = false;                   ///< a write is running on a worker
+    std::shared_ptr<RecoveryStore> recovery_; ///< shared with the write running
+    QTimer recoveryTimer_;                    ///< writes the copy when it fires
+    bool recoveryWriting_ = false;            ///< a write is running on a worker
     QString recoveredFrom_;           ///< a recovered copy, to discard once this run's is written
     std::uint64_t documentsMade_ = 0; ///< documents opened or made so far: a save knows its own
     int saving_ = 0;                  ///< saves being written
