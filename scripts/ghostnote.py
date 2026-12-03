@@ -568,6 +568,16 @@ GUITAR_SFZ_FILES = {
 }
 GUITAR_SFZ_RENAMED = {"EGuitarFSBS-clean bridge small 20260807.sfz": "FreePats Clean Guitar.sfz"}
 
+# The AppImage's runtime, the program at the head of the AppImage that mounts
+# or extracts the rest (ADR-0065): AppImage's type2-runtime at a fixed
+# release, checked against these SHA-256 digests and given to appimagetool,
+# which would otherwise download the latest build itself, unchecked (SEC-16).
+APPIMAGE_RUNTIME_URL = "https://github.com/AppImage/type2-runtime/releases/download/20251108/"
+APPIMAGE_RUNTIMES = {
+    "x86_64": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
+    "aarch64": "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444",
+}
+
 
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -617,6 +627,19 @@ def _fetch_guitar_sfz() -> Path | None:
     """The included guitar SFZ instrument, its licence and its samples, in
     build/downloads/guitar-sfz."""
     return _fetch("guitar-sfz", GUITAR_SFZ_URL, GUITAR_SFZ_FILES, GUITAR_SFZ_RENAMED)
+
+
+def _fetch_appimage_runtime(arch: str) -> Path | None:
+    """The AppImage runtime for `arch`, in build/downloads/appimage-runtime;
+    None for an architecture without one, or when it cannot be downloaded or
+    does not match its digest."""
+    digest = APPIMAGE_RUNTIMES.get(arch)
+    if digest is None:
+        log(f"no AppImage runtime for {arch}")
+        return None
+    name = f"runtime-{arch}"
+    folder = _fetch("appimage-runtime", APPIMAGE_RUNTIME_URL, {name: digest})
+    return None if folder is None else folder / name
 
 
 def _included_soundfont(stage: Path) -> Path | None:
@@ -728,12 +751,16 @@ def _make_appimage(stage: Path, out: Path, required: bool) -> int:
                  f"{APP_ID}.png", appdir)
     (appdir / ".DirIcon").symlink_to(f"{APP_ID}.png")
     (appdir / "AppRun").symlink_to("usr/bin/ghostnote")
+    runtime = _fetch_appimage_runtime(platform.machine())
+    if runtime is None:
+        return 1
     env = dict(build_env())
     env["ARCH"] = platform.machine()
     # appimagetool is an AppImage itself, and CI machines have no FUSE.
     env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
     appimage.unlink(missing_ok=True)
-    if (code := run([tool, "--no-appstream", str(appdir), str(appimage)], env=env)) != 0:
+    if (code := run([tool, "--no-appstream", "--runtime-file", str(runtime), str(appdir),
+                     str(appimage)], env=env)) != 0:
         return code
     _write_checksum(appimage)
 
