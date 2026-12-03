@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/retune.hpp>
 #include <ghostnote/core/signature.hpp>
 
@@ -34,7 +35,7 @@ void soundFrets(Measure& content, const Tuning& tuning, int capo, const KeySigna
                 "measure {}: fret {} is past the neck above the capo", measure + 1, fret));
         }
         const int midi = tuning.openString(string).midiNumber() + capo + fret;
-        if (midi > 127) {
+        if (midi > kMidiMax) {
             throw std::invalid_argument(
                 std::format("measure {}: fret {} on string {} is above the MIDI range", measure + 1,
                             fret, string));

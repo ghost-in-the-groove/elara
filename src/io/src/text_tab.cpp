@@ -4,6 +4,7 @@
 #include <ghostnote/core/chord_name.hpp>
 #include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/song.hpp>
 #include <ghostnote/core/tempo.hpp>
 #include <ghostnote/io/text_tab.hpp>
@@ -354,11 +355,11 @@ std::optional<core::Tuning> tuningFromLetters(const std::vector<Letter>& letters
     for (const Letter& letter : letters) {
         const int base = kSemitones.at(static_cast<std::size_t>(letter.step)) + letter.alter;
         int octave = -1;
-        while ((octave + 1) * 12 + base <= previous) {
+        while ((octave + 1) * core::kSemitonesPerOctave + base <= previous) {
             ++octave;
         }
-        previous = (octave + 1) * 12 + base;
-        if (previous > 127) {
+        previous = (octave + 1) * core::kSemitonesPerOctave + base;
+        if (previous > core::kMidiMax) {
             return std::nullopt;
         }
         pitches.emplace_back(letter.step, letter.alter, octave);
@@ -1889,7 +1890,7 @@ bool knownTuning(std::span<const int> classes) {
             const core::Tuning tuning = *core::Tuning::preset(name);
             std::vector<int> open;
             for (int string = tuning.stringCount(); string >= 1; --string) {
-                open.push_back(tuning.openString(string).midiNumber() % 12);
+                open.push_back(tuning.openString(string).midiNumber() % core::kSemitonesPerOctave);
             }
             known.push_back(std::move(open));
         }
@@ -1909,9 +1910,10 @@ std::vector<std::size_t> Reader::partsOf(std::size_t first, std::size_t count) c
     for (std::size_t i = first; i < first + count; ++i) {
         const auto label = stringLine(lines_[i])->label;
         constexpr std::array<int, 7> kSemitones{0, 2, 4, 5, 7, 9, 11};
-        labels.push_back(
-            label ? (kSemitones.at(static_cast<std::size_t>(label->step)) + label->alter + 12) % 12
-                  : -1);
+        labels.push_back(label ? (kSemitones.at(static_cast<std::size_t>(label->step)) +
+                                  label->alter + core::kSemitonesPerOctave) %
+                                     core::kSemitonesPerOctave
+                               : -1);
     }
     std::vector<int> classes;
     const auto score = [&labels, &classes](std::size_t from, std::size_t to) {

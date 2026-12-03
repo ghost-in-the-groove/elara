@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <ghostnote/core/midi.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -37,7 +39,7 @@ public:
         if (alter < kMinAlter || alter > kMaxAlter) {
             throw std::invalid_argument("Pitch: unsupported alteration");
         }
-        if (const int midi = midiFor(step, alter, octave); midi < 0 || midi > 127) {
+        if (const int midi = midiFor(step, alter, octave); !isMidi(midi)) {
             throw std::invalid_argument("Pitch: outside the MIDI range");
         }
     }
@@ -55,7 +57,7 @@ public:
     /// one flat. Throws std::invalid_argument outside 0..127.
     [[nodiscard]] static constexpr Pitch
     fromMidi(int midiNumber, SpellingPreference preference = SpellingPreference::Sharps) {
-        if (midiNumber < 0 || midiNumber > 127) {
+        if (!isMidi(midiNumber)) {
             throw std::invalid_argument("Pitch: outside the MIDI range");
         }
         struct Spelled {
@@ -86,10 +88,10 @@ public:
                                                   {Step::A, 0},
                                                   {Step::B, -1},
                                                   {Step::B, 0}}};
-        const auto pitchClass = static_cast<std::size_t>(midiNumber % 12);
+        const auto pitchClass = static_cast<std::size_t>(midiNumber % kSemitonesPerOctave);
         const Spelled s =
             preference == SpellingPreference::Sharps ? kSharps[pitchClass] : kFlats[pitchClass];
-        return Pitch(s.step, s.alter, midiNumber / 12 - 1);
+        return Pitch(s.step, s.alter, midiNumber / kSemitonesPerOctave - 1);
     }
 
     /// Text form: step, accidentals ("#", "##", "b", "bb") and octave, e.g. "F#3",
@@ -115,7 +117,8 @@ public:
 private:
     static constexpr int midiFor(Step step, int alter, int octave) noexcept {
         constexpr std::array<int, 7> kSemitones{0, 2, 4, 5, 7, 9, 11};
-        return (octave + 1) * 12 + kSemitones[static_cast<std::size_t>(step)] + alter;
+        return (octave + 1) * kSemitonesPerOctave + kSemitones[static_cast<std::size_t>(step)] +
+               alter;
     }
 
     Step step_ = Step::C;

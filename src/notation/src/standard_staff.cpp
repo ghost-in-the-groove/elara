@@ -3,6 +3,7 @@
 #include <ghostnote/core/fraction.hpp>
 #include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/pitch.hpp>
 #include <ghostnote/core/signature.hpp>
 #include <ghostnote/core/song.hpp>
@@ -169,17 +170,18 @@ Pitch writtenPitch(const Pitch& sounding, int offset) {
         return sounding;
     }
     const int midi = sounding.midiNumber() + offset;
-    if (midi < 0 || midi > 127) {
+    if (!core::isMidi(midi)) {
         return sounding;
     }
-    const int octaves = floorDiv(offset, 12);
-    const int chromatic = offset - 12 * octaves;
+    const int octaves = floorDiv(offset, core::kSemitonesPerOctave);
+    const int chromatic = offset - core::kSemitonesPerOctave * octaves;
     const int steps = static_cast<int>(std::lround(chromatic * 7.0 / 12.0)) + 7 * octaves;
     const int target = diatonicIndex(sounding) + steps;
     const int octave = floorDiv(target, 7);
     const auto step = static_cast<Step>(target - 7 * octave);
     constexpr std::array<int, 7> kNatural{0, 2, 4, 5, 7, 9, 11};
-    const int alter = midi - (kNatural[static_cast<std::size_t>(step)] + 12 * (octave + 1));
+    const int alter = midi - (kNatural[static_cast<std::size_t>(step)] +
+                              core::kSemitonesPerOctave * (octave + 1));
     if (alter < Pitch::kMinAlter || alter > Pitch::kMaxAlter) {
         return Pitch::fromMidi(midi);
     }
@@ -188,16 +190,17 @@ Pitch writtenPitch(const Pitch& sounding, int offset) {
 
 // The key the part is written in: the concert key moved by the same interval.
 KeySignature writtenKey(const KeySignature& key, int offset) {
-    const int chromatic = ((offset % 12) + 12) % 12;
-    int delta = (7 * chromatic) % 12;
+    const int chromatic = ((offset % core::kSemitonesPerOctave) + core::kSemitonesPerOctave) %
+                          core::kSemitonesPerOctave;
+    int delta = (7 * chromatic) % core::kSemitonesPerOctave;
     if (delta > 6) {
-        delta -= 12;
+        delta -= core::kSemitonesPerOctave;
     }
     int fifths = key.fifths() + delta;
     if (fifths > KeySignature::kMaxFifths) {
-        fifths -= 12;
+        fifths -= core::kSemitonesPerOctave;
     } else if (fifths < -KeySignature::kMaxFifths) {
-        fifths += 12;
+        fifths += core::kSemitonesPerOctave;
     }
     return KeySignature(fifths, key.mode());
 }
@@ -1275,7 +1278,8 @@ private:
             head.glyph = noteheadFor(value, drum.head);
             return head;
         }
-        const Pitch written = writtenPitch(note.pitch, offset_ - 12 * core::ottavaOctaves(ottava));
+        const Pitch written = writtenPitch(note.pitch, offset_ - core::kSemitonesPerOctave *
+                                                                     core::ottavaOctaves(ottava));
         head.diatonic = diatonicIndex(written);
         head.step = topLineIndex(clef_) - head.diatonic;
         head.alter = written.alter();

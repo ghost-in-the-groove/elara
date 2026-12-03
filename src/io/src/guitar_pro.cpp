@@ -3,12 +3,13 @@
 // inside a zip archive; this reader follows the structure of files saved by
 // Guitar Pro (the format has no public specification). Guitar Pro 3-5 files go
 // to guitar_pro_binary.cpp.
+#include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/validation.hpp>
 #include <ghostnote/io/guitar_pro.hpp>
 
 #include "archive.hpp"
-#include "general_midi.hpp"
 #include "gp_directions.hpp"
 #include "gpx_container.hpp"
 #include "guitar_pro_binary.hpp"
@@ -313,7 +314,7 @@ std::optional<std::vector<int>> tuningOf(pugi::xml_node staff) {
     std::vector<int> pitches = intsOf(textOf(tuning.child("Pitches")));
     if (pitches.empty() || pitches.size() > static_cast<std::size_t>(Tuning::kMaxStrings) ||
         std::ranges::all_of(pitches, [](int pitch) { return pitch == 0; }) ||
-        std::ranges::any_of(pitches, [](int pitch) { return pitch < 0 || pitch > 127; })) {
+        std::ranges::any_of(pitches, [](int pitch) { return !core::isMidi(pitch); })) {
         return std::nullopt;
     }
     return pitches;
@@ -406,7 +407,7 @@ TrackLayout readTrack(pugi::xml_node track, std::size_t index,
         for (const pugi::xml_node articulation :
              element.child("Articulations").children("Articulation")) {
             layout.drumKeys.push_back(
-                std::clamp(intOf(articulation.child("OutputMidiNumber"), 38), 0, 127));
+                core::clampMidi(intOf(articulation.child("OutputMidiNumber"), 38)));
         }
     }
 
@@ -416,7 +417,7 @@ TrackLayout readTrack(pugi::xml_node track, std::size_t index,
     } else if (const pugi::xml_node midi = track.child("GeneralMidi")) {
         program = intOf(midi.child("Program"), 0);
     }
-    program = std::clamp(program, 0, 127);
+    program = core::clampMidi(program);
 
     std::vector<pugi::xml_node> staffNodes;
     for (const pugi::xml_node staff : track.child("Staves").children("Staff")) {
@@ -495,13 +496,15 @@ TrackLayout readTrack(pugi::xml_node track, std::size_t index,
     // Without an instrument set (Guitar Pro 6) the General MIDI program names it.
     std::string instrumentName = setName;
     if (instrumentName.empty() && track.child("GeneralMidi")) {
-        instrumentName = layout.percussion ? "Drums" : std::string(detail::programName(program));
+        instrumentName = layout.percussion
+                             ? "Drums"
+                             : std::string(core::generalMidiName(core::clampMidi(program)));
     }
     layout.instrument = Instrument{
         .name = instrumentName.empty() ? layout.name : instrumentName,
         .kind = kind,
         .midiProgram = layout.percussion ? 0 : program,
-        .writtenOffset = layout.percussion ? 0 : -(chromatic + 12 * octave),
+        .writtenOffset = layout.percussion ? 0 : -(chromatic + core::kSemitonesPerOctave * octave),
     };
     layout.mix = mixOf(track);
     return layout;
@@ -717,8 +720,8 @@ std::optional<Pitch> tonePitchOf(pugi::xml_node tone, pugi::xml_node octave,
     if (!pitchClass || !number || *pitchClass < 0 || *pitchClass > 11) {
         return std::nullopt;
     }
-    const int midi = 12 * *number + *pitchClass;
-    if (midi < 0 || midi > 127) {
+    const int midi = core::kSemitonesPerOctave * *number + *pitchClass;
+    if (!core::isMidi(midi)) {
         return std::nullopt;
     }
     static constexpr std::array<std::pair<std::string_view, int>, 5> kAlters{{
@@ -734,9 +737,11 @@ std::optional<Pitch> tonePitchOf(pugi::xml_node tone, pugi::xml_node octave,
         std::ranges::find(kAlters, accidental, &std::pair<std::string_view, int>::first);
     if (found != kAlters.end()) {
         const int natural = midi - found->second; // the white key it alters
-        if (natural >= 0 && kSteps[static_cast<std::size_t>(natural % 12)] >= 0) {
-            return Pitch(static_cast<Step>(kSteps[static_cast<std::size_t>(natural % 12)]),
-                         found->second, natural / 12 - 1);
+        if (natural >= 0 &&
+            kSteps[static_cast<std::size_t>(natural % core::kSemitonesPerOctave)] >= 0) {
+            return Pitch(static_cast<Step>(
+                             kSteps[static_cast<std::size_t>(natural % core::kSemitonesPerOctave)]),
+                         found->second, natural / core::kSemitonesPerOctave - 1);
         }
     }
     return key.spell(midi);
@@ -1270,7 +1275,7 @@ private:
                     return std::nullopt;
                 }
             }
-            if (!drum || *drum < 0 || *drum > 127) {
+            if (!drum || !core::isMidi(*drum)) {
                 warnings_.add(who, "drum notes without a MIDI key dropped", m);
                 return std::nullopt;
             }
@@ -1313,7 +1318,7 @@ private:
             if (!midi && written) {
                 midi = written->midiNumber();
             }
-            if (!midi || *midi < 0 || *midi > 127) {
+            if (!midi || !core::isMidi(*midi)) {
                 warnings_.add(who, "notes without a pitch dropped", m);
                 return std::nullopt;
             }
@@ -1860,7 +1865,7 @@ private:
             sounds.emplace_back(std::format("{};{};{}", trimmed(textOf(sound.child("Path"))),
                                             trimmed(textOf(sound.child("Name"))),
                                             trimmed(textOf(sound.child("Role")))),
-                                std::clamp(intOf(sound.child("MIDI").child("Program"), 0), 0, 127));
+                                core::clampMidi(intOf(sound.child("MIDI").child("Program"), 0)));
         }
         std::vector<core::MixChange> found;
         for (const pugi::xml_node automation : track.child("Automations").children("Automation")) {

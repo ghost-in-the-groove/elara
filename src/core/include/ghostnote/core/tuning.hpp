@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/pitch.hpp>
 
 #include <array>
@@ -79,7 +80,7 @@ public:
             throw std::out_of_range("Tuning: fret outside the neck");
         }
         const int midi = strings_[static_cast<std::size_t>(string - 1)].midiNumber() + capo + fret;
-        if (midi > 127) {
+        if (midi > kMidiMax) {
             throw std::out_of_range("Tuning: note above the MIDI range");
         }
         return midi;

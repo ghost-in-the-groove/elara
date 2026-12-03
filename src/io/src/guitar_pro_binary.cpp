@@ -5,11 +5,12 @@
 // public specification; this reader follows the structure of the files.
 #include "guitar_pro_binary.hpp"
 
+#include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/validation.hpp>
 
 #include "chord_pool.hpp"
-#include "general_midi.hpp"
 #include "gp_directions.hpp"
 #include "midi_shared.hpp"
 #include "warnings.hpp"
@@ -331,7 +332,7 @@ struct TrackData {
     std::array<std::array<StringState, kStrings>, 2> voices{};
     long long pitchSum = 0;
     std::size_t noteCount = 0;
-    int lowest = 127; // MIDI numbers of the track's notes
+    int lowest = core::kMidiMax; // MIDI numbers of the track's notes
     int highest = 0;
 };
 
@@ -667,14 +668,15 @@ private:
         if (port >= 1 && port <= 4 && channel >= 1 && channel <= 16) {
             const auto slot = static_cast<std::size_t>((port - 1) * 16 + channel - 1);
             const ChannelData& data = channels_[slot];
-            track.program = data.program >= 0 && data.program <= 127 ? data.program : 0;
+            track.program = core::isMidi(data.program) ? data.program : 0;
             // Volume and balance count sixteenths; 8 is the centre.
             track.mix.volume = static_cast<double>(std::clamp(data.volume, 0, 16)) / 16.0;
             track.mix.pan = static_cast<double>(std::clamp(data.balance, 0, 16) - 8) / 8.0;
         }
         if (!track.percussion && stringCount >= 1 && stringCount <= kStrings) {
             const auto used = std::span(tuning).first(static_cast<std::size_t>(stringCount));
-            if (std::ranges::all_of(used, [](int open) { return open > 0 && open <= 127; })) {
+            if (std::ranges::all_of(used,
+                                    [](int open) { return open > 0 && open <= core::kMidiMax; })) {
                 track.strings.assign(used.begin(), used.end());
             }
         }
@@ -1045,7 +1047,8 @@ private:
                    static_cast<double>(std::clamp(values[1], 0, 16) - 8) / 8.0, transitions[1]);
         }
         if (instrument >= 0) {
-            change(core::MixParameter::Program, static_cast<double>(std::min(instrument, 127)), 0);
+            change(core::MixParameter::Program,
+                   static_cast<double>(std::min(instrument, core::kMidiMax)), 0);
         }
         if (bpm < 0) {
             return;
@@ -1132,14 +1135,15 @@ private:
         Note note;
         note.effects = effects;
         if (track.percussion) {
-            if (fret < 0 || fret > 127) {
+            if (!core::isMidi(fret)) {
                 warnings_.add(track.name, "notes without a pitch dropped", m);
                 return std::nullopt;
             }
             note.pitch = Pitch::fromMidi(fret);
         } else {
             if (std::cmp_greater(string, track.strings.size()) || fret < 0 ||
-                track.strings[static_cast<std::size_t>(string - 1)] + track.capo + fret > 127) {
+                track.strings[static_cast<std::size_t>(string - 1)] + track.capo + fret >
+                    core::kMidiMax) {
                 warnings_.add(track.name, "notes without a pitch dropped", m);
                 return std::nullopt;
             }
@@ -1185,11 +1189,11 @@ private:
         grace.effects.deadNote = read.dead;
         const int fret = std::max(read.fret, 0);
         if (track.percussion) {
-            grace.pitch = fret <= 127 ? Pitch::fromMidi(fret) : note.pitch; // a flam
+            grace.pitch = fret <= core::kMidiMax ? Pitch::fromMidi(fret) : note.pitch; // a flam
         } else {
             const int midi =
                 track.strings[static_cast<std::size_t>(string - 1)] + track.capo + fret;
-            if (midi > 127) {
+            if (midi > core::kMidiMax) {
                 warnings_.add(track.name, "notes without a pitch dropped", m);
                 return;
             }
@@ -1636,7 +1640,7 @@ private:
         if (track.banjo) {
             kind = InstrumentKind::Fretted;
         }
-        const std::string name(detail::programName(track.program));
+        const std::string name(core::generalMidiName(core::clampMidi(track.program)));
         if (kind == InstrumentKind::Fretted && !track.strings.empty()) {
             std::vector<Pitch> strings;
             for (const int open : track.strings) {
@@ -1647,8 +1651,10 @@ private:
                               std::ranges::min(track.strings) <= 28;
             return core::Track(
                 track.name,
-                Instrument{
-                    .name = name, .kind = kind, .midiProgram = track.program, .writtenOffset = 12},
+                Instrument{.name = name,
+                           .kind = kind,
+                           .midiProgram = track.program,
+                           .writtenOffset = core::kSemitonesPerOctave},
                 {Staff(bass ? Clef::Bass8vb : Clef::Treble8vb, Tuning(strings), track.capo)});
         }
         if (kind == InstrumentKind::Fretted) {

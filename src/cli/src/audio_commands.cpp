@@ -8,6 +8,7 @@
 #include <ghostnote/audio/offline_renderer.hpp>
 #include <ghostnote/audio/pitch_detector.hpp>
 #include <ghostnote/audio/player.hpp>
+#include <ghostnote/audio/sample_rate.hpp>
 #include <ghostnote/audio/sequence.hpp>
 #include <ghostnote/audio/sfz_bank.hpp>
 #include <ghostnote/audio/sound_font.hpp>
@@ -17,6 +18,7 @@
 #include <ghostnote/audio/tuner.hpp>
 #include <ghostnote/audio/wav_reader.hpp>
 #include <ghostnote/audio/wav_writer.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/names.hpp>
 #include <ghostnote/core/song.hpp>
 
@@ -62,7 +64,7 @@ void addToneOptions(CLI::App& command, ToneOptions& options) {
 struct RenderOptions {
     ToneOptions tone;
     std::string out;
-    std::uint32_t sampleRate = 48000;
+    std::uint32_t sampleRate = audio::kDefaultSampleRate;
 };
 
 int runRenderTone(bool json, const RenderOptions& options) {
@@ -507,7 +509,7 @@ constexpr const char* kSfzHelp =
 struct RenderAudioOptions {
     std::string file;
     std::string out;
-    std::uint32_t sampleRate = 48000;
+    std::uint32_t sampleRate = audio::kDefaultSampleRate;
     double tail = 2.0;
     bool events = false;
     std::string soundFont;
@@ -1043,7 +1045,7 @@ int runTrainer(bool json, const TrainerOptions& options) {
     }
     const std::uint64_t passes =
         options.passes > 0 ? options.passes : audio::trainerLength(trainer) + 1;
-    constexpr double kRate = 48000.0;
+    constexpr double kRate = audio::kDefaultSampleRate;
     constexpr std::size_t kBlock = 512;
     const auto sequenceAt = [&](int percent) {
         return std::make_shared<const audio::Sequence>(
@@ -1273,7 +1275,7 @@ int runSfz(bool json, const SfzOptions& options) {
     const double loadSeconds =
         std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     const audio::SfzProgram& program = (*bank)->program();
-    int lowest = 127;
+    int lowest = core::kMidiMax;
     int highest = 0;
     for (const audio::SfzRegion& region : program.regions) {
         lowest = std::min(lowest, region.loKey);

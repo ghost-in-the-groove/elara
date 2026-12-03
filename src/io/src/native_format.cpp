@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/names.hpp>
 #include <ghostnote/core/version.hpp>
 #include <ghostnote/io/native_format.hpp>
@@ -1157,10 +1158,11 @@ private:
             Scope scope(*this, "instrument");
             instrument.name = std::string(optionalText(inst, "name").value_or(""));
             instrument.kind = enumValue(inst, "kind", InstrumentKind::Pitched);
-            instrument.midiProgram =
-                static_cast<int>(optionalInteger(inst, "midiProgram", 0, 127).value_or(0));
-            instrument.writtenOffset =
-                static_cast<int>(optionalInteger(inst, "writtenOffset", -127, 127).value_or(0));
+            instrument.midiProgram = static_cast<int>(
+                optionalInteger(inst, "midiProgram", 0, core::kMidiMax).value_or(0));
+            instrument.writtenOffset = static_cast<int>(
+                optionalInteger(inst, "writtenOffset", -core::kMidiMax, core::kMidiMax)
+                    .value_or(0));
         }
         TrackMix mix;
         if (yyjson_val* mixJson = optionalObject(object, "mix")) {
@@ -1268,11 +1270,11 @@ private:
                     fail("expected an object");
                 }
                 const auto m = static_cast<std::size_t>(integer(entry, "measure", 0, last));
-                changes.push_back(
-                    MixChange{.measure = m,
-                              .offset = offset(entry),
-                              .parameter = MixParameter::Program,
-                              .value = static_cast<double>(integer(entry, "program", 0, 127))});
+                changes.push_back(MixChange{
+                    .measure = m,
+                    .offset = offset(entry),
+                    .parameter = MixParameter::Program,
+                    .value = static_cast<double>(integer(entry, "program", 0, core::kMidiMax))});
             });
         }
         Scope where(*this, entries != nullptr ? "mixChanges" : "programChanges");

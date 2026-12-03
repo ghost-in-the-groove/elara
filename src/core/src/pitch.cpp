@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/pitch.hpp>
 
 #include <charconv>
@@ -101,7 +102,7 @@ std::optional<Pitch> Pitch::parse(std::string_view text) {
     if (!step || !alter || !octave) {
         return std::nullopt;
     }
-    if (const int midi = midiFor(*step, *alter, *octave); midi < 0 || midi > 127) {
+    if (const int midi = midiFor(*step, *alter, *octave); !isMidi(midi)) {
         return std::nullopt;
     }
     return Pitch(*step, *alter, *octave);

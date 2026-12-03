@@ -621,8 +621,13 @@ void DynamicMarks::place(DisplayList& list, double bottom, double staffHeight, d
     wedges_.clear();
 }
 
+// A bend or a whammy bar's dip written in quarter steps of 50 cents, and the
+// fractions of a whole step a label writes after the whole ones.
+constexpr double kCentsPerQuarterStep = 50.0;
+constexpr std::array<const char*, 4> kQuarterSteps{"", "1/4", "1/2", "3/4"};
+
 std::string whammyLabel(int cents) {
-    const int quarters = static_cast<int>(std::lround(std::abs(cents) / 50.0));
+    const int quarters = static_cast<int>(std::lround(std::abs(cents) / kCentsPerQuarterStep));
     if (quarters == 0) {
         return {};
     }
@@ -630,18 +635,17 @@ std::string whammyLabel(int cents) {
     if (quarters >= 4) {
         label += std::to_string(quarters / 4);
     }
-    static constexpr std::array<const char*, 4> kQuarters{"", "1/4", "1/2", "3/4"};
     if (quarters % 4 != 0) {
         if (quarters >= 4) {
             label += ' ';
         }
-        label += kQuarters.at(static_cast<std::size_t>(quarters % 4));
+        label += kQuarterSteps.at(static_cast<std::size_t>(quarters % 4));
     }
     return label;
 }
 
 std::string bendLabel(int cents) {
-    const int quarters = static_cast<int>(std::lround(cents / 50.0));
+    const int quarters = static_cast<int>(std::lround(cents / kCentsPerQuarterStep));
     if (quarters <= 0) {
         return {};
     }
@@ -649,12 +653,11 @@ std::string bendLabel(int cents) {
         return "full";
     }
     std::string label = quarters >= 4 ? std::to_string(quarters / 4) : std::string();
-    static constexpr const char* kQuarters[]{"", "1/4", "1/2", "3/4"};
     if (quarters % 4 != 0) {
         if (!label.empty()) {
             label += ' ';
         }
-        label += kQuarters[quarters % 4];
+        label += kQuarterSteps.at(static_cast<std::size_t>(quarters % 4));
     }
     return label;
 }

@@ -3,6 +3,7 @@
 #include <ghostnote/core/entry.hpp>
 #include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/lyrics.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/transpose.hpp>
 
 #include "fret_placement.hpp"
@@ -155,8 +156,8 @@ int floorDiv(int value, int divisor) {
 /// The interval from the sound to the written note of an instrument written
 /// `offset` semitones above its sound: a major second for 2, an octave for 12.
 Interval writtenInterval(int offset) {
-    const int octaves = floorDiv(offset, 12);
-    const int chromatic = offset - 12 * octaves;
+    const int octaves = floorDiv(offset, kSemitonesPerOctave);
+    const int chromatic = offset - kSemitonesPerOctave * octaves;
     return Interval{.steps = static_cast<int>(std::lround(chromatic * 7.0 / 12.0)) + 7 * octaves,
                     .semitones = offset};
 }
@@ -467,8 +468,9 @@ Entry enterStepIndex(const Song& song, Caret caret, int index, int octaves, Dura
     const int octave = floorDiv(index, 7) + octaves;
     const auto step = static_cast<Step>(index - 7 * floorDiv(index, 7));
     const int alter = writtenKey.alterFor(step);
-    const int midi = (octave + 1) * 12 + Pitch(step, 0, 4).midiNumber() - 60 + alter;
-    if (midi < 0 || midi > 127) {
+    const int midi =
+        (octave + 1) * kSemitonesPerOctave + Pitch(step, 0, 4).midiNumber() - 60 + alter;
+    if (!isMidi(midi)) {
         return refuse(caret, Refusal::OutOfRange);
     }
     const std::optional<Pitch> sounding =
@@ -607,7 +609,7 @@ Entry shiftPitch(const Song& song, const Caret& at, int semitones) {
             note.position = moved.position;
         } else {
             const int midi = note.pitch.midiNumber() + semitones;
-            if (midi < 0 || midi > 127) {
+            if (!isMidi(midi)) {
                 return refuse(caret, Refusal::OutOfRange);
             }
             note.pitch = key.spell(midi);
@@ -1203,7 +1205,7 @@ Entry addGraceNote(const Song& song, const Caret& at, int semitones, Duration du
     } else {
         const Note& top = highest(beat.notes);
         const int midi = top.pitch.midiNumber() + semitones;
-        if (midi < 0 || midi > 127) {
+        if (!isMidi(midi)) {
             return refuse(caret, Refusal::OutOfRange);
         }
         grace.pitch = key.spell(midi);

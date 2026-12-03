@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/signature.hpp>
 
 #include <array>
@@ -82,7 +83,7 @@ Tonic tonicFor(int fifths, KeyMode mode) {
 }
 
 Pitch spelled(int midi, Step step, int alter) {
-    const int octave = (midi - semitoneOf(step) - alter) / 12 - 1;
+    const int octave = (midi - semitoneOf(step) - alter) / kSemitonesPerOctave - 1;
     return Pitch(step, alter, octave);
 }
 
@@ -154,12 +155,12 @@ std::vector<Step> KeySignature::alteredSteps() const {
 }
 
 Pitch KeySignature::spell(int midiNumber) const {
-    if (midiNumber < 0 || midiNumber > 127) {
+    if (!isMidi(midiNumber)) {
         throw std::invalid_argument("KeySignature: outside the MIDI range");
     }
-    const int pitchClass = midiNumber % 12;
+    const int pitchClass = midiNumber % kSemitonesPerOctave;
     const auto matches = [pitchClass](Step step, int alter) {
-        return positiveModulo(semitoneOf(step) + alter, 12) == pitchClass;
+        return positiveModulo(semitoneOf(step) + alter, kSemitonesPerOctave) == pitchClass;
     };
     constexpr std::array kSteps{Step::C, Step::D, Step::E, Step::F, Step::G, Step::A, Step::B};
 
@@ -245,8 +246,8 @@ int semitonesToNextStep(const Pitch& pitch, const KeySignature& key) {
     const int octave = pitch.octave() + index / kSteps;
     // Counted in semitones, not built as a Pitch: B9's next step is off the range.
     constexpr std::array<int, kSteps> kNatural{0, 2, 4, 5, 7, 9, 11};
-    const int upper =
-        12 * (octave + 1) + kNatural[static_cast<std::size_t>(next)] + key.alterFor(next);
+    const int upper = kSemitonesPerOctave * (octave + 1) +
+                      kNatural[static_cast<std::size_t>(next)] + key.alterFor(next);
     return upper - pitch.midiNumber();
 }
 
@@ -256,8 +257,8 @@ int semitonesToPreviousStep(const Pitch& pitch, const KeySignature& key) {
     const auto previous = static_cast<Step>(index % kSteps);
     const int octave = pitch.octave() - 1 + index / kSteps;
     constexpr std::array<int, kSteps> kNatural{0, 2, 4, 5, 7, 9, 11};
-    const int lower =
-        12 * (octave + 1) + kNatural[static_cast<std::size_t>(previous)] + key.alterFor(previous);
+    const int lower = kSemitonesPerOctave * (octave + 1) +
+                      kNatural[static_cast<std::size_t>(previous)] + key.alterFor(previous);
     return pitch.midiNumber() - lower;
 }
 

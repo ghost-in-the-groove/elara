@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/parallel.hpp>
 #include <ghostnote/core/performance.hpp>
 #include <ghostnote/core/song.hpp>
@@ -274,7 +275,7 @@ void rampHairpins(std::span<std::vector<SoundingNote>> voices,
         if (after != strikes.end() && (after->velocity - from) * direction > 0) {
             to = after->velocity;
         }
-        changes.push_back(std::clamp(to, 1, 127) - from);
+        changes.push_back(clampVelocity(to) - from);
     }
     for (std::vector<SoundingNote>& notes : voices) {
         std::size_t w = 0;
@@ -291,8 +292,8 @@ void rampHairpins(std::span<std::vector<SoundingNote>> voices,
             }
             const double share =
                 ((note.start - wedge.start) / (wedge.end - wedge.start)).toDouble();
-            note.velocity = std::clamp(
-                note.velocity + static_cast<int>(std::lround(changes[w] * share)), 1, 127);
+            note.velocity =
+                clampVelocity(note.velocity + static_cast<int>(std::lround(changes[w] * share)));
         }
     }
 }

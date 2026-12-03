@@ -3,6 +3,7 @@
 // key, spell, meter, rests.
 #include <ghostnote/core/duration.hpp>
 #include <ghostnote/core/instrument.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/pitch.hpp>
 #include <ghostnote/core/signature.hpp>
 #include <ghostnote/core/tempo.hpp>
@@ -39,7 +40,7 @@ std::optional<int> parseMidi(std::string_view text) {
     int value = 0;
     const auto* end = text.data() + text.size();
     const auto [ptr, error] = std::from_chars(text.data(), end, value);
-    if (text.empty() || error != std::errc{} || ptr != end || value < 0 || value > 127) {
+    if (text.empty() || error != std::errc{} || ptr != end || !core::isMidi(value)) {
         return std::nullopt;
     }
     return value;

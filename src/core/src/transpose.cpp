@@ -3,6 +3,7 @@
 #include <ghostnote/core/effects.hpp>
 #include <ghostnote/core/instrument.hpp>
 #include <ghostnote/core/measure.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/transpose.hpp>
 #include <ghostnote/core/tuning.hpp>
 
@@ -108,27 +109,28 @@ void transposeMeasure(Measure& content, const Staff& staff, Interval interval,
 } // namespace
 
 Interval Interval::fromSemitones(int semitones, const KeySignature& key) {
-    const int octaves = floorDiv(semitones, 12);
-    const int rest = semitones - (12 * octaves);
+    const int octaves = floorDiv(semitones, kSemitonesPerOctave);
+    const int rest = semitones - (kSemitonesPerOctave * octaves);
     if (rest == 0) {
         return {.steps = 7 * octaves, .semitones = semitones};
     }
     // A semitone is seven fifths away; of the two keys a tritone from C, the
     // flat one (fifths -6 to 5).
-    const KeySignature target(floorMod(key.fifths() + (7 * rest) + 6, 12) - 6, key.mode());
+    const KeySignature target(floorMod(key.fifths() + (7 * rest) + 6, kSemitonesPerOctave) - 6,
+                              key.mode());
     const int steps = floorMod(static_cast<int>(target.tonic()) - static_cast<int>(key.tonic()), 7);
     return {.steps = steps + (7 * octaves), .semitones = semitones};
 }
 
 std::optional<Pitch> transposed(const Pitch& pitch, Interval interval) {
     const int midi = pitch.midiNumber() + interval.semitones;
-    if (midi < 0 || midi > 127) {
+    if (!isMidi(midi)) {
         return std::nullopt;
     }
     const int index = static_cast<int>(pitch.step()) + interval.steps;
     const auto step = static_cast<Step>(floorMod(index, 7));
     const int octave = pitch.octave() + floorDiv(index, 7);
-    const int alter = midi - (((octave + 1) * 12) + semitoneOf(step));
+    const int alter = midi - (((octave + 1) * kSemitonesPerOctave) + semitoneOf(step));
     if (alter < Pitch::kMinAlter || alter > Pitch::kMaxAlter) {
         return Pitch::fromMidi(midi,
                                alter < 0 ? SpellingPreference::Flats : SpellingPreference::Sharps);
@@ -161,8 +163,8 @@ std::string transposedChordName(std::string_view name, Interval interval) {
 
 std::optional<ChordDiagram> transposedDiagram(const ChordDiagram& diagram, int semitones,
                                               int maxFret) {
-    const int rest = floorMod(semitones, 12);
-    for (const int shift : {semitones, rest, rest - 12}) {
+    const int rest = floorMod(semitones, kSemitonesPerOctave);
+    for (const int shift : {semitones, rest, rest - kSemitonesPerOctave}) {
         const bool fits = std::ranges::all_of(diagram.frets, [&](std::int8_t fret) {
             return fret == ChordDiagram::kMuted || (fret + shift >= 0 && fret + shift <= maxFret);
         });
@@ -183,15 +185,16 @@ std::optional<ChordDiagram> transposedDiagram(const ChordDiagram& diagram, int s
 KeySignature transposed(const KeySignature& key, Interval interval) {
     const int index = static_cast<int>(key.tonic()) + interval.steps;
     const auto step = static_cast<Step>(floorMod(index, 7));
-    const int alter = key.tonicAlter() + interval.semitones -
-                      (semitoneOf(step) + (12 * floorDiv(index, 7)) - semitoneOf(key.tonic()));
+    const int alter =
+        key.tonicAlter() + interval.semitones -
+        (semitoneOf(step) + (kSemitonesPerOctave * floorDiv(index, 7)) - semitoneOf(key.tonic()));
     int fifths = kFifths[static_cast<std::size_t>(step)] + (7 * alter) -
                  (key.mode() == KeyMode::Minor ? 3 : 0);
     while (fifths > KeySignature::kMaxFifths) {
-        fifths -= 12;
+        fifths -= kSemitonesPerOctave;
     }
     while (fifths < -KeySignature::kMaxFifths) {
-        fifths += 12;
+        fifths += kSemitonesPerOctave;
     }
     return {fifths, key.mode()};
 }

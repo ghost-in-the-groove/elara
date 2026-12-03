@@ -4,6 +4,7 @@
 #include "compact_notation.hpp"
 
 #include <ghostnote/core/effects.hpp>
+#include <ghostnote/core/midi.hpp>
 #include <ghostnote/core/names.hpp>
 #include <ghostnote/core/signature.hpp>
 #include <ghostnote/core/tempo.hpp>
@@ -298,7 +299,7 @@ std::optional<Pitch> soundOf(const Context& context, core::FretPosition position
         return std::nullopt;
     }
     const int midi = context.tuning->midiAt(position.string, position.fret, context.capo);
-    if (midi > 127) {
+    if (midi > core::kMidiMax) {
         return std::nullopt;
     }
     return context.key.spell(midi);
@@ -750,7 +751,7 @@ private:
 
     Pitch pitchOf(std::string_view text) const {
         if (text.size() > 1 && text.front() == 'd') {
-            if (const auto key = numberOf<int>(text.substr(1)); key && *key >= 0 && *key <= 127) {
+            if (const auto key = numberOf<int>(text.substr(1)); key && core::isMidi(*key)) {
                 return Pitch::fromMidi(*key);
             }
         }

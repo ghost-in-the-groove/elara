@@ -5,6 +5,7 @@
 #pragma once
 
 #include <ghostnote/audio/audio_export.hpp>
+#include <ghostnote/audio/sample_rate.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -42,7 +43,7 @@ struct AudioExportChoice {
     /// decides.
     std::string format = "wav16";
     std::optional<double> quality{}; ///< mp3 and ogg, from 0 to 1
-    std::uint32_t sampleRate = 48000;
+    std::uint32_t sampleRate = audio::kDefaultSampleRate;
     /// Only these written measures, from 0, as they play the first time: the
     /// selection's or a saved loop's.
     std::optional<std::pair<std::size_t, std::size_t>> measures{};
