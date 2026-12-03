@@ -7,11 +7,16 @@
 A free and open-source guitar tablature editor, score editor and (later) music
 studio for Windows, macOS and Linux.
 
-> **Status:** alpha. Ghostnote opens Guitar Pro, MusicXML, MIDI and its own files,
-> shows them as notation, tablature or both, page by page, and plays them with a
-> mixer; songs can be edited (tracks, measures, signatures, tuning, notes, effects
-> and dynamics), with keyboard entry in the app in progress. It has a tuner. See
-> [docs/roadmap.md](docs/roadmap.md).
+> [!WARNING]
+> **In development: not ready to be used yet.** Nothing has been released, and
+> what is here changes from one day to the next. Try it if you are curious, but
+> do not rely on it for your music yet.
+
+Where it is: Ghostnote opens Guitar Pro, MusicXML, MIDI and its own files, shows
+them as notation, tablature or both, page by page, and plays them with a mixer;
+songs can be edited (tracks, measures, signatures, tuning, notes, effects and
+dynamics), with keyboard entry in the app in progress. It has a tuner. See
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Highlights (planned for 1.0)
 
