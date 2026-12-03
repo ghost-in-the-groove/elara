@@ -84,6 +84,34 @@ TEST_CASE(
     CHECK_FALSE(score.modified());
 }
 
+TEST_CASE("saving: a layout that ends after a change of the mix leaves the change to save") {
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    SongToEdit song("new");
+    ScoreDocument& score = song.score;
+    Saves saves(score);
+
+    // The title is drawn, so its layout runs; the mix lays nothing out and
+    // changes the song before that layout comes through the event loop.
+    score.setSongTitle(QStringLiteral("Mixed"));
+    score.setTrackMix(0, 0.25, -0.5, false, false);
+    REQUIRE(song.laidOut());
+    CHECK(score.songTitle() == QStringLiteral("Mixed"));
+    CHECK(score.song()->track(0).mix().volume == 0.25);
+    CHECK(score.song()->track(0).mix().pan == -0.5);
+
+    score.save(QUrl::fromLocalFile(folder.filePath(QStringLiteral("mixed"))));
+    REQUIRE(saves.finished());
+    CHECK(*saves.saved);
+    CHECK_FALSE(score.modified());
+    const auto saved = ghostnote::io::loadNative(
+        std::filesystem::path(folder.filePath(QStringLiteral("mixed.ghost")).toStdU16String()));
+    REQUIRE(saved.has_value());
+    CHECK(saved->info().title == "Mixed");
+    CHECK(saved->track(0).mix().volume == 0.25);
+    CHECK(saved->track(0).mix().pan == -0.5);
+}
+
 TEST_CASE("saving: a save that ends after another song replaced the one it wrote marks nothing") {
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
