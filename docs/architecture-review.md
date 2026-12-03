@@ -1473,7 +1473,7 @@ then the cursor stood off the ruler's marks.
 ## 26. One track engine behind the player and the offline renderer
 
 **Strength:** Strong · **Dependencies:** in-process · **Status:** done
-(2026-12-03, ADR-0287)
+(2026-12-03, #466, ADR-0287)
 
 **Files:** `src/audio/src/player.cpp`, `src/audio/src/offline_renderer.cpp`,
 `src/audio/src/playback.hpp` (`detail::`), `src/audio/src/program_set.hpp`,
