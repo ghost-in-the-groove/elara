@@ -6,9 +6,11 @@ description: >
   the same vcpkg and share its cache (ADR-0134).
 
 inputs:
-  pip:
-    description: Python packages to install, separated by spaces
-    default: ninja
+  tools:
+    description: >
+      The Python tools to install, separated by spaces: build (Ninja) and
+      format (clang-format), each from its requirements-<tool>.txt here
+    default: build
   qt:
     description: The Qt version to install, or empty for none
     default: ""
@@ -19,16 +21,21 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v7
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: "3.13"
 
+    # Each tool and what it needs at the versions and digests its
+    # requirements-<tool>.txt names, compiled from requirements-<tool>.in by
+    # the command at its top; Dependabot keeps them current.
     - name: Python tools
       shell: bash
       env:
-        PACKAGES: ${{ inputs.pip }}
-      # Unquoted on purpose: one argument per package.
-      run: python -m pip install $PACKAGES
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        args=()
+        for tool in $TOOLS; do args+=(-r "$GITHUB_ACTION_PATH/requirements-$tool.txt"); done
+        python -m pip install --require-hashes "${args[@]}"
 
     # man-db rebuilds its index after every install, which takes longer than
     # the install itself and serves no build.
@@ -56,7 +63,7 @@ runs:
     - name: Cache Qt
       if: inputs.qt != ''
       id: qt-cache
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/Qt
         key: qt-${{ runner.os }}-${{ runner.arch }}-${{ inputs.qt }}-${{ hashFiles('scripts/install_qt.py') }}
@@ -64,14 +71,20 @@ runs:
     # py7zr extracts what a cache miss downloads; a cached kit needs nothing.
     # The macOS kit keeps only the runner's architecture, which halves the
     # cache macOS restores on every run (ADR-0134).
+    #
+    # QT_ROOT_DIR is the path install_qt.py prints, from this commit's own
+    # script; no workflow runs on pull_request_target or workflow_run, so no
+    # one else's code chooses it (ADR-0280).
     - name: Install Qt
       if: inputs.qt != ''
       shell: bash
       env:
         QT_VERSION: ${{ inputs.qt }}
         QT_CACHED: ${{ steps.qt-cache.outputs.cache-hit }}
-      run: |
-        if [ "$QT_CACHED" != true ]; then python -m pip install py7zr; fi
+      run: | # zizmor: ignore[github-env]
+        if [ "$QT_CACHED" != true ]; then
+          python -m pip install --require-hashes -r "$GITHUB_ACTION_PATH/requirements-qt.txt"
+        fi
         thin=()
         if [ "$RUNNER_OS" = macOS ]; then thin=(--thin "$(uname -m)"); fi
         kit=$(python scripts/install_qt.py --version "$QT_VERSION" --outdir "$RUNNER_TEMP/Qt" "${thin[@]}" 2>/dev/null | tail -n 1)
@@ -119,7 +132,7 @@ runs:
 
     - name: Restore vcpkg packages
       id: vcpkg-cache
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ${{ runner.temp }}/vcpkg-binary
@@ -145,19 +158,21 @@ runs:
 
     - name: Save vcpkg packages
       if: steps.vcpkg-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ${{ runner.temp }}/vcpkg-binary
           ${{ runner.temp }}/vcpkg-downloads/tools
         key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
 
+    # ccache's release at a fixed version, checked against its digest before
+    # its folder goes on the PATH.
     - name: ccache
       if: inputs.ccache == 'true'
       shell: bash
       env:
         CCACHE_VERSION: 4.14.2
-      run: |
+      run: | # zizmor: ignore[github-env]
         case "$RUNNER_OS" in
           Linux)   platform=linux-x86_64-glibc; ext=tar.xz; sha=bd1313f5316f594443dcb4113a4191c666ac6450e0cf016ff8cb8b080f46c160 ;;
           macOS)   platform=darwin;             ext=tar.gz; sha=cf240009630b605b775c7c5c7b7105a3b196c79f31af322c1557969aa28003fc ;;

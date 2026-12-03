@@ -9,6 +9,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The token reads the repository and nothing else (ADR-0280).
+permissions:
+  contents: read
+
 env:
   QT_VERSION: 6.12.1
   # Every compile goes through ccache; main's last cache is restored, so a pull
@@ -34,16 +38,18 @@ jobs:
           - { name: macos, os: macos-15-intel, preset: release }
           - { name: linux, os: ubuntu-24.04, preset: dev }
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/toolchain
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          pip: ninja clang-format>=23,<24
+          persist-credentials: false
+
+      - uses: $/.github/actions/toolchain
+        with:
+          tools: build format
           qt: ${{ env.QT_VERSION }}
           ccache: "true"
 
       - name: Restore ccache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ccache-${{ runner.os }}-${{ matrix.preset }}-${{ github.sha }}
@@ -64,7 +70,7 @@ jobs:
       # pull request would serve no other branch and evict main's.
       - name: Save ccache
         if: always() && github.event_name == 'push'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ccache-${{ runner.os }}-${{ matrix.preset }}-${{ github.sha }}
