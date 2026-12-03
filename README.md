@@ -29,10 +29,11 @@ dynamics), with keyboard entry in the app in progress. It has a tuner. See
 ## Trying it
 
 Every push to `main` builds packages for Windows (an MSI installer and a ZIP
-archive), macOS (a disk image) and Linux (an AppImage and a tarball), kept as
-artifacts of the `package` workflow's latest run on GitHub Actions. They are
-unsigned alpha builds: install or unpack them and run `ghostnote`, or the
-command-line `ghostnote-cli` next to it (on macOS, inside `ghostnote.app/Contents/MacOS`).
+archive), macOS (a disk image for Intel Macs, which Apple Silicon runs through
+Rosetta 2) and Linux (an AppImage and a tarball), kept as artifacts of the
+`package` workflow's latest run on GitHub Actions. They are unsigned alpha
+builds: install or unpack them and run `ghostnote`, or the command-line
+`ghostnote-cli` next to it (on macOS, inside `ghostnote.app/Contents/MacOS`).
 Versions will be published as GitHub releases ([CHANGELOG.md](CHANGELOG.md),
 [docs/releasing.md](docs/releasing.md)); none has been yet.
 

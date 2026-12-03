@@ -1,0 +1,68 @@
+name: apple-silicon
+
+# Ghostnote checked, built, tested and packaged for Apple Silicon on an arm64
+# runner, every week and by hand (ADR-0285). GitHub's arm64 macOS runners took
+# no job of Ghostnote's on 2026-11-23, 2026-11-27 and 2026-12-03 ("capacity
+# constraints"), so this holds up nothing: no pull request waits for it and no
+# release includes its disk image. A run cancelled for want of a runner says
+# nothing about Ghostnote. When it passes several weeks in a row, its jobs
+# move into ci.yml and package.yml.
+on:
+  schedule:
+    - cron: "41 6 * * 3"
+  workflow_dispatch:
+
+concurrency:
+  group: apple-silicon-${{ github.ref }}
+  cancel-in-progress: true
+
+# The token reads the repository and nothing else (ADR-0280).
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: 6.12.1
+
+jobs:
+  apple-silicon:
+    name: macos-arm64
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same vcpkg as the other workflows, its packages built for
+      # arm64-osx and cached under the runner's processor. No ccache: a run a
+      # week compiles everything, and no object built for Intel can serve it.
+      - uses: $/.github/actions/toolchain
+        with:
+          tools: build format
+          qt: ${{ env.QT_VERSION }}
+
+      - name: Check, build and test
+        run: python scripts/ghostnote.py ci --preset release
+
+      # The SoundFont and the guitar SFZ instrument the packages carry, from
+      # the cache package.yml keeps (the same paths, so the same cache).
+      - name: Cache the downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/downloads/soundfont
+            build/downloads/guitar-sfz
+            build/downloads/appimage-runtime
+          key: sounds-${{ hashFiles('scripts/ghostnote.py') }}
+          restore-keys: sounds-
+
+      - name: Build, install, smoke-test and pack
+        run: python scripts/ghostnote.py package --installers
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ghostnote-macos-arm64
+          path: |
+            build/package/Ghostnote-*.dmg
+            build/package/Ghostnote-*.sha256
+          if-no-files-found: error
+          retention-days: 14

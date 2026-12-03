@@ -1,6 +1,6 @@
 # 0134. Where CI's time goes
 
-- Status: Accepted
+- Status: Accepted; Apple Silicon decided again in 0285
 - Date: 2026-11-27
 
 ## Context
