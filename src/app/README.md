@@ -242,7 +242,9 @@ ghostnote [FILE...] [--track N|all] [--view notation|tab|both] [--seek SECONDS]
   without an audio input it says so instead of listening). With a file,
   `app.smoke_tuner_track` checks that it tunes to the shown bass's strings,
   to an entry of the track's own when the bass is retuned to a tuning no
-  preset has, and back on undo, printing `tuner: <strings>` each time.
+  preset has, and back on undo, printing `tuner: <strings>` each time; then
+  that with every tuning, the eight strings of the widest included, the
+  tuner's parts stay inside its pane.
 - `--song-pane` opens the song panel at start (`app.smoke_song_pane`).
 - `--measure` opens the caret's measure popup once the score is laid out
   (`app.smoke_measure`), `--lyrics` the lyrics popup of the caret's staff

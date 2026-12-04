@@ -2971,10 +2971,6 @@
         <translation>Suena %1%2 · %3 Hz</translation>
     </message>
     <message>
-        <source>%1 cents · %2 Hz</source>
-        <translation>%1 cents · %2 Hz</translation>
-    </message>
-    <message>
         <source>String %1: %2</source>
         <translation>Cuerda %1: %2</translation>
     </message>

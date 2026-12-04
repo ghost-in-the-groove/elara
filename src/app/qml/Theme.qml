@@ -68,6 +68,10 @@ QtObject {
     readonly property color inkSoft: colours.inkSoft
     /// Tracks, ticks and outlines that only hint.
     readonly property color faint: colours.faint
+    /// The scale of a reading, which has to be seen: the tuner's arc, its
+    /// ticks and the outlines of its strings, at least three to one against
+    /// the panels in every theme.
+    readonly property color gauge: Qt.alpha(inkSoft, 0.7)
     /// What a control shows under the pointer, and pressed.
     readonly property color hover: Qt.alpha(ink, 0.07)
     readonly property color pressed: Qt.alpha(ink, 0.14)
@@ -86,6 +90,10 @@ QtObject {
     readonly property color dangerInk: colours.dangerInk
     readonly property color dangerSurface: colours.dangerSurface
     readonly property color success: colours.success
+    /// Success as text, four and a half to one where the fill may read only
+    /// three; and a wash of it behind what is in tune.
+    readonly property color successInk: colours.successInk
+    readonly property color successWash: Qt.alpha(success, dark ? 0.22 : 0.16)
     readonly property color warning: colours.warning
     readonly property color solo: colours.solo
     /// Text on a fill of a state's or a track's colour: mute, solo, a track.
@@ -121,6 +129,10 @@ QtObject {
     readonly property int ruler: 34
     readonly property int laneHeader: 112
     readonly property int scoreRoom: 200
+
+    /// The tuner: the note it reads and its octave.
+    readonly property int tunerNote: 58
+    readonly property int tunerOctave: 20
 
     readonly property int fontCaption: 11
     readonly property int fontSmall: 12

@@ -35,6 +35,16 @@ double contrast(const QColor& one, const QColor& other) {
     return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
 }
 
+// `colour` at `alpha` over `ground`, as Qt.alpha() draws it.
+QColor over(const QColor& colour, float alpha, const QColor& ground) {
+    const auto mix = [alpha](float top, float bottom) {
+        return alpha * top + (1 - alpha) * bottom;
+    };
+    return QColor::fromRgbF(mix(colour.redF(), ground.redF()),
+                            mix(colour.greenF(), ground.greenF()),
+                            mix(colour.blueF(), ground.blueF()));
+}
+
 // The colour named `name` of a gadget's, ThemeColours or PageColours.
 template <typename Colours>
 QColor colour(const Colours& colours, const char* name) {
@@ -154,6 +164,7 @@ TEST_CASE("Themes: each theme's colours read against what they lie on", "[app][t
         {"dangerInk", "surface", 4.5}, {"dangerInk", "dangerSurface", 4.5},
         {"warning", "surface", 4.5},   {"tintText", "solo", 4.5},
         {"tintText", "danger", 4.5},   {"success", "surface", 3.0},
+        {"successInk", "bar", 4.5},    {"successInk", "surface", 4.5},
     };
     for (const Theme& theme : Themes::all()) {
         INFO(theme.id.toStdString());
@@ -166,6 +177,11 @@ TEST_CASE("Themes: each theme's colours read against what they lie on", "[app][t
             INFO(hue.name().toStdString());
             CHECK(contrast(hue, theme.colours.surface) >= 3.0);
             CHECK(contrast(theme.colours.tintText, hue) >= 3.0);
+        }
+        // The tuner's arc and ticks, Theme.gauge: inkSoft at 70 per cent, a
+        // scale to be read from a metre at 3 to 1 on the panel it is in.
+        for (const QColor& ground : {theme.colours.bar, theme.colours.surface}) {
+            CHECK(contrast(over(theme.colours.inkSoft, 0.7F, ground), ground) >= 3.0);
         }
         // The surfaces come nearer as they lighten, and the theme's own page
         // stays the brightest of them in both kinds (ADR-0114).

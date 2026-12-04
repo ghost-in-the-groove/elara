@@ -179,18 +179,20 @@ Dark or Black (ADR-0289). `Theme.pageDark` says whether it is dark.
 | `surface` | Fields, cards and what floats: a step under the paper, which is the brightest surface of the window in every theme. |
 | `line` | Hairlines between and around surfaces. |
 | `ink`, `inkSoft`, `faint` | Text and icons; text that explains or counts; ticks and outlines that only hint. |
+| `gauge` | The scale of a reading that has to be seen, at least three to one against the panels: the tuner's arc, its ticks and the outlines of its strings. |
 | `hover`, `pressed` | A control under the pointer, and pressed. |
 | `accent`, `accentInk`, `accentWash`, `accentText` | The accent as a fill, as text or an icon, as a wash behind what is chosen, and what is written on the fill. |
-| `danger…`, `success`, `warning`, `solo` | States, each only where it means that. `tintText` is what is written on a state's or a track's fill: a mute or a solo turned on. |
+| `danger…`, `success…`, `warning`, `solo` | States, each only where it means that. `dangerInk` and `successInk` are their text, which reads four and a half to one; `successWash` is behind what is in tune. `tintText` is what is written on a state's or a track's fill: a mute or a solo turned on. |
 | `shadow`, `scrim` | The shadow under what floats, and the dimming behind a dialog. |
 | `trackHue(index)` | A hue per track, the same wherever the track shows: its card and its faders in the song panel, the dot before its name in the track picker. None of them is the accent's hue. |
 
 A theme is an entry in `src/app/src/themes.cpp`. `tests/app/test_themes.cpp`
 holds each to every colour and to the contrast its uses ask for (text at 7 to
 1 against what it lies on, what explains or is written on a fill at 4.5, hues
-at 3), and `app.smoke_theme_*` paint a song in each. A page is an entry there
-too, held to the contrast of what is on it: the ink at 7 to 1, the staves'
-lines at 4, the lines and words over it at 4.5, the gaps at 3.
+and the tuner's `gauge` at 3), and `app.smoke_theme_*` paint a song in each. A
+page is an entry there too, held to the contrast of what is on it: the ink at
+7 to 1, the staves' lines at 4, the lines and words over it at 4.5, the gaps
+at 3.
 
 The accent says one of three things: this plays, this is chosen, or this is
 the main action. It never decorates. Only Play and the main button of a dialog
@@ -212,6 +214,7 @@ controls drop to 38 %, never further, so that they stay readable.
 | `quick`, `calm` | 120, 180 ms | A state under the pointer; what slides or opens. |
 | `panelRow`, `ruler`, `laneHeader` | 40, 34, 112 | The lower panel's tool row, its ruler and the column of the lanes' names. |
 | `scoreRoom` | 200 | The least height the score keeps over the lower panel. |
+| `tunerNote`, `tunerOctave` | 58, 20 | The note the tuner reads and its octave. |
 
 Figures that change (time, measure, tempo, zoom, cents) use tabular numerals
 and sit in a cell as wide as their widest value (`Readout.qml`), so that a

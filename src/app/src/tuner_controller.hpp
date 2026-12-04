@@ -34,6 +34,7 @@ class TunerController : public QObject {
     Q_PROPERTY(double frequency READ frequency NOTIFY readingChanged)
     Q_PROPERTY(int stringIndex READ stringIndex NOTIFY readingChanged)
     Q_PROPERTY(double stringCents READ stringCents NOTIFY readingChanged)
+    Q_PROPERTY(double inTuneCents READ inTuneCents CONSTANT)
     Q_PROPERTY(double level READ level NOTIFY levelChanged)
     Q_PROPERTY(QStringList tuningLabels READ tuningLabels NOTIFY tuningLabelsChanged)
     Q_PROPERTY(int tuning READ tuning WRITE setTuning NOTIFY tuningChanged)
@@ -66,6 +67,8 @@ public:
     /// The nearest open string as an index into stringNames(); -1 for none.
     [[nodiscard]] int stringIndex() const { return stringIndex_; }
     [[nodiscard]] double stringCents() const { return stringCents_; }
+    /// kInTuneCents, for the panel's words and the green of its scale.
+    [[nodiscard]] double inTuneCents() const { return kInTuneCents; }
     /// The input level, 0 (-60 dBFS or less) to 1 (full scale), falling slowly.
     [[nodiscard]] double level() const { return level_; }
 
