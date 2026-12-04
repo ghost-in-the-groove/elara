@@ -45,6 +45,8 @@ struct ThemeColours {
     Q_PROPERTY(QColor dangerInk MEMBER dangerInk)
     Q_PROPERTY(QColor dangerSurface MEMBER dangerSurface)
     Q_PROPERTY(QColor success MEMBER success)
+    // Success as text, where the fill may read only three to one.
+    Q_PROPERTY(QColor successInk MEMBER successInk)
     Q_PROPERTY(QColor warning MEMBER warning)
     Q_PROPERTY(QColor solo MEMBER solo)
     Q_PROPERTY(QColor tintText MEMBER tintText)
@@ -69,6 +71,7 @@ public:
     QColor dangerInk;
     QColor dangerSurface;
     QColor success;
+    QColor successInk;
     QColor warning;
     QColor solo;
     QColor tintText;

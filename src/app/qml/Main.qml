@@ -2727,7 +2727,7 @@ ApplicationWindow {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                width: fullWidth
+                width: rightDock.fullWidth
                 visible: rightDock.held === "tuner"
                 opened: window.showTuner
                 document: score

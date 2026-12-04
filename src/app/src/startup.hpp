@@ -75,6 +75,7 @@ private:
     void queueChosenKeys();
     void queueTabOrder();
     void queueTunerFollowsTrack();
+    void queueTunerFits();
     void finish(bool ok, const QString& detail);
     /// What a measuring check does once the window is ready and before the
     /// hold: stops playback, types notes, runs the cycles or minimises the

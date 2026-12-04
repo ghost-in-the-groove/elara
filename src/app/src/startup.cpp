@@ -182,6 +182,48 @@ QQuickItem* findItem(QQuickItem* item, const QString& name) {
     return nullptr;
 }
 
+// Lays out `item` and all it shows now, as the next frame would: twice, as a
+// layout sizes what it holds and that then lays out its own.
+void polishShown(QQuickItem* item) {
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto polish = [](const auto& self, QQuickItem* each) -> void {
+            for (QQuickItem* child : each->childItems()) {
+                self(self, child);
+            }
+            each->ensurePolished();
+        };
+        polish(polish, item);
+    }
+}
+
+// The first item shown under `item` that reaches past the left or the right
+// edge of `frame`, named by its object name, its words or its type; empty
+// when none does.
+QString leavingSides(const QQuickItem* item, const QQuickItem* frame) {
+    for (const QQuickItem* child : item->childItems()) {
+        if (!child->isVisible() || child->width() <= 0.0) {
+            continue;
+        }
+        const QRectF rect =
+            child->mapRectToItem(frame, QRectF(0.0, 0.0, child->width(), child->height()));
+        if (rect.left() < -0.5 || rect.right() > frame->width() + 0.5) {
+            const QString words = child->property("text").toString();
+            const QString name = !child->objectName().isEmpty() ? child->objectName()
+                                 : !words.isEmpty()
+                                     ? words
+                                     : QString::fromLatin1(child->metaObject()->className());
+            return QStringLiteral("%1 (from %2 to %3)")
+                .arg(name)
+                .arg(rect.left())
+                .arg(rect.right());
+        }
+        if (QString inner = leavingSides(child, frame); !inner.isEmpty()) {
+            return inner;
+        }
+    }
+    return {};
+}
+
 // Whether a popup shows in `window`, fading out included: it holds the
 // window's keys while it does. Tool tips hold none.
 bool popupShows(const QQuickWindow* window) {
@@ -441,6 +483,7 @@ void Startup::queueSteps() {
     }
     if (options_.smokeTest && options_.tuner) {
         queueTunerFollowsTrack();
+        queueTunerFits();
     }
     if (options_.smokeTest) {
         // The song opened with its page across the view, at most at the
@@ -2533,6 +2576,33 @@ void Startup::queueTunerFollowsTrack() {
         check(tuner != nullptr && !tuner->tuningLabels().last().startsWith(
                                       TunerController::tr("Track: %1").arg(QString())),
               "the track's own entry outlived its tuning");
+        return false;
+    });
+}
+
+// Whatever tuning the tuner shows, its parts stay inside its pane: the eight
+// strings of the widest one fit beside each other, and the controls under
+// them keep their width.
+void Startup::queueTunerFits() {
+    steps_.emplace_back([this] {
+        auto* tuner = window_->findChild<TunerController*>();
+        auto* pane = findItem(window_->contentItem(), QStringLiteral("tunerPane"));
+        if (tuner == nullptr || pane == nullptr) {
+            failure_ = QStringLiteral("no tuner");
+            return false;
+        }
+        const int shown = tuner->tuning();
+        const QStringList labels = tuner->tuningLabels();
+        for (int index = 0; index < labels.size() && failure_.isEmpty(); ++index) {
+            tuner->setTuning(index);
+            polishShown(pane);
+            if (const QString leaving = leavingSides(pane, pane); !leaving.isEmpty()) {
+                failure_ = QStringLiteral("with %1 the tuner's %2 leaves its pane (%3 wide)")
+                               .arg(labels.at(index), leaving)
+                               .arg(pane->width());
+            }
+        }
+        tuner->setTuning(shown);
         return false;
     });
 }

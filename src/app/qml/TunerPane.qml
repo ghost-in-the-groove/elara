@@ -15,8 +15,6 @@ Rectangle {
     property ScoreDocument document: null
     /// Whether it shows: it listens only then.
     property bool opened: false
-    /// Its width while it shows.
-    readonly property real fullWidth: 320
 
     signal closeRequested
 
@@ -30,9 +28,7 @@ Rectangle {
     readonly property string shownOctave: byString ? target.replace(/^[^0-9-]+/, "")
                                                    : tuner.hasReading ? String(tuner.octave) : ""
     readonly property real offset: byString ? tuner.stringCents : tuner.cents
-    readonly property bool inTune: tuner.hasReading && Math.abs(offset) < 5
-    /// The arc and its ticks: clear of the panel in every theme.
-    readonly property color scale: Qt.alpha(Theme.inkSoft, 0.55)
+    readonly property bool inTune: tuner.hasReading && Math.abs(offset) < tuner.inTuneCents
 
     // The track and tuning followed last, so that a tuning picked by hand
     // stays until the track or its tuning changes.
@@ -55,9 +51,14 @@ Rectangle {
         tuner.showTuning(shown.notes, document.trackNames[document.track]);
     }
 
+    /// A number with one decimal, written as the language writes it.
+    function decimal(value: real): string {
+        return Number(value).toLocaleString(Qt.locale(), "f", 1);
+    }
+
     function signedCents(cents: real): string {
         const rounded = Math.round(cents * 10) / 10;
-        return (rounded > 0 ? "+" : rounded < 0 ? "−" : "±") + Math.abs(rounded).toFixed(1);
+        return (rounded > 0 ? "+" : rounded < 0 ? "−" : "±") + decimal(Math.abs(rounded));
     }
 
     function wake() {
@@ -115,9 +116,9 @@ Rectangle {
             // Whether the input is heard.
             Rectangle {
                 Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 8
+                Layout.preferredHeight: 8
                 visible: tuner.listening
-                width: 8
-                height: 8
                 radius: 4
                 color: Theme.success
             }
@@ -164,6 +165,8 @@ Rectangle {
         id: body
 
         Flickable {
+            id: flick
+
             contentWidth: width
             contentHeight: parts.implicitHeight + 28
             boundsBehavior: Flickable.StopAtBounds
@@ -174,9 +177,10 @@ Rectangle {
             ColumnLayout {
                 id: parts
 
+                objectName: "tunerParts"
                 x: 14
                 y: 12
-                width: root.fullWidth - 29
+                width: flick.width - 28
                 spacing: 10
 
                 // The gauge: -50 to +50 cents over 120 degrees.
@@ -185,6 +189,7 @@ Rectangle {
 
                     readonly property real centerY: 158
                     readonly property real radius: 136
+                    readonly property real degreesPerCent: 1.2
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: 114
@@ -194,7 +199,7 @@ Rectangle {
                         preferredRendererType: Shape.CurveRenderer
 
                         ShapePath {
-                            strokeColor: root.scale
+                            strokeColor: Theme.gauge
                             strokeWidth: 5
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
@@ -214,13 +219,14 @@ Rectangle {
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
 
+                            // What counts as in tune, either side of the top.
                             PathAngleArc {
                                 centerX: gauge.width / 2
                                 centerY: gauge.centerY
                                 radiusX: gauge.radius
                                 radiusY: gauge.radius
-                                startAngle: -96
-                                sweepAngle: 12
+                                startAngle: -90 - tuner.inTuneCents * gauge.degreesPerCent
+                                sweepAngle: 2 * tuner.inTuneCents * gauge.degreesPerCent
                             }
                         }
                     }
@@ -236,12 +242,12 @@ Rectangle {
                             width: 2
                             height: index % 5 === 0 ? 11 : 6
                             radius: 1
-                            color: root.scale
+                            color: Theme.gauge
                             antialiasing: true
                             transform: Rotation {
                                 origin.x: 1
                                 origin.y: gauge.radius - 10
-                                angle: (index - 10) * 6
+                                angle: (index - 10) * 5 * gauge.degreesPerCent
                             }
                         }
                     }
@@ -270,9 +276,9 @@ Rectangle {
 
                         Text {
                             text: root.shownName
-                            font.pixelSize: 58
+                            font.pixelSize: Theme.tunerNote
                             font.weight: Font.Bold
-                            color: root.inTune ? Theme.success : Theme.ink
+                            color: root.inTune ? Theme.successInk : Theme.ink
 
                             Behavior on color {
                                 ColorAnimation {
@@ -284,7 +290,7 @@ Rectangle {
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 10
                             text: root.shownOctave
-                            font.pixelSize: 20
+                            font.pixelSize: Theme.tunerOctave
                             font.weight: Font.DemiBold
                             color: Theme.inkSoft
                         }
@@ -305,14 +311,15 @@ Rectangle {
 
                         readonly property color tint: root.inTune ? Theme.success
                                                                   : tuner.hasReading ? Theme.warning
-                                                                                     : root.scale
+                                                                                     : Theme.gauge
 
                         x: gauge.width / 2
                         y: gauge.centerY - gauge.radius
                         width: 0
                         height: gauge.radius
                         transformOrigin: Item.Bottom
-                        rotation: tuner.hasReading ? Math.max(-50, Math.min(50, root.offset)) * 1.2 : 0
+                        rotation: tuner.hasReading ? Math.max(-50, Math.min(50, root.offset)) * gauge.degreesPerCent
+                                                   : 0
 
                         Behavior on rotation {
                             SpringAnimation {
@@ -365,17 +372,17 @@ Rectangle {
                               : qsTr("%1 cents · tune down").arg(root.signedCents(root.offset))
                         font.pixelSize: Theme.fontTitle
                         font.weight: Font.DemiBold
-                        color: root.inTune ? Theme.success : Theme.ink
+                        color: root.inTune ? Theme.successInk : Theme.ink
                     }
                     Label {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         visible: tuner.hasReading
+                        // Chromatic, the line above already says the cents.
                         text: root.byString
                               ? qsTr("Heard %1%2 · %3 Hz").arg(tuner.noteName).arg(tuner.octave)
-                                .arg(tuner.frequency.toFixed(1))
-                              : qsTr("%1 cents · %2 Hz").arg(root.signedCents(tuner.cents))
-                                .arg(tuner.frequency.toFixed(1))
+                                .arg(root.decimal(tuner.frequency))
+                              : qsTr("%1 Hz").arg(root.decimal(tuner.frequency))
                         font.pixelSize: Theme.fontSmall
                         color: Theme.inkSoft
                     }
@@ -385,11 +392,18 @@ Rectangle {
                 }
 
                 // The strings, lowest first: the one heard wears the chosen
-                // state, green once it is in tune.
+                // state, green once it is in tune. Seven fit at full size;
+                // more get smaller, so that eight fit beside each other.
                 RowLayout {
+                    id: strings
+
+                    readonly property int count: tuner.stringNames.length
+                    readonly property real size: Math.min(34, Math.floor((parts.width - spacing * (count - 1))
+                                                                         / Math.max(1, count)))
+
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
-                    visible: tuner.stringNames.length > 0
+                    visible: count > 0
                     spacing: 8
 
                     Repeater {
@@ -403,51 +417,56 @@ Rectangle {
                             readonly property bool current: root.byString && index === tuner.stringIndex
                             readonly property bool tuned: current && root.inTune
 
-                            width: 34
-                            height: 34
-                            radius: 17
-                            color: tuned ? Qt.alpha(Theme.success, 0.2)
-                                         : current ? Theme.accentWash : "transparent"
-                            border.color: tuned ? Theme.success
-                                                : current ? Qt.alpha(Theme.accentInk, 0.5) : root.scale
+                            Layout.preferredWidth: strings.size
+                            Layout.preferredHeight: strings.size
+                            radius: strings.size / 2
+                            color: tuned ? Theme.successWash : current ? Theme.accentWash : "transparent"
+                            border.color: tuned ? Theme.success : current ? Theme.accentInk : Theme.gauge
                             border.width: current ? 1.5 : 1
 
                             Label {
                                 anchors.centerIn: parent
                                 text: chip.modelData.replace(/-?[0-9]+$/, "")
-                                font.pixelSize: 14
+                                font.pixelSize: Theme.fontTitle
                                 font.weight: Font.DemiBold
                                 color: chip.current && !chip.tuned ? Theme.accentInk : Theme.ink
                             }
 
-                            ToolTip.visible: chipArea.containsMouse
-                            ToolTip.delay: 500
+                            // Only the pointer reads the string's number and
+                            // octave; the big letter names the one heard.
+                            HoverHandler {
+                                id: chipHover
+                            }
+
+                            ToolTip.visible: chipHover.hovered
+                            ToolTip.delay: 600
                             ToolTip.text: qsTr("String %1: %2").arg(tuner.stringNames.length - index)
                                           .arg(modelData)
-
-                            MouseArea {
-                                id: chipArea
-
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                acceptedButtons: Qt.NoButton
-                            }
                         }
                     }
                 }
 
-                // The whole width, so that long names ("Guitarra, un semitono
-                // abajo") are not cut.
-                Picker {
+                // Its name above it, and the whole width under it, so that
+                // long names ("Guitarra, medio tono abajo") are not cut.
+                ColumnLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: 6
-                    model: tuner.tuningLabels
-                    currentIndex: tuner.tuning
-                    onActivated: index => tuner.tuning = index
-                    Accessible.name: qsTr("Instrument and tuning")
-                    ToolTip.visible: hovered && !popup.visible
-                    ToolTip.delay: 600
-                    ToolTip.text: qsTr("Instrument and tuning")
+                    spacing: 4
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Instrument and tuning")
+                        font.pixelSize: Theme.fontSmall
+                        color: Theme.inkSoft
+                        elide: Text.ElideRight
+                    }
+                    Picker {
+                        Layout.fillWidth: true
+                        model: tuner.tuningLabels
+                        currentIndex: tuner.tuning
+                        onActivated: index => tuner.tuning = index
+                        Accessible.name: qsTr("Instrument and tuning")
+                    }
                 }
 
                 RowLayout {
@@ -488,11 +507,13 @@ Rectangle {
                         font.pixelSize: Theme.fontSmall
                         color: Theme.inkSoft
                     }
+                    // Its track only hints; the level on it reads three to
+                    // one against the track.
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 4
                         radius: 2
-                        color: root.scale
+                        color: Theme.faint
 
                         Rectangle {
                             width: parent.width * Math.max(0, Math.min(1, tuner.level))
