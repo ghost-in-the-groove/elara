@@ -108,6 +108,8 @@ QtObject {
     readonly property string chevronDown: "M7 10 L12 15 L17 10"
     readonly property string chevronRight: "M10 7 L15 12 L10 17"
 
+    /// A microphone struck through: no audio input.
+    readonly property string noInput: "M9.5 6.5 A2.5 2.5 0 0 1 14.5 6.5 L14.5 11 A2.5 2.5 0 0 1 9.5 11 Z M6.5 11 A5.5 5.5 0 0 0 17.5 11 M12 16.5 L12 20 M9 20 L15 20 M4.5 4 L19.5 19"
     /// The tuner's arrow, filled: the way the note has to go.
     readonly property string towards: "M8 5.5 L17.5 12 L8 18.5 Z"
 }

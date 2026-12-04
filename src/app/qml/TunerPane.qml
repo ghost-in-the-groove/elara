@@ -29,6 +29,13 @@ Rectangle {
                                                    : tuner.hasReading ? String(tuner.octave) : ""
     readonly property real offset: byString ? tuner.stringCents : tuner.cents
     readonly property bool inTune: tuner.hasReading && Math.abs(offset) < tuner.inTuneCents
+    // Shown but not listening: the input did not open, and says why.
+    readonly property bool failed: tuner.errorMessage.length > 0
+    // Listening and hearing next to nothing; `unheard` once that has lasted,
+    // as with an input that opens and gives only silence (a microphone the
+    // system keeps to itself).
+    readonly property bool quiet: tuner.listening && tuner.level < 0.02
+    property bool unheard: false
 
     // The track and tuning followed last, so that a tuning picked by hand
     // stays until the track or its tuning changes.
@@ -75,12 +82,19 @@ Rectangle {
     color: Theme.bar
     clip: true
     onOpenedChanged: wake()
+    onQuietChanged: if (!quiet) unheard = false
     Component.onCompleted: wake()
 
     TunerController {
         id: tuner
 
         active: root.opened
+    }
+
+    Timer {
+        interval: 5000
+        running: root.quiet
+        onTriggered: root.unheard = true
     }
 
     Connections {
@@ -117,21 +131,45 @@ Rectangle {
                 color: Theme.ink
             }
 
-            // Whether the input is heard.
-            Rectangle {
-                Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: 8
-                Layout.preferredHeight: 8
-                visible: tuner.listening
-                radius: 4
-                color: Theme.success
-            }
-            Label {
+            Item {
                 Layout.fillWidth: true
-                text: tuner.listening ? qsTr("Listening") : ""
-                font.pixelSize: Theme.fontCaption
-                color: Theme.inkSoft
-                elide: Text.ElideRight
+            }
+
+            // While it listens, how loud the input is: bars that light from
+            // the left, red when it clips. The pointer reads the device.
+            Row {
+                id: meter
+
+                Layout.alignment: Qt.AlignVCenter
+                Layout.rightMargin: 4
+                visible: tuner.listening
+                spacing: 2
+                Accessible.role: Accessible.Indicator
+                Accessible.name: qsTr("Input level")
+                Accessible.description: tuner.deviceDescription
+
+                Repeater {
+                    model: 5
+
+                    Rectangle {
+                        required property int index
+
+                        anchors.bottom: parent.bottom
+                        width: 3
+                        height: 4 + index * 2.5
+                        radius: 1
+                        color: tuner.level > 0.97 ? Theme.danger
+                                                  : tuner.level * 5 > index ? Theme.accentInk : Theme.faint
+                    }
+                }
+
+                HoverHandler {
+                    id: meterHover
+                }
+
+                ToolTip.visible: meterHover.hovered
+                ToolTip.delay: 600
+                ToolTip.text: qsTr("Listening to %1").arg(tuner.deviceDescription)
             }
 
             IconButton {
@@ -204,85 +242,91 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: noteBaseline + 8
 
-                    Shape {
+                    // The scale, faded while there is no input to read.
+                    Item {
                         anchors.fill: parent
-                        preferredRendererType: Shape.CurveRenderer
+                        opacity: root.failed ? 0.38 : 1
 
-                        ShapePath {
-                            strokeColor: Theme.gauge
-                            strokeWidth: 5
-                            fillColor: "transparent"
-                            capStyle: ShapePath.RoundCap
+                        Shape {
+                            anchors.fill: parent
+                            preferredRendererType: Shape.CurveRenderer
 
-                            PathAngleArc {
-                                centerX: gauge.width / 2
-                                centerY: gauge.centerY
-                                radiusX: gauge.radius
-                                radiusY: gauge.radius
-                                startAngle: -150
-                                sweepAngle: 120
+                            ShapePath {
+                                strokeColor: Theme.gauge
+                                strokeWidth: 5
+                                fillColor: "transparent"
+                                capStyle: ShapePath.RoundCap
+
+                                PathAngleArc {
+                                    centerX: gauge.width / 2
+                                    centerY: gauge.centerY
+                                    radiusX: gauge.radius
+                                    radiusY: gauge.radius
+                                    startAngle: -150
+                                    sweepAngle: 120
+                                }
+                            }
+                            ShapePath {
+                                strokeColor: Theme.success
+                                strokeWidth: root.inTune ? 9 : 5
+                                fillColor: "transparent"
+                                capStyle: ShapePath.RoundCap
+
+                                // What counts as in tune, either side of the top:
+                                // thicker while the note is in it.
+                                PathAngleArc {
+                                    centerX: gauge.width / 2
+                                    centerY: gauge.centerY
+                                    radiusX: gauge.radius
+                                    radiusY: gauge.radius
+                                    startAngle: -90 - tuner.inTuneCents * gauge.degreesPerCent
+                                    sweepAngle: 2 * tuner.inTuneCents * gauge.degreesPerCent
+                                }
                             }
                         }
-                        ShapePath {
-                            strokeColor: Theme.success
-                            strokeWidth: root.inTune ? 9 : 5
-                            fillColor: "transparent"
-                            capStyle: ShapePath.RoundCap
 
-                            // What counts as in tune, either side of the top:
-                            // thicker while the note is in it.
-                            PathAngleArc {
-                                centerX: gauge.width / 2
-                                centerY: gauge.centerY
-                                radiusX: gauge.radius
-                                radiusY: gauge.radius
-                                startAngle: -90 - tuner.inTuneCents * gauge.degreesPerCent
-                                sweepAngle: 2 * tuner.inTuneCents * gauge.degreesPerCent
+                        Repeater {
+                            model: 21
+
+                            Rectangle {
+                                required property int index
+
+                                x: gauge.width / 2 - width / 2
+                                y: gauge.centerY - gauge.radius + 10
+                                width: 2
+                                height: index % 5 === 0 ? 11 : 6
+                                radius: 1
+                                color: Theme.gauge
+                                antialiasing: true
+                                transform: Rotation {
+                                    origin.x: 1
+                                    origin.y: gauge.radius - 10
+                                    angle: (index - 10) * 5 * gauge.degreesPerCent
+                                }
                             }
                         }
-                    }
 
-                    Repeater {
-                        model: 21
+                        // ♭ and ♯ above the ends of the arc, from the music font;
+                        // the one the note has gone past stands out.
+                        Repeater {
+                            model: 2
 
-                        Rectangle {
-                            required property int index
+                            MusicSymbol {
+                                required property int index
+                                readonly property int side: index === 0 ? -1 : 1
+                                readonly property bool passed: tuner.hasReading && root.offset * side > 50
 
-                            x: gauge.width / 2 - width / 2
-                            y: gauge.centerY - gauge.radius + 10
-                            width: 2
-                            height: index % 5 === 0 ? 11 : 6
-                            radius: 1
-                            color: Theme.gauge
-                            antialiasing: true
-                            transform: Rotation {
-                                origin.x: 1
-                                origin.y: gauge.radius - 10
-                                angle: (index - 10) * 5 * gauge.degreesPerCent
-                            }
-                        }
-                    }
+                                x: gauge.width / 2 + side * gauge.radius * 0.87 - width / 2
+                                y: gauge.centerY - gauge.radius * 0.8 - height / 2
+                                symbol: side < 0 ? "\uE260" : "\uE262"
+                                size: Theme.tunerSign
+                                color: passed ? Theme.ink : Theme.inkSoft
+                                scale: passed ? 1.3 : 1
 
-                    // ♭ and ♯ above the ends of the arc, from the music font;
-                    // the one the note has gone past stands out.
-                    Repeater {
-                        model: 2
-
-                        MusicSymbol {
-                            required property int index
-                            readonly property int side: index === 0 ? -1 : 1
-                            readonly property bool passed: tuner.hasReading && root.offset * side > 50
-
-                            x: gauge.width / 2 + side * gauge.radius * 0.87 - width / 2
-                            y: gauge.centerY - gauge.radius * 0.8 - height / 2
-                            symbol: side < 0 ? "\uE260" : "\uE262"
-                            size: Theme.tunerSign
-                            color: passed ? Theme.ink : Theme.inkSoft
-                            scale: passed ? 1.3 : 1
-
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: Theme.calm
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: Theme.calm
+                                    }
                                 }
                             }
                         }
@@ -322,11 +366,21 @@ Rectangle {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: gauge.arrowY - height / 2
-                        visible: !tuner.hasReading
+                        visible: !tuner.hasReading && !root.failed
                         text: qsTr("Play a note")
                         font.pixelSize: Theme.tunerWord
                         font.weight: Font.DemiBold
                         color: Theme.inkSoft
+                    }
+
+                    Icon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: gauge.arrowY - height / 2
+                        width: Theme.tunerArrow
+                        height: Theme.tunerArrow
+                        visible: root.failed
+                        path: Icons.noInput
+                        color: Theme.ink
                     }
 
                     // An arrow either side of the note, pointing to the
@@ -414,75 +468,138 @@ Rectangle {
                 }
 
                 // How far, in whole cents in a cell of fixed width, and which
-                // way to turn; they keep their room while nothing is heard.
-                ColumnLayout {
+                // way to turn; they keep their room while nothing is heard,
+                // where a hint shows once the input has stayed silent.
+                Item {
                     Layout.fillWidth: true
-                    spacing: 0
-                    opacity: tuner.hasReading ? 1 : 0
+                    Layout.preferredHeight: reading.implicitHeight
+                    visible: !root.failed
 
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 6
+                    ColumnLayout {
+                        id: reading
 
-                        Label {
-                            id: centsFigure
+                        width: parent.width
+                        spacing: 0
+                        opacity: tuner.hasReading ? 1 : 0
 
-                            Layout.preferredWidth: Math.ceil(widestCents.advanceWidth)
-                            Layout.alignment: Qt.AlignBaseline
-                            horizontalAlignment: Text.AlignRight
-                            text: root.signedCents(root.offset)
-                            font.pixelSize: Theme.tunerCents
-                            font.weight: Font.DemiBold
-                            font.features: {
-                                "tnum": 1
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 6
+
+                            Label {
+                                id: centsFigure
+
+                                Layout.preferredWidth: Math.ceil(widestCents.advanceWidth)
+                                Layout.alignment: Qt.AlignBaseline
+                                horizontalAlignment: Text.AlignRight
+                                text: root.signedCents(root.offset)
+                                font.pixelSize: Theme.tunerCents
+                                font.weight: Font.DemiBold
+                                font.features: {
+                                    "tnum": 1
+                                }
+                                color: Theme.ink
+
+                                TextMetrics {
+                                    id: widestCents
+
+                                    font: centsFigure.font
+                                    text: "−888"
+                                }
                             }
-                            color: Theme.ink
+                            Label {
+                                Layout.alignment: Qt.AlignBaseline
+                                text: qsTr("cents")
+                                font.pixelSize: Theme.fontTitle
+                                color: Theme.inkSoft
+                            }
+                        }
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 6
 
-                            TextMetrics {
-                                id: widestCents
-
-                                font: centsFigure.font
-                                text: "−888"
+                            Icon {
+                                Layout.preferredWidth: Theme.tunerWord
+                                Layout.preferredHeight: Theme.tunerWord
+                                visible: root.inTune
+                                path: Icons.check
+                                lineWidth: 2.6
+                                color: Theme.successInk
+                            }
+                            Label {
+                                text: root.inTune ? qsTr("In tune")
+                                      : root.offset < 0 ? qsTr("Tune up") : qsTr("Tune down")
+                                font.pixelSize: Theme.tunerWord
+                                font.weight: Font.DemiBold
+                                color: root.inTune ? Theme.successInk : Theme.ink
                             }
                         }
                         Label {
-                            Layout.alignment: Qt.AlignBaseline
-                            text: qsTr("cents")
-                            font.pixelSize: Theme.fontTitle
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            horizontalAlignment: Text.AlignHCenter
+                            // Chromatic, the note is the one heard.
+                            text: root.byString
+                                  ? qsTr("Heard %1%2 · %3 Hz").arg(tuner.noteName).arg(tuner.octave)
+                                    .arg(root.decimal(tuner.frequency))
+                                  : qsTr("%1 Hz").arg(root.decimal(tuner.frequency))
+                            font.pixelSize: Theme.fontSmall
                             color: Theme.inkSoft
                         }
                     }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 6
 
-                        Icon {
-                            Layout.preferredWidth: Theme.tunerWord
-                            Layout.preferredHeight: Theme.tunerWord
-                            visible: root.inTune
-                            path: Icons.check
-                            lineWidth: 2.6
-                            color: Theme.successInk
-                        }
-                        Label {
-                            text: root.inTune ? qsTr("In tune")
-                                  : root.offset < 0 ? qsTr("Tune up") : qsTr("Tune down")
-                            font.pixelSize: Theme.tunerWord
-                            font.weight: Font.DemiBold
-                            color: root.inTune ? Theme.successInk : Theme.ink
-                        }
+                    Label {
+                        anchors.centerIn: parent
+                        width: parent.width
+                        visible: root.unheard && !tuner.hasReading
+                        horizontalAlignment: Text.AlignHCenter
+                        text: qsTr("Nothing is heard. Check that the microphone is connected and that Ghostnote may use it.")
+                        font.pixelSize: Theme.fontBody
+                        color: Theme.inkSoft
+                        wrapMode: Text.Wrap
+                    }
+                }
+
+                // No input: what is wrong, what to do about it, the system's
+                // reason and a way to try again.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.failed
+                    spacing: 6
+
+                    Label {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: qsTr("No audio input")
+                        font.pixelSize: Theme.tunerWord
+                        font.weight: Font.DemiBold
+                        color: Theme.ink
+                        wrapMode: Text.Wrap
                     }
                     Label {
                         Layout.fillWidth: true
-                        Layout.topMargin: 4
                         horizontalAlignment: Text.AlignHCenter
-                        // Chromatic, the note is the one heard.
-                        text: root.byString
-                              ? qsTr("Heard %1%2 · %3 Hz").arg(tuner.noteName).arg(tuner.octave)
-                                .arg(root.decimal(tuner.frequency))
-                              : qsTr("%1 Hz").arg(root.decimal(tuner.frequency))
+                        text: qsTr("Connect a microphone, or let Ghostnote use it in the system's privacy settings.")
+                        font.pixelSize: Theme.fontBody
+                        color: Theme.ink
+                        wrapMode: Text.Wrap
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: tuner.errorMessage
                         font.pixelSize: Theme.fontSmall
                         color: Theme.inkSoft
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                    }
+                    TextButton {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: 4
+                        kind: "main"
+                        text: qsTr("Try again")
+                        onClicked: tuner.retry()
                     }
                 }
 
@@ -591,43 +708,24 @@ Rectangle {
                     }
                 }
 
-                // How loud the input is.
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    spacing: 8
-
-                    Label {
-                        text: qsTr("Input")
-                        font.pixelSize: Theme.fontSmall
-                        color: Theme.inkSoft
-                    }
-                    // Its track only hints; the level on it reads three to
-                    // one against the track.
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 4
-                        radius: 2
-                        color: Theme.faint
-
-                        Rectangle {
-                            width: parent.width * Math.max(0, Math.min(1, tuner.level))
-                            height: parent.height
-                            radius: 2
-                            color: tuner.level > 0.97 ? Theme.danger : Theme.accentInk
-                        }
-                    }
-                }
-
+                // The device it listens to, on one line; the pointer reads
+                // the whole of it.
                 Label {
                     Layout.fillWidth: true
+                    Layout.topMargin: 2
                     visible: text.length > 0
-                    text: tuner.errorMessage.length > 0 ? tuner.errorMessage : tuner.deviceDescription
-                    color: tuner.errorMessage.length > 0 ? Theme.dangerInk : Theme.inkSoft
+                    text: tuner.deviceDescription
+                    color: Theme.inkSoft
                     font.pixelSize: Theme.fontCaption
-                    wrapMode: Text.Wrap
                     elide: Text.ElideRight
-                    maximumLineCount: 3
+
+                    HoverHandler {
+                        id: deviceHover
+                    }
+
+                    ToolTip.visible: deviceHover.hovered && truncated
+                    ToolTip.delay: 600
+                    ToolTip.text: text
                 }
             }
         }
