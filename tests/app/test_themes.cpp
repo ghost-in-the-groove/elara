@@ -20,7 +20,9 @@ namespace {
 
 // WCAG 2's relative luminance and contrast ratio.
 double luminance(const QColor& colour) {
-    const auto channel = [](double value) {
+    // QColor gives a channel as a float.
+    const auto channel = [](float channelValue) {
+        const auto value = static_cast<double>(channelValue);
         return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
     };
     return 0.2126 * channel(colour.redF()) + 0.7152 * channel(colour.greenF()) +
