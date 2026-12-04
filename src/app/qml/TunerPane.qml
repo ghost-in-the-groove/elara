@@ -31,7 +31,7 @@ Rectangle {
                                                    : tuner.hasReading ? String(tuner.octave) : ""
     readonly property real offset: byString ? tuner.stringCents : tuner.cents
     readonly property bool inTune: tuner.hasReading && Math.abs(offset) < 5
-    /// The arc and its ticks: clear of the panel in both themes.
+    /// The arc and its ticks: clear of the panel in every theme.
     readonly property color scale: Qt.alpha(Theme.inkSoft, 0.55)
 
     // The track and tuning followed last, so that a tuning picked by hand

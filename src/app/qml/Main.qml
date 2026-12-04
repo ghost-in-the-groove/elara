@@ -60,10 +60,12 @@ ApplicationWindow {
     /// Pages or one continuous scroll (ADR-0057): the window's choice, which
     /// every song shown takes.
     property bool continuous: false
-    readonly property bool dark: Material.theme === Material.Dark
-    /// In the dark theme the page is dark too, its ink light (ADR-0114); off,
-    /// it stays a dimmed white page.
-    property bool darkPage: true
+    /// A theme to show at start, by id (`--theme`, ADR-0288).
+    property string initialTheme
+    /// Wide enough for a panel at each side of the score. Narrower, opening
+    /// one closes the one at the other side. Declared here, where its signal
+    /// shares no bit of QML's mask with a frame signal (ADR-0265).
+    readonly property bool roomy: width >= 1040
     /// The marks where the layout is adjusted (ADR-0152), over the pages of
     /// every song shown.
     property bool layoutMarks: false
@@ -97,19 +99,19 @@ ApplicationWindow {
     visible: true
     title: hasScore ? qsTr("%1 — Ghostnote").arg((score.modified ? "• " : "") + score.title) : "Ghostnote"
     color: Theme.desk
-
-    // Every surface takes its colours from the theme.
-    Binding {
-        target: Theme
-        property: "dark"
-        value: window.dark
-    }
+    // The controls are light or dark as the theme is, in its accent: every
+    // surface of the window and its popups takes its colours from the theme
+    // (ADR-0288).
+    Material.theme: Theme.dark ? Material.Dark : Material.Light
+    Material.accent: Theme.accent
 
     Component.onCompleted: {
         KeyMap.remember = rememberSettings;
         commandItems = commandsOf(menuBar);
         windowState.remember = rememberSettings || windowStateFile.length > 0;
         restoreWindowState();
+        if (initialTheme.length > 0)
+            Themes.choose(initialTheme);
         recent.remember = rememberSettings;
         updates.remember = rememberSettings;
         if (rememberSettings && updates.checkAtStart)
@@ -227,7 +229,11 @@ ApplicationWindow {
             lowerPanelState.open = lowerPanelState.open || windowState.lowerPanel;
             lowerPanelState.height = windowState.lowerPanelHeight;
             lowerLanes.state = windowState.lowerLanes;
-            darkPage = windowState.darkPage;
+            Themes.lightTheme = windowState.lightTheme;
+            Themes.darkTheme = windowState.darkTheme;
+            Themes.appearance = windowState.appearance;
+            Themes.lightThemePage = windowState.lightThemePage;
+            Themes.darkThemePage = windowState.darkThemePage;
             continuous = windowState.continuous;
             layoutMarks = windowState.layoutMarks;
             secondDigit = windowState.secondDigit;
@@ -240,17 +246,17 @@ ApplicationWindow {
         windowState.lowerPanel = Qt.binding(() => lowerPanelState.open);
         windowState.lowerPanelHeight = Qt.binding(() => lowerPanelState.height);
         windowState.lowerLanes = Qt.binding(() => lowerLanes.state);
-        windowState.darkPage = Qt.binding(() => window.darkPage);
+        windowState.appearance = Qt.binding(() => Themes.appearance);
+        windowState.lightTheme = Qt.binding(() => Themes.lightTheme);
+        windowState.darkTheme = Qt.binding(() => Themes.darkTheme);
+        windowState.lightThemePage = Qt.binding(() => Themes.lightThemePage);
+        windowState.darkThemePage = Qt.binding(() => Themes.darkThemePage);
         windowState.continuous = Qt.binding(() => window.continuous);
         windowState.layoutMarks = Qt.binding(() => window.layoutMarks);
         windowState.secondDigit = Qt.binding(() => window.secondDigit);
         windowState.zoomFit = Qt.binding(() => scoreView.fit);
         windowState.zoom = Qt.binding(() => scoreView.zoom);
     }
-
-    /// Wide enough for a panel at each side of the score. Narrower, opening
-    /// one closes the one at the other side.
-    readonly property bool roomy: width >= 1040
 
     /// In a window without room for both sides, closes the palette when
     /// `right` is the side to keep, and the right panel otherwise.
@@ -1708,11 +1714,137 @@ ApplicationWindow {
                         onTriggered: window.continuous = true
                     }
                     AppMenuSeparator {}
-                    AppMenuItem {
-                        command: "view.darkPage"
-                        text: qsTr("Dark page in the dark theme")
-                        chosen: window.darkPage
-                        onTriggered: window.darkPage = !window.darkPage
+                    // The themes (ADR-0288): the window light or dark as the
+                    // system is or whatever it is, the theme kept for each
+                    // kind, and the dark page.
+                    AppMenu {
+                        objectName: "themeMenu"
+                        title: qsTr("Theme")
+
+                        AppMenuItem {
+                            command: "view.themeSystem"
+                            text: qsTr("Like the system")
+                            chosen: Themes.appearance === "system"
+                            onTriggered: Themes.appearance = "system"
+                        }
+                        AppMenuItem {
+                            command: "view.themeLight"
+                            text: qsTr("Light")
+                            chosen: Themes.appearance === "light"
+                            onTriggered: Themes.appearance = "light"
+                        }
+                        AppMenuItem {
+                            command: "view.themeDark"
+                            text: qsTr("Dark")
+                            chosen: Themes.appearance === "dark"
+                            onTriggered: Themes.appearance = "dark"
+                        }
+                        AppMenuSeparator {}
+                        // Choosing a theme of the other kind than the window
+                        // shows makes the window that kind.
+                        AppMenu {
+                            id: lightThemeMenu
+
+                            objectName: "lightThemeMenu"
+                            title: qsTr("Light theme")
+
+                            Instantiator {
+                                model: Themes.lightThemes
+
+                                delegate: AppMenuItem {
+                                    required property var modelData
+
+                                    text: modelData.name
+                                    chosen: Themes.lightTheme === modelData.id
+                                    onTriggered: Themes.choose(modelData.id)
+                                }
+                                onObjectAdded: (index, object) => lightThemeMenu.insertItem(index,
+                                                                                            object)
+                                onObjectRemoved: (index, object) => lightThemeMenu.removeItem(object)
+                            }
+                        }
+                        AppMenu {
+                            id: darkThemeMenu
+
+                            objectName: "darkThemeMenu"
+                            title: qsTr("Dark theme")
+
+                            Instantiator {
+                                model: Themes.darkThemes
+
+                                delegate: AppMenuItem {
+                                    required property var modelData
+
+                                    text: modelData.name
+                                    chosen: Themes.darkTheme === modelData.id
+                                    onTriggered: Themes.choose(modelData.id)
+                                }
+                                onObjectAdded: (index, object) => darkThemeMenu.insertItem(index,
+                                                                                           object)
+                                onObjectRemoved: (index, object) => darkThemeMenu.removeItem(object)
+                            }
+                        }
+                        AppMenuSeparator {}
+                        // The page of the score in every theme of a kind:
+                        // each theme's own, or one chosen (ADR-0289).
+                        AppMenu {
+                            id: lightThemePageMenu
+
+                            objectName: "lightThemePageMenu"
+                            title: qsTr("Page in light themes")
+
+                            AppMenuItem {
+                                text: qsTr("As the theme")
+                                chosen: Themes.lightThemePage.length === 0
+                                onTriggered: Themes.lightThemePage = ""
+                            }
+                            AppMenuSeparator {}
+                            Instantiator {
+                                model: Themes.pages
+
+                                delegate: AppMenuItem {
+                                    required property var modelData
+
+                                    text: modelData.name
+                                    chosen: Themes.lightThemePage === modelData.id
+                                    onTriggered: Themes.lightThemePage = modelData.id
+                                }
+                                // After "As the theme" and its separator.
+                                onObjectAdded: (index, object) => lightThemePageMenu.insertItem(
+                                                   index + 2, object)
+                                onObjectRemoved: (index, object) => lightThemePageMenu.removeItem(
+                                                     object)
+                            }
+                        }
+                        AppMenu {
+                            id: darkThemePageMenu
+
+                            objectName: "darkThemePageMenu"
+                            title: qsTr("Page in dark themes")
+
+                            AppMenuItem {
+                                text: qsTr("As the theme")
+                                chosen: Themes.darkThemePage.length === 0
+                                onTriggered: Themes.darkThemePage = ""
+                            }
+                            AppMenuSeparator {}
+                            Instantiator {
+                                model: Themes.pages
+
+                                delegate: AppMenuItem {
+                                    required property var modelData
+
+                                    text: modelData.name
+                                    chosen: Themes.darkThemePage === modelData.id
+                                    onTriggered: Themes.darkThemePage = modelData.id
+                                }
+                                // After "As the theme" and its separator.
+                                onObjectAdded: (index, object) => darkThemePageMenu.insertItem(
+                                                   index + 2, object)
+                                onObjectRemoved: (index, object) => darkThemePageMenu.removeItem(
+                                                     object)
+                            }
+                        }
                     }
                     AppMenuSeparator {}
                     AppMenuItem {
@@ -2464,7 +2596,6 @@ ApplicationWindow {
             id: scoreView
 
             objectName: "scoreView"
-            darkPage: window.dark && window.darkPage
             layoutMarks: window.layoutMarks
             anchors.top: parent.top
             anchors.bottom: lowerPanelLoader.top

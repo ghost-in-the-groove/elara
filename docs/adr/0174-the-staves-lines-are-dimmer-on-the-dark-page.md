@@ -1,6 +1,6 @@
 # 0174. The staves' lines are dimmer on the dark page
 
-- Status: Accepted
+- Status: Accepted; the lines' colour given by each page since 0289
 - Date: 2026-11-28
 
 ## Context

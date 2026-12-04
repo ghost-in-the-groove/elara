@@ -56,8 +56,19 @@ class WindowState : public QObject {
     /// reading zoom, ADR-0133), "width", or "" for `zoom`, chosen by hand.
     Q_PROPERTY(QString zoomFit READ zoomFit WRITE setZoomFit NOTIFY stateChanged)
     Q_PROPERTY(double zoom MEMBER zoom_ NOTIFY stateChanged)
-    /// The dark page in the dark theme (ADR-0114).
-    Q_PROPERTY(bool darkPage MEMBER darkPage_ NOTIFY stateChanged)
+    /// Whether the window is light or dark (Themes::appearance, ADR-0288):
+    /// "system", "light" or "dark"; anything else read back is "system".
+    Q_PROPERTY(QString appearance READ appearance WRITE setAppearance NOTIFY stateChanged)
+    /// The theme kept for a light window and for a dark one, by id; "" for
+    /// the default. Themes takes only the ids it knows.
+    Q_PROPERTY(QString lightTheme MEMBER lightTheme_ NOTIFY stateChanged)
+    Q_PROPERTY(QString darkTheme MEMBER darkTheme_ NOTIFY stateChanged)
+    /// The page in the light themes and in the dark ones (Themes, ADR-0289),
+    /// by id; "" for each theme's own. Themes takes only the ids it knows.
+    /// Kept before as the dark page in dark themes (ADR-0114): read back
+    /// turned off, it is the white page in the dark themes.
+    Q_PROPERTY(QString lightThemePage MEMBER lightThemePage_ NOTIFY stateChanged)
+    Q_PROPERTY(QString darkThemePage MEMBER darkThemePage_ NOTIFY stateChanged)
     /// The continuous view (ADR-0057).
     Q_PROPERTY(bool continuous MEMBER continuous_ NOTIFY stateChanged)
     /// The marks where the layout is adjusted (ADR-0152).
@@ -103,7 +114,12 @@ public:
     [[nodiscard]] QString zoomFit() const { return zoomFit_; }
     void setZoomFit(const QString& fit);
     [[nodiscard]] double zoom() const noexcept { return zoom_; }
-    [[nodiscard]] bool darkPage() const noexcept { return darkPage_; }
+    [[nodiscard]] QString appearance() const { return appearance_; }
+    void setAppearance(const QString& appearance);
+    [[nodiscard]] QString lightTheme() const { return lightTheme_; }
+    [[nodiscard]] QString darkTheme() const { return darkTheme_; }
+    [[nodiscard]] QString lightThemePage() const { return lightThemePage_; }
+    [[nodiscard]] QString darkThemePage() const { return darkThemePage_; }
     [[nodiscard]] bool continuous() const noexcept { return continuous_; }
     [[nodiscard]] bool layoutMarks() const noexcept { return layoutMarks_; }
     [[nodiscard]] int secondDigit() const noexcept { return secondDigit_; }
@@ -148,7 +164,11 @@ private:
     QString lowerLanes_;
     QString zoomFit_ = QStringLiteral("page");
     double zoom_ = 1.0;
-    bool darkPage_ = true;
+    QString appearance_ = QStringLiteral("system");
+    QString lightTheme_;
+    QString darkTheme_;
+    QString lightThemePage_;
+    QString darkThemePage_;
     bool continuous_ = false;
     bool layoutMarks_ = false;
     int secondDigit_ = 700;

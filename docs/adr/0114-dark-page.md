@@ -1,6 +1,6 @@
 # 0114. The page in the dark theme
 
-- Status: Accepted
+- Status: Accepted; its choice a page for each kind of theme since 0289
 - Date: 2026-11-26
 
 ## Context

@@ -19,6 +19,7 @@
 #include "quit_as_crash.hpp"
 #include "recent_scores.hpp"
 #include "score_page.hpp"
+#include "themes.hpp"
 #include "time_ruler.hpp"
 #include "tuner_controller.hpp"
 #include "updates.hpp"
@@ -1668,9 +1669,20 @@ void Startup::queueWindowState() {
         });
         return;
     }
+    QQmlEngine* engine = qmlEngine(window_);
+    auto* themes = engine != nullptr
+                       ? engine->singletonInstance<Themes*>(QStringLiteral("Ghostnote.App"),
+                                                            QStringLiteral("Themes"))
+                       : nullptr;
     const bool restored = state->restored();
     if (!restored) {
-        steps_.emplace_back([this, view, palette] {
+        steps_.emplace_back([this, view, palette, themes] {
+            // A dark theme the system does not show: the window turns dark;
+            // and a light page in the dark themes (ADR-0289).
+            if (themes != nullptr) {
+                themes->choose(QStringLiteral("high-contrast"));
+                themes->setDarkThemePage(QStringLiteral("white"));
+            }
             // Inside the offscreen platform's one screen, 800 by 600.
             window_->setGeometry(QRect(20, 40, 760, 480));
             palette->setProperty("opened", false);
@@ -1680,7 +1692,6 @@ void Startup::queueWindowState() {
             if (auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"))) {
                 lanes->show(QStringLiteral("pan"), true);
             }
-            window_->setProperty("darkPage", false);
             score_->setContinuous(true);
             QMetaObject::invokeMethod(view, "zoomIn");
             return false;
@@ -1708,18 +1719,20 @@ void Startup::queueWindowState() {
             return false;
         });
     }
-    steps_.emplace_back([this, view, palette, restored] {
+    steps_.emplace_back([this, view, palette, themes, restored] {
         const QRect place = window_->geometry();
         const bool byHand = view->property("fit").toString().isEmpty();
         const auto* lanes = window_->findChild<LowerLanes*>(QStringLiteral("laneSet"));
         std::printf("window state %s: %dx%d at %d,%d, effects %s, song panel %s, zoom %s %% %s, "
-                    "%s page, %s view, lower panel %s at %d, lanes %s\n",
+                    "%s theme %s, %s page, %s view, lower panel %s at %d, lanes %s\n",
                     restored ? "restored" : "kept", place.width(), place.height(), place.x(),
                     place.y(), palette->property("opened").toBool() ? "open" : "closed",
                     window_->property("showSongPane").toBool() ? "open" : "closed",
                     qPrintable(QString::number(view->property("zoom").toDouble() * 100.0, 'f', 0)),
                     byHand ? "by hand" : qPrintable(view->property("fit").toString()),
-                    window_->property("darkPage").toBool() ? "dark" : "light",
+                    themes != nullptr ? qPrintable(themes->appearance()) : "no",
+                    themes != nullptr ? qPrintable(themes->current()) : "",
+                    themes != nullptr ? qPrintable(themes->currentPage()) : "no",
                     score_->continuous() ? "continuous" : "page",
                     lowerPanel("open").toBool() ? "open" : "closed", lowerPanel("height").toInt(),
                     lanes != nullptr ? qPrintable(lanes->shownLanes().join(QLatin1Char(' ')))

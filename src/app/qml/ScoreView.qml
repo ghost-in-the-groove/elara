@@ -17,13 +17,16 @@ Item {
     property real zoom: 1.0
     readonly property real minZoom: 0.25
     readonly property real maxZoom: 4.0
-    /// The page turned dark, its ink light (ADR-0114): for the dark theme.
-    property bool darkPage: false
-    readonly property color paper: darkPage ? Theme.nightPage : "white"
-    /// The staves' lines, dimmer than the ink on the dark page so that the
+    /// The page's colours (ADR-0289), the theme's own page or the one chosen
+    /// for its kind; what is drawn over the page takes them too.
+    readonly property color paper: Theme.page
+    /// The staves' lines, dimmer than the ink on a dark page so that the
     /// notes and the fret numbers stand out from them (ADR-0174).
-    readonly property color staffInk: darkPage ? Theme.nightStaff : "black"
-    readonly property color ink: darkPage ? Theme.nightInk : "black"
+    readonly property color staffInk: Theme.pageStaff
+    readonly property color ink: Theme.pageInk
+    /// A dark page on the dark desk has no shadow to stand out by: a
+    /// hairline round it.
+    readonly property bool outlined: Theme.dark && Theme.pageDark
     /// Seconds into the song where playback stands; negative for nowhere.
     property real cursorSeconds: -1
     /// Whether playback plays: the cursor then shows wherever it is.
@@ -50,9 +53,9 @@ Item {
     /// Scroll so that the cursor's system stays in view as it moves.
     property bool followCursor: false
     /// The lines drawn over the page, the caret's frame and the playback
-    /// cursor: the accent, lighter on the dark page, where the accent itself
-    /// is too dim to read as a line.
-    readonly property color markColor: darkPage ? Theme.accentInk : Theme.accent
+    /// cursor: the page's accent as a line, lighter on a dark page, where the
+    /// accent itself is too dim to read as one (ADR-0173).
+    readonly property color markColor: Theme.pageAccentInk
     /// Marks where the layout is adjusted (ADR-0152) over the pages shown,
     /// read from their boxes: turning them on or off lays nothing out and
     /// paints no page again.
@@ -855,7 +858,7 @@ Item {
 
         // The continuous view's strips lie on one sheet with one shadow, so
         // that no seam shows between them. The sheet is as dim as the strips
-        // in the dark theme, also where a strip is not loaded yet.
+        // in a dark theme, also where a strip is not loaded yet.
         RectangularShadow {
             anchors.fill: scroll
             visible: scroll.visible
@@ -863,7 +866,7 @@ Item {
             radius: 2
             blur: 18
             spread: 0
-            color: Qt.rgba(0, 0, 0, Theme.dark ? 0.55 : 0.2)
+            color: Theme.pageShadow
         }
         Rectangle {
             id: scroll
@@ -873,10 +876,7 @@ Item {
             width: root.pageWidth
             height: list.contentHeight
             radius: 2
-            color: root.darkPage ? root.paper
-                                 : Theme.dark ? Qt.rgba(0.851, 0.85, 0.845, 1) : "white"
-            border.width: root.darkPage ? 1 : 0
-            border.color: Theme.line
+            color: Theme.pageVeiled ? Theme.veiledPage : root.paper
         }
 
         Repeater {
@@ -917,7 +917,7 @@ Item {
                             radius: 2
                             blur: 18
                             spread: 0
-                            color: Qt.rgba(0, 0, 0, Theme.dark ? 0.55 : 0.2)
+                            color: Theme.pageShadow
                         }
 
                         Rectangle {
@@ -928,9 +928,6 @@ Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             radius: root.document.showsStrips ? 0 : 2
                             color: root.paper
-                            // A dark page has no shadow to stand out by: a hairline.
-                            border.width: root.darkPage && !root.document.showsStrips ? 1 : 0
-                            border.color: Theme.line
                             // Its clicks put the caret, open what is under it
                             // or put a note: what the score's keys and the
                             // commands do from the keyboard (ADR-0235).
@@ -1009,13 +1006,24 @@ Item {
                                 }
                             }
 
-                            // In the dark theme a white page is dimmed, so that it does
-                            // not glare on the dark desk; the ink stays black.
+                            // In a dark theme a light page is dimmed, so that it
+                            // does not glare on the dark desk.
                             Rectangle {
                                 anchors.fill: parent
                                 radius: parent.radius
-                                visible: Theme.dark && !root.darkPage
-                                color: Qt.rgba(0.07, 0.06, 0.03, 0.16)
+                                visible: Theme.pageVeiled
+                                color: Theme.pageVeil
+                            }
+
+                            // A dark page on the dark desk: its hairline over
+                            // the bands, which are painted to its edges.
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                visible: root.outlined && !root.document.showsStrips
+                                color: "transparent"
+                                border.width: 1
+                                border.color: Theme.line
                             }
 
                             // The measure playing, or the caret's while playback is
@@ -1036,8 +1044,8 @@ Item {
                                 width: box.width * scale
                                 height: box.height * scale
                                 radius: 3
-                                color: Qt.alpha(Theme.accent, (root.cursorShown ? 0.07 : 0.05)
-                                                * (root.darkPage ? 1.8 : 1.0))
+                                color: Qt.alpha(Theme.pageAccent, (root.cursorShown ? 0.07 : 0.05)
+                                                * (Theme.pageDark ? 1.8 : 1.0))
                             }
 
                             // Where playback goes next when it leaves the order of
@@ -1058,7 +1066,7 @@ Item {
                                 height: box.height * scale
                                 radius: 3
                                 color: "transparent"
-                                border.color: root.darkPage ? Theme.lilac : Theme.accent
+                                border.color: Theme.pageAccentInk
                                 border.width: 2
 
                                 Rectangle {
@@ -1067,7 +1075,7 @@ Item {
                                     width: jumpLabel.implicitWidth + 10
                                     height: jumpLabel.implicitHeight + 2
                                     radius: height / 2
-                                    color: Theme.accent
+                                    color: Theme.pageAccent
 
                                     Text {
                                         id: jumpLabel
@@ -1076,7 +1084,7 @@ Item {
                                         text: qsTr("Next")
                                         font.pixelSize: Theme.fontCaption
                                         font.bold: true
-                                        color: Theme.accentText
+                                        color: Theme.pageAccentText
                                     }
                                 }
                             }
@@ -1101,9 +1109,9 @@ Item {
                                     width: span.width * scale
                                     height: Math.max(3, 0.6 * scale)
                                     radius: height / 2
-                                    color: root.darkPage
-                                           ? Qt.alpha(Theme.lilac, root.looping ? 0.6 : 0.35)
-                                           : Qt.alpha(Theme.accent, root.looping ? 0.4 : 0.22)
+                                    color: Theme.pageDark
+                                           ? Qt.alpha(Theme.pageAccentInk, root.looping ? 0.6 : 0.35)
+                                           : Qt.alpha(Theme.pageAccent, root.looping ? 0.4 : 0.22)
                                 }
                             }
 
@@ -1121,8 +1129,8 @@ Item {
                                     width: modelData.width * scale
                                     height: modelData.height * scale
                                     radius: 3
-                                    color: Qt.alpha(Theme.accent, 0.1)
-                                    border.color: Qt.alpha(Theme.accent, 0.35)
+                                    color: Qt.alpha(Theme.pageAccent, 0.1)
+                                    border.color: Qt.alpha(Theme.pageAccent, 0.35)
                                     border.width: 1
 
                                     NumberAnimation on opacity {
@@ -1152,8 +1160,8 @@ Item {
                                     width: modelData.width * scale
                                     height: modelData.height * scale
                                     radius: 3
-                                    color: Qt.alpha(Theme.warning, root.darkPage ? 0.24 : 0.12)
-                                    border.color: Qt.alpha(Theme.warning, 0.4)
+                                    color: Qt.alpha(Theme.pageWarning, Theme.pageDark ? 0.24 : 0.12)
+                                    border.color: Qt.alpha(Theme.pageWarning, 0.4)
                                     border.width: 1
                                 }
                             }
@@ -1335,8 +1343,8 @@ Item {
                                 width: box.width * scale + 6
                                 height: box.height * scale + 6
                                 radius: 4
-                                color: Qt.alpha(Theme.accent, 0.12)
-                                border.color: Qt.alpha(Theme.accent, 0.55)
+                                color: Qt.alpha(Theme.pageAccent, 0.12)
+                                border.color: Qt.alpha(Theme.pageAccent, 0.55)
                                 border.width: 1
                             }
 
@@ -1420,7 +1428,7 @@ Item {
                                 // Faint while the keys go elsewhere; stronger on a
                                 // dark page, where a wash of the accent hardly shows.
                                 readonly property bool lit: root.activeFocus
-                                readonly property real strength: root.darkPage ? 1.8 : 1.0
+                                readonly property real strength: Theme.pageDark ? 1.8 : 1.0
                                 // On notation alone the cell is the band: its frame.
                                 readonly property bool whole: cell.height >= column.height - 0.01
 
@@ -1443,7 +1451,7 @@ Item {
                                     width: caret.width
                                     height: caret.column.height * caret.scale
                                     radius: Math.min(width / 2, 0.6 * caret.scale)
-                                    color: Qt.alpha(Theme.accent,
+                                    color: Qt.alpha(Theme.pageAccent,
                                                     (caret.lit ? 0.12 : 0.05) * caret.strength)
                                 }
                                 // A frame round the fret number or the note, never
@@ -1556,6 +1564,17 @@ Item {
                     }
                 }
             }
+        }
+
+        // The dark sheet's hairline on the dark desk, over its strips, which
+        // are painted to their edges.
+        Rectangle {
+            anchors.fill: scroll
+            radius: scroll.radius
+            visible: scroll.visible && root.outlined
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.line
         }
     }
 

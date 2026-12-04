@@ -4,6 +4,7 @@
 #include "command_line.hpp"
 #include "start_times.hpp"
 #include "startup.hpp"
+#include "themes.hpp"
 #include "updates.hpp"
 #include <QByteArray>
 #include <QCommandLineParser>
@@ -166,6 +167,14 @@ int main(int argc, char* argv[]) {
             ghostnote::app::reportSmokeTest(false, QStringLiteral("the window did not load"));
         }
         return EXIT_FAILURE;
+    }
+    if (checking && !options.theme.isEmpty()) {
+        // The theme the window shows, which app.smoke_theme_* check (ADR-0288).
+        if (const auto* themes = engine.singletonInstance<ghostnote::app::Themes*>(
+                QStringLiteral("Ghostnote.App"), QStringLiteral("Themes"))) {
+            std::printf("theme: %s (%s)\n", qPrintable(themes->current()),
+                        themes->dark() ? "dark" : "light");
+        }
     }
     if (line->drivesWindow()) {
         auto* startup = new ghostnote::app::Startup(window, options, qmlWarnings);
