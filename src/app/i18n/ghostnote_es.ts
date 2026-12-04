@@ -2924,10 +2924,6 @@
         <translation>Cromático</translation>
     </message>
     <message>
-        <source>No audio input: %1</source>
-        <translation>Sin entrada de audio: %1</translation>
-    </message>
-    <message>
         <source>The audio input&apos;s sample rate is too low for the tuner.</source>
         <translation>La frecuencia de muestreo de la entrada de audio es demasiado baja para el afinador.</translation>
     </message>
@@ -2941,10 +2937,6 @@
     <message>
         <source>Tuner</source>
         <translation>Afinador</translation>
-    </message>
-    <message>
-        <source>Listening</source>
-        <translation>Escuchando</translation>
     </message>
     <message>
         <source>Close</source>
@@ -2967,6 +2959,22 @@
         <translation>Suena %1%2 · %3 Hz</translation>
     </message>
     <message>
+        <source>Nothing is heard. Check that the microphone is connected and that Ghostnote may use it.</source>
+        <translation>No se oye nada. Comprueba que el micrófono esté conectado y que Ghostnote pueda usarlo.</translation>
+    </message>
+    <message>
+        <source>No audio input</source>
+        <translation>Sin entrada de audio</translation>
+    </message>
+    <message>
+        <source>Connect a microphone, or let Ghostnote use it in the system&apos;s privacy settings.</source>
+        <translation>Conecta un micrófono o permite que Ghostnote lo use en los ajustes de privacidad del sistema.</translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation>Reintentar</translation>
+    </message>
+    <message>
         <source>String %1: %2</source>
         <translation>Cuerda %1: %2</translation>
     </message>
@@ -2983,6 +2991,14 @@
         <translation>%1 Hz</translation>
     </message>
     <message>
+        <source>Input level</source>
+        <translation>Nivel de entrada</translation>
+    </message>
+    <message>
+        <source>Listening to %1</source>
+        <translation>Escuchando %1</translation>
+    </message>
+    <message>
         <source>Tune up</source>
         <translation>Sube</translation>
     </message>
@@ -2993,10 +3009,6 @@
     <message>
         <source>Reference pitch of A4</source>
         <translation>Frecuencia de referencia de A4</translation>
-    </message>
-    <message>
-        <source>Input</source>
-        <translation>Entrada</translation>
     </message>
 </context>
 <context>

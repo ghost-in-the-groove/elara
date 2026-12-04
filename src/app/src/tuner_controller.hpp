@@ -9,8 +9,11 @@
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
+#include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace ghostnote::audio {
@@ -47,7 +50,14 @@ public:
     /// The cents within which a note counts as in tune.
     static constexpr double kInTuneCents = 5.0;
 
+    /// Opens the input the tuner listens to, or says why it could not.
+    using InputOpener = std::function<
+        std::expected<std::unique_ptr<ghostnote::audio::MicrophoneInput>, std::string>()>;
+
+    /// Listens to the system's default input.
     explicit TunerController(QObject* parent = nullptr);
+    /// Listens to the inputs `openInput` opens.
+    explicit TunerController(InputOpener openInput, QObject* parent = nullptr);
     ~TunerController() override;
     TunerController(const TunerController&) = delete;
     TunerController& operator=(const TunerController&) = delete;
@@ -89,7 +99,12 @@ public:
     void setA4(int hz);
 
     [[nodiscard]] QString deviceDescription() const;
+    /// Why the tuner does not listen while it is shown, in the system's
+    /// words where it gave some; empty while it listens.
     [[nodiscard]] QString errorMessage() const { return errorMessage_; }
+    /// Opens the input again after it did not open, as closing and showing
+    /// the tuner again does. Nothing while the tuner is closed or listens.
+    Q_INVOKABLE void retry();
 
 signals:
     void activeChanged();
@@ -111,6 +126,7 @@ private:
     /// The tuning of entry `index` of tuningLabels(); none for chromatic.
     [[nodiscard]] std::optional<ghostnote::core::Tuning> tuningAt(int index) const;
 
+    InputOpener openInput_;
     std::unique_ptr<ghostnote::audio::MicrophoneInput> input_;
     std::unique_ptr<ghostnote::audio::Tuner> tuner_;
     std::vector<float> block_;

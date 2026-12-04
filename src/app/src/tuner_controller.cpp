@@ -14,9 +14,13 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <expected>
+#include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -71,9 +75,21 @@ int presetCount() {
     return static_cast<int>(Tuning::presetNames().size());
 }
 
+// The system's default input, opened.
+std::expected<std::unique_ptr<ghostnote::audio::MicrophoneInput>, std::string> openDefaultInput() {
+    auto input = std::make_unique<ghostnote::audio::MicrophoneInput>();
+    if (auto opened = input->open(); !opened) {
+        return std::unexpected(opened.error());
+    }
+    return input;
+}
+
 } // namespace
 
-TunerController::TunerController(QObject* parent) : QObject(parent) {
+TunerController::TunerController(QObject* parent) : TunerController(openDefaultInput, parent) {}
+
+TunerController::TunerController(InputOpener openInput, QObject* parent)
+    : QObject(parent), openInput_(std::move(openInput)) {
     using namespace std::chrono_literals;
     pollTimer_.setInterval(30ms);
     connect(&pollTimer_, &QTimer::timeout, this, &TunerController::poll);
@@ -170,12 +186,19 @@ QString TunerController::deviceDescription() const {
     return input_ ? QString::fromStdString(input_->deviceDescription()) : QString();
 }
 
+void TunerController::retry() {
+    if (active_ && !listening()) {
+        start();
+    }
+}
+
 void TunerController::start() {
-    auto input = std::make_unique<ghostnote::audio::MicrophoneInput>();
-    if (auto opened = input->open(); !opened) {
-        setErrorMessage(tr("No audio input: %1").arg(QString::fromStdString(opened.error())));
+    auto opened = openInput_();
+    if (!opened) {
+        setErrorMessage(QString::fromStdString(opened.error()));
         return;
     }
+    std::unique_ptr<ghostnote::audio::MicrophoneInput> input = std::move(*opened);
     if (input->sampleRate() <= 2.0 * ghostnote::audio::PitchDetector::kMaxFrequency) {
         setErrorMessage(tr("The audio input's sample rate is too low for the tuner."));
         return;
