@@ -56,9 +56,13 @@ Rectangle {
         return Number(value).toLocaleString(Qt.locale(), "f", 1);
     }
 
+    /// Whole cents with their sign: a tenth more would only flicker. Cut
+    /// towards zero, so that the figure agrees with in tune: under five
+    /// cents reads four at most.
     function signedCents(cents: real): string {
-        const rounded = Math.round(cents * 10) / 10;
-        return (rounded > 0 ? "+" : rounded < 0 ? "−" : "±") + decimal(Math.abs(rounded));
+        const whole = Math.trunc(cents);
+        return (whole > 0 ? "+" : whole < 0 ? "−" : "")
+               + Number(Math.abs(whole)).toLocaleString(Qt.locale(), "f", 0);
     }
 
     function wake() {
@@ -183,16 +187,22 @@ Rectangle {
                 width: flick.width - 28
                 spacing: 10
 
-                // The gauge: -50 to +50 cents over 120 degrees.
+                // The reading, made to be read from a metre: an arc from ♭ to
+                // ♯ over -50 to +50 cents with the marker on it, and in it the
+                // note between two arrows.
                 Item {
                     id: gauge
 
-                    readonly property real centerY: 158
-                    readonly property real radius: 136
+                    readonly property real radius: 128
+                    readonly property real centerY: radius + 14
                     readonly property real degreesPerCent: 1.2
+                    readonly property real noteBaseline: 136
+                    // The arrows, level with the middle of the note's capitals.
+                    readonly property real arrowX: 88
+                    readonly property real arrowY: noteBaseline - Theme.tunerNote * 0.36
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 114
+                    Layout.preferredHeight: noteBaseline + 8
 
                     Shape {
                         anchors.fill: parent
@@ -215,11 +225,12 @@ Rectangle {
                         }
                         ShapePath {
                             strokeColor: Theme.success
-                            strokeWidth: 5
+                            strokeWidth: root.inTune ? 9 : 5
                             fillColor: "transparent"
                             capStyle: ShapePath.RoundCap
 
-                            // What counts as in tune, either side of the top.
+                            // What counts as in tune, either side of the top:
+                            // thicker while the note is in it.
                             PathAngleArc {
                                 centerX: gauge.width / 2
                                 centerY: gauge.centerY
@@ -252,29 +263,41 @@ Rectangle {
                         }
                     }
 
-                    Label {
-                        x: gauge.width / 2 - gauge.radius * 0.87 - width / 2
-                        y: gauge.centerY - gauge.radius * 0.5 + 6
-                        text: "−50"
-                        font.pixelSize: Theme.fontCaption
-                        color: Theme.inkSoft
-                    }
-                    Label {
-                        x: gauge.width / 2 + gauge.radius * 0.87 - width / 2
-                        y: gauge.centerY - gauge.radius * 0.5 + 6
-                        text: "+50"
-                        font.pixelSize: Theme.fontCaption
-                        color: Theme.inkSoft
+                    // ♭ and ♯ above the ends of the arc, from the music font;
+                    // the one the note has gone past stands out.
+                    Repeater {
+                        model: 2
+
+                        MusicSymbol {
+                            required property int index
+                            readonly property int side: index === 0 ? -1 : 1
+                            readonly property bool passed: tuner.hasReading && root.offset * side > 50
+
+                            x: gauge.width / 2 + side * gauge.radius * 0.87 - width / 2
+                            y: gauge.centerY - gauge.radius * 0.8 - height / 2
+                            symbol: side < 0 ? "\uE260" : "\uE262"
+                            size: Theme.tunerSign
+                            color: passed ? Theme.ink : Theme.inkSoft
+                            scale: passed ? 1.3 : 1
+
+                            Behavior on scale {
+                                NumberAnimation {
+                                    duration: Theme.calm
+                                }
+                            }
+                        }
                     }
 
                     // The note, inside the arc; before one is heard, what to do.
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 44
+                        y: gauge.noteBaseline - noteName.baselineOffset
                         visible: tuner.hasReading
                         spacing: 2
 
                         Text {
+                            id: noteName
+
                             text: root.shownName
                             font.pixelSize: Theme.tunerNote
                             font.weight: Font.Bold
@@ -287,8 +310,9 @@ Rectangle {
                             }
                         }
                         Text {
-                            anchors.bottom: parent.bottom
-                            anchors.bottomMargin: 10
+                            id: noteOctave
+
+                            y: noteName.baselineOffset - noteOctave.baselineOffset
                             text: root.shownOctave
                             font.pixelSize: Theme.tunerOctave
                             font.weight: Font.DemiBold
@@ -297,26 +321,53 @@ Rectangle {
                     }
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: 78
+                        y: gauge.arrowY - height / 2
                         visible: !tuner.hasReading
                         text: qsTr("Play a note")
-                        font.pixelSize: Theme.fontTitle
+                        font.pixelSize: Theme.tunerWord
                         font.weight: Font.DemiBold
                         color: Theme.inkSoft
                     }
 
-                    // The marker slides along the arc.
+                    // An arrow either side of the note, pointing to the
+                    // middle: the one on the side the note is on lights up,
+                    // and in tune both do, in green.
+                    Repeater {
+                        model: 2
+
+                        Icon {
+                            required property int index
+                            readonly property int side: index === 0 ? -1 : 1
+
+                            x: gauge.width / 2 + side * gauge.arrowX - width / 2
+                            y: gauge.arrowY - height / 2
+                            width: Theme.tunerArrow
+                            height: Theme.tunerArrow
+                            visible: tuner.hasReading
+                            rotation: side < 0 ? 0 : 180
+                            path: Icons.towards
+                            filled: true
+                            color: root.inTune ? Theme.success
+                                               : root.offset * side > 0 ? Theme.ink : Theme.faint
+
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: Theme.quick
+                                }
+                            }
+                        }
+                    }
+
+                    // The marker slides along the arc, and shows only while a
+                    // note is heard: out of tune a ring, in tune a green disc
+                    // with a tick, so that the shape says it as well as the
+                    // colour.
                     Item {
-                        id: marker
-
-                        readonly property color tint: root.inTune ? Theme.success
-                                                                  : tuner.hasReading ? Theme.warning
-                                                                                     : Theme.gauge
-
                         x: gauge.width / 2
                         y: gauge.centerY - gauge.radius
                         width: 0
                         height: gauge.radius
+                        visible: tuner.hasReading
                         transformOrigin: Item.Bottom
                         rotation: tuner.hasReading ? Math.max(-50, Math.min(50, root.offset)) * gauge.degreesPerCent
                                                    : 0
@@ -330,19 +381,25 @@ Rectangle {
                         }
 
                         Rectangle {
+                            readonly property real size: root.inTune ? 30 : 24
+
                             x: -width / 2
                             y: -height / 2
-                            width: 22
-                            height: 22
-                            radius: 11
-                            color: marker.tint
-                            border.color: Theme.bar
-                            border.width: 4
+                            width: size
+                            height: size
+                            radius: size / 2
+                            color: root.inTune ? Theme.success : Theme.bar
+                            border.color: root.inTune ? Theme.bar : Theme.ink
+                            border.width: 3
 
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Theme.calm
-                                }
+                            Icon {
+                                anchors.centerIn: parent
+                                width: 20
+                                height: 20
+                                visible: root.inTune
+                                path: Icons.check
+                                lineWidth: 3
+                                color: Theme.bar
                             }
                         }
                         Rectangle {
@@ -351,43 +408,81 @@ Rectangle {
                             width: 2
                             height: 18
                             radius: 1
-                            color: marker.tint
+                            color: root.inTune ? Theme.success : Theme.ink
                         }
                     }
                 }
 
-                // How far, and which way to turn; its two lines keep their
-                // room while nothing is heard.
+                // How far, in whole cents in a cell of fixed width, and which
+                // way to turn; they keep their room while nothing is heard.
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 40
-                    spacing: 2
+                    spacing: 0
+                    opacity: tuner.hasReading ? 1 : 0
 
-                    Label {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        visible: tuner.hasReading
-                        text: root.inTune ? qsTr("In tune")
-                              : root.offset < 0 ? qsTr("%1 cents · tune up").arg(root.signedCents(root.offset))
-                              : qsTr("%1 cents · tune down").arg(root.signedCents(root.offset))
-                        font.pixelSize: Theme.fontTitle
-                        font.weight: Font.DemiBold
-                        color: root.inTune ? Theme.successInk : Theme.ink
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 6
+
+                        Label {
+                            id: centsFigure
+
+                            Layout.preferredWidth: Math.ceil(widestCents.advanceWidth)
+                            Layout.alignment: Qt.AlignBaseline
+                            horizontalAlignment: Text.AlignRight
+                            text: root.signedCents(root.offset)
+                            font.pixelSize: Theme.tunerCents
+                            font.weight: Font.DemiBold
+                            font.features: {
+                                "tnum": 1
+                            }
+                            color: Theme.ink
+
+                            TextMetrics {
+                                id: widestCents
+
+                                font: centsFigure.font
+                                text: "−888"
+                            }
+                        }
+                        Label {
+                            Layout.alignment: Qt.AlignBaseline
+                            text: qsTr("cents")
+                            font.pixelSize: Theme.fontTitle
+                            color: Theme.inkSoft
+                        }
+                    }
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 6
+
+                        Icon {
+                            Layout.preferredWidth: Theme.tunerWord
+                            Layout.preferredHeight: Theme.tunerWord
+                            visible: root.inTune
+                            path: Icons.check
+                            lineWidth: 2.6
+                            color: Theme.successInk
+                        }
+                        Label {
+                            text: root.inTune ? qsTr("In tune")
+                                  : root.offset < 0 ? qsTr("Tune up") : qsTr("Tune down")
+                            font.pixelSize: Theme.tunerWord
+                            font.weight: Font.DemiBold
+                            color: root.inTune ? Theme.successInk : Theme.ink
+                        }
                     }
                     Label {
                         Layout.fillWidth: true
+                        Layout.topMargin: 4
                         horizontalAlignment: Text.AlignHCenter
-                        visible: tuner.hasReading
-                        // Chromatic, the line above already says the cents.
+                        // Chromatic, the note is the one heard.
                         text: root.byString
                               ? qsTr("Heard %1%2 · %3 Hz").arg(tuner.noteName).arg(tuner.octave)
                                 .arg(root.decimal(tuner.frequency))
                               : qsTr("%1 Hz").arg(root.decimal(tuner.frequency))
                         font.pixelSize: Theme.fontSmall
                         color: Theme.inkSoft
-                    }
-                    Item {
-                        Layout.fillHeight: true
                     }
                 }
 

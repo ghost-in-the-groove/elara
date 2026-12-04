@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The interface's icons: one family of line drawings on a 24 x 24 grid, drawn
-// by Icon with round ends at one width. Each is an SVG path; `play` and
-// `pause` are filled.
+// by Icon with round ends at one width. Each is an SVG path; `play`, `pause`
+// and `towards` are filled.
 pragma Singleton
 import QtQuick
 
@@ -107,4 +107,7 @@ QtObject {
     readonly property string search: "M10.5 4 A6.5 6.5 0 1 0 10.5 17 A6.5 6.5 0 1 0 10.5 4 Z M15.25 15.25 L20 20"
     readonly property string chevronDown: "M7 10 L12 15 L17 10"
     readonly property string chevronRight: "M10 7 L15 12 L10 17"
+
+    /// The tuner's arrow, filled: the way the note has to go.
+    readonly property string towards: "M8 5.5 L17.5 12 L8 18.5 Z"
 }

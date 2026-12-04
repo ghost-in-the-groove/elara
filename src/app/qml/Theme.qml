@@ -130,9 +130,15 @@ QtObject {
     readonly property int laneHeader: 112
     readonly property int scoreRoom: 200
 
-    /// The tuner: the note it reads and its octave.
-    readonly property int tunerNote: 58
-    readonly property int tunerOctave: 20
+    /// The tuner, read from a metre: the note and its octave, the cents, the
+    /// word that says which way, ♭ and ♯ at the ends of its arc (a size of the
+    /// music font) and the arrows beside the note.
+    readonly property int tunerNote: 84
+    readonly property int tunerOctave: 28
+    readonly property int tunerCents: 40
+    readonly property int tunerWord: 24
+    readonly property int tunerSign: 44
+    readonly property int tunerArrow: 36
 
     readonly property int fontCaption: 11
     readonly property int fontSmall: 12
