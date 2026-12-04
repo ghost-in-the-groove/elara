@@ -39,6 +39,9 @@ Rectangle {
     // system keeps to itself).
     readonly property bool quiet: tuner.listening && tuner.level < 0.02
     property bool unheard: false
+    /// How much larger than at its narrowest the reading is drawn: the pane
+    /// widens with the window, and the reading with it (ADR-0290).
+    readonly property real grow: Math.max(1, width / 320)
 
     // The track and tuning followed last, so that a tuning picked by hand
     // stays until the track or its tuning changes.
@@ -59,6 +62,11 @@ Rectangle {
             return;
         followed = key;
         tuner.showTuning(shown.notes, document.trackNames[document.track]);
+    }
+
+    /// A size of the reading from Theme, grown with the pane.
+    function sized(size: real): int {
+        return Math.round(size * grow);
     }
 
     /// A number with one decimal, written as the language writes it.
@@ -235,16 +243,16 @@ Rectangle {
                 Item {
                     id: gauge
 
-                    readonly property real radius: 128
-                    readonly property real centerY: radius + 14
+                    readonly property real radius: 128 * root.grow
+                    readonly property real centerY: radius + 14 * root.grow
                     readonly property real degreesPerCent: 1.2
-                    readonly property real noteBaseline: 136
+                    readonly property real noteBaseline: 136 * root.grow
                     // The arrows, level with the middle of the note's capitals.
-                    readonly property real arrowX: 88
-                    readonly property real arrowY: noteBaseline - Theme.tunerNote * 0.36
+                    readonly property real arrowX: 88 * root.grow
+                    readonly property real arrowY: noteBaseline - root.sized(Theme.tunerNote) * 0.36
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: noteBaseline + 8
+                    Layout.preferredHeight: noteBaseline + 8 * root.grow
 
                     // The scale, faded while there is no input to read.
                     Item {
@@ -257,7 +265,7 @@ Rectangle {
 
                             ShapePath {
                                 strokeColor: Theme.gauge
-                                strokeWidth: 5
+                                strokeWidth: 5 * root.grow
                                 fillColor: "transparent"
                                 capStyle: ShapePath.RoundCap
 
@@ -272,7 +280,7 @@ Rectangle {
                             }
                             ShapePath {
                                 strokeColor: Theme.success
-                                strokeWidth: root.inTune ? 9 : 5
+                                strokeWidth: (root.inTune ? 9 : 5) * root.grow
                                 fillColor: "transparent"
                                 capStyle: ShapePath.RoundCap
 
@@ -296,15 +304,15 @@ Rectangle {
                                 required property int index
 
                                 x: gauge.width / 2 - width / 2
-                                y: gauge.centerY - gauge.radius + 10
-                                width: 2
-                                height: index % 5 === 0 ? 11 : 6
+                                y: gauge.centerY - gauge.radius + 10 * root.grow
+                                width: Math.round(2 * root.grow)
+                                height: (index % 5 === 0 ? 11 : 6) * root.grow
                                 radius: 1
                                 color: Theme.gauge
                                 antialiasing: true
                                 transform: Rotation {
-                                    origin.x: 1
-                                    origin.y: gauge.radius - 10
+                                    origin.x: width / 2
+                                    origin.y: gauge.radius - 10 * root.grow
                                     angle: (index - 10) * 5 * gauge.degreesPerCent
                                 }
                             }
@@ -323,7 +331,7 @@ Rectangle {
                                 x: gauge.width / 2 + side * gauge.radius * 0.87 - width / 2
                                 y: gauge.centerY - gauge.radius * 0.8 - height / 2
                                 symbol: side < 0 ? "\uE260" : "\uE262"
-                                size: Theme.tunerSign
+                                size: Theme.tunerSign * root.grow
                                 color: passed ? Theme.ink : Theme.inkSoft
                                 scale: passed ? 1.3 : 1
 
@@ -347,7 +355,7 @@ Rectangle {
                             id: noteName
 
                             text: root.shownName
-                            font.pixelSize: Theme.tunerNote
+                            font.pixelSize: root.sized(Theme.tunerNote)
                             font.weight: Font.Bold
                             color: root.inTune ? Theme.successInk : Theme.ink
 
@@ -362,7 +370,7 @@ Rectangle {
 
                             y: noteName.baselineOffset - noteOctave.baselineOffset
                             text: root.shownOctave
-                            font.pixelSize: Theme.tunerOctave
+                            font.pixelSize: root.sized(Theme.tunerOctave)
                             font.weight: Font.DemiBold
                             color: Theme.inkSoft
                         }
@@ -372,7 +380,7 @@ Rectangle {
                         y: gauge.arrowY - height / 2
                         visible: !tuner.hasReading && !root.failed
                         text: qsTr("Play a note")
-                        font.pixelSize: Theme.tunerWord
+                        font.pixelSize: root.sized(Theme.tunerWord)
                         font.weight: Font.DemiBold
                         color: Theme.inkSoft
                     }
@@ -380,8 +388,8 @@ Rectangle {
                     Icon {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: gauge.arrowY - height / 2
-                        width: Theme.tunerArrow
-                        height: Theme.tunerArrow
+                        width: root.sized(Theme.tunerArrow)
+                        height: root.sized(Theme.tunerArrow)
                         visible: root.failed
                         path: Icons.noInput
                         color: Theme.ink
@@ -399,8 +407,8 @@ Rectangle {
 
                             x: gauge.width / 2 + side * gauge.arrowX - width / 2
                             y: gauge.arrowY - height / 2
-                            width: Theme.tunerArrow
-                            height: Theme.tunerArrow
+                            width: root.sized(Theme.tunerArrow)
+                            height: root.sized(Theme.tunerArrow)
                             visible: tuner.hasReading
                             rotation: side < 0 ? 0 : 180
                             path: Icons.towards
@@ -439,7 +447,7 @@ Rectangle {
                         }
 
                         Rectangle {
-                            readonly property real size: root.inTune ? 30 : 24
+                            readonly property real size: (root.inTune ? 30 : 24) * root.grow
 
                             x: -width / 2
                             y: -height / 2
@@ -448,12 +456,12 @@ Rectangle {
                             radius: size / 2
                             color: root.inTune ? Theme.success : Theme.bar
                             border.color: root.inTune ? Theme.bar : Theme.ink
-                            border.width: 3
+                            border.width: 3 * root.grow
 
                             Icon {
                                 anchors.centerIn: parent
-                                width: 20
-                                height: 20
+                                width: 20 * root.grow
+                                height: 20 * root.grow
                                 visible: root.inTune
                                 path: Icons.check
                                 lineWidth: 3
@@ -462,9 +470,9 @@ Rectangle {
                         }
                         Rectangle {
                             x: -width / 2
-                            y: 16
-                            width: 2
-                            height: 18
+                            y: 16 * root.grow
+                            width: 2 * root.grow
+                            height: 18 * root.grow
                             radius: 1
                             color: root.inTune ? Theme.success : Theme.ink
                         }
@@ -497,7 +505,7 @@ Rectangle {
                                 Layout.alignment: Qt.AlignBaseline
                                 horizontalAlignment: Text.AlignRight
                                 text: root.signedCents(root.offset)
-                                font.pixelSize: Theme.tunerCents
+                                font.pixelSize: root.sized(Theme.tunerCents)
                                 font.weight: Font.DemiBold
                                 font.features: {
                                     "tnum": 1
@@ -514,7 +522,7 @@ Rectangle {
                             Label {
                                 Layout.alignment: Qt.AlignBaseline
                                 text: qsTr("cents")
-                                font.pixelSize: Theme.fontTitle
+                                font.pixelSize: root.sized(Theme.fontTitle)
                                 color: Theme.inkSoft
                             }
                         }
@@ -523,8 +531,8 @@ Rectangle {
                             spacing: 6
 
                             Icon {
-                                Layout.preferredWidth: Theme.tunerWord
-                                Layout.preferredHeight: Theme.tunerWord
+                                Layout.preferredWidth: root.sized(Theme.tunerWord)
+                                Layout.preferredHeight: root.sized(Theme.tunerWord)
                                 visible: root.inTune
                                 path: Icons.check
                                 lineWidth: 2.6
@@ -533,7 +541,7 @@ Rectangle {
                             Label {
                                 text: root.inTune ? qsTr("In tune")
                                       : root.offset < 0 ? qsTr("Tune up") : qsTr("Tune down")
-                                font.pixelSize: Theme.tunerWord
+                                font.pixelSize: root.sized(Theme.tunerWord)
                                 font.weight: Font.DemiBold
                                 color: root.inTune ? Theme.successInk : Theme.ink
                             }
@@ -575,7 +583,7 @@ Rectangle {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: qsTr("No audio input")
-                        font.pixelSize: Theme.tunerWord
+                        font.pixelSize: root.sized(Theme.tunerWord)
                         font.weight: Font.DemiBold
                         color: Theme.ink
                         wrapMode: Text.Wrap
@@ -614,7 +622,7 @@ Rectangle {
                     id: strings
 
                     readonly property int count: tuner.stringNames.length
-                    readonly property real size: Math.min(34, Math.floor((parts.width - spacing * (count - 1))
+                    readonly property real size: Math.min(34 * root.grow, Math.floor((parts.width - spacing * (count - 1))
                                                                          / Math.max(1, count)))
 
                     Layout.alignment: Qt.AlignHCenter
@@ -643,7 +651,7 @@ Rectangle {
                             Label {
                                 anchors.centerIn: parent
                                 text: chip.modelData.replace(/-?[0-9]+$/, "")
-                                font.pixelSize: Theme.fontTitle
+                                font.pixelSize: root.sized(Theme.fontTitle)
                                 font.weight: Font.DemiBold
                                 color: chip.current && !chip.tuned ? Theme.accentInk : Theme.ink
                             }

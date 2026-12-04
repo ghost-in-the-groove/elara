@@ -484,6 +484,7 @@ void Startup::queueSteps() {
     if (options_.smokeTest && options_.tuner) {
         queueTunerFollowsTrack();
         queueTunerFits();
+        queueTunerWidens();
     }
     if (options_.smokeTest) {
         // The song opened with its page across the view, at most at the
@@ -2603,6 +2604,55 @@ void Startup::queueTunerFits() {
             }
         }
         tuner->setTuning(shown);
+        return false;
+    });
+}
+
+// The tuner widens with the window (ADR-0290): 320 px up to a window 1280 px
+// wide and 440 px from 1600, its parts inside it. The window goes back to
+// its size after.
+void Startup::queueTunerWidens() {
+    struct Widths {
+        int window;
+        int tuner;
+    };
+    auto size = std::make_shared<QSize>();
+    steps_.emplace_back([this, size] {
+        *size = window_->size();
+        return false;
+    });
+    for (const Widths widths : {Widths{1280, 320}, Widths{1700, 440}}) {
+        steps_.emplace_back([this, widths] {
+            window_->resize(widths.window, window_->height());
+            return false;
+        });
+        steps_.emplace_back([this, widths] {
+            auto* pane = findItem(window_->contentItem(), QStringLiteral("tunerPane"));
+            if (pane == nullptr) {
+                failure_ = QStringLiteral("no tuner");
+                return false;
+            }
+            // The new size comes as an event.
+            if (qRound(window_->contentItem()->width()) != widths.window) {
+                again_ = true;
+                return false;
+            }
+            polishShown(pane);
+            if (qRound(pane->width()) != widths.tuner) {
+                failure_ = QStringLiteral("in a window %1 wide the tuner is %2 wide, not %3")
+                               .arg(widths.window)
+                               .arg(pane->width())
+                               .arg(widths.tuner);
+            } else if (const QString leaving = leavingSides(pane, pane); !leaving.isEmpty()) {
+                failure_ = QStringLiteral("in a window %1 wide the tuner's %2 leaves its pane")
+                               .arg(widths.window)
+                               .arg(leaving);
+            }
+            return false;
+        });
+    }
+    steps_.emplace_back([this, size] {
+        window_->resize(*size);
         return false;
     });
 }
