@@ -10,6 +10,7 @@
 #include <key_map.hpp>
 #include <lower_panel.hpp>
 #include <recent_scores.hpp>
+#include <themes.hpp>
 #include <updates.hpp>
 #include <window_state.hpp>
 
@@ -54,6 +55,32 @@ struct RecentScoresForeign {
     Q_GADGET
     QML_FOREIGN(RecentScores)
     QML_NAMED_ELEMENT(RecentScores)
+};
+
+/// Themes, as the singleton `Themes` in Ghostnote.App (ADR-0288): the theme
+/// every window and dialog shows, which Theme.qml reads its colours from.
+struct ThemesForeign {
+    Q_GADGET
+    QML_FOREIGN(Themes)
+    QML_NAMED_ELEMENT(Themes)
+    QML_SINGLETON
+
+public:
+    static Themes* create(QQmlEngine*, QJSEngine*) { return new Themes; }
+};
+
+/// ThemeColours, the type of `Themes.colours`, read in QML by name.
+struct ThemeColoursForeign {
+    Q_GADGET
+    QML_FOREIGN(ThemeColours)
+    QML_ANONYMOUS
+};
+
+/// PageColours, the type of `Themes.page`, read in QML by name.
+struct PageColoursForeign {
+    Q_GADGET
+    QML_FOREIGN(PageColours)
+    QML_ANONYMOUS
 };
 
 /// Updates, as `Updates` in Ghostnote.App (ADR-0192).

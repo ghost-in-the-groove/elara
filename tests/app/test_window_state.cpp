@@ -38,7 +38,11 @@ TEST_CASE("Window state: nothing is read or written until it remembers", "[app][
     CHECK(state.effects());
     CHECK_FALSE(state.songPane());
     CHECK(state.zoomFit() == QStringLiteral("page"));
-    CHECK(state.darkPage());
+    CHECK(state.appearance() == QStringLiteral("system"));
+    CHECK(state.lightTheme().isEmpty());
+    CHECK(state.darkTheme().isEmpty());
+    CHECK(state.lightThemePage().isEmpty());
+    CHECK(state.darkThemePage().isEmpty());
     CHECK_FALSE(state.continuous());
     CHECK_FALSE(state.layoutMarks());
     CHECK(state.secondDigit() == 700);
@@ -70,7 +74,11 @@ TEST_CASE("Window state: the panels, the zoom, the page and the view come back",
         state.setProperty("songPane", true);
         state.setZoomFit(QString());
         state.setProperty("zoom", 1.75);
-        state.setProperty("darkPage", false);
+        state.setAppearance(QStringLiteral("dark"));
+        state.setProperty("lightTheme", QStringLiteral("sepia"));
+        state.setProperty("darkTheme", QStringLiteral("high-contrast"));
+        state.setProperty("lightThemePage", QStringLiteral("black"));
+        state.setProperty("darkThemePage", QStringLiteral("white"));
         state.setProperty("continuous", true);
         state.setProperty("layoutMarks", true);
         state.setProperty("secondDigit", 0);
@@ -87,7 +95,11 @@ TEST_CASE("Window state: the panels, the zoom, the page and the view come back",
     CHECK(next.songPane());
     CHECK(next.zoomFit().isEmpty());
     CHECK(next.zoom() == 1.75);
-    CHECK_FALSE(next.darkPage());
+    CHECK(next.appearance() == QStringLiteral("dark"));
+    CHECK(next.lightTheme() == QStringLiteral("sepia"));
+    CHECK(next.darkTheme() == QStringLiteral("high-contrast"));
+    CHECK(next.lightThemePage() == QStringLiteral("black"));
+    CHECK(next.darkThemePage() == QStringLiteral("white"));
     CHECK(next.continuous());
     CHECK(next.layoutMarks());
     CHECK(next.secondDigit() == 0);
@@ -103,10 +115,14 @@ TEST_CASE("Window state: the zoom follows only what it knows", "[app][window]") 
     state.setZoomFit(QStringLiteral("width"));
     state.setZoomFit(QStringLiteral("sideways"));
     CHECK(state.zoomFit() == QStringLiteral("width"));
+    state.setAppearance(QStringLiteral("light"));
+    state.setAppearance(QStringLiteral("dim"));
+    CHECK(state.appearance() == QStringLiteral("light"));
 
     // A value it does not know, read back, is the default.
     {
         QSettings settings(file, QSettings::IniFormat);
+        settings.setValue(QStringLiteral("window/appearance"), QStringLiteral("dim"));
         settings.setValue(QStringLiteral("window/zoomFit"), QStringLiteral("sideways"));
         settings.setValue(QStringLiteral("window/secondDigit"), 900);
         settings.setValue(QStringLiteral("window/lowerPanelHeight"), 20);
@@ -115,8 +131,48 @@ TEST_CASE("Window state: the zoom follows only what it knows", "[app][window]") 
     read.setSettingsFile(file);
     read.setRemember(true);
     CHECK(read.zoomFit() == QStringLiteral("page"));
+    CHECK(read.appearance() == QStringLiteral("system"));
     CHECK(read.secondDigit() == 700);                            // a time the menu does not offer
     CHECK(read.lowerPanelHeight() == WindowState::kLowestPanel); // no lower than it can be
+}
+
+TEST_CASE("Window state: the dark page turned off is the white page in the dark themes",
+          "[app][window]") {
+    const QTemporaryDir dir;
+    const auto readBack = [&dir](const QString& name, const QVariant& darkPage) {
+        const QString file = dir.filePath(name);
+        {
+            QSettings settings(file, QSettings::IniFormat);
+            settings.setValue(QStringLiteral("window/zoom"), 1.0);
+            if (darkPage.isValid()) {
+                settings.setValue(QStringLiteral("window/darkPage"), darkPage);
+            }
+        }
+        WindowState state;
+        state.setSettingsFile(file);
+        state.setRemember(true);
+        return state.darkThemePage();
+    };
+    // As it was kept before the pages (ADR-0114, ADR-0289).
+    CHECK(readBack(QStringLiteral("off.ini"), false) == QStringLiteral("white"));
+    CHECK(readBack(QStringLiteral("on.ini"), true).isEmpty());
+    CHECK(readBack(QStringLiteral("none.ini"), QVariant()).isEmpty());
+
+    // Kept again, the page is kept and the dark page is gone.
+    const QString file = dir.filePath(QStringLiteral("again.ini"));
+    {
+        QSettings settings(file, QSettings::IniFormat);
+        settings.setValue(QStringLiteral("window/darkPage"), false);
+    }
+    {
+        WindowState state;
+        state.setSettingsFile(file);
+        state.setRemember(true);
+        state.save();
+    }
+    const QSettings settings(file, QSettings::IniFormat);
+    CHECK(settings.value(QStringLiteral("window/darkThemePage")) == QStringLiteral("white"));
+    CHECK_FALSE(settings.contains(QStringLiteral("window/darkPage")));
 }
 
 TEST_CASE("Window state: the window opens where it was, at its size", "[app][window]") {

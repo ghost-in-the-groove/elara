@@ -268,7 +268,7 @@ Rectangle {
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: Theme.fontCaption
             font.weight: Font.Bold
-            color: toggle.checked ? "#1a1408" : Theme.ink
+            color: toggle.checked ? Theme.tintText : Theme.ink
         }
     }
 

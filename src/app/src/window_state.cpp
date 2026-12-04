@@ -26,6 +26,12 @@ const QString kLowerPanelHeightKey = QStringLiteral("lowerPanelHeight");
 const QString kLowerLanes = QStringLiteral("lowerLanes");
 const QString kZoomFit = QStringLiteral("zoomFit");
 const QString kZoom = QStringLiteral("zoom");
+const QString kAppearance = QStringLiteral("appearance");
+const QString kLightTheme = QStringLiteral("lightTheme");
+const QString kDarkTheme = QStringLiteral("darkTheme");
+const QString kLightThemePage = QStringLiteral("lightThemePage");
+const QString kDarkThemePage = QStringLiteral("darkThemePage");
+// The dark page in dark themes, before the pages (ADR-0114, ADR-0289).
 const QString kDarkPage = QStringLiteral("darkPage");
 const QString kContinuous = QStringLiteral("continuous");
 const QString kLayoutMarks = QStringLiteral("layoutMarks");
@@ -34,6 +40,12 @@ const QString kSecondDigit = QStringLiteral("secondDigit");
 // What the zoom may follow; anything else read back is the default.
 bool knownFit(const QString& fit) {
     return fit.isEmpty() || fit == QStringLiteral("page") || fit == QStringLiteral("width");
+}
+
+// What the window's light or dark may be; anything else read back is the default.
+bool knownAppearance(const QString& appearance) {
+    return appearance == QStringLiteral("system") || appearance == QStringLiteral("light") ||
+           appearance == QStringLiteral("dark");
 }
 
 std::unique_ptr<QSettings> settingsAt(const QString& file) {
@@ -99,6 +111,13 @@ void WindowState::setZoomFit(const QString& fit) {
     }
 }
 
+void WindowState::setAppearance(const QString& appearance) {
+    if (appearance != appearance_ && knownAppearance(appearance)) {
+        appearance_ = appearance;
+        emit stateChanged();
+    }
+}
+
 void WindowState::read() {
     const auto settings = settingsAt(settingsFile_);
     settings->beginGroup(kGroup);
@@ -114,7 +133,15 @@ void WindowState::read() {
     const QString fit = settings->value(kZoomFit, zoomFit_).toString();
     zoomFit_ = knownFit(fit) ? fit : QStringLiteral("page");
     zoom_ = settings->value(kZoom, zoom_).toDouble();
-    darkPage_ = settings->value(kDarkPage, darkPage_).toBool();
+    const QString appearance = settings->value(kAppearance, appearance_).toString();
+    appearance_ = knownAppearance(appearance) ? appearance : QStringLiteral("system");
+    lightTheme_ = settings->value(kLightTheme, lightTheme_).toString();
+    darkTheme_ = settings->value(kDarkTheme, darkTheme_).toString();
+    lightThemePage_ = settings->value(kLightThemePage, lightThemePage_).toString();
+    darkThemePage_ =
+        settings->contains(kDarkThemePage)
+            ? settings->value(kDarkThemePage).toString()
+            : (settings->value(kDarkPage, true).toBool() ? QString() : QStringLiteral("white"));
     continuous_ = settings->value(kContinuous, continuous_).toBool();
     layoutMarks_ = settings->value(kLayoutMarks, layoutMarks_).toBool();
     const int secondDigit = settings->value(kSecondDigit, secondDigit_).toInt();
@@ -143,7 +170,12 @@ void WindowState::save() const {
     settings->setValue(kLowerLanes, lowerLanes_);
     settings->setValue(kZoomFit, zoomFit_);
     settings->setValue(kZoom, zoom_);
-    settings->setValue(kDarkPage, darkPage_);
+    settings->setValue(kAppearance, appearance_);
+    settings->setValue(kLightTheme, lightTheme_);
+    settings->setValue(kDarkTheme, darkTheme_);
+    settings->setValue(kLightThemePage, lightThemePage_);
+    settings->setValue(kDarkThemePage, darkThemePage_);
+    settings->remove(kDarkPage);
     settings->setValue(kContinuous, continuous_);
     settings->setValue(kLayoutMarks, layoutMarks_);
     settings->setValue(kSecondDigit, secondDigit_);

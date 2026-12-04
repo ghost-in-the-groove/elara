@@ -1,0 +1,419 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "themes.hpp"
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QStyleHints>
+#include <QVariantMap>
+
+#include <algorithm>
+#include <vector>
+
+namespace ghostnote::app {
+
+namespace {
+
+const QString kSystem = QStringLiteral("system");
+const QString kLight = QStringLiteral("light");
+const QString kDark = QStringLiteral("dark");
+
+QColor rgb(QRgb value) {
+    return QColor::fromRgb(value);
+}
+
+QList<QColor> hues(std::initializer_list<QRgb> values) {
+    QList<QColor> colours;
+    for (const QRgb value : values) {
+        colours.append(rgb(value));
+    }
+    return colours;
+}
+
+// The pages of the score (ADR-0289), the light ones first: each theme's own,
+// and the ones a kind of theme may take instead. tests/app/test_themes.cpp
+// holds each to the contrast what is on it asks for.
+std::vector<PageStyle> makePages() {
+    std::vector<PageStyle> pages;
+    // The printed page, the accent the app icon's violet.
+    pages.push_back({
+        .id = QStringLiteral("white"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "White"),
+        .dark = false,
+        .colours = {.paper = rgb(0xffffff),
+                    .ink = rgb(0x000000),
+                    .staff = rgb(0x000000),
+                    .accent = rgb(0x6c4cf5),
+                    .accentInk = rgb(0x6c4cf5),
+                    .accentText = rgb(0xffffff),
+                    .warning = rgb(0x925408)},
+    });
+    // Warm paper and brown ink, the accent a pen's blue.
+    pages.push_back({
+        .id = QStringLiteral("cream"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "Cream"),
+        .dark = false,
+        .colours = {.paper = rgb(0xfbf6ea),
+                    .ink = rgb(0x2a2119),
+                    .staff = rgb(0x2a2119),
+                    .accent = rgb(0x2f5d94),
+                    .accentInk = rgb(0x2f5d94),
+                    .accentText = rgb(0xffffff),
+                    .warning = rgb(0x85570a)},
+    });
+    // The night of the app icon (ADR-0114), the staves' lines dimmer than the
+    // ink (ADR-0174), lines over it in the lighter violet.
+    pages.push_back({
+        .id = QStringLiteral("dark"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "Dark"),
+        .dark = true,
+        .colours = {.paper = rgb(0x27262e),
+                    .ink = rgb(0xe7e5ec),
+                    .staff = rgb(0x8c8a96),
+                    .accent = rgb(0x6c4cf5),
+                    .accentInk = rgb(0xa99bff),
+                    .accentText = rgb(0xffffff),
+                    .warning = rgb(0xffb454)},
+    });
+    // White on near black, the accent yellow.
+    pages.push_back({
+        .id = QStringLiteral("black"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "Black"),
+        .dark = true,
+        .colours = {.paper = rgb(0x1a1a1a),
+                    .ink = rgb(0xffffff),
+                    .staff = rgb(0xc4c4c4),
+                    .accent = rgb(0xffd60a),
+                    .accentInk = rgb(0xffd60a),
+                    .accentText = rgb(0x000000),
+                    .warning = rgb(0xffb020)},
+    });
+    return pages;
+}
+
+// Each theme's colours. Adding a theme is adding an entry here: the light
+// ones first, each kind's default first of its kind. tests/app/test_themes.cpp
+// holds every entry to the contrast its colours' uses ask for.
+std::vector<Theme> makeThemes() {
+    std::vector<Theme> themes;
+    // The violet of the app icon on paper (ADR-0108).
+    themes.push_back({
+        .id = QStringLiteral("ghostnote-light"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "Ghostnote"),
+        .dark = false,
+        .page = QStringLiteral("white"),
+        .colours = {.night = rgb(0x1e1940),
+                    .pearl = rgb(0xf1eef8),
+                    .lilac = rgb(0xb3a4ff),
+                    .desk = rgb(0xe5e2dc),
+                    .bar = rgb(0xf5f3ef),
+                    .surface = rgb(0xfbfaf7),
+                    .line = rgb(0xd8d4cc),
+                    .ink = rgb(0x1f1c24),
+                    .inkSoft = rgb(0x5c5864),
+                    .faint = rgb(0xcdc8bf),
+                    .accent = rgb(0x6c4cf5),
+                    .accentInk = rgb(0x5a3de6),
+                    .accentText = rgb(0xffffff),
+                    .danger = rgb(0xe5484d),
+                    .dangerInk = rgb(0xa12622),
+                    .dangerSurface = rgb(0xfdecee),
+                    .success = rgb(0x1e9e57),
+                    .warning = rgb(0x925408),
+                    .solo = rgb(0xf5a524),
+                    .tintText = rgb(0x1a1408),
+                    .trackHues = hues({0x178f86, 0xc26a1a, 0xc2457d, 0x4f8a26, 0x2374c4, 0x9a7b10,
+                                       0xb0483a, 0x5f6f86})},
+    });
+    // Warm paper and brown ink, the accent a pen's blue.
+    themes.push_back({
+        .id = QStringLiteral("sepia"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "Sepia"),
+        .dark = false,
+        .page = QStringLiteral("cream"),
+        .colours = {.night = rgb(0x2a2019),
+                    .pearl = rgb(0xf6eee0),
+                    .lilac = rgb(0xa8c4e8),
+                    .desk = rgb(0xe2d7c2),
+                    .bar = rgb(0xefe6d3),
+                    .surface = rgb(0xf7f0e2),
+                    .line = rgb(0xd3c5aa),
+                    .ink = rgb(0x2a2119),
+                    .inkSoft = rgb(0x665747),
+                    .faint = rgb(0xc9b99c),
+                    .accent = rgb(0x2f5d94),
+                    .accentInk = rgb(0x29548a),
+                    .accentText = rgb(0xffffff),
+                    .danger = rgb(0xd4574a),
+                    .dangerInk = rgb(0x962424),
+                    .dangerSurface = rgb(0xf6dfd8),
+                    .success = rgb(0x3c7a2c),
+                    .warning = rgb(0x85570a),
+                    .solo = rgb(0xd99a22),
+                    .tintText = rgb(0x1a1408),
+                    .trackHues = hues({0x1f8a80, 0xc86d26, 0xb8527a, 0x62892a, 0x8a62a6, 0x9c8019,
+                                       0xb85a49, 0x6c7584})},
+    });
+    // The night of the app icon, on the dark page (ADR-0114).
+    themes.push_back({
+        .id = QStringLiteral("ghostnote-dark"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "Ghostnote"),
+        .dark = true,
+        .page = QStringLiteral("dark"),
+        .colours = {.night = rgb(0x191531),
+                    .pearl = rgb(0xf1eef8),
+                    .lilac = rgb(0xb3a4ff),
+                    .desk = rgb(0x111015),
+                    .bar = rgb(0x1b1a20),
+                    .surface = rgb(0x222127),
+                    .line = rgb(0x35333d),
+                    .ink = rgb(0xedebf2),
+                    .inkSoft = rgb(0xaaa6b4),
+                    .faint = rgb(0x4b4854),
+                    .accent = rgb(0x6c4cf5),
+                    .accentInk = rgb(0xa99bff),
+                    .accentText = rgb(0xffffff),
+                    .danger = rgb(0xe5484d),
+                    .dangerInk = rgb(0xffb4b4),
+                    .dangerSurface = rgb(0x3a2328),
+                    .success = rgb(0x5fd38d),
+                    .warning = rgb(0xffb454),
+                    .solo = rgb(0xf5a524),
+                    .tintText = rgb(0x1a1408),
+                    .trackHues = hues({0x5fc9c0, 0xf0a35e, 0xe98bb0, 0x8fc56a, 0x6fb1ee, 0xe0c35a,
+                                       0xe58f7f, 0xa9b6c8})},
+    });
+    // White on black, the accent yellow, hairlines that show: for low vision
+    // and for a bright room.
+    themes.push_back({
+        .id = QStringLiteral("high-contrast"),
+        .name = QT_TRANSLATE_NOOP("ghostnote::app::Themes", "High contrast"),
+        .dark = true,
+        .page = QStringLiteral("black"),
+        .colours = {.night = rgb(0x000000),
+                    .pearl = rgb(0xffffff),
+                    .lilac = rgb(0xffd60a),
+                    .desk = rgb(0x000000),
+                    .bar = rgb(0x0b0b0b),
+                    .surface = rgb(0x141414),
+                    .line = rgb(0x8f8f8f),
+                    .ink = rgb(0xffffff),
+                    .inkSoft = rgb(0xd9d9d9),
+                    .faint = rgb(0x8f8f8f),
+                    .accent = rgb(0xffd60a),
+                    .accentInk = rgb(0xffd60a),
+                    .accentText = rgb(0x000000),
+                    .danger = rgb(0xff5c5c),
+                    .dangerInk = rgb(0xffa3a3),
+                    .dangerSurface = rgb(0x420f0f),
+                    .success = rgb(0x4ade80),
+                    .warning = rgb(0xffb020),
+                    .solo = rgb(0xff9f1a),
+                    .tintText = rgb(0x000000),
+                    .trackHues = hues({0x2ee6d6, 0xff9f43, 0xff7ad1, 0xa3e35f, 0x62b8ff, 0xc9a7ff,
+                                       0xff8f80, 0xd2dae6})},
+    });
+    return themes;
+}
+
+// The default of a kind: its first theme.
+const Theme& firstOf(bool dark) {
+    const auto themes = Themes::all();
+    return *std::ranges::find_if(themes, [dark](const Theme& theme) { return theme.dark == dark; });
+}
+
+// `id` if it names a theme of that kind, else the kind's default.
+QString ofKind(const QString& id, bool dark) {
+    const Theme* theme = Themes::find(id);
+    return theme != nullptr && theme->dark == dark ? id : firstOf(dark).id;
+}
+
+// `id` if it names a page, else "", the theme's own.
+QString aPage(const QString& id) {
+    return Themes::findPage(id) != nullptr ? id : QString();
+}
+
+} // namespace
+
+std::span<const Theme> Themes::all() {
+    static const std::vector<Theme> themes = makeThemes();
+    return themes;
+}
+
+const Theme* Themes::find(QStringView id) {
+    const auto themes = all();
+    const auto found =
+        std::ranges::find_if(themes, [id](const Theme& theme) { return theme.id == id; });
+    return found != themes.end() ? &*found : nullptr;
+}
+
+std::span<const PageStyle> Themes::pageStyles() {
+    static const std::vector<PageStyle> pages = makePages();
+    return pages;
+}
+
+const PageStyle* Themes::findPage(QStringView id) {
+    const auto pages = pageStyles();
+    const auto found =
+        std::ranges::find_if(pages, [id](const PageStyle& page) { return page.id == id; });
+    return found != pages.end() ? &*found : nullptr;
+}
+
+QString Themes::name(const Theme& theme) {
+    return tr(theme.name);
+}
+
+QString Themes::name(const PageStyle& page) {
+    return tr(page.name);
+}
+
+Themes::Themes(QObject* parent)
+    : QObject(parent), appearance_(kSystem), lightTheme_(firstOf(false).id),
+      darkTheme_(firstOf(true).id) {
+    if (qGuiApp != nullptr) {
+        QStyleHints* hints = QGuiApplication::styleHints();
+        systemDark_ = hints->colorScheme() == Qt::ColorScheme::Dark;
+        // While the window is light or dark whatever the system is, the
+        // scheme is the one asked for, not the system's: read again when the
+        // appearance goes back to the system's.
+        connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme scheme) {
+            if (appearance_ == kSystem) {
+                setSystemDark(scheme == Qt::ColorScheme::Dark);
+            }
+        });
+    }
+}
+
+void Themes::setAppearance(const QString& appearance) {
+    if (appearance == appearance_ ||
+        (appearance != kSystem && appearance != kLight && appearance != kDark)) {
+        return;
+    }
+    appearance_ = appearance;
+    requestScheme();
+    emit changed();
+}
+
+void Themes::setLightTheme(const QString& id) {
+    const QString theme = ofKind(id, false);
+    if (theme != lightTheme_) {
+        lightTheme_ = theme;
+        emit changed();
+    }
+}
+
+void Themes::setDarkTheme(const QString& id) {
+    const QString theme = ofKind(id, true);
+    if (theme != darkTheme_) {
+        darkTheme_ = theme;
+        emit changed();
+    }
+}
+
+bool Themes::dark() const {
+    return appearance_ == kDark || (appearance_ == kSystem && systemDark_);
+}
+
+ThemeColours Themes::colours() const {
+    const Theme* theme = find(current());
+    return theme != nullptr ? theme->colours : firstOf(dark()).colours;
+}
+
+void Themes::setLightThemePage(const QString& id) {
+    const QString page = aPage(id);
+    if (page != lightThemePage_) {
+        lightThemePage_ = page;
+        emit changed();
+    }
+}
+
+void Themes::setDarkThemePage(const QString& id) {
+    const QString page = aPage(id);
+    if (page != darkThemePage_) {
+        darkThemePage_ = page;
+        emit changed();
+    }
+}
+
+QVariantList Themes::pages() {
+    QVariantList list;
+    for (const PageStyle& page : pageStyles()) {
+        list.append(
+            QVariantMap{{QStringLiteral("id"), page.id}, {QStringLiteral("name"), name(page)}});
+    }
+    return list;
+}
+
+const PageStyle& Themes::shownPage() const {
+    const QString& chosen = dark() ? darkThemePage_ : lightThemePage_;
+    if (const PageStyle* page = findPage(chosen)) {
+        return *page;
+    }
+    const Theme* theme = find(current());
+    const PageStyle* own = findPage(theme != nullptr ? theme->page : firstOf(dark()).page);
+    return own != nullptr ? *own : pageStyles().front();
+}
+
+QString Themes::currentPage() const {
+    return shownPage().id;
+}
+
+bool Themes::pageDark() const {
+    return shownPage().dark;
+}
+
+PageColours Themes::page() const {
+    return shownPage().colours;
+}
+
+bool Themes::choose(const QString& id) {
+    const Theme* theme = find(id);
+    if (theme == nullptr) {
+        return false;
+    }
+    if (theme->dark) {
+        setDarkTheme(id);
+    } else {
+        setLightTheme(id);
+    }
+    if (dark() != theme->dark) {
+        setAppearance(theme->dark ? kDark : kLight);
+    }
+    return true;
+}
+
+void Themes::setSystemDark(bool dark) {
+    if (dark == systemDark_) {
+        return;
+    }
+    systemDark_ = dark;
+    if (appearance_ == kSystem) {
+        emit changed();
+    }
+}
+
+QVariantList Themes::listed(bool dark) {
+    QVariantList list;
+    for (const Theme& theme : all()) {
+        if (theme.dark == dark) {
+            list.append(QVariantMap{{QStringLiteral("id"), theme.id},
+                                    {QStringLiteral("name"), name(theme)}});
+        }
+    }
+    return list;
+}
+
+void Themes::requestScheme() {
+    if (qGuiApp == nullptr) {
+        return;
+    }
+    QStyleHints* hints = QGuiApplication::styleHints();
+    if (appearance_ == kSystem) {
+        hints->unsetColorScheme();
+        systemDark_ = hints->colorScheme() == Qt::ColorScheme::Dark;
+    } else {
+        hints->setColorScheme(appearance_ == kDark ? Qt::ColorScheme::Dark
+                                                   : Qt::ColorScheme::Light);
+    }
+}
+
+} // namespace ghostnote::app

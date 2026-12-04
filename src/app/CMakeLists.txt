@@ -22,6 +22,7 @@ add_library(ghostnote_app_view STATIC
   src/score_painter.cpp
   src/song_states.cpp
   src/text_readings.cpp
+  src/themes.cpp
   src/track_list.cpp
   src/updates.cpp
   src/window_state.cpp)

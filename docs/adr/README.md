@@ -119,7 +119,7 @@ one that replaces them.
 | [0111](0111-change-kinds.md) | Edits say what they change | Accepted |
 | [0112](0112-preparing-the-player.md) | Preparing the player on a worker | Accepted; the first Play superseded by 0148 |
 | [0113](0113-tablature-for-reading.md) | Tablature for reading: larger numbers, and the time signature only when it stands alone | Accepted |
-| [0114](0114-dark-page.md) | The page in the dark theme | Accepted |
+| [0114](0114-dark-page.md) | The page in the dark theme | Accepted; its choice a page for each kind of theme since 0289 |
 | [0120](0120-sounds-kept-by-source.md) | Sounds kept by their source when the bank changes | Accepted |
 | [0121](0121-history-byte-budget.md) | The undo history is bounded by its size too | Accepted |
 | [0122](0122-choosing-and-opening-the-output-device.md) | Choosing the output device and opening it on a worker | Accepted |
@@ -150,8 +150,8 @@ one that replaces them.
 | [0170](0170-following-playback-and-the-caret-marks-where-it-starts.md) | Following playback, and the caret marks where it starts | Accepted |
 | [0171](0171-staff-size-follows-the-staves-shown.md) | The staff size follows the staves shown | Accepted |
 | [0172](0172-the-a-b-loop-on-the-score.md) | The A-B loop on the score | Accepted |
-| [0173](0173-the-caret-frames-what-it-marks.md) | The caret frames what it marks, and the cursor hides while the score is worked on | Accepted |
-| [0174](0174-the-staves-lines-are-dimmer-on-the-dark-page.md) | The staves' lines are dimmer on the dark page | Accepted |
+| [0173](0173-the-caret-frames-what-it-marks.md) | The caret frames what it marks, and the cursor hides while the score is worked on | Accepted; the lines over the page in the page's colours since 0289 |
+| [0174](0174-the-staves-lines-are-dimmer-on-the-dark-page.md) | The staves' lines are dimmer on the dark page | Accepted; the lines' colour given by each page since 0289 |
 | [0175](0175-a-view-shown-before-comes-back-as-it-was.md) | A view shown before comes back as it was | Accepted |
 | [0176](0176-nothing-runs-past-the-right-margin.md) | Nothing runs past the right margin | Accepted |
 | [0177](0177-guitar-pro-6-drums-by-kit-element.md) | Guitar Pro 6 drums by kit element | Accepted |
@@ -231,6 +231,8 @@ one that replaces them.
 | [0285](0285-macos-for-apple-silicon-tried-every-week.md) | macOS for Apple Silicon, tried every week until its runners take jobs | Accepted |
 | [0286](0286-the-lower-panels-time-axis-in-one-module.md) | The lower panel's time axis in one module | Accepted |
 | [0287](0287-one-track-engine-behind-playback-and-the-offline-render.md) | One track engine behind playback and the offline render | Accepted |
+| [0288](0288-themes-each-light-or-dark-chosen-for-each-kind.md) | Themes, each light or dark, one chosen for each kind | Accepted |
+| [0289](0289-the-page-the-themes-own-or-one-chosen-for-each-kind.md) | The page, the theme's own or one chosen for each kind | Accepted |
 
 ## Template
 

@@ -50,12 +50,12 @@ a long stretch. So:
 
 | Part | File | What it holds |
 |---|---|---|
-| Command bar | `CommandBar.qml` | The mark, the menus, the file tools, the transport with its readings and the practice controls, the button of the command palette, and the buttons of the effects palette, the song panel and the tuner, each lit while its panel shows. Dark in both themes. |
+| Command bar | `CommandBar.qml` | The mark, the menus, the file tools, the transport with its readings and the practice controls, the button of the command palette, and the buttons of the effects palette, the song panel and the tuner, each lit while its panel shows. Dark in every theme. |
 | Song string | `SongString.qml` | The lower edge of the command bar: the song as one line with a tick where measures start, lit as far as it has played, the measure at the position riding it (outlined at the start, filled once playback has moved), a taller tick at the caret's measure, the A-B loop as a band, the sections as inlays. Click or drag to move playback. |
 | Tool row | in `Main.qml`, `EntryBar.qml` | What typing uses at the left; the track and the staff view at the right. |
 | Song tabs | `SongTabs.qml` | A tab for each song open, while there are two or more (ADR-0160): its title, a dot while it has unsaved changes, a cross that closes it (Ctrl+W, or a middle click). Ctrl+Tab and Ctrl+Shift+Tab show the next and the previous. |
 | Note effects | `EffectsPalette.qml` | Every technique, articulation, dynamic and line the caret's note or beat can take, in named groups that fold (F2, ADR-0109). A tile is lit while the caret has what it sets. |
-| Score | `ScoreView.qml` | The pages on the desk, the caret, the playback cursor, the shaded measure, the A-B loop's band over its measures (ADR-0172), the measure playback goes to after a repeat or a sign outlined while the one before it plays (ADR-0198), the popups the caret opens. With playback stopped the caret marks where it starts and the cursor hides once the score is touched; while it plays the view follows its system (ADR-0170). The caret's cell is a frame round the fret number or the note, never over it, and lines over the page take the lighter accent on the dark page (ADR-0173). |
+| Score | `ScoreView.qml` | The pages on the desk, the caret, the playback cursor, the shaded measure, the A-B loop's band over its measures (ADR-0172), the measure playback goes to after a repeat or a sign outlined while the one before it plays (ADR-0198), the popups the caret opens. With playback stopped the caret marks where it starts and the cursor hides once the score is touched; while it plays the view follows its system (ADR-0170). The caret's cell is a frame round the fret number or the note, never over it, and what is drawn over the page takes the page's colours, its accent lighter on a dark page (ADR-0173, ADR-0289). |
 | Song and tracks | `SongPane.qml` | The song's own values and each track's mix and tuning (Ctrl+I); under a track whose volume or pan changes during the song, a lane for each, with a dot at each change (ADR-0193). |
 | Lower panel | `LowerPanel.qml` | Under the score, between the note effects and the right dock (View ▸ Piano roll, F3; ADR-0265): a tool row, a ruler of the measures as they play and the sections, and lanes stacked under it (notes, dynamics, volume, pan), each named, shown or hidden and resized from its lower edge. Its own zoom and scroll; it follows playback by turning a page and never moves by itself otherwise. The score keeps `scoreRoom` over it: in a short window the panel gives way and comes back as the window grows. |
 | Tuner | `TunerPane.qml` | The note heard, how far it is from in tune and the strings of the shown track (Ctrl+Shift+T). It docks where the song panel does, one of the two at a time, and listens only while it shows. |
@@ -120,8 +120,8 @@ the panels until its zoom is chosen by hand.
 
 The window opens as it was last closed (ADR-0137): its place and size, or
 maximized, on the screen it was on while that screen is still there; the
-palette and the song panel open or closed; the zoom, the dark page and the
-continuous view; the lower panel open or closed, its height and its lanes. The
+palette and the song panel open or closed; the zoom, the theme, the page and
+the continuous view; the lower panel open or closed, its height and its lanes. The
 tuner always starts closed.
 
 Several songs can be open at once, a tab each (ADR-0160). A new song or a
@@ -158,21 +158,39 @@ string.
 
 ## Colours
 
-All in `Theme.qml`; a QML file never writes a colour of its own.
+All in `Theme.qml`; a QML file never writes a colour of its own. `Theme.qml`
+reads them from the theme in use (`Themes`, ADR-0288): each theme is light or
+dark and gives every colour below but the states, washes and shadows, which
+`Theme.qml` works out from them the same way for every theme. View ▸ Theme
+makes the window light or dark as the system is, or either whatever it is,
+and keeps a theme for each kind: Ghostnote or Sepia when light, Ghostnote or
+High contrast when dark. `Theme.dark` says whether the theme in use is dark.
+The page is the theme's own, or one chosen for every theme of a kind under
+View ▸ Theme ▸ Page in light themes and Page in dark themes: White, Cream,
+Dark or Black (ADR-0289). `Theme.pageDark` says whether it is dark.
 
 | Name | For |
 |---|---|
-| `night`, `pearl`, `pearlSoft`, `lilac` | The command bar, in both themes: its ground, what is written on it, what is quieter on it, and the string and what is lit on it. `nightHover`, `nightPressed`, `nightLine` and `nightWell` are its states, hairlines and the readings' well. |
+| `night`, `pearl`, `pearlSoft`, `lilac` | The command bar, dark in every theme: its ground, what is written on it, what is quieter on it, and the string and what is lit on it. `nightHover`, `nightPressed`, `nightLine` and `nightWell` are its states, hairlines and the readings' well. Named after the first theme's colours. |
 | `desk` | What the pages lie on. |
-| `nightPage`, `nightInk`, `nightStaff` | The page of the score in the dark theme, the ink on it (ADR-0114) and the dimmer lines of its staves (ADR-0174). In the light theme, and whenever the score leaves the program, it is black on white. |
+| `page`, `pageInk`, `pageStaff` | The page of the score in the window, the ink on it (ADR-0114) and the lines of its staves (ADR-0174), dimmer than the ink on a dark page: the page shown's, whatever the theme (ADR-0289). A light page in a dark theme lies under `pageVeil` (`pageVeiled`; `veiledPage` where the veil cannot lie over it), and a dark page on a dark desk has a hairline. `pageShadow` is the shadow under a page. What leaves the program stays black on white. |
+| `pageAccent`, `pageAccentInk`, `pageAccentText`, `pageWarning` | What is drawn over the page and never in it, in the page's colours so that it reads on any page in any theme: the accent as a wash (the measure playing, the caret's band, the selection), as a line or a word (the caret's frame, the playback cursor, the A-B loop, the measure playback goes to next), what is written on its fill, and the gaps of the short voices. |
 | `bar` | The tool row, the panels and the status bar. |
-| `surface` | Fields, cards and what floats: a step under the paper, which is the brightest surface of the window in both themes. |
+| `surface` | Fields, cards and what floats: a step under the paper, which is the brightest surface of the window in every theme. |
 | `line` | Hairlines between and around surfaces. |
 | `ink`, `inkSoft`, `faint` | Text and icons; text that explains or counts; ticks and outlines that only hint. |
 | `hover`, `pressed` | A control under the pointer, and pressed. |
 | `accent`, `accentInk`, `accentWash`, `accentText` | The accent as a fill, as text or an icon, as a wash behind what is chosen, and what is written on the fill. |
-| `danger…`, `success`, `warning`, `solo` | States, each only where it means that. |
-| `trackHue(index)` | A hue per track, the same wherever the track shows: its card and its faders in the song panel, the dot before its name in the track picker. None of them is the accent's violet. |
+| `danger…`, `success`, `warning`, `solo` | States, each only where it means that. `tintText` is what is written on a state's or a track's fill: a mute or a solo turned on. |
+| `shadow`, `scrim` | The shadow under what floats, and the dimming behind a dialog. |
+| `trackHue(index)` | A hue per track, the same wherever the track shows: its card and its faders in the song panel, the dot before its name in the track picker. None of them is the accent's hue. |
+
+A theme is an entry in `src/app/src/themes.cpp`. `tests/app/test_themes.cpp`
+holds each to every colour and to the contrast its uses ask for (text at 7 to
+1 against what it lies on, what explains or is written on a fill at 4.5, hues
+at 3), and `app.smoke_theme_*` paint a song in each. A page is an entry there
+too, held to the contrast of what is on it: the ink at 7 to 1, the staves'
+lines at 4, the lines and words over it at 4.5, the gaps at 3.
 
 The accent says one of three things: this plays, this is chosen, or this is
 the main action. It never decorates. Only Play and the main button of a dialog
@@ -284,5 +302,6 @@ python scripts/ghostnote.py app -- song.gp --screenshot shot.png [--size 760x480
 ```
 
 `--tuner`, `--song-pane`, `--measure`, `--lyrics`, `--mix`, `--effects`, `--commands`, `--tuning` and `--layout-settings`
-open a panel at start, and `--menu view` a menu, for screenshots of each. Set
-`QT_QUICK_CONTROLS_MATERIAL_THEME=Dark` or `Light` to see a theme; look at both.
+open a panel at start, and `--menu view` a menu, for screenshots of each.
+`--theme ghostnote-dark` (or `sepia`, `high-contrast`, `ghostnote-light`)
+shows a theme; look at a light one and a dark one at least.

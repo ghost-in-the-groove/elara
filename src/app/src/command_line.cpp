@@ -2,6 +2,7 @@
 #include "command_line.hpp"
 
 #include "included_sound.hpp"
+#include "themes.hpp"
 #include <QCoreApplication>
 #include <QVariant>
 #include <QtGlobal>
@@ -63,6 +64,10 @@ constexpr std::array kDeclared{
              "size"},
     Declared{"language", QT_TRANSLATE_NOOP("main", "Show the interface in this language (en, es)."),
              "language"},
+    Declared{"theme",
+             QT_TRANSLATE_NOOP("main", "Show the window in this theme, by its id; an unknown id "
+                                       "lists the themes."),
+             "theme"},
     Declared{"soundfont", QT_TRANSLATE_NOOP("main", "Play through this SoundFont (SF2 or SF3)."),
              "file"},
     Declared{"included-soundfont",
@@ -213,6 +218,7 @@ QVariantMap CommandLine::windowProperties(const QString& recoveryFolder) const {
         {QStringLiteral("initialBassSfz"), startup.bassSfz},
         {QStringLiteral("recoveryFolder"), recoveryFolder},
         {QStringLiteral("windowStateFile"), startup.windowState},
+        {QStringLiteral("initialTheme"), startup.theme},
         // Checks leave the settings of the person using the app alone, and
         // keep settings of their own if they are given some.
         {QStringLiteral("rememberSettings"), !startup.checking() || !settingsFolder.isEmpty()},
@@ -366,6 +372,14 @@ std::expected<CommandLine, QString> readCommandLine(const QCommandLineParser& pa
     options.menu = value("menu");
     if (!options.menu.isEmpty() && !menuNames().contains(options.menu)) {
         return fail(QStringLiteral("--menu takes ") + listed(menuNames()));
+    }
+    options.theme = value("theme");
+    if (!options.theme.isEmpty() && Themes::find(options.theme) == nullptr) {
+        QStringList ids;
+        for (const Theme& theme : Themes::all()) {
+            ids.append(theme.id);
+        }
+        return fail(QStringLiteral("--theme takes ") + listed(ids));
     }
     options.tuner = isSet("tuner");
     options.screenshot = value("screenshot");

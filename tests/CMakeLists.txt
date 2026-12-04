@@ -104,7 +104,7 @@ if(TARGET ghostnote)
     app/test_key_names.cpp app/test_key_map.cpp app/test_general_midi.cpp app/test_spread.cpp
     app/test_layout_memories.cpp app/test_lower_panel.cpp app/test_page_bands.cpp
     app/test_start_times.cpp app/test_command_line.cpp app/test_text_readings.cpp
-    app/test_song_states.cpp
+    app/test_song_states.cpp app/test_themes.cpp
     "${PROJECT_SOURCE_DIR}/src/app/src/key_names.hpp")
   target_link_libraries(ghostnote_app_tests PRIVATE ghostnote_app_view ghostnote_app_icon ghostnote::io
     Qt6::Concurrent Qt6::Network Catch2::Catch2)
@@ -346,10 +346,11 @@ if(TARGET ghostnote)
 
   # The window's state from one run to the next (ADR-0137): a run that finds
   # nothing kept moves and resizes the window, closes the effects palette,
-  # opens the song panel, zooms in by hand, lightens the page and shows the
-  # continuous view, and quits; the next run opens the window as it was left.
+  # opens the song panel, zooms in by hand, chooses a dark theme (ADR-0288),
+  # lightens the page and shows the continuous view, and quits; the next run
+  # opens the window as it was left.
   set(_window_state "${CMAKE_CURRENT_BINARY_DIR}/window-state-check.ini")
-  set(_window_state_line "760x480 at 20,40, effects closed, song panel open, zoom 125 % by hand, light page, continuous view, lower panel open at 260, lanes notes dynamics pan")
+  set(_window_state_line "760x480 at 20,40, effects closed, song panel open, zoom 125 % by hand, dark theme high-contrast, white page, continuous view, lower panel open at 260, lanes notes dynamics pan")
   add_test(NAME app.smoke_window_state_clean
     COMMAND "${CMAKE_COMMAND}" -E rm -f "${_window_state}")
   add_test(NAME app.smoke_window_state_keep
@@ -491,6 +492,23 @@ if(TARGET ghostnote)
     PASS_REGULAR_EXPRESSION "ui language: es[\r\n]+layout issues: 1 \\(measureTooWide in measure 2\\)[\r\n]+pages kept: [0-9]+[\r\n]+smoke-test: ok")
   set_tests_properties(app.language_unknown PROPERTIES
     PASS_REGULAR_EXPRESSION "no translation for language \"xx\"")
+
+  # Each theme (ADR-0288): the window loads in it with no QML warning, and a
+  # song's pages are painted in its colours in every view. A theme added to
+  # themes.cpp is added here.
+  foreach(_theme_kind IN ITEMS "ghostnote-light light" "sepia light" "ghostnote-dark dark"
+                               "high-contrast dark")
+    string(REPLACE " " ";" _theme_kind "${_theme_kind}")
+    list(GET _theme_kind 0 _theme)
+    list(GET _theme_kind 1 _kind)
+    add_test(NAME app.smoke_theme_${_theme}
+      COMMAND ghostnote --smoke-test --theme ${_theme} "${CMAKE_CURRENT_SOURCE_DIR}/corpus/gp/band.gp")
+    set_tests_properties(app.smoke_theme_${_theme} PROPERTIES
+      ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+      ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
+      TIMEOUT 60
+      PASS_REGULAR_EXPRESSION "theme: ${_theme} \\(${_kind}\\)[\r\n]+.*smoke-test: ok \\([0-9]+ pages")
+  endforeach()
   add_test(NAME app.translations_complete
     COMMAND ${CMAKE_COMMAND}
       -DLUPDATE=$<TARGET_FILE:Qt6::lupdate>

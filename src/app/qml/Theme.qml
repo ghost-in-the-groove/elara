@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The colours, sizes and timings the interface shares, in the light and in
-// the dark theme (docs/interface.md). The window sets `dark` from the Material
-// theme it follows.
+// The colours, sizes and timings the interface shares (docs/interface.md).
+// The colours are the theme's in use (Themes, ADR-0288): each theme gives
+// its own, and what is worked out from them is worked out here, the same way
+// for every theme.
 pragma Singleton
 import QtQuick
+import Ghostnote.App
 
 QtObject {
-    property bool dark: false
+    readonly property var colours: Themes.colours
+    /// The theme in use is dark: light on dark.
+    readonly property bool dark: Themes.dark
 
-    // The command bar, dark in both themes: the night of the app icon, with
-    // pearl for what is written on it and lilac for the song string.
-    readonly property color night: dark ? "#191531" : "#1e1940"
-    readonly property color pearl: "#f1eef8"
+    // The command bar, dark in every theme: the night of the app icon in the
+    // first theme, with pearl for what is written on it and lilac for the
+    // song string and what is lit on it.
+    readonly property color night: colours.night
+    readonly property color pearl: colours.pearl
     readonly property color pearlSoft: Qt.alpha(pearl, 0.62)
-    readonly property color lilac: "#b3a4ff"
+    readonly property color lilac: colours.lilac
     readonly property color nightHover: Qt.alpha(pearl, 0.1)
     readonly property color nightPressed: Qt.alpha(pearl, 0.18)
     readonly property color nightLine: Qt.alpha(pearl, 0.14)
@@ -22,56 +27,77 @@ QtObject {
 
     // Surfaces, from the furthest back to the nearest.
     /// The desk the pages lie on.
-    readonly property color desk: dark ? "#111015" : "#e5e2dc"
+    readonly property color desk: colours.desk
     /// The tool row, the panels and the status bar.
-    readonly property color bar: dark ? "#1b1a20" : "#f5f3ef"
+    readonly property color bar: colours.bar
     /// Fields, cards and whatever floats over the score: a step under the
-    /// paper, which stays the brightest surface in both themes.
-    readonly property color surface: dark ? "#222127" : "#fbfaf7"
-    /// The page of the score in the dark theme, and the ink on it (ADR-0114).
-    readonly property color nightPage: "#27262e"
-    readonly property color nightInk: "#e7e5ec"
-    /// The lines of the staves on that page (ADR-0174): four and a half to
-    /// one against it, where the ink is twelve to one.
-    readonly property color nightStaff: "#8c8a96"
+    /// paper, which stays the brightest surface in every theme.
+    readonly property color surface: colours.surface
     /// Hairlines between and around surfaces.
-    readonly property color line: dark ? "#35333d" : "#d8d4cc"
+    readonly property color line: colours.line
+
+    /// The page of the score in the window (ADR-0289): the theme's own, or
+    /// the one chosen for the themes of its kind. Its paper, the ink on it
+    /// (ADR-0114) and the lines of its staves (ADR-0174). What leaves the
+    /// program stays black on white.
+    readonly property var pageColours: Themes.page
+    /// The page is dark: light ink on it.
+    readonly property bool pageDark: Themes.pageDark
+    readonly property color page: pageColours.paper
+    readonly property color pageInk: pageColours.ink
+    readonly property color pageStaff: pageColours.staff
+    /// What is drawn over the page, in the page's colours whatever the
+    /// theme: the accent as a wash, as a line or a word, and what is written
+    /// on its fill; the gaps of the short voices.
+    readonly property color pageAccent: pageColours.accent
+    readonly property color pageAccentInk: pageColours.accentInk
+    readonly property color pageAccentText: pageColours.accentText
+    readonly property color pageWarning: pageColours.warning
+    /// A light page in a dark theme lies under a veil, so that it does not
+    /// glare on the dark desk; and that page seen through it, where the veil
+    /// cannot lie over it.
+    readonly property bool pageVeiled: dark && !pageDark
+    readonly property color pageVeil: Qt.rgba(0.07, 0.06, 0.03, 0.16)
+    readonly property color veiledPage: Qt.tint(page, pageVeil)
+    /// The shadow under a page.
+    readonly property color pageShadow: Qt.rgba(0, 0, 0, dark ? 0.55 : 0.2)
 
     /// Text and icons.
-    readonly property color ink: dark ? "#edebf2" : "#1f1c24"
+    readonly property color ink: colours.ink
     /// Text that explains or counts: captions, units, hints.
-    readonly property color inkSoft: dark ? "#aaa6b4" : "#5c5864"
+    readonly property color inkSoft: colours.inkSoft
     /// Tracks, ticks and outlines that only hint.
-    readonly property color faint: dark ? "#4b4854" : "#cdc8bf"
+    readonly property color faint: colours.faint
     /// What a control shows under the pointer, and pressed.
     readonly property color hover: Qt.alpha(ink, 0.07)
     readonly property color pressed: Qt.alpha(ink, 0.14)
 
     /// The accent as a fill: what plays, what is chosen, the one main action.
-    readonly property color accent: "#6c4cf5"
+    readonly property color accent: colours.accent
     /// The accent as text or an icon: lighter on dark surfaces, where the
     /// fill would be hard to read.
-    readonly property color accentInk: dark ? "#a99bff" : "#5a3de6"
+    readonly property color accentInk: colours.accentInk
     /// A wash of the accent behind what is chosen.
     readonly property color accentWash: Qt.alpha(accentInk, dark ? 0.22 : 0.13)
     /// Text and icons on the accent.
-    readonly property color accentText: "#ffffff"
+    readonly property color accentText: colours.accentText
 
-    readonly property color danger: "#e5484d"
-    readonly property color dangerInk: dark ? "#ffb4b4" : "#a12622"
-    readonly property color dangerSurface: dark ? "#3a2328" : "#fdecee"
-    readonly property color success: dark ? "#5fd38d" : "#1e9e57"
-    readonly property color warning: dark ? "#ffb454" : "#925408"
-    readonly property color solo: "#f5a524"
+    readonly property color danger: colours.danger
+    readonly property color dangerInk: colours.dangerInk
+    readonly property color dangerSurface: colours.dangerSurface
+    readonly property color success: colours.success
+    readonly property color warning: colours.warning
+    readonly property color solo: colours.solo
+    /// Text on a fill of a state's or a track's colour: mute, solo, a track.
+    readonly property color tintText: colours.tintText
 
-    /// The shadow under what floats.
+    /// The shadow under what floats, and the dimming behind a dialog.
     readonly property color shadow: Qt.rgba(0, 0, 0, dark ? 0.5 : 0.18)
+    readonly property color scrim: Qt.rgba(0, 0, 0, dark ? 0.5 : 0.3)
 
     /// A hue for each track, the same wherever the track shows. None is the
-    /// accent's violet, which says chosen or playing.
-    readonly property list<color> trackHues: dark
-        ? ["#5fc9c0", "#f0a35e", "#e98bb0", "#8fc56a", "#6fb1ee", "#e0c35a", "#e58f7f", "#a9b6c8"]
-        : ["#178f86", "#c26a1a", "#c2457d", "#4f8a26", "#2374c4", "#9a7b10", "#b0483a", "#5f6f86"]
+    /// accent's, which says chosen or playing.
+    readonly property list<color> trackHues: colours.trackHues
 
     function trackHue(index: int): color {
         return trackHues[((index % trackHues.length) + trackHues.length) % trackHues.length];

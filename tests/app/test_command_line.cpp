@@ -15,6 +15,7 @@
 #include <QtGlobal>
 #include <catch2/catch_test_macros.hpp>
 #include <command_line.hpp>
+#include <themes.hpp>
 
 #include <expected>
 #include <initializer_list>
@@ -225,6 +226,22 @@ TEST_CASE("The menus --menu opens are one list, which the help names", "[app][co
     ghostnote::app::declareOptions(parser);
     CHECK(parser.helpText().simplified().contains(QStringLiteral("Open a menu at start: ") +
                                                   listed(menus)));
+}
+
+TEST_CASE("The theme --theme shows is one there is, by its id", "[app][command line]") {
+    QStringList ids;
+    for (const ghostnote::app::Theme& theme : ghostnote::app::Themes::all()) {
+        ids.append(theme.id);
+    }
+    CHECK(startup({}).theme.isEmpty());
+    CHECK(startup({"--theme", "high-contrast"}).theme == QStringLiteral("high-contrast"));
+    CHECK(error({"--theme", "dim"}) == QStringLiteral("--theme takes ") + listed(ids));
+    const auto line = read({"--theme=sepia"});
+    REQUIRE(line.has_value());
+    CHECK(line->windowProperties(QString()).value(QStringLiteral("initialTheme")) ==
+          QVariant(QStringLiteral("sepia")));
+    // A theme alone needs no hand once the window has loaded.
+    CHECK_FALSE(line->drivesWindow());
 }
 
 TEST_CASE("The window gets the panels and the sound the command line names",

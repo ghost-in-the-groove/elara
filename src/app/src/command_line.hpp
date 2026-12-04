@@ -83,6 +83,7 @@ struct StartupOptions {
     bool effects = false;                        ///< the note effects palette opens at the caret
     bool commands = false; ///< the command palette opens at start (`--commands`)
     QString menu;          ///< one of menuNames() opens as the window shows (`--menu`)
+    QString theme;         ///< a theme the window shows, by id (`--theme`, ADR-0288)
     bool tuner = false;    ///< the tuner opens at start
     QString screenshot;    ///< save the window here once shown, then quit
     QString soundFont;     ///< a SoundFont the window plays through (`--soundfont`,

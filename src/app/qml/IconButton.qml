@@ -16,7 +16,7 @@ ToolButton {
     /// the tip; empty for none. A command's come from the key map:
     /// `KeyMap.labels["file.open"]` (ADR-0202).
     property string keys
-    /// On the command bar, which is dark in both themes.
+    /// On the command bar, which is dark in every theme.
     property bool nightBar: false
 
     readonly property color ink: nightBar ? Theme.pearl : Theme.ink

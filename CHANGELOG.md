@@ -84,6 +84,13 @@ writes songs.
 - One window with menus naming every command and its keys, a song panel, a
   docked tuner, a home with the recent scores, light and dark themes with a
   dark page, English and Spanish.
+- Themes (View ▸ Theme): the window light or dark as the system is, or either
+  whatever it is, with a theme chosen for each: Ghostnote or Sepia, warm paper
+  and brown ink, when light; Ghostnote or High contrast, white on black with a
+  yellow accent, when dark. The page is the theme's own, or White, Cream,
+  Dark or Black chosen for the light themes and for the dark ones, and the
+  caret, the cursor and the other marks over it take its colours. The choice
+  is kept for the next start, and `--theme` shows a theme at start.
 - A keyboard guide (Help ▸ Keyboard guide…, F1): how a song is moved through,
   typed and played from the keys, with the keys the player chose.
 - The window opens as it was closed: its place and size, its panels, its zoom,

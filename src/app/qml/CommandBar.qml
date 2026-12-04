@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The command bar across the top of the window, dark in both themes: the mark
+// The command bar across the top of the window, dark in every theme: the mark
 // and the menus, the file tools, the transport with its readings and the
 // practice controls, the command palette and the panels. Its lower edge is
 // the song string. In a narrow window the file tools go first, then the tempo

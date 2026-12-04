@@ -1105,6 +1105,30 @@
         <translation>Ambas</translation>
     </message>
     <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>Like the system</source>
+        <translation>Como el sistema</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Claro</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Oscuro</translation>
+    </message>
+    <message>
+        <source>Light theme</source>
+        <translation>Tema claro</translation>
+    </message>
+    <message>
+        <source>Dark theme</source>
+        <translation>Tema oscuro</translation>
+    </message>
+    <message>
         <source>Keyboard guide…</source>
         <translation>Guía de teclado…</translation>
     </message>
@@ -1441,8 +1465,16 @@
         <translation>&amp;Ver</translation>
     </message>
     <message>
-        <source>Dark page in the dark theme</source>
-        <translation>Página oscura en el tema oscuro</translation>
+        <source>Page in light themes</source>
+        <translation>Página en los temas claros</translation>
+    </message>
+    <message>
+        <source>As the theme</source>
+        <translation>Como el tema</translation>
+    </message>
+    <message>
+        <source>Page in dark themes</source>
+        <translation>Página en los temas oscuros</translation>
     </message>
     <message>
         <source>Zoom in</source>
@@ -4957,6 +4989,37 @@
     </message>
 </context>
 <context>
+    <name>ghostnote::app::Themes</name>
+    <message>
+        <source>White</source>
+        <translation>Blanca</translation>
+    </message>
+    <message>
+        <source>Cream</source>
+        <translation>Crema</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Oscura</translation>
+    </message>
+    <message>
+        <source>Black</source>
+        <translation>Negra</translation>
+    </message>
+    <message>
+        <source>Ghostnote</source>
+        <translation>Ghostnote</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>High contrast</source>
+        <translation>Alto contraste</translation>
+    </message>
+</context>
+<context>
     <name>ghostnote::app::Updates</name>
     <message>
         <source>GitHub asks to wait: this network has checked too often. Try again in an hour.</source>
@@ -5020,6 +5083,10 @@
     <message>
         <source>Once the window is ready, stay open this many seconds, then quit (for measuring).</source>
         <translation>Con la ventana lista, sigue abierta esos segundos y luego sale (para medir).</translation>
+    </message>
+    <message>
+        <source>Show the window in this theme, by its id; an unknown id lists the themes.</source>
+        <translation>Mostrar la ventana con este tema, por su id; un id desconocido enumera los temas.</translation>
     </message>
     <message>
         <source>With --play, stop playback after this many seconds, then hold (for measuring).</source>
