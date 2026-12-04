@@ -2955,16 +2955,12 @@
         <translation>Toca una nota</translation>
     </message>
     <message>
+        <source>cents</source>
+        <translation>cents</translation>
+    </message>
+    <message>
         <source>In tune</source>
         <translation>Afinado</translation>
-    </message>
-    <message>
-        <source>%1 cents · tune up</source>
-        <translation>%1 cents · sube</translation>
-    </message>
-    <message>
-        <source>%1 cents · tune down</source>
-        <translation>%1 cents · baja</translation>
     </message>
     <message>
         <source>Heard %1%2 · %3 Hz</source>
@@ -2985,6 +2981,14 @@
     <message>
         <source>%1 Hz</source>
         <translation>%1 Hz</translation>
+    </message>
+    <message>
+        <source>Tune up</source>
+        <translation>Sube</translation>
+    </message>
+    <message>
+        <source>Tune down</source>
+        <translation>Baja</translation>
     </message>
     <message>
         <source>Reference pitch of A4</source>
