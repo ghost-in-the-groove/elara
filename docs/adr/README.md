@@ -233,6 +233,7 @@ one that replaces them.
 | [0287](0287-one-track-engine-behind-playback-and-the-offline-render.md) | One track engine behind playback and the offline render | Accepted |
 | [0288](0288-themes-each-light-or-dark-chosen-for-each-kind.md) | Themes, each light or dark, one chosen for each kind | Accepted |
 | [0289](0289-the-page-the-themes-own-or-one-chosen-for-each-kind.md) | The page, the theme's own or one chosen for each kind | Accepted |
+| [0290](0290-the-tuner-widens-with-the-window.md) | The tuner widens with the window | Accepted |
 
 ## Template
 

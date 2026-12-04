@@ -2662,7 +2662,8 @@ ApplicationWindow {
         }
 
         // The right of the score: the song panel or the tuner, one at a
-        // time. It slides in and the score makes room for it.
+        // time. It slides in and the score makes room for it; it is as wide
+        // as the panel it shows.
         Item {
             id: rightDock
 
@@ -2673,8 +2674,17 @@ ApplicationWindow {
             /// The one it showed last, which stays in it while it closes.
             property string held
 
-            /// Both panels are this wide once in.
+            /// The song panel is this wide once in.
             readonly property real fullWidth: 320
+            /// The tuner, read from a metre, is wider in a wide window
+            /// (ADR-0290): 320 up to a window 1280 wide, 440 from 1600, and
+            /// in proportion between.
+            readonly property real tunerWidth: Math.round(Math.max(fullWidth, Math.min(440,
+                fullWidth + (window.width - 1280) * (440 - fullWidth) / (1600 - 1280))))
+            /// How far it has slid in, from 0 to 1. Only opening and closing
+            /// slide: a change of the window's width changes the tuner's at
+            /// once, so that it follows the window's edge.
+            property real slid: panel.length > 0 ? 1 : 0
 
             onPanelChanged: {
                 if (panel.length > 0)
@@ -2689,11 +2699,11 @@ ApplicationWindow {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            width: panel.length > 0 ? fullWidth : 0
+            width: Math.round(slid * (held === "tuner" ? tunerWidth : fullWidth))
             visible: width > 0
             clip: true
 
-            Behavior on width {
+            Behavior on slid {
                 NumberAnimation {
                     duration: Theme.calm
                     easing.type: Easing.OutCubic
@@ -2727,7 +2737,7 @@ ApplicationWindow {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
-                width: rightDock.fullWidth
+                width: rightDock.tunerWidth
                 visible: rightDock.held === "tuner"
                 opened: window.showTuner
                 remember: window.rememberSettings
