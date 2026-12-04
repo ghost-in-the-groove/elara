@@ -122,7 +122,7 @@ The window opens as it was last closed (ADR-0137): its place and size, or
 maximized, on the screen it was on while that screen is still there; the
 palette and the song panel open or closed; the zoom, the theme, the page and
 the continuous view; the lower panel open or closed, its height and its lanes. The
-tuner always starts closed.
+tuner always starts closed, with the reference A4 it had.
 
 Several songs can be open at once, a tab each (ADR-0160). A new song or a
 file opened goes into a tab of its own, beside the others, and is shown; a

@@ -3,6 +3,7 @@
 
 #include "tuner_controller.hpp"
 #include <QString>
+#include <QTemporaryDir>
 #include <catch2/catch_test_macros.hpp>
 
 #include <expected>
@@ -53,4 +54,29 @@ TEST_CASE("tuner: an input that does not open says why, and is asked again on re
     tuner.setActive(false);
     tuner.retry();
     CHECK(input.asked == 2);
+}
+
+TEST_CASE("tuner: the reference A4 is remembered for the next start only when asked") {
+    const QTemporaryDir dir;
+    const QString settings = dir.filePath(QStringLiteral("settings.ini"));
+    MissingInput input;
+    {
+        // Checks and screenshots leave the person's A4 alone.
+        TunerController check(input.opener());
+        check.setSettingsFile(settings);
+        check.setA4(432);
+    }
+    {
+        TunerController first(input.opener());
+        first.setSettingsFile(settings);
+        first.setRemember(true);
+        CHECK(first.a4() == 440);
+        first.setA4(442);
+    }
+    TunerController next(input.opener());
+    next.setSettingsFile(settings);
+    CHECK(next.a4() == 440); // read only once it remembers
+    next.setRemember(true);
+    CHECK(next.remember());
+    CHECK(next.a4() == 442);
 }

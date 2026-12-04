@@ -24,11 +24,14 @@ class Tuner;
 /// QML bridge to the tuner (ADR-0029): listens to the default audio input
 /// while `active` and shows what ghostnote::audio::Tuner reads. The input is
 /// opened only when the tuner is shown, so the app and its smoke test start
-/// without touching audio hardware.
+/// without touching audio hardware. The reference A4 is kept in the settings
+/// for the next start only while `remember` is on (off for checks and
+/// screenshots), and read when it turns on.
 class TunerController : public QObject {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
+    Q_PROPERTY(bool remember READ remember WRITE setRemember NOTIFY rememberChanged)
     Q_PROPERTY(bool listening READ listening NOTIFY listeningChanged)
     Q_PROPERTY(bool hasReading READ hasReading NOTIFY readingChanged)
     Q_PROPERTY(QString noteName READ noteName NOTIFY readingChanged)
@@ -67,6 +70,11 @@ public:
     [[nodiscard]] bool active() const { return active_; }
     void setActive(bool active);
     [[nodiscard]] bool listening() const;
+
+    [[nodiscard]] bool remember() const noexcept { return remember_; }
+    void setRemember(bool remember);
+    /// Keeps the settings in this INI file instead of the app's (tests).
+    void setSettingsFile(const QString& file);
 
     [[nodiscard]] bool hasReading() const { return hasReading_; }
     /// The note's letter and accidental ("A", "C♯"), and its octave.
@@ -108,6 +116,7 @@ public:
 
 signals:
     void activeChanged();
+    void rememberChanged();
     void listeningChanged();
     void readingChanged();
     void levelChanged();
@@ -146,5 +155,7 @@ private:
     QString trackName_;
     QStringList stringNames_;
     int a4_ = 440;
+    bool remember_ = false;
+    QString settingsFile_;
     QString errorMessage_;
 };

@@ -2730,6 +2730,7 @@ ApplicationWindow {
                 width: rightDock.fullWidth
                 visible: rightDock.held === "tuner"
                 opened: window.showTuner
+                remember: window.rememberSettings
                 document: score
                 onCloseRequested: window.showTuner = false
             }

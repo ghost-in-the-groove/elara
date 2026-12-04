@@ -15,6 +15,9 @@ Rectangle {
     property ScoreDocument document: null
     /// Whether it shows: it listens only then.
     property bool opened: false
+    /// Keep the reference A4 for the next start (off for checks and
+    /// screenshots).
+    property bool remember: false
 
     signal closeRequested
 
@@ -89,6 +92,7 @@ Rectangle {
         id: tuner
 
         active: root.opened
+        remember: root.remember
     }
 
     Timer {
