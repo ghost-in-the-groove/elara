@@ -8,6 +8,7 @@
 #include <ghostnote/core/tuning.hpp>
 
 #include <QCoreApplication>
+#include <QSettings>
 #include <QtGlobal>
 
 #include <algorithm>
@@ -75,6 +76,14 @@ int presetCount() {
     return static_cast<int>(Tuning::presetNames().size());
 }
 
+const QString kA4Key = QStringLiteral("tuner/a4");
+
+// The app's settings, or those of an INI file (tests).
+std::unique_ptr<QSettings> openSettings(const QString& file) {
+    return file.isEmpty() ? std::make_unique<QSettings>()
+                          : std::make_unique<QSettings>(file, QSettings::IniFormat);
+}
+
 // The system's default input, opened.
 std::expected<std::unique_ptr<ghostnote::audio::MicrophoneInput>, std::string> openDefaultInput() {
     auto input = std::make_unique<ghostnote::audio::MicrophoneInput>();
@@ -109,6 +118,25 @@ void TunerController::setActive(bool active) {
         stop();
     }
     emit activeChanged();
+}
+
+void TunerController::setRemember(bool remember) {
+    if (remember == remember_) {
+        return;
+    }
+    remember_ = remember;
+    if (remember_) {
+        bool stored = false;
+        const int hz = openSettings(settingsFile_)->value(kA4Key).toInt(&stored);
+        if (stored) {
+            setA4(hz);
+        }
+    }
+    emit rememberChanged();
+}
+
+void TunerController::setSettingsFile(const QString& file) {
+    settingsFile_ = file;
 }
 
 bool TunerController::listening() const {
@@ -179,6 +207,9 @@ void TunerController::setA4(int hz) {
     }
     a4_ = hz;
     applyOptions();
+    if (remember_) {
+        openSettings(settingsFile_)->setValue(kA4Key, a4_);
+    }
     emit a4Changed();
 }
 
